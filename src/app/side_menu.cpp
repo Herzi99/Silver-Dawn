@@ -20,6 +20,10 @@ constexpr int kWindowLeft = 0, kWindowTop = 4, kWindowRight = 46, kWindowBottom 
 // The name plates: the first, blue-green, 64 by 8 at the top left.
 constexpr const char* kPlates = "data/window/name_p";
 constexpr int kPlateWidth = 64, kPlateHeight = 8, kPlateCap = 10;
+// The menus' dark boxes with a golden frame (data/menu/menu_ui_a3i5: its
+// pieces, then its palette): the first, 24 by 24 at the top left.
+constexpr const char* kBoxes = "data/menu/menu_ui_a3i5.bin";
+constexpr int kBoxSize = 24, kBoxCorner = 6;
 
 std::uint32_t rgba(int r, int g, int b, int a = 255) {
   return static_cast<std::uint32_t>(r) | static_cast<std::uint32_t>(g) << 8 | static_cast<std::uint32_t>(b) << 16 |
@@ -29,7 +33,7 @@ std::uint32_t rgba(int r, int g, int b, int a = 255) {
 // The colours of the game's windows and bars.
 const std::uint32_t kInk = rgba(255, 255, 255), kInkOutline = rgba(24, 40, 56);
 const std::uint32_t kText = rgba(64, 40, 24), kTextOutline = rgba(255, 246, 222);
-const std::uint32_t kTrack = rgba(96, 64, 40), kHp = rgba(88, 200, 80), kPp = rgba(64, 136, 240);
+const std::uint32_t kGold = rgba(248, 208, 96);
 
 }  // namespace
 
@@ -84,6 +88,12 @@ bool SideMenu::load(const rom::Rom& rom, std::string& why) {
     return false;
   }
   plates_ = std::move(plates.value());
+  auto boxes = assets::read_chunked_texture(rom, kBoxes, 64, assets::TextureFormat::A3I5);
+  if (!boxes) {
+    why = boxes.error().message;
+    return false;
+  }
+  boxes_ = std::move(boxes.value());
   auto font = assets::read_font(rom, kFont);
   if (!font) {
     why = font.error().message;
@@ -118,6 +128,19 @@ void SideMenu::draw_plate(Canvas& c, int x, int y, int w) const {
   c.blit(plates_, 0, 0, kPlateCap, kPlateHeight, x, y, cap, kPlateHeight * s);
   c.blit(plates_, kPlateCap, 0, kPlateWidth - 2 * kPlateCap, kPlateHeight, x + cap, y, w - 2 * cap, kPlateHeight * s);
   c.blit(plates_, kPlateWidth - kPlateCap, 0, kPlateCap, kPlateHeight, x + w - cap, y, cap, kPlateHeight * s);
+}
+
+void SideMenu::draw_box(Canvas& c, int x, int y, int w, int h) const {
+  const int k = kBoxCorner, m = kBoxSize - 2 * k;
+  c.blit(boxes_, 0, 0, k, k, x, y, k, k);
+  c.blit(boxes_, k, 0, m, k, x + k, y, w - 2 * k, k);
+  c.blit(boxes_, kBoxSize - k, 0, k, k, x + w - k, y, k, k);
+  c.blit(boxes_, 0, k, k, m, x, y + k, k, h - 2 * k);
+  c.blit(boxes_, k, k, m, m, x + k, y + k, w - 2 * k, h - 2 * k);
+  c.blit(boxes_, kBoxSize - k, k, k, m, x + w - k, y + k, k, h - 2 * k);
+  c.blit(boxes_, 0, kBoxSize - k, k, k, x, y + h - k, k, k);
+  c.blit(boxes_, k, kBoxSize - k, m, k, x + k, y + h - k, w - 2 * k, k);
+  c.blit(boxes_, kBoxSize - k, kBoxSize - k, k, k, x + w - k, y + h - k, k, k);
 }
 
 namespace {
@@ -208,16 +231,18 @@ bool SideMenu::draw(const std::vector<ui::PartyMember>& party, std::vector<std::
     // The name in the middle of its plate, as the game shows a speaker's.
     const int name_w = text_width(m.name);
     draw_text(c, m.name, x + 2 + (plate_w - name_w) / 2, plate_y + 2, kInk, kInkOutline);
-    // HP and PP: their names, then bars.
-    const auto bar = [&](int at, const char* label, int value, int most, std::uint32_t colour) {
-      draw_text(c, label, x + 4, at - 3, kText, kTextOutline);
-      const int bx = x + 22, bw = cell_w - 28, bh = 5;
-      c.fill(bx - 1, at - 1, bw + 2, bh + 2, kTrack);
-      c.fill(bx, at, bw, bh, rgba(48, 32, 20));
-      if (most > 0) c.fill(bx, at, bw * std::clamp(value, 0, most) / most, bh, colour);
+    // HP and PP as the game's menus show them: in one of its dark boxes,
+    // the names in gold, the numbers in white.
+    const int box_y = plate_y + 18, box_h = 28;
+    draw_box(c, x + 2, box_y, plate_w, box_h);
+    const auto line = [&](int at, const char* label, int value, int most) {
+      draw_text(c, label, x + 9, at, kGold, kInkOutline);
+      char numbers[24];
+      std::snprintf(numbers, sizeof numbers, "%d/%d", value, most);
+      draw_text(c, numbers, x + 2 + plate_w - 7 - text_width(numbers), at, kInk, kInkOutline);
     };
-    bar(plate_y + 22, "HP", m.hp, m.max_hp, kHp);
-    bar(plate_y + 34, "PP", m.pp, m.max_pp, kPp);
+    line(box_y + 2, "HP", m.hp, m.max_hp);
+    line(box_y + 14, "PP", m.pp, m.max_pp);
   }
   return true;
 }

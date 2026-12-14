@@ -42,12 +42,13 @@ class SideMenu {
   struct Canvas;
   void draw_window(Canvas& c, int x, int y, int w, int h) const;
   void draw_plate(Canvas& c, int x, int y, int w) const;
+  void draw_box(Canvas& c, int x, int y, int w, int h) const;
   int text_width(const std::string& text) const;
   void draw_text(Canvas& c, const std::string& text, int x, int y, std::uint32_t colour, std::uint32_t outline) const;
 
   bool loaded_ = false;
   std::array<std::optional<assets::Picture>, kCharacters> faces_;
-  assets::Picture window_, plates_;
+  assets::Picture window_, plates_, boxes_;
   std::optional<assets::Font> font_;
   std::string last_;  // What was drawn last, to tell a change.
 };

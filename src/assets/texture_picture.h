@@ -24,5 +24,10 @@ enum class TextureFormat {
 Result<Picture> decode_texture(ByteSpan pixels, ByteSpan palette, int width, TextureFormat format);
 Result<Picture> read_texture(const rom::Rom& rom, std::string_view path, std::string_view palette_path, int width,
                              TextureFormat format);
+// The menus keep a texture and its palette in one file (data/menu): a count
+// of parts, then for each its place (from that word) and size, 32 bits
+// each; the pixels the first part, the palette the second.
+Result<Picture> decode_chunked_texture(ByteSpan file, int width, TextureFormat format);
+Result<Picture> read_chunked_texture(const rom::Rom& rom, std::string_view path, int width, TextureFormat format);
 
 }  // namespace bd::assets

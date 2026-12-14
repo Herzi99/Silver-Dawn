@@ -72,4 +72,30 @@ Result<Picture> read_texture(const rom::Rom& rom, std::string_view path, std::st
   return picture;
 }
 
+Result<Picture> decode_chunked_texture(ByteSpan file, int width, TextureFormat format) {
+  const std::vector<std::uint8_t> bytes = contents(file);
+  const auto word = [&](std::size_t at) {
+    return at + 4 <= bytes.size() ? static_cast<std::uint32_t>(bytes[at] | bytes[at + 1] << 8 | bytes[at + 2] << 16 |
+                                                               static_cast<std::uint32_t>(bytes[at + 3]) << 24)
+                                  : 0xFFFFFFFFu;
+  };
+  if (word(0) < 2 || word(0) > 16) return Error{ErrorCode::Corrupt, "not a texture with its palette"};
+  ByteSpan parts[2];
+  for (std::size_t n = 0; n < 2; ++n) {
+    const std::size_t field = 4 + 8 * n;
+    const std::uint64_t at = std::uint64_t{field} + word(field), size = word(field + 4);
+    if (at + size > bytes.size()) return Error{ErrorCode::Corrupt, "a part of the texture lies outside its file"};
+    parts[n] = ByteSpan(bytes.data() + at, static_cast<std::size_t>(size));
+  }
+  return decode_texture(parts[0], parts[1], width, format);
+}
+
+Result<Picture> read_chunked_texture(const rom::Rom& rom, std::string_view path, int width, TextureFormat format) {
+  auto bytes = named(rom, path);
+  if (!bytes) return bytes.error();
+  auto picture = decode_chunked_texture(ByteSpan(bytes.value().data(), bytes.value().size()), width, format);
+  if (!picture) return Error{picture.error().code, std::string(path) + ": " + picture.error().message};
+  return picture;
+}
+
 }  // namespace bd::assets
