@@ -318,13 +318,25 @@ void Machine::run_from(u32 address) {
   ++runs_;
   struct Leaving {
     u32& runs;
-    ~Leaving() { --runs; }
-  } leaving{runs_};
+    u32& run_depth;
+    u32 outer_depth;
+    ~Leaving() {
+      --runs;
+      run_depth = outer_depth;
+    }
+  } leaving{runs_, run_depth_, run_depth_};
+  run_depth_ = cpu_.depth;
   for (;;) {
     if (stopped_) return;
     if (const Function function = lookup(address)) {
       last_entered_.store(address, std::memory_order_relaxed);
       function(cpu_);
+      if (jump_pending_) {
+        // The function ended in a jump (dispatch_jump): go on there.
+        jump_pending_ = false;
+        address = jump_to_;
+        continue;
+      }
       if (resume_ && cpu_.unwind == 0) {
         // The call sites nested above the outermost run gave up
         // (drop_deep_nesting), down to this run's depth. This is the
@@ -390,6 +402,13 @@ void Machine::dispatch_jump(u32 address) {
   if (site >= 0) {
     ++statistics_.returns_through_jumps;
     arrive(site);
+    return;
+  }
+  // A function the innermost run_from called itself (no call site between):
+  // the translated code returns right after the jump, and run_from goes on.
+  if (runs_ != 0 && cpu_.depth == run_depth_ && cpu_.unwind == 0 && !jump_pending_) {
+    jump_pending_ = true;
+    jump_to_ = address;
     return;
   }
   run_from(address);

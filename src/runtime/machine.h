@@ -359,6 +359,13 @@ class Machine {
   // above the outermost run have given up.
   bool resume_ = false;
   std::uint32_t resume_at_ = 0;
+  // The depth the innermost run_from calls its functions at, and a jump a
+  // function called from there asked for: run_from goes on there itself,
+  // instead of a run_from nested for every jump (a loop split across
+  // translated functions would otherwise nest one for each time round).
+  std::uint32_t run_depth_ = ~std::uint32_t{0};
+  bool jump_pending_ = false;
+  std::uint32_t jump_to_ = 0;
 };
 
 }  // namespace bd::runtime
