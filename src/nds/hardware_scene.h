@@ -79,6 +79,10 @@ struct HardwareScene {
   // four bits, 1 plus which of the scene's textures that are a kept
   // display capture (Texture::capture) the texture is; 0 for none.
   static constexpr std::uint32_t kCapturedShift = 12;
+  // Set by the drawing side too (Silver Dawn): from this bit, four bits, how
+  // many times as wide and high the texture's picture in the atlas is (a
+  // texture pack's), 0 or 1 for the DS's.
+  static constexpr std::uint32_t kHdScaleShift = 16;
 
   // A side of a smoothed polygon that no other polygon goes on from (a seam,
   // PolygonRenderer::find_seams), in its texture: the texels wholly on its
@@ -140,6 +144,10 @@ struct HardwareScene {
     // can then read those from the capture at its own resolution.
     std::uint64_t capture = 0;
     std::uint32_t capture_start = 0, captured = 0;
+    // Silver Dawn: a texture pack's picture for it, hd_scale times as wide
+    // and high (2 to 8), or none (0).
+    int hd_scale = 0;
+    std::shared_ptr<const std::vector<std::uint32_t>> hd_pixels;
   };
 
   std::uint64_t serial = 0;  // One more for each scene made.

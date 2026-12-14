@@ -11,7 +11,7 @@ namespace {
 // The faces of the playable characters, by their number: Matthew, Tyrell,
 // Karis, Rief, Amiti, Sveta, Eoleo and Himi.
 constexpr std::array<const char*, SideMenu::kCharacters> kFaces = {"mut", "terry", "caris", "crown",
-                                                                     "harmn", "heart", "leoleo", "himi"};
+                                                                     "harmn", "stera", "leoleo", "himi"};
 constexpr const char* kFont = "data/font/LC1212.dat";
 // The speech window: a rounded box of parchment from (0, 4) to (46, 44)
 // (beside it, the pointers to the speaker).

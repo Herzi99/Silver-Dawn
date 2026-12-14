@@ -152,10 +152,21 @@ void GameScreen::update_music() {
     sequences.set_silent(static_cast<unsigned>(std::countr_zero(failed)), false);
 }
 
+void GameScreen::connect_texture_pack() {
+  // Silver Dawn: the player's texture pack, in each renderer that makes
+  // scenes for the graphics hardware.
+  if (!app_.user_data.empty()) texture_pack_.scan(app_.user_data / "textures");
+  const auto find = [this](std::uint64_t hash, int width, int height) { return texture_pack_.find(hash, width, height); };
+  for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
+    r->find_replacement = texture_pack_.size() != 0 ? std::function<nds::PolygonRenderer::Replacement(std::uint64_t, int, int)>(find)
+                                                    : nullptr;
+}
+
 void GameScreen::attach(nds::Console& console) {
   detach();
   console_ = &console;
   connect_sound();
+  connect_texture_pack();
   // What was kept of the console before: its captures are numbered anew.
   capture_kept_ = 0;
   shown_3d_ = {};

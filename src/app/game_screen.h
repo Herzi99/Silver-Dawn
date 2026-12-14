@@ -33,6 +33,7 @@
 #include "app/build_tools.h"
 #include "app/frame_packet.h"
 #include "app/side_menu.h"
+#include "app/texture_pack.h"
 #include "app/frame_pipe.h"
 #include "debug/asset_dump.h"
 #include "debug/frame_log_file.h"
@@ -252,6 +253,9 @@ class GameScreen {
   std::vector<std::uint32_t> side_pixels_, side_sides_;
   SDL_Texture* side_shown_ = nullptr;
   void draw_side_camera();
+  // Silver Dawn: the player's texture pack (app/texture_pack.h).
+  TexturePack texture_pack_;
+  void connect_texture_pack();
   // The panel's menu, of the game's own pieces (app/side_menu.h).
   SideMenu side_menu_;
   std::vector<std::uint8_t> side_menu_pixels_;

@@ -18,4 +18,11 @@ Status write_png(const std::filesystem::path& file, int width, int height, const
 // The same, as the bytes of a PNG file (empty when it cannot be made).
 std::vector<std::uint8_t> png_bytes(int width, int height, const std::uint32_t* rgba);
 
+// Reads a PNG file (stb_image, third_party/stb), as `rgba` as above.
+struct PngPicture {
+  int width = 0, height = 0;
+  std::vector<std::uint32_t> rgba;
+};
+Result<PngPicture> read_png(const std::filesystem::path& file);
+
 }  // namespace bd::gfx

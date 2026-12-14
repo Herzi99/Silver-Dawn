@@ -32,3 +32,11 @@ It writes the PNG files of the asset dump (Debug, Dump assets;
 compiles it once as it comes, in `bd_stb_image_write`).
 
 To update: as for stb_vorbis; the tests are `png_writer_` and `asset_dump_`.
+
+# stb_image
+
+`stb_image.h` is the image loader of the stb libraries, version 2.34, copied
+unmodified from https://github.com/nothings/stb (master, 2026-12-14). Its
+SHA-256 is `dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020`. Same licence as above. Silver Dawn compiles it for PNG
+only, from memory (`src/gfx/stb_image_impl.c`, in `bd_stb_image_write`), to
+read the player's texture packs.

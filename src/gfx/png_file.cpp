@@ -2,8 +2,10 @@
 
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <system_error>
 
+#include "stb_image.h"
 #include "stb_image_write.h"
 
 namespace bd::gfx {
@@ -56,6 +58,25 @@ Status write_png(const std::filesystem::path& file, int width, int height, const
     return Error{ErrorCode::Io, "cannot rename " + part.string() + ": " + ec.message()};
   }
   return {};
+}
+
+Result<PngPicture> read_png(const std::filesystem::path& file) {
+  std::ifstream in(file, std::ios::binary);
+  if (!in) return Error{ErrorCode::Io, "cannot read " + file.string()};
+  const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  if (bytes.empty() || bytes.size() > (64u << 20)) return Error{ErrorCode::Corrupt, file.string() + ": not a picture"};
+  int width = 0, height = 0, channels = 0;
+  stbi_uc* pixels = stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &width, &height, &channels, 4);
+  if (pixels == nullptr) return Error{ErrorCode::Corrupt, file.string() + ": " + stbi_failure_reason()};
+  PngPicture picture;
+  picture.width = width;
+  picture.height = height;
+  picture.rgba.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
+  for (std::size_t i = 0; i < picture.rgba.size(); ++i)
+    picture.rgba[i] = pixels[i * 4] | static_cast<std::uint32_t>(pixels[i * 4 + 1]) << 8 |
+                      static_cast<std::uint32_t>(pixels[i * 4 + 2]) << 16 | static_cast<std::uint32_t>(pixels[i * 4 + 3]) << 24;
+  stbi_image_free(pixels);
+  return picture;
 }
 
 }  // namespace bd::gfx

@@ -1029,11 +1029,18 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
   // The textures the scene needs that the atlas does not have. When it is
   // full it starts again, empty, with this scene's.
   pending_.clear();
+  pending_hd_.clear();
   std::vector<Place> places(scene.textures.size());
   std::vector<bool> placed(scene.textures.size(), false);
+  // Silver Dawn: a texture pack's pictures, placed beside the DS's (which
+  // the rasterizer reads), only for the drawing above 1x.
+  std::vector<Place> hd_places(scene.textures.size());
+  std::vector<bool> hd_placed(scene.textures.size(), false);
+  constexpr std::uint64_t kHdKey = 0x9E3779B97F4A7C15ull;
   if (new_scene) {
     for (int attempt = 0; attempt < 2; ++attempt) {
       pending_.clear();
+      pending_hd_.clear();
       bool full = false;
       for (std::size_t i = 0; i < scene.textures.size(); ++i) {
         const Scene::Texture& t = scene.textures[i];
@@ -1048,6 +1055,15 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
           full = true;
           placed[i] = false;
         }
+        if (t.hd_pixels == nullptr || t.hd_scale < 2 || scale_ < 2) continue;
+        if (const auto it = placed_.find(t.key ^ kHdKey); it != placed_.end()) {
+          hd_places[i] = it->second;
+          hd_placed[i] = true;
+        } else if (allocate(t.width * t.hd_scale, t.height * t.hd_scale, hd_places[i])) {
+          placed_.emplace(t.key ^ kHdKey, hd_places[i]);
+          hd_placed[i] = true;
+          pending_hd_.push_back(static_cast<std::uint32_t>(i));
+        }
       }
       if (!full || attempt == 1) {
         if (full && !atlas_full_noted_) {
@@ -1059,6 +1075,7 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
       placed_.clear();
       shelf_x_ = shelf_y_ = shelf_height_ = 0;
       std::fill(placed.begin(), placed.end(), false);
+      std::fill(hd_placed.begin(), hd_placed.end(), false);
     }
   }
 
@@ -1160,6 +1177,8 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
                         aligned(polygon_bytes) + aligned(seam_bytes) + aligned(put_bytes) + aligned(side_bytes);
   for (std::uint32_t i : pending_)
     bytes += aligned(static_cast<std::uint32_t>(scene.textures[i].width * scene.textures[i].height * 4));
+  for (std::uint32_t i : pending_hd_)
+    bytes += aligned(static_cast<std::uint32_t>(scene.textures[i].hd_pixels->size() * 4));
   if (!ensure_transfer(bytes) || (vertex_bytes != 0 && !ensure_vertex_buffer(vertex_bytes)) ||
       (rasterize && (!ensure_storage(corners_, corners_size_, corner_bytes) ||
                      !ensure_storage(polygons_, polygons_size_, polygon_bytes))) ||
@@ -1249,8 +1268,14 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
       Scene::Vertex v = scene.vertices[i];
       if ((v.info[2] & Scene::kTextured) != 0) {
         const std::uint32_t t = v.info[0];
-        if (t < places.size() && placed[t]) v.info[0] = places[t].x | std::uint32_t{places[t].y} << 16;
-        else v.info[2] &= ~Scene::kTextured;
+        if (t < places.size() && hd_placed[t]) {
+          v.info[0] = hd_places[t].x | std::uint32_t{hd_places[t].y} << 16;
+          v.info[2] |= static_cast<std::uint32_t>(scene.textures[t].hd_scale) << Scene::kHdScaleShift;
+        } else if (t < places.size() && placed[t]) {
+          v.info[0] = places[t].x | std::uint32_t{places[t].y} << 16;
+        } else {
+          v.info[2] &= ~Scene::kTextured;
+        }
         if (t < captured_slots.size()) v.info[2] |= captured_slots[t] << Scene::kCapturedShift;
       }
       std::memcpy(&out[i], &v, sizeof v);
@@ -1287,6 +1312,13 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
     texture_at.push_back(at);
     std::memcpy(mapped + at, t.pixels->data(), t.pixels->size() * 4);
     at += aligned(static_cast<std::uint32_t>(t.pixels->size() * 4));
+  }
+  std::vector<std::uint32_t> hd_at;
+  for (std::uint32_t i : pending_hd_) {
+    const Scene::Texture& t = scene.textures[i];
+    hd_at.push_back(at);
+    std::memcpy(mapped + at, t.hd_pixels->data(), t.hd_pixels->size() * 4);
+    at += aligned(static_cast<std::uint32_t>(t.hd_pixels->size() * 4));
   }
   SDL_UnmapGPUTransferBuffer(device_, transfer_);
 
@@ -1386,6 +1418,16 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
     to.y = places[pending_[n]].y;
     to.w = static_cast<Uint32>(t.width);
     to.h = static_cast<Uint32>(t.height);
+    SDL_UploadToGPUTexture(copy, &from, &to, false);
+  }
+  for (std::size_t n = 0; n < pending_hd_.size(); ++n) {
+    const Scene::Texture& t = scene.textures[pending_hd_[n]];
+    from.offset = hd_at[n];
+    to.texture = atlas_;
+    to.x = hd_places[pending_hd_[n]].x;
+    to.y = hd_places[pending_hd_[n]].y;
+    to.w = static_cast<Uint32>(t.width * t.hd_scale);
+    to.h = static_cast<Uint32>(t.height * t.hd_scale);
     SDL_UploadToGPUTexture(copy, &from, &to, false);
   }
   SDL_EndGPUCopyPass(copy);

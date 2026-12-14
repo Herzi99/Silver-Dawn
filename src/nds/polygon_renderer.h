@@ -183,6 +183,25 @@ class PolygonRenderer {
   // dump. While it is set, the display makes a scene of every frame drawn
   // by the processor too, for its textures (nds/display.cpp).
   std::function<void(int width, int height, const std::vector<std::uint32_t>& rgba)> on_new_texture;
+  // Silver Dawn, texture packs: a picture to draw in place of a texture
+  // (texture_pack_hash() of it), `scale` times as wide and high; null for
+  // none. Called once for each texture decoded, from the thread that
+  // builds the scene.
+  struct Replacement {
+    int scale = 0;
+    std::shared_ptr<const std::vector<std::uint32_t>> pixels;
+  };
+  std::function<Replacement(std::uint64_t hash, int width, int height)> find_replacement;
+  // The name a texture has in the asset dump and in a texture pack: FNV-1a
+  // of its size and its pixels (as debug/asset_dump.h).
+  static std::uint64_t texture_pack_hash(int width, int height, const std::vector<std::uint32_t>& rgba) {
+    std::uint64_t hash = 0xCBF29CE484222325ull;
+    const auto add = [&](std::uint64_t v) { hash = (hash ^ v) * 0x100000001B3ull; };
+    add(static_cast<std::uint64_t>(width));
+    add(static_cast<std::uint64_t>(height));
+    for (std::uint32_t p : rgba) add(p);
+    return hash;
+  }
   // Called with each texture of a scene build_scene() makes (not
   // build_between()): its format (1 to 7), where it is in texture memory
   // and the texture, to mark it where it is a display capture
@@ -350,6 +369,7 @@ class PolygonRenderer {
     std::shared_ptr<const std::vector<std::uint32_t>> pixels;
     int width = 0, height = 0;
     std::uint64_t last_used = 0;
+    Replacement replacement;
   };
   const HardwareScene& build_into(HardwareScene& scene, const GeometryEngine::Frame& frame, const VideoMemory& video,
                                   bool wide);

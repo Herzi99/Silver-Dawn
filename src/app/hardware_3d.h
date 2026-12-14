@@ -464,6 +464,7 @@ class Hardware3D {
   int log_compose_column_ = 0;  // The frame log's column for the next compose.
   std::uint64_t scene_drawn_ = 0;  // The serial of the scene in scene_target_; 0 for none.
   std::vector<std::uint32_t> pending_;  // Indices of the scene's textures to upload.
+  std::vector<std::uint32_t> pending_hd_;  // And of those whose texture pack picture (Silver Dawn) goes up too.
 };
 
 }  // namespace bd::app

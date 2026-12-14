@@ -270,7 +270,7 @@ target_link_libraries(bd_nds PUBLIC bd_build_flags bd_runtime bd_rom)
 # need a window, so that it can be tested without one.
 # The PNG writer of the stb libraries (third_party/stb), for the asset dump,
 # compiled as it comes, like stb_vorbis.
-add_library(bd_stb_image_write STATIC src/gfx/stb_image_write_impl.c)
+add_library(bd_stb_image_write STATIC src/gfx/stb_image_write_impl.c src/gfx/stb_image_impl.c)
 target_include_directories(bd_stb_image_write PUBLIC third_party/stb)
 if(MSVC)
   target_compile_options(bd_stb_image_write PRIVATE /w /O2)
@@ -353,6 +353,7 @@ if(BD_BUILD_APP)
     src/app/launcher.cpp
     src/app/menu_skin.cpp
     src/app/side_menu.cpp
+    src/app/texture_pack.cpp
     src/app/menu_widgets.cpp
     src/app/settings_book.cpp
     src/app/system_info.cpp

@@ -148,7 +148,9 @@ bool polygons_texel(ivec2 st) {
 // of their own (flag 512), by weight and alpha, so that what is not there
 // does not darken what is; else drawn where at least half the weight is
 // there, from what is.
-vec4 smoothed_texel(vec2 at, ivec2 place, ivec2 size, uint flags) {
+// `hd`: the times the texture's picture is the DS's size (a texture pack's,
+// Silver Dawn); its seams are in the DS's texels.
+vec4 smoothed_texel(vec2 at, ivec2 place, ivec2 size, uint flags, int hd) {
   vec2 st = at - 0.5;
   ivec2 first = ivec2(floor(st));
   vec2 f = st - vec2(first);
@@ -164,7 +166,7 @@ vec4 smoothed_texel(vec2 at, ivec2 place, ivec2 size, uint flags) {
   float whole = 0.0;
   for (int i = 0; i < 4; ++i) {
     const ivec2 texel = first + ivec2(i & 1, i >> 1);
-    if (weights[i] > 0.0 && !polygons_texel(texel)) weights[i] = 0.0;
+    if (weights[i] > 0.0 && !polygons_texel(hd > 1 ? texel / hd : texel)) weights[i] = 0.0;
     texels[i] = weights[i] > 0.0 ? atlas_texel(texel, place, size, flags) : vec4(0.0);
     whole += weights[i];
   }
@@ -221,8 +223,20 @@ void main() {
       at -= inside.x / across * per_x + inside.y / down * per_y;
       at += 1.0 / 1024.0;
     }
-    vec4 texel = (flags & 256u) != 0u ? smoothed_texel(at, place, size, flags)
+    // A texture pack's picture (Silver Dawn): `hd` times the DS's size each
+    // way; the texel coordinates go as far into it.
+    const vec2 ds_at = at;
+    const int hd = int((flags >> 16) & 15u);
+    if (hd > 1) {
+      at *= float(hd);
+      size *= hd;
+    }
+    vec4 texel = (flags & 256u) != 0u ? smoothed_texel(at, place, size, flags, hd)
                                       : atlas_texel(ivec2(floor(at)), place, size, flags);
+    if (hd > 1) {
+      at = ds_at;
+      size /= hd;
+    }
     const uint captured = (flags >> 12) & 15u;
     if (captured != 0u && texel.a > 0.0)
       texel.rgb = captured_texel(v_texel, ivec2(floor(at)), size, flags, u_captured[captured - 1u], texel.rgb);

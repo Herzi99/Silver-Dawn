@@ -284,10 +284,23 @@ std::uint32_t PolygonRenderer::scene_texture(const Shape& shape) {
     ++frame_log::state().counts.textures_decoded;
     frame_log::state().counts.decoded_bytes += std::size_t{texels} * 4;
     if (on_new_texture) on_new_texture(shape.size_s, shape.size_t_, *pixels);
-    found = decoded_.emplace(hash, Decoded{std::move(pixels), shape.size_s, shape.size_t_, 0}).first;
+    Replacement replacement;
+    if (find_replacement)
+      replacement = find_replacement(texture_pack_hash(shape.size_s, shape.size_t_, *pixels), shape.size_s, shape.size_t_);
+    // A picture of the DS's size is the texture itself, for every way of
+    // drawing it.
+    if (replacement.scale == 1 && replacement.pixels != nullptr && replacement.pixels->size() == pixels->size()) {
+      *pixels = *replacement.pixels;
+      replacement = {};
+    }
+    found = decoded_.emplace(hash, Decoded{std::move(pixels), shape.size_s, shape.size_t_, 0, std::move(replacement)}).first;
   }
   found->second.last_used = scene_.serial;
   building_->textures.push_back({hash, found->second.width, found->second.height, found->second.pixels});
+  if (found->second.replacement.pixels != nullptr) {
+    building_->textures.back().hd_scale = found->second.replacement.scale;
+    building_->textures.back().hd_pixels = found->second.replacement.pixels;
+  }
   if (find_capture && building_ == &scene_) find_capture(shape.format, shape.texture_address, building_->textures.back());
   const auto index = static_cast<std::uint32_t>(building_->textures.size() - 1);
   scene_textures_.emplace(words, index);
