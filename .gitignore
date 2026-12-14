@@ -34,3 +34,18 @@ __pycache__/
 
 # The code map graphify makes (see docs/DEVELOPMENT.md); made again in seconds.
 graphify-out/
+
+# Silver Dawn: the game library built from a ROM (translated game code), and
+# everything taken or made from the game's assets: dumped textures, sounds
+# and models, and texture or model packs painted or built on them. These stay
+# on the player's PC, in the user data directory, never in this repository.
+*.dll
+*.so
+*.dylib
+*.xz
+/dumps/
+/textures/
+/texture-packs/
+/texture_packs/
+/model-packs/
+/models/
