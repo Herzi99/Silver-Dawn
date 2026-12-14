@@ -9,9 +9,9 @@
 namespace bd::platform {
 
 // Directory for user data owned by Bright Dawn:
-//   Windows: %LOCALAPPDATA%\BrightDawn
-//   macOS:   ~/Library/Application Support/BrightDawn
-//   other:   $XDG_DATA_HOME/bright-dawn, or ~/.local/share/bright-dawn
+//   Windows: %LOCALAPPDATA%\SilverDawn
+//   macOS:   ~/Library/Application Support/SilverDawn
+//   other:   $XDG_DATA_HOME/silver-dawn, or ~/.local/share/silver-dawn  (Silver Dawn: apart from Bright Dawn)
 // The directory is not created by this call.
 Result<std::filesystem::path> user_data_dir();
 

@@ -109,13 +109,13 @@ def user_data_dir() -> Path:
         base = os.environ.get("LOCALAPPDATA")
         if not base:
             raise BuildError("LOCALAPPDATA is not set; give --out")
-        return Path(base) / "BrightDawn"
+        return Path(base) / "SilverDawn"
     if system == "Darwin":
-        return Path.home() / "Library" / "Application Support" / "BrightDawn"
+        return Path.home() / "Library" / "Application Support" / "SilverDawn"
     xdg = os.environ.get("XDG_DATA_HOME")
     if xdg and Path(xdg).is_absolute():
-        return Path(xdg) / "bright-dawn"
-    return Path.home() / ".local" / "share" / "bright-dawn"
+        return Path(xdg) / "silver-dawn"
+    return Path.home() / ".local" / "share" / "silver-dawn"
 
 
 class Output:

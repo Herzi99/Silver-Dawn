@@ -115,7 +115,7 @@ drawn without perspective, as a game draws its HUD in 3D, keep their texels
 either way.
 
 The settings are kept in `settings.txt` in the per-user data directory
-(`%LOCALAPPDATA%\BrightDawn` on Windows, `~/.local/share/bright-dawn` on
+(`%LOCALAPPDATA%\SilverDawn` on Windows, `~/.local/share/silver-dawn` on
 Linux), a text file with each setting described. Every run writes a log to
 `logs/` there, keeping the last ten: the system, the settings, what was done
 and how the run ended, including a crash (where it happened, in the program

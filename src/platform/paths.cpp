@@ -29,16 +29,16 @@ std::filesystem::path env_path(const char* name) {
 
 Result<std::filesystem::path> user_data_dir() {
 #if defined(_WIN32)
-  if (auto base = env_path("LOCALAPPDATA"); !base.empty()) return base / "BrightDawn";
+  if (auto base = env_path("LOCALAPPDATA"); !base.empty()) return base / "SilverDawn";
   return Error{ErrorCode::Io, "LOCALAPPDATA is not set; cannot locate the user data directory"};
 #elif defined(__APPLE__)
   if (auto home = env_path("HOME"); !home.empty())
-    return home / "Library" / "Application Support" / "BrightDawn";
+    return home / "Library" / "Application Support" / "SilverDawn";
   return Error{ErrorCode::Io, "HOME is not set; cannot locate the user data directory"};
 #else
   if (auto xdg = env_path("XDG_DATA_HOME"); !xdg.empty() && xdg.is_absolute())
-    return xdg / "bright-dawn";
-  if (auto home = env_path("HOME"); !home.empty()) return home / ".local" / "share" / "bright-dawn";
+    return xdg / "silver-dawn";
+  if (auto home = env_path("HOME"); !home.empty()) return home / ".local" / "share" / "silver-dawn";
   return Error{ErrorCode::Io,
                "neither XDG_DATA_HOME nor HOME is set; cannot locate the user data directory"};
 #endif
