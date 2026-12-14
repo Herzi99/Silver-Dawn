@@ -59,6 +59,9 @@ std::vector<SettingDef> game_setting_definitions() {
                         "With the large touch screen, shows the top screen (map, status) small in the corner. "
                         "F10 switches it.",
                         true));
+  defs.push_back(choice(key::kTopOverlayAt, "Display", "Top screen picture's place",
+                        "With the large touch screen, where the top screen's small picture goes along the top.",
+                        {{"middle", "Top, middle"}, {"left", "Top left"}, {"right", "Top right"}}, "middle"));
   // The arrangement to go back to from the touch screen alone (Controls,
   // Bottom screen only).
   SettingDef previous;
@@ -407,6 +410,8 @@ gfx::LayoutOptions layout_options(const platform::Settings& settings) {
                         : arrangement == "stacked_main" ? gfx::Arrangement::StackedMain
                                                        : gfx::Arrangement::Stacked;
   options.top_overlay = settings.toggle(key::kTopOverlay);
+  const std::string& at = settings.choice(key::kTopOverlayAt);
+  options.top_overlay_at = at == "left" ? -1 : at == "right" ? 1 : 0;
   options.scaling = settings.choice(key::kScaling) == "fill" ? gfx::Scaling::Fit : gfx::Scaling::WholeNumbers;
   options.gap = static_cast<int>(settings.number(key::kGap));
   options.bottom_first = settings.toggle(key::kTouchScreenFirst);

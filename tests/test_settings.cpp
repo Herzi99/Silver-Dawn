@@ -192,7 +192,7 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
   const bd::gfx::LayoutOptions defaults = bd::ui::layout_options(s);
   // Silver Dawn: the large touch screen by default, its top screen's picture on.
   CHECK(defaults.arrangement == bd::gfx::Arrangement::MainScreen && defaults.scaling == bd::gfx::Scaling::WholeNumbers);
-  CHECK(defaults.top_overlay);
+  CHECK(defaults.top_overlay && defaults.top_overlay_at == 0);
   CHECK(defaults.gap == 0 && !defaults.bottom_first);
   CHECK(s.set(bd::ui::key::kArrangement, "side_by_side").ok() && s.set(bd::ui::key::kScaling, "fill").ok());
   CHECK(s.set(bd::ui::key::kGap, "12").ok() && s.set(bd::ui::key::kTouchScreenFirst, "on").ok());

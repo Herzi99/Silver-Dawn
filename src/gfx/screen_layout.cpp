@@ -68,13 +68,16 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
   }
   if (options.arrangement == Arrangement::MainScreen) {
     layout.bottom = Rect{left, top, bottom_w, h};
-    // The top screen: a share of the window's height, at 4:3, in the
-    // top-right corner of the touch screen's picture, a little in from it.
+    // The top screen: a share of the window's height, at 4:3, over the top
+    // edge of the touch screen's picture (in the window), a little in from it.
     const double small_h = std::min(kTopOverlayShare * height, h), small_w = small_h * kScreenWidth / kScreenHeight;
     const double margin = 0.02 * small_h;
-    const double right = std::min(left + bottom_w, static_cast<double>(width));
+    const double l = std::max(left, 0.0), right = std::min(left + bottom_w, static_cast<double>(width));
+    const double x = options.top_overlay_at < 0   ? l + margin
+                     : options.top_overlay_at > 0 ? right - small_w - margin
+                                                  : (l + right - small_w) / 2;
     if (options.top_overlay) {
-      layout.top = Rect{right - small_w - margin, std::max(top, 0.0) + margin, small_w, small_h};
+      layout.top = Rect{x, std::max(top, 0.0) + margin, small_w, small_h};
       layout.top_over_bottom = true;
     } else {
       layout.top = Rect{right, top, 0, 0};

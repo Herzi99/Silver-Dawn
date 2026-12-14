@@ -30,8 +30,9 @@ inline constexpr int kScreenWidth = 256, kScreenHeight = 192;
 // rectangle has no area), and the gap and which is first do not matter.
 // MainScreen (Silver Dawn, for a PC monitor): the touch screen, where Dark
 // Dawn shows its 3D field and its menus, fills the window as BottomOnly
-// does, and the top screen (map, status) is a small picture over its
-// top-right corner, kTopOverlayShare of the window's height, or not shown
+// does, and the top screen (map, status) is a small picture over its top
+// edge (in the middle, or at the left or right: LayoutOptions::
+// top_overlay_at), kTopOverlayShare of the window's height, or not shown
 // when LayoutOptions::top_overlay is off. The gap and which is first do not
 // matter. A point on the top screen's picture is not a touch.
 // StackedMain (Silver Dawn): one above the other as on the console, the top
@@ -48,7 +49,8 @@ struct LayoutOptions {
   Scaling scaling = Scaling::WholeNumbers;
   int gap = 0;                // DS pixels between the screens; 0 or more.
   bool bottom_first = false;  // The touch screen above (or left of) the other.
-  bool top_overlay = true;    // MainScreen: the top screen shown over the touch screen's corner.
+  bool top_overlay = true;    // MainScreen: the top screen shown over the touch screen's top edge,
+  int top_overlay_at = 0;     // in the middle (0), at the left (-1) or at the right (1).
   int wide_screen = -1;       // The screen shown wide: 0 the top, 1 the touch screen, 2 both, -1 neither.
   // A wide screen's width in DS pixels, at the DS's 192 lines
   // (nds::WideAspect::ds_width(): 342 at 16:9, 308 at 16:10).
