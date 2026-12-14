@@ -19,7 +19,7 @@ namespace {
 
 using Scene = nds::HardwareScene;
 
-constexpr int kAtlasSize = 2048;
+constexpr int kAtlasSize = 4096;  // Silver Dawn: room for texture packs (2048 in Bright Dawn).
 constexpr int kScreenWidth = 256, kScreenHeight = 192;
 constexpr std::uint32_t kScreenBytes = kScreenWidth * kScreenHeight * 4;
 static_assert(sizeof(Scene::Vertex) == 44, "the vertex layout the shaders read");
@@ -1055,7 +1055,12 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
           full = true;
           placed[i] = false;
         }
-        if (t.hd_pixels == nullptr || t.hd_scale < 2 || scale_ < 2) continue;
+      }
+      // Then the texture pack's pictures, where there is room left: the
+      // DS's textures always come first.
+      for (std::size_t i = 0; i < scene.textures.size() && !full; ++i) {
+        const Scene::Texture& t = scene.textures[i];
+        if (!placed[i] || t.hd_pixels == nullptr || t.hd_scale < 2 || scale_ < 2) continue;
         if (const auto it = placed_.find(t.key ^ kHdKey); it != placed_.end()) {
           hd_places[i] = it->second;
           hd_placed[i] = true;
