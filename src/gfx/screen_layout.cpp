@@ -32,6 +32,8 @@ Size unscaled_size(const LayoutOptions& options, double scale = 1) {
   if (options.arrangement == Arrangement::Stacked) return {std::max(top, bottom), 2 * height + gap};
   if (options.arrangement == Arrangement::StackedMain)
     return {std::max(top * kStackedTopScale, bottom), height * (1 + kStackedTopScale) + gap};
+  if (options.arrangement == Arrangement::SideColumn)
+    return {bottom + gap + kScreenWidth * kSideColumnShare * scale, height};
   return {top + bottom + gap, height};
 }
 
@@ -52,9 +54,10 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
   }
   layout.scale = scale;
   layout.top_wide = top_is_wide(options) && options.arrangement != Arrangement::BottomOnly &&
-                    options.arrangement != Arrangement::MainScreen;
+                    options.arrangement != Arrangement::MainScreen && options.arrangement != Arrangement::SideColumn;
   layout.bottom_wide = bottom_is_wide(options);
   layout.wide_width = std::max<double>(options.wide_width, kScreenWidth);
+  layout.stretch_2d = options.stretch_2d;
 
   const Size scaled = unscaled_size(options, scale);
   const double h = kScreenHeight * scale;
@@ -82,6 +85,15 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
     } else {
       layout.top = Rect{right, top, 0, 0};
     }
+    return layout;
+  }
+  if (options.arrangement == Arrangement::SideColumn) {
+    // The column at the left, the touch screen at the right, both at the
+    // full height; the top screen at the column's top, 4:3.
+    const double column = kScreenWidth * kSideColumnShare * scale;
+    layout.top = Rect{left, top, column, h * kSideColumnShare};
+    layout.bottom = Rect{left + column + gap, top, bottom_w, h};
+    layout.panel = Rect{left, top + h * kSideColumnShare, column, h * (1 - kSideColumnShare)};
     return layout;
   }
   if (options.arrangement == Arrangement::StackedMain) {
@@ -129,7 +141,7 @@ std::optional<Point> touch_point(const ScreenLayout& layout, double x, double y,
     if (t.w > 0 && t.h > 0 && x >= t.x && y >= t.y && x < t.x + t.w && y < t.y + t.h) return std::nullopt;
   }
   Rect r = layout.bottom;
-  if (layout.bottom_wide && !moves.empty() && r.w > 0 && r.h > 0 && x >= r.x && y >= r.y && x < r.x + r.w &&
+  if (layout.bottom_wide && !layout.bottom_stretched && !moves.empty() && r.w > 0 && r.h > 0 && x >= r.x && y >= r.y && x < r.x + r.w &&
       y < r.y + r.h) {
     // On a moved element: where it came from. Elsewhere as without it.
     const double across = (x - r.x) * layout.wide_width / r.w - (layout.wide_width - kScreenWidth) / 2;
@@ -138,8 +150,8 @@ std::optional<Point> touch_point(const ScreenLayout& layout, double x, double y,
     for (const TouchMove& m : moves)
       if (a >= m.x0 && a < m.x1 && d >= m.y0 && d < m.y1) return wide_touch(across, down, moves);
   }
-  if (layout.bottom_wide) {
-    // The DS's screen: the columns in the middle.
+  if (layout.bottom_wide && !layout.bottom_stretched) {
+    // The DS's screen: the columns in the middle (else stretched across).
     const double w = r.w * kScreenWidth / layout.wide_width;
     r = Rect{r.x + (r.w - w) / 2, r.y, w, r.h};
   }

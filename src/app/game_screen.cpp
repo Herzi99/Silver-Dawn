@@ -19,6 +19,7 @@
 #include "nds/scene_blend.h"
 #include "nds/scene_dump.h"
 #include "ui/game_settings.h"
+#include "ui/party_view.h"
 
 namespace bd::app {
 
@@ -440,6 +441,7 @@ void GameScreen::apply_settings(bool first) {
                 : layout_.arrangement == gfx::Arrangement::SideBySide ? "side by side"
                 : layout_.arrangement == gfx::Arrangement::MainScreen ? "the touch screen large, the top screen small"
                 : layout_.arrangement == gfx::Arrangement::StackedMain ? "one above the other, the touch screen larger"
+                : layout_.arrangement == gfx::Arrangement::SideColumn ? "the touch screen large, the top screen in a column"
                                                                       : "the touch screen alone",
                 layout_.bottom_first ? ", touch screen first" : "",
                 layout_.scaling == gfx::Scaling::WholeNumbers ? "whole-number scaling" : "filling the window",
@@ -1048,10 +1050,11 @@ bool GameScreen::handle_window_key(const SDL_KeyboardEvent& k) {
     // Large touch screen, one above the other with the touch screen larger,
     // one above the other, side by side.
     const std::string& now = app_.settings.choice(key::kArrangement);
-    app_.set_setting(key::kArrangement, now == "main_screen"    ? "stacked_main"
+    app_.set_setting(key::kArrangement, now == "side_column"    ? "main_screen"
+                                        : now == "main_screen"  ? "stacked_main"
                                         : now == "stacked_main" ? "stacked"
                                         : now == "stacked"      ? "side_by_side"
-                                                                : "main_screen");
+                                                                : "side_column");
     return true;
   }
   if (k.scancode == SDL_SCANCODE_F10) {
@@ -1286,6 +1289,20 @@ void GameScreen::upload_screens(bool bottom_later) {
     if (i == 0 || !bottom_later) draw_screen(i, nullptr);
 }
 
+// Whether a scene is drawn in perspective: its corners' w differ widely.
+static bool in_perspective(const nds::HardwareScene& scene) {
+  if (scene.vertices.empty()) return false;
+  float least = scene.vertices.front().position[3], most = least;
+  for (const nds::HardwareScene::Vertex& v : scene.vertices) {
+    least = std::min(least, v.position[3]);
+    most = std::max(most, v.position[3]);
+  }
+  // A menu's 3D is flat up to a few steps of depth (its parts at slightly
+  // different w, as the name entry's 0.34 to 0.41); a scene in perspective
+  // goes from near to far, its farthest corners many times the nearest's w.
+  return least <= 0 || most > 1.5f * least;
+}
+
 void GameScreen::draw_screen(int i, const Between* between) {
   const auto upload = [&](SDL_Texture* texture, const std::vector<std::uint32_t>& screen) {
     if (screen.size() != std::size_t{gfx::kScreenWidth} * gfx::kScreenHeight) return;
@@ -1305,6 +1322,7 @@ void GameScreen::draw_screen(int i, const Between* between) {
   // where nothing is.
   shown_3d_[n] = nullptr;
   narrow_[n] = false;
+  flat_[n] = false;
   const nds::Display::ScreenFill& fill = *view.fills[n];
   const nds::Frame2D& lines = *view.lines[n];
   const gfx::Rect& place = i == 0 ? screens_.top : screens_.bottom;
@@ -1344,6 +1362,10 @@ void GameScreen::draw_screen(int i, const Between* between) {
       // Nothing at its sides (no scene, no capture, no 2D drawn there: the
       // second engine's, as a menu's list): shown as the DS's screen, with
       // the rim light beside it.
+      // 2D only: no capture, and no 3D in perspective (a menu's 3D, as
+      // its letters and icons, is drawn flat, each corner's w the same; the
+      // field, battles and the title are in perspective).
+      flat_[n] = capture == 0 && (scene == nullptr || !in_perspective(*scene));
       narrow_[n] = scene == nullptr && capture == 0 &&
                    (lines.by_hardware ? lines.second_engine : picture.sides == nullptr);
     }
@@ -1689,12 +1711,21 @@ void GameScreen::draw() {
     SDL_FRect to{static_cast<float>(r.x), static_cast<float>(r.y), static_cast<float>(r.w), static_cast<float>(r.h)};
     SDL_FRect from{0, 0, w, h};
     // A wide picture with nothing at its sides: its middle, as the DS's.
+    // 2D only, stretched across the wide screen (Silver Dawn): its middle.
+    if (wide_picture && wide_screen && screens_.stretch_2d && shown_3d_[i] != nullptr && flat_[i]) {
+      from.x = (w - middle) / 2;
+      from.w = middle;
+      wide_picture = false;
+    }
     if (wide_picture && shown_3d_[i] != nullptr && narrow_[i]) {
       from.x = (w - middle) / 2;
       from.w = middle;
       wide_picture = false;
     }
-    if (wide_screen && !wide_picture) {
+    if (i == 1) screens_.bottom_stretched = wide_screen && !wide_picture && screens_.stretch_2d;
+    if (wide_screen && !wide_picture && screens_.stretch_2d) {
+      // Stretched across the wide screen (Silver Dawn, Stretch 2D screens).
+    } else if (wide_screen && !wide_picture) {
       const float across = to.w * static_cast<float>(gfx::kScreenWidth / screens_.wide_width);
       to.x += (to.w - across) / 2;
       to.w = across;
@@ -1732,6 +1763,65 @@ void GameScreen::draw() {
     place(1, shown[1], screens_.bottom, screens_.bottom_wide);
   }
   if (title_logo_ && title_shown_) draw_title_logo();
+  draw_panel();
+}
+
+void GameScreen::draw_panel() {
+  const gfx::Rect& r = screens_.panel;
+  if (r.w < 32 || r.h < 32 || console_ == nullptr || menu_open_) return;
+  const std::vector<ui::PartyMember> party =
+      ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize));
+  // ImGui draws in window coordinates; the layout is in the window's pixels.
+  const float density = SDL_GetWindowPixelDensity(app_.window) > 0 ? SDL_GetWindowPixelDensity(app_.window) : 1.0f;
+  const float x0 = static_cast<float>(r.x) / density, y0 = static_cast<float>(r.y) / density;
+  const float w = static_cast<float>(r.w) / density, h = static_cast<float>(r.h) / density;
+  app_.gui.begin_frame();
+  ImDrawList* d = ImGui::GetForegroundDrawList();
+  const float pad = w * 0.05f;
+  // A dark parchment-brown card, as the game's menus.
+  d->AddRectFilled(ImVec2(x0 + pad / 2, y0 + pad / 2), ImVec2(x0 + w - pad / 2, y0 + h - pad / 2), IM_COL32(34, 24, 16, 255),
+                   pad / 2);
+  d->AddRect(ImVec2(x0 + pad / 2, y0 + pad / 2), ImVec2(x0 + w - pad / 2, y0 + h - pad / 2), IM_COL32(176, 132, 60, 255),
+             pad / 2, 0, std::max(1.0f, w / 300));
+  ImFont* font = ImGui::GetFont();
+  const float size = std::max(10.0f, w / 18);
+  const ImU32 text = IM_COL32(246, 232, 200, 255), dim = IM_COL32(176, 150, 110, 255);
+  float y = y0 + pad;
+  d->AddText(font, size * 1.1f, ImVec2(x0 + pad, y), IM_COL32(236, 196, 92, 255), "Party");
+  y += size * 1.6f;
+  if (party.empty()) {
+    d->AddText(font, size * 0.9f, ImVec2(x0 + pad, y), dim, "No party yet");
+  }
+  const float row = std::min((y0 + h - pad - y) / 4.0f, size * 3.6f);
+  const float bar_w = w - 2 * pad, bar_h = std::max(3.0f, size * 0.32f);
+  for (std::size_t i = 0; i < party.size() && i < 4; ++i) {
+    const ui::PartyMember& m = party[i];
+    const float top = y + row * static_cast<float>(i);
+    d->AddText(font, size, ImVec2(x0 + pad, top), text, m.name.c_str());
+    char level[24];
+    std::snprintf(level, sizeof level, "Lv %d", m.level);
+    const ImVec2 lw = font->CalcTextSizeA(size * 0.9f, 1e9f, 0, level);
+    d->AddText(font, size * 0.9f, ImVec2(x0 + w - pad - lw.x, top + size * 0.05f), dim, level);
+    const auto bar = [&](float at, int now, int most, ImU32 colour, const char* label) {
+      const float bx = x0 + pad + size * 1.6f, bw = bar_w - size * 1.6f - size * 4.2f;
+      d->AddText(font, size * 0.75f, ImVec2(x0 + pad, at - size * 0.2f), dim, label);
+      d->AddRectFilled(ImVec2(bx, at), ImVec2(bx + bw, at + bar_h), IM_COL32(70, 54, 40, 255), bar_h / 2);
+      const float part = most > 0 ? std::clamp(static_cast<float>(now) / static_cast<float>(most), 0.0f, 1.0f) : 0.0f;
+      if (part > 0) d->AddRectFilled(ImVec2(bx, at), ImVec2(bx + bw * part, at + bar_h), colour, bar_h / 2);
+      char numbers[24];
+      std::snprintf(numbers, sizeof numbers, "%d/%d", now, most);
+      const ImVec2 nw = font->CalcTextSizeA(size * 0.75f, 1e9f, 0, numbers);
+      d->AddText(font, size * 0.75f, ImVec2(x0 + w - pad - nw.x, at - size * 0.25f), text, numbers);
+    };
+    bar(top + size * 1.35f, m.hp, m.max_hp, IM_COL32(96, 200, 96, 255), "HP");
+    bar(top + size * 2.25f, m.pp, m.max_pp, IM_COL32(96, 150, 232, 255), "PP");
+  }
+  if (party.size() > 4) {
+    char more[48];
+    std::snprintf(more, sizeof more, "+%zu in reserve", party.size() - 4);
+    d->AddText(font, size * 0.8f, ImVec2(x0 + pad, y + row * 4 - size * 0.4f), dim, more);
+  }
+  app_.gui.end_frame();
 }
 
 static_assert(Hardware3D::kConsoleKept == nds::Display::kKept, "the graphics hardware keeps the console's captures");

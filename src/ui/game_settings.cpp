@@ -51,6 +51,7 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(choice(key::kArrangement, "Display", "The two screens",
                         "Sets where the DS's two screens are placed.",
                         {{"main_screen", "Large touch screen, top screen small"},
+                         {"side_column", "Large touch screen, top screen in a column at the left"},
                          {"stacked_main", "One above the other, touch screen larger"},
                          {"stacked", "One above the other"}, {"side_by_side", "Side by side"},
                          {"bottom_only", "Bottom screen only"}},
@@ -62,6 +63,10 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(choice(key::kTopOverlayAt, "Display", "Top screen picture's place",
                         "With the large touch screen, where the top screen's small picture goes along the top.",
                         {{"middle", "Top, middle"}, {"left", "Top left"}, {"right", "Top right"}}, "middle"));
+  defs.push_back(toggle(key::kStretch2D, "Display", "Stretch 2D screens",
+                        "In widescreen, stretches screens that are 2D only (menus, name entry) across the wide "
+                        "screen, in place of the rim light at their sides.",
+                        true));
   // The arrangement to go back to from the touch screen alone (Controls,
   // Bottom screen only).
   SettingDef previous;
@@ -70,6 +75,7 @@ std::vector<SettingDef> game_setting_definitions() {
   previous.help = "Sets where the Bottom screen only hotkey goes back to.";
   previous.kind = SettingKind::Choice;
   previous.choices = {{"main_screen", "Large touch screen, top screen small"},
+                      {"side_column", "Large touch screen, top screen in a column at the left"},
                       {"stacked_main", "One above the other, touch screen larger"},
                       {"stacked", "One above the other"}, {"side_by_side", "Side by side"}};
   previous.default_value = "main_screen";
@@ -408,8 +414,10 @@ gfx::LayoutOptions layout_options(const platform::Settings& settings) {
                         : arrangement == "bottom_only" ? gfx::Arrangement::BottomOnly
                         : arrangement == "main_screen" ? gfx::Arrangement::MainScreen
                         : arrangement == "stacked_main" ? gfx::Arrangement::StackedMain
+                        : arrangement == "side_column" ? gfx::Arrangement::SideColumn
                                                        : gfx::Arrangement::Stacked;
   options.top_overlay = settings.toggle(key::kTopOverlay);
+  options.stretch_2d = settings.toggle(key::kStretch2D);
   const std::string& at = settings.choice(key::kTopOverlayAt);
   options.top_overlay_at = at == "left" ? -1 : at == "right" ? 1 : 0;
   options.scaling = settings.choice(key::kScaling) == "fill" ? gfx::Scaling::Fit : gfx::Scaling::WholeNumbers;

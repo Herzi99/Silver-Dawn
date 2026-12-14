@@ -39,8 +39,14 @@ inline constexpr int kScreenWidth = 256, kScreenHeight = 192;
 // screen at kStackedTopScale of the touch screen's size (a third of the
 // height to its two thirds), so that the touch screen, the field's, is large
 // on a wide monitor. Which is first does not matter.
-enum class Arrangement { Stacked, SideBySide, BottomOnly, MainScreen, StackedMain };
+// SideColumn (Silver Dawn, for a wide monitor): the touch screen at the
+// window's full height on the right, the top screen in a column at its left,
+// at the column's top, kSideColumnShare of the height high; below it the
+// rest of the column is free (ScreenLayout::panel). With the touch screen
+// 16:9 wide, the pair is about 21:9.
+enum class Arrangement { Stacked, SideBySide, BottomOnly, MainScreen, StackedMain, SideColumn };
 inline constexpr double kTopOverlayShare = 0.3;
+inline constexpr double kSideColumnShare = 0.4;
 inline constexpr double kStackedTopScale = 0.5;
 enum class Scaling { WholeNumbers, Fit };
 
@@ -51,6 +57,7 @@ struct LayoutOptions {
   bool bottom_first = false;  // The touch screen above (or left of) the other.
   bool top_overlay = true;    // MainScreen: the top screen shown over the touch screen's top edge,
   int top_overlay_at = 0;     // in the middle (0), at the left (-1) or at the right (1).
+  bool stretch_2d = false;    // On a wide screen, a picture of the DS's width (2D menus) stretched across it.
   int wide_screen = -1;       // The screen shown wide: 0 the top, 1 the touch screen, 2 both, -1 neither.
   // A wide screen's width in DS pixels, at the DS's 192 lines
   // (nds::WideAspect::ds_width(): 342 at 16:9, 308 at 16:10).
@@ -68,6 +75,9 @@ struct ScreenLayout {
   bool top_wide = false, bottom_wide = false;
   double wide_width = kScreenWidth;  // LayoutOptions::wide_width.
   bool top_over_bottom = false;      // The top screen is drawn over the touch screen (MainScreen).
+  bool stretch_2d = false;           // LayoutOptions::stretch_2d.
+  bool bottom_stretched = false;     // Set as drawn: the touch screen's 2D picture is stretched across it now.
+  Rect panel;                        // SideColumn: the column's free part, below the top screen.
 
 };
 

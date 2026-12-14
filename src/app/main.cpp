@@ -99,6 +99,7 @@ constexpr const char* kUsage =
     "  --scale N             start with the screens N times their size (1 to 8)\n"
     "  --side-by-side        the screens side by side instead of one above the other\n"
     "  --main-screen         the touch screen large, the top screen small in its corner\n"
+    "  --side-column         the touch screen large at the right, the top screen in a column at its left\n"
     "  --stacked-main        one above the other, the top screen half the touch screen's size\n"
     "  --bottom-only         the touch screen alone\n"
     "  --gap N               N DS pixels between the screens (0 to 96)\n"
@@ -968,6 +969,8 @@ int main(int argc, char** argv) {
       cl.overrides.emplace_back(ui::key::kArrangement, "side_by_side");
     } else if (arg == "--stacked-main") {
       cl.overrides.emplace_back(ui::key::kArrangement, "stacked_main");
+    } else if (arg == "--side-column") {
+      cl.overrides.emplace_back(ui::key::kArrangement, "side_column");
     } else if (arg == "--main-screen") {
       cl.overrides.emplace_back(ui::key::kArrangement, "main_screen");
     } else if (arg == "--bottom-only") {

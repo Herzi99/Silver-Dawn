@@ -209,6 +209,8 @@ class GameScreen {
   // The frame overlay (launcher, Debug page), over the window's corner:
   // never into the game's screens.
   void draw_overlay();
+  // SideColumn: the party, below the top screen (Silver Dawn).
+  void draw_panel();
   // Capture this frame: the picture shown now, and its frame-log row (now,
   // or once log_frame() has it).
   void capture_this_frame();
@@ -268,6 +270,7 @@ class GameScreen {
   // Each screen's graphics hardware picture has nothing at its sides (it is
   // drawn as the DS's screen, with the rim light beside it).
   std::array<bool, 2> narrow_{};
+  std::array<bool, 2> flat_{};  // No 3D on the screen (no scene, no capture): 2D only, as a menu.
   bool rim_failed_ = false;
   int largest_texture_ = 4096;
   // The 3D scenes by the graphics hardware (Settings, Graphics): tried once
