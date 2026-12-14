@@ -70,7 +70,7 @@ layout(set = 2, binding = 5) uniform sampler2D u_put;
 // for each line, kSide columns left of it, then kSide right of it (where
 // u_put_info.w is 1).
 layout(set = 2, binding = 6) uniform sampler2D u_sides;
-const int kSide = 44;
+const int kSide = 97;  // nds::DisplayEngine::kSideColumns
 // MSAA (u_outline.y): how much of each of the scene's pixels opaque
 // polygons cover (alpha).
 layout(set = 2, binding = 7) uniform sampler2D u_coverage;

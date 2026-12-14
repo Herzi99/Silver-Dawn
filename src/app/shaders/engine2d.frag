@@ -56,7 +56,7 @@ layout(set = 3, binding = 0) uniform Engine {
   uvec4 u_engine;
 };
 
-const int kWidth = 256, kHeight = 192, kSide = 44;
+const int kWidth = 256, kHeight = 192, kSide = 97;  // kSide: nds::DisplayEngine::kSideColumns
 const uint kWhite = 0x3FFFFu;
 const uint kMark3D = 1u << 31;
 const uint kMarkRim = 2u << 24;  // nds::DisplayEngine::kMarkRim
