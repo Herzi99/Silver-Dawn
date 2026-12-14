@@ -8,10 +8,21 @@
 namespace bd::app {
 namespace {
 
-// The faces of the playable characters, by their number: Matthew, Tyrell,
-// Karis, Rief, Amiti, Sveta, Eoleo and Himi.
-constexpr std::array<const char*, SideMenu::kCharacters> kFaces = {"mut", "terry", "caris", "crown",
+// The faces of the playable characters, by their number in the game's
+// records: Matthew, Karis, Tyrell, Rief, Amiti, Sveta, Eoleo and Himi (Karis
+// is the second: seen in the game, where she joins first).
+constexpr std::array<const char*, SideMenu::kCharacters> kFaces = {"mut", "caris", "terry", "crown",
                                                                      "harmn", "stera", "leoleo", "himi"};
+// The same faces by the characters' names (only Matthew can be renamed), the
+// surer way where the name is one of these.
+constexpr std::array<const char*, SideMenu::kCharacters> kNames = {"Matthew", "Karis", "Tyrell", "Rief",
+                                                                     "Amiti",   "Sveta", "Eoleo",  "Himi"};
+
+int face_of(const ui::PartyMember& m) {
+  for (std::size_t i = 1; i < kNames.size(); ++i)
+    if (m.name == kNames[i]) return static_cast<int>(i);
+  return m.who;
+}
 constexpr const char* kFont = "data/font/LC1212.dat";
 // The speech window: a rounded box of parchment from (0, 4) to (46, 44)
 // (beside it, the pointers to the speaker).
@@ -220,8 +231,9 @@ bool SideMenu::draw(const std::vector<ui::PartyMember>& party, std::vector<std::
     // Alone, in the middle of the top row.
     const int column = shown == 1 ? 0 : static_cast<int>(n % 2);
     const int x = pad + column * cell_w + (shown == 1 ? cell_w / 2 : 0), y = pad + static_cast<int>(n / 2) * cell_h;
-    if (m.who >= 0 && m.who < kCharacters && faces_[static_cast<std::size_t>(m.who)])
-      c.blit(*faces_[static_cast<std::size_t>(m.who)], 0, 0, 64, 64, x + (cell_w - 64) / 2, y, 64, 64);
+    const int face = face_of(m);
+    if (face >= 0 && face < kCharacters && faces_[static_cast<std::size_t>(face)])
+      c.blit(*faces_[static_cast<std::size_t>(face)], 0, 0, 64, 64, x + (cell_w - 64) / 2, y, 64, 64);
     // The level at the face's top left, as the menus' small text.
     char level[16];
     std::snprintf(level, sizeof level, "Lv%d", m.level);
