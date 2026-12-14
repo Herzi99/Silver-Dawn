@@ -358,6 +358,23 @@ void Machine::run_from(u32 address) {
       address = cpu_.ret_to;
       continue;
     }
+    // A plain ARM branch where no translation starts, to one that does: the
+    // game patches some of its code into such a branch (0x01FFA610 in the
+    // fast code memory, for one). The branch is taken here instead of in
+    // the interpreter, unless an interrupt is due first.
+    if ((address & 3u) == 0 && !interrupt_due() && bus_.has_code_memory(address)) {
+      const u32 word = bus_.read32(address);
+      if ((word & 0xFF000000u) == 0xEA000000u) {
+        const u32 offset = (word & 0x00FFFFFFu) << 2;
+        const u32 target = address + 8u + ((offset & 0x02000000u) != 0 ? (offset | 0xFC000000u) : offset);
+        if (lookup(target) != nullptr) {
+          ++cpu_.executed;
+          ++statistics_.branches_taken_natively;
+          address = target;
+          continue;
+        }
+      }
+    }
     if (interpret(address, &address)) {
       if (resume_ && cpu_.unwind == 0) {
         // As above: the interpreted code had called the translated code in

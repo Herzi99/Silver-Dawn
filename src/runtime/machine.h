@@ -90,6 +90,7 @@ struct Statistics {
   // Hand-backs from interpreted code to translated functions.
   std::uint64_t native_calls_from_interpreter = 0;
   std::uint64_t native_jumps_from_interpreter = 0;
+  std::uint64_t branches_taken_natively = 0;  // Plain ARM branches into translated code, not interpreted (run_from).
   // Computed jumps that turned out to be returns to a waiting call site.
   std::uint64_t returns_through_jumps = 0;
   // Translated functions that returned somewhere other than to the call site
