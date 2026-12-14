@@ -19,7 +19,6 @@
 #include "nds/scene_blend.h"
 #include "nds/scene_dump.h"
 #include "ui/game_settings.h"
-#include "ui/party_view.h"
 
 namespace bd::app {
 
@@ -383,10 +382,18 @@ void GameScreen::apply_settings(bool first) {
   console_->geometry().set_wide_hud(wide_hud_);
   // Frame rate: the bottom screen's 3D drawn between the game's scenes,
   // with the graphics hardware. Original: as before, nothing recorded.
+  // Silver Dawn: the second camera in the side column's panel, with the
+  // graphics hardware; it needs the scenes' recordings.
+  const bool side_camera = hardware && layout_.arrangement == gfx::Arrangement::SideColumn;
+  if (side_camera != side_camera_) {
+    side_camera_ = side_camera;
+    console_->display().set_keep_scenes(side_camera);
+    console_->geometry().set_recording(side_camera || (hardware ? ui::frame_rate(s) : 0) != 0);
+  }
   const int rate = hardware ? ui::frame_rate(s) : 0;
   if (rate != frame_rate_) {
     frame_rate_ = rate;
-    console_->geometry().set_recording(rate != 0);
+    console_->geometry().set_recording(rate != 0 || side_camera_);
     console_->display().set_blending(rate != 0);
     chain_ = Chain{};
     between_shown_ = false;
@@ -1159,7 +1166,7 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.hud_shift = wide_hud_ ? Hardware3D::side_shift(scale_3d(), aspect_) : 0;
   // The modern versions of the effects, as Hardware3D::modern_effects().
   c.modern_effects = scale_3d() > 1 || wide_;
-  c.between = frame_rate_ != 0;
+  c.between = frame_rate_ != 0 || side_camera_;
   c.hud_touch = wide_hud_ && layout_.wide_screen == 1;
   c.analog_walking = app_.settings.toggle(key::kAnalogWalking);
   c.skip_opening = app_.settings.toggle(key::kSkipOpening);
@@ -1534,6 +1541,8 @@ void GameScreen::give_up_hardware(const char* why) {
   hold_emulation();
   console_->geometry().set_recording(false);
   console_->display().set_blending(false);
+  console_->display().set_keep_scenes(false);
+  side_camera_ = false;
   wide_ = false;
   aspect_ = nds::kNotWide;
   hardware_.set_wide(nds::kNotWide);
@@ -1766,62 +1775,71 @@ void GameScreen::draw() {
   draw_panel();
 }
 
+void GameScreen::draw_side_camera() {
+  side_shown_ = nullptr;
+  if (!side_camera_ || !hardware_.is_open() || hardware_failed_) return;
+  // The bottom screen's newest scene and what it needs, from the packet
+  // (pipelined) or the console.
+  const nds::Display::Kept3D* kept = nullptr;
+  const nds::VideoMemory* video = nullptr;
+  nds::Display::BetweenInputs inputs;
+  if (const FramePacket* p = view_.packet) {
+    if (!p->between) return;
+    inputs = p->between_inputs;
+    kept = &inputs.scenes[1];
+    side_renderer_.set_registers(p->registers);
+    video = &p->video;
+  } else {
+    inputs = console_->display().between_inputs();
+    kept = &inputs.scenes[1];
+    side_renderer_.set_registers(console_->polygon_renderer().registers());
+    video = &console_->bus().video_memory();
+  }
+  // Only while the 3D is on the bottom screen now (the field, a battle).
+  if (kept->recording == nullptr || !kept->on_bottom || inputs.frames > kept->frame + 1 + nds::Display::kMostSceneGap)
+    return;
+  nds::Display::ViewChange change;
+  change.tilt = 0.45;   // From above,
+  change.back = 1.5;    // further back, to see more of the place.
+  if (const char* e = std::getenv("SD_CAM")) std::sscanf(e, "%lf,%lf,%lf,%lf", &change.tilt, &change.back, &change.turn, &change.distance);
+  const nds::HardwareScene* scene = nds::Display::scene_from_view(*kept, change, side_renderer_, *video, side_scene_);
+  side_renderer_.forget_textures_if_many();
+  if (scene == nullptr) return;
+  // Everywhere the 3D, over black (and so at the sides in widescreen).
+  constexpr std::uint32_t kAll3D = nds::DisplayEngine::kMark3D;
+  side_pixels_.assign(static_cast<std::size_t>(gfx::kScreenWidth) * gfx::kScreenHeight, kAll3D);
+  Hardware3D::Picture picture;
+  picture.pixels = &side_pixels_;
+  if (kept->wide) {
+    side_sides_.assign(static_cast<std::size_t>(gfx::kScreenHeight) * 2 * nds::DisplayEngine::kSideColumns, kAll3D);
+    picture.sides = &side_sides_;
+  }
+  bool failed = false;
+  SDL_Texture* t = hardware_.draw(2, picture, scene, 0, nullptr, 0, scale_3d(), failed);
+  if (failed || t == nullptr) return;
+  SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
+  side_shown_ = t;
+}
+
 void GameScreen::draw_panel() {
   const gfx::Rect& r = screens_.panel;
-  if (r.w < 32 || r.h < 32 || console_ == nullptr || menu_open_) return;
-  const std::vector<ui::PartyMember> party =
-      ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize));
-  // ImGui draws in window coordinates; the layout is in the window's pixels.
-  const float density = SDL_GetWindowPixelDensity(app_.window) > 0 ? SDL_GetWindowPixelDensity(app_.window) : 1.0f;
-  const float x0 = static_cast<float>(r.x) / density, y0 = static_cast<float>(r.y) / density;
-  const float w = static_cast<float>(r.w) / density, h = static_cast<float>(r.h) / density;
-  app_.gui.begin_frame();
-  ImDrawList* d = ImGui::GetForegroundDrawList();
-  const float pad = w * 0.05f;
-  // A dark parchment-brown card, as the game's menus.
-  d->AddRectFilled(ImVec2(x0 + pad / 2, y0 + pad / 2), ImVec2(x0 + w - pad / 2, y0 + h - pad / 2), IM_COL32(34, 24, 16, 255),
-                   pad / 2);
-  d->AddRect(ImVec2(x0 + pad / 2, y0 + pad / 2), ImVec2(x0 + w - pad / 2, y0 + h - pad / 2), IM_COL32(176, 132, 60, 255),
-             pad / 2, 0, std::max(1.0f, w / 300));
-  ImFont* font = ImGui::GetFont();
-  const float size = std::max(10.0f, w / 18);
-  const ImU32 text = IM_COL32(246, 232, 200, 255), dim = IM_COL32(176, 150, 110, 255);
-  float y = y0 + pad;
-  d->AddText(font, size * 1.1f, ImVec2(x0 + pad, y), IM_COL32(236, 196, 92, 255), "Party");
-  y += size * 1.6f;
-  if (party.empty()) {
-    d->AddText(font, size * 0.9f, ImVec2(x0 + pad, y), dim, "No party yet");
+  if (r.w < 8 || r.h < 8 || console_ == nullptr) return;
+  draw_side_camera();
+  if (side_shown_ == nullptr) return;
+  // The middle of the picture, as wide as the panel's shape allows.
+  float w = 0, h = 0;
+  SDL_GetTextureSize(side_shown_, &w, &h);
+  const float shape = static_cast<float>(r.w / r.h);
+  SDL_FRect from{0, 0, w, h};
+  if (w / h > shape) {
+    from.w = h * shape;
+    from.x = (w - from.w) / 2;
+  } else {
+    from.h = w / shape;
+    from.y = (h - from.h) / 2;
   }
-  const float row = std::min((y0 + h - pad - y) / 4.0f, size * 3.6f);
-  const float bar_w = w - 2 * pad, bar_h = std::max(3.0f, size * 0.32f);
-  for (std::size_t i = 0; i < party.size() && i < 4; ++i) {
-    const ui::PartyMember& m = party[i];
-    const float top = y + row * static_cast<float>(i);
-    d->AddText(font, size, ImVec2(x0 + pad, top), text, m.name.c_str());
-    char level[24];
-    std::snprintf(level, sizeof level, "Lv %d", m.level);
-    const ImVec2 lw = font->CalcTextSizeA(size * 0.9f, 1e9f, 0, level);
-    d->AddText(font, size * 0.9f, ImVec2(x0 + w - pad - lw.x, top + size * 0.05f), dim, level);
-    const auto bar = [&](float at, int now, int most, ImU32 colour, const char* label) {
-      const float bx = x0 + pad + size * 1.6f, bw = bar_w - size * 1.6f - size * 4.2f;
-      d->AddText(font, size * 0.75f, ImVec2(x0 + pad, at - size * 0.2f), dim, label);
-      d->AddRectFilled(ImVec2(bx, at), ImVec2(bx + bw, at + bar_h), IM_COL32(70, 54, 40, 255), bar_h / 2);
-      const float part = most > 0 ? std::clamp(static_cast<float>(now) / static_cast<float>(most), 0.0f, 1.0f) : 0.0f;
-      if (part > 0) d->AddRectFilled(ImVec2(bx, at), ImVec2(bx + bw * part, at + bar_h), colour, bar_h / 2);
-      char numbers[24];
-      std::snprintf(numbers, sizeof numbers, "%d/%d", now, most);
-      const ImVec2 nw = font->CalcTextSizeA(size * 0.75f, 1e9f, 0, numbers);
-      d->AddText(font, size * 0.75f, ImVec2(x0 + w - pad - nw.x, at - size * 0.25f), text, numbers);
-    };
-    bar(top + size * 1.35f, m.hp, m.max_hp, IM_COL32(96, 200, 96, 255), "HP");
-    bar(top + size * 2.25f, m.pp, m.max_pp, IM_COL32(96, 150, 232, 255), "PP");
-  }
-  if (party.size() > 4) {
-    char more[48];
-    std::snprintf(more, sizeof more, "+%zu in reserve", party.size() - 4);
-    d->AddText(font, size * 0.8f, ImVec2(x0 + pad, y + row * 4 - size * 0.4f), dim, more);
-  }
-  app_.gui.end_frame();
+  const SDL_FRect to{static_cast<float>(r.x), static_cast<float>(r.y), static_cast<float>(r.w), static_cast<float>(r.h)};
+  SDL_RenderTexture(app_.renderer, side_shown_, &from, &to);
 }
 
 static_assert(Hardware3D::kConsoleKept == nds::Display::kKept, "the graphics hardware keeps the console's captures");

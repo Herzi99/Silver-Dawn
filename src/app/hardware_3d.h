@@ -425,8 +425,10 @@ class Hardware3D {
   SDL_GPUBuffer* finished_ = nullptr;    // And its pixels when finished, 4 bytes each.
   bool rasterized_ = false;              // The scene in scene_target_ is in finished_ too.
   SDL_GPUTexture* depth_ = nullptr;
-  std::array<SDL_GPUTexture*, 2> outputs_{};  // For the top and the bottom screen,
-  std::array<SDL_Texture*, 2> shown_{};       // as textures of the renderer.
+  // For the top and the bottom screen, and (Silver Dawn) a second camera's
+  // picture (which 2), as textures of the renderer.
+  std::array<SDL_GPUTexture*, 3> outputs_{};
+  std::array<SDL_Texture*, 3> shown_{};
   std::array<Kept, kConsoleKept + 1> kept_{};
   // Frame rate: the captures made between the game's (capture_between()),
   // the last at chain_at_, and the numbers they are given: apart from the

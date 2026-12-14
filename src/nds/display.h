@@ -233,6 +233,10 @@ class Display {
   // is), to draw its 3D between them. Off: as before.
   void set_blending(bool on);
   bool blending() const { return blending_; }
+  // Silver Dawn: the bottom screen's last scenes kept with their recordings
+  // without blending, for a second camera (scene_from_view()).
+  void set_keep_scenes(bool on) { keep_scenes_ = on; }
+
   // Two scenes further apart than this many DS frames are not blended: the
   // game made no 3D for a while (a menu opened, the screen faded to black).
   // The game makes one each second frame, at most four apart as a menu
@@ -297,6 +301,18 @@ class Display {
                                             PolygonRenderer& renderer, const VideoMemory& video, HardwareScene& into,
                                             GeometryEngine::Frame& hud_frame, BetweenStats& stats);
   static Brightness brightness_between(const BetweenInputs& in, double at);
+
+  // A second camera (Silver Dawn): `kept`'s scene made again with its view
+  // turned. Each group drawn in perspective goes through position, then
+  // the turn, then its projection; the rest (flat, as a HUD) is left out.
+  // The turn: about a point `distance` in front of the camera (0: the
+  // middle of the scene's groups), tilted down by `tilt` and turned by
+  // `turn` (radians), then moved back by `back` times that distance.
+  struct ViewChange {
+    double tilt = 0, turn = 0, back = 0, distance = 0;
+  };
+  static const HardwareScene* scene_from_view(const Kept3D& kept, const ViewChange& change, PolygonRenderer& renderer,
+                                              const VideoMemory& video, HardwareScene& into);
 
   DisplayEngine& main_engine() { return main_; }
   DisplayEngine& second_engine() { return second_; }
@@ -453,6 +469,7 @@ class Display {
   GeometryEngine::Frame hud_frame_;  // The wide frame as the HUD draws it.
   std::map<std::string, std::uint64_t> notes_;
   bool blending_ = false;
+  bool keep_scenes_ = false;
   std::array<Kept3D, 2> scenes_kept_{};
   HardwareScene between_;
   GeometryEngine::Frame between_hud_frame_;

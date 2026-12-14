@@ -240,6 +240,14 @@ class GameScreen {
   FramePacket* shown_packet_ = nullptr;  // The newest packet drawn, kept while pictures between are made of it.
   // The pictures between, made on the main thread from a packet.
   nds::PolygonRenderer between_renderer_;
+  // Silver Dawn, SideColumn: a second camera on the bottom screen's 3D,
+  // shown in the panel (nds::Display::scene_from_view).
+  bool side_camera_ = false;
+  nds::PolygonRenderer side_renderer_;
+  nds::HardwareScene side_scene_;
+  std::vector<std::uint32_t> side_pixels_, side_sides_;
+  SDL_Texture* side_shown_ = nullptr;
+  void draw_side_camera();
   nds::HardwareScene between_scene_;
   nds::GeometryEngine::Frame between_hud_frame_;
   nds::Display::BetweenStats between_stats_;

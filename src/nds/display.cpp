@@ -3,6 +3,8 @@
 #include "core/pixel_kernels.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <utility>
@@ -214,7 +216,8 @@ void Display::line_begins(unsigned line) {
         ++statistics_.pictures_3d;
         // Frame rate: the scene's recording, once (the scene can be made
         // again of the same frame).
-        if (blending_ && geometry_.recorded() != nullptr && geometry_.recorded() != scenes_kept_[1].recording) {
+        if ((blending_ || keep_scenes_) && geometry_.recorded() != nullptr &&
+            geometry_.recorded() != scenes_kept_[1].recording) {
           scenes_kept_[0] = scenes_kept_[1];
           scenes_kept_[1] = Kept3D{geometry_.recorded(), statistics_.frames, (power_control_ & kMainOnTop) == 0,
                                    geometry_.wide()};
@@ -655,6 +658,77 @@ const HardwareScene* Display::scene_between(const BetweenInputs& in, const WideH
   } else {
     renderer.build_between(into, replayed.frame, video);
   }
+  return &into;
+}
+
+const HardwareScene* Display::scene_from_view(const Kept3D& kept, const ViewChange& change, PolygonRenderer& renderer,
+                                              const VideoMemory& video, HardwareScene& into) {
+  if (kept.recording == nullptr || kept.recording->groups.empty()) return nullptr;
+  using Matrix = GeometryEngine::Matrix;
+  const auto& groups = kept.recording->groups;
+  const auto perspective = [](const Matrix& projection) { return projection[11] != 0; };
+  // The point turned about: `distance` in front, or the middle of the
+  // groups' first corners (in front of the camera) as the camera sees them.
+  double distance = change.distance;
+  if (distance <= 0) {
+    std::vector<double> depths;
+    for (const auto& g : groups) {
+      if (!perspective(g.projection)) continue;
+      // Row vector (x, y, z, 1) times the position matrix: its z.
+      const double z = (double(g.first[0]) * g.position[2] + double(g.first[1]) * g.position[6] +
+                        double(g.first[2]) * g.position[10]) / 4096.0 + g.position[14];
+      if (z < 0) depths.push_back(-z);
+    }
+    if (depths.empty()) return nullptr;
+    // The near ones: the place around the player, not the far backdrop
+    // (on the field, near pieces at about 11 to 12 units, the backdrop at
+    // nearly 100).
+    std::sort(depths.begin(), depths.end());
+    const double nearest = depths[depths.size() / 10];
+    std::size_t near = 0;
+    while (near < depths.size() && depths[near] <= 2 * nearest) ++near;
+    distance = depths[std::max<std::size_t>(near, 1) / 2];
+  }
+  // In 12-bit fixed point, rows times columns as the engine multiplies
+  // (row vectors): to the point, turned about y, tilted about x, back.
+  const auto fixed = [](double v) { return static_cast<std::int32_t>(std::lround(v * 4096.0)); };
+  const auto translate = [](double x, double y, double z) {
+    Matrix m = GeometryEngine::kIdentity;
+    m[12] = static_cast<std::int32_t>(std::lround(x));
+    m[13] = static_cast<std::int32_t>(std::lround(y));
+    m[14] = static_cast<std::int32_t>(std::lround(z));
+    return m;
+  };
+  Matrix turn = GeometryEngine::kIdentity;
+  turn[0] = fixed(std::cos(change.turn));
+  turn[2] = fixed(-std::sin(change.turn));
+  turn[8] = fixed(std::sin(change.turn));
+  turn[10] = fixed(std::cos(change.turn));
+  Matrix tilt = GeometryEngine::kIdentity;
+  tilt[5] = fixed(std::cos(change.tilt));
+  tilt[6] = fixed(std::sin(change.tilt));
+  tilt[9] = fixed(-std::sin(change.tilt));
+  tilt[10] = fixed(std::cos(change.tilt));
+  Matrix view = GeometryEngine::product(translate(0, 0, distance), turn);
+  view = GeometryEngine::product(view, tilt);
+  view = GeometryEngine::product(view, translate(0, 0, -distance * (1 + change.back)));
+  std::vector<std::optional<Matrix>> clips(groups.size());
+  std::size_t turned = 0;
+  for (std::size_t i = 0; i < groups.size(); ++i) {
+    const auto& g = groups[i];
+    if (!perspective(g.projection)) {
+      // Left out: pushed behind the camera, where nothing of it is drawn.
+      Matrix away{};
+      away[15] = -4096;
+      clips[i] = away;
+      continue;
+    }
+    clips[i] = GeometryEngine::product(GeometryEngine::product(g.position, view), g.projection);
+    ++turned;
+  }
+  if (turned == 0) return nullptr;
+  const GeometryEngine::Replayed replayed = GeometryEngine::replay(*kept.recording, clips);
+  renderer.build_between(into, kept.wide ? replayed.wide : replayed.frame, video, kept.wide);
   return &into;
 }
 

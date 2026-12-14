@@ -288,7 +288,7 @@ target_link_libraries(bd_game PUBLIC bd_core)
 # What the window program's own screens show and keep, without the screens:
 # the settings and their descriptions, and following the game builder.
 add_library(bd_ui STATIC src/ui/build_progress.cpp src/ui/game_settings.cpp src/ui/problem_report.cpp
-            src/ui/save_summary.cpp src/ui/party_view.cpp src/ui/update_check.cpp src/ui/music_download.cpp)
+            src/ui/save_summary.cpp src/ui/update_check.cpp src/ui/music_download.cpp)
 target_link_libraries(bd_ui PUBLIC bd_platform bd_gfx bd_input bd_assets)
 
 add_executable(bdtool tools/bdtool/main.cpp tools/bdtool/boot.cpp)

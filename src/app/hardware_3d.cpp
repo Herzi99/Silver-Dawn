@@ -811,11 +811,12 @@ SDL_Texture* Hardware3D::draw(int which, const Picture& picture, const nds::Hard
     }
   }
   log_compose_column_ = (which & 1) == 0 ? frame_log::kComposeTop : frame_log::kComposeBottom;
+  const std::size_t output = which == 2 ? 2 : static_cast<std::size_t>(which & 1);
   if (!run(scene, picture, put_texture, nullptr, nullptr,
-           outputs_[static_cast<std::size_t>(which & 1)], uniforms, scene != nullptr || capture != 0))
+           outputs_[output], uniforms, scene != nullptr || capture != 0))
     return nullptr;
   failed = false;
-  return shown_[static_cast<std::size_t>(which & 1)];
+  return shown_[output];
 }
 
 SDL_GPUTexture* Hardware3D::blurred(const Kept& capture, std::uint32_t blur) {
