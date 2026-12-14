@@ -34,8 +34,13 @@ inline constexpr int kScreenWidth = 256, kScreenHeight = 192;
 // top-right corner, kTopOverlayShare of the window's height, or not shown
 // when LayoutOptions::top_overlay is off. The gap and which is first do not
 // matter. A point on the top screen's picture is not a touch.
-enum class Arrangement { Stacked, SideBySide, BottomOnly, MainScreen };
+// StackedMain (Silver Dawn): one above the other as on the console, the top
+// screen at kStackedTopScale of the touch screen's size (a third of the
+// height to its two thirds), so that the touch screen, the field's, is large
+// on a wide monitor. Which is first does not matter.
+enum class Arrangement { Stacked, SideBySide, BottomOnly, MainScreen, StackedMain };
 inline constexpr double kTopOverlayShare = 0.3;
+inline constexpr double kStackedTopScale = 0.5;
 enum class Scaling { WholeNumbers, Fit };
 
 struct LayoutOptions {

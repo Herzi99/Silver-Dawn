@@ -51,6 +51,7 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(choice(key::kArrangement, "Display", "The two screens",
                         "Sets where the DS's two screens are placed.",
                         {{"main_screen", "Large touch screen, top screen small"},
+                         {"stacked_main", "One above the other, touch screen larger"},
                          {"stacked", "One above the other"}, {"side_by_side", "Side by side"},
                          {"bottom_only", "Bottom screen only"}},
                         "main_screen"));
@@ -66,6 +67,7 @@ std::vector<SettingDef> game_setting_definitions() {
   previous.help = "Sets where the Bottom screen only hotkey goes back to.";
   previous.kind = SettingKind::Choice;
   previous.choices = {{"main_screen", "Large touch screen, top screen small"},
+                      {"stacked_main", "One above the other, touch screen larger"},
                       {"stacked", "One above the other"}, {"side_by_side", "Side by side"}};
   previous.default_value = "main_screen";
   defs.push_back(previous);
@@ -402,6 +404,7 @@ gfx::LayoutOptions layout_options(const platform::Settings& settings) {
   options.arrangement = arrangement == "side_by_side"  ? gfx::Arrangement::SideBySide
                         : arrangement == "bottom_only" ? gfx::Arrangement::BottomOnly
                         : arrangement == "main_screen" ? gfx::Arrangement::MainScreen
+                        : arrangement == "stacked_main" ? gfx::Arrangement::StackedMain
                                                        : gfx::Arrangement::Stacked;
   options.top_overlay = settings.toggle(key::kTopOverlay);
   options.scaling = settings.choice(key::kScaling) == "fill" ? gfx::Scaling::Fit : gfx::Scaling::WholeNumbers;

@@ -439,6 +439,7 @@ void GameScreen::apply_settings(bool first) {
                 layout_.arrangement == gfx::Arrangement::Stacked      ? "one above the other"
                 : layout_.arrangement == gfx::Arrangement::SideBySide ? "side by side"
                 : layout_.arrangement == gfx::Arrangement::MainScreen ? "the touch screen large, the top screen small"
+                : layout_.arrangement == gfx::Arrangement::StackedMain ? "one above the other, the touch screen larger"
                                                                       : "the touch screen alone",
                 layout_.bottom_first ? ", touch screen first" : "",
                 layout_.scaling == gfx::Scaling::WholeNumbers ? "whole-number scaling" : "filling the window",
@@ -1044,11 +1045,13 @@ bool GameScreen::handle_window_key(const SDL_KeyboardEvent& k) {
     return true;
   }
   if (k.scancode == SDL_SCANCODE_TAB) {
-    // Large touch screen, then one above the other, then side by side.
+    // Large touch screen, one above the other with the touch screen larger,
+    // one above the other, side by side.
     const std::string& now = app_.settings.choice(key::kArrangement);
-    app_.set_setting(key::kArrangement, now == "main_screen" ? "stacked"
-                                        : now == "stacked"   ? "side_by_side"
-                                                             : "main_screen");
+    app_.set_setting(key::kArrangement, now == "main_screen"    ? "stacked_main"
+                                        : now == "stacked_main" ? "stacked"
+                                        : now == "stacked"      ? "side_by_side"
+                                                                : "main_screen");
     return true;
   }
   if (k.scancode == SDL_SCANCODE_F10) {

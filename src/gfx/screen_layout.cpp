@@ -30,6 +30,8 @@ Size unscaled_size(const LayoutOptions& options, double scale = 1) {
   if (options.arrangement == Arrangement::BottomOnly || options.arrangement == Arrangement::MainScreen)
     return {bottom, height};
   if (options.arrangement == Arrangement::Stacked) return {std::max(top, bottom), 2 * height + gap};
+  if (options.arrangement == Arrangement::StackedMain)
+    return {std::max(top * kStackedTopScale, bottom), height * (1 + kStackedTopScale) + gap};
   return {top + bottom + gap, height};
 }
 
@@ -77,6 +79,13 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
     } else {
       layout.top = Rect{right, top, 0, 0};
     }
+    return layout;
+  }
+  if (options.arrangement == Arrangement::StackedMain) {
+    // The top screen smaller, centred over the touch screen.
+    const double across = scaled.x, small_w = top_w * kStackedTopScale, small_h = h * kStackedTopScale;
+    layout.top = Rect{left + (across - small_w) / 2, top, small_w, small_h};
+    layout.bottom = Rect{left + (across - bottom_w) / 2, top + small_h + gap, bottom_w, h};
     return layout;
   }
   const double first_w = options.bottom_first ? bottom_w : top_w, second_w = options.bottom_first ? top_w : bottom_w;

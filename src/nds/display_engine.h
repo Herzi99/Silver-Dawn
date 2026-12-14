@@ -227,10 +227,11 @@ class DisplayEngine {
   // repeated. With
   // the marks of the 3D (set_hardware_3d), the windows as at the edge, and
   // the effects; without the processor's 3D picture. As many as the widest
-  // aspect's side (16:9: 43 at 1x) and one more; a narrower one (16:10: 26)
+  // aspect's side (21:9: 96 at 1x) and one more; a narrower one (16:9: 43)
   // shows only those nearest the screen.
-  static constexpr int kSideColumns = 44;
-  static_assert(kWide16x9.side_columns(1) < kSideColumns && kWide16x10.side_columns(1) < kSideColumns,
+  static constexpr int kSideColumns = 97;  // Silver Dawn: 21:9's 96 and one more (44 in Bright Dawn).
+  static_assert(kWide16x9.side_columns(1) < kSideColumns && kWide16x10.side_columns(1) < kSideColumns &&
+                    kWide21x9.side_columns(1) < kSideColumns,
                 "the sides drawn reach as far as each aspect's picture");
   void set_sides(bool on) { sides_ = on; }
   // Keeps the top layer of each pixel (layers()) without the sides too: for
