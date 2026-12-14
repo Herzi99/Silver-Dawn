@@ -47,6 +47,8 @@ add_executable(bd_tests
   test_frame_pipe.cpp
   test_pixel_kernels.cpp
   ${PROJECT_SOURCE_DIR}/src/app/frame_packet.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/texture_pack.cpp
+  test_texture_pack.cpp
   test_opening_skip.cpp
   test_stick_walk.cpp
   test_settings.cpp

@@ -402,6 +402,7 @@ void GameScreen::apply_settings(bool first) {
   // the field's camera turned by the player and the side column's second
   // camera.
   side_camera_ = hardware && layout_.arrangement == gfx::Arrangement::SideColumn;
+  if (const char* e = std::getenv("SD_AO")) hardware_.set_depth_shading(static_cast<std::uint32_t>(std::atoi(e)));
   if (first)
     if (const char* e = std::getenv("SD_CAMERA"))  // For tests: tilt,turn,back.
       std::sscanf(e, "%lf,%lf,%lf", &camera_.tilt, &camera_.turn, &camera_.back);

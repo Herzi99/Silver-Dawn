@@ -97,7 +97,8 @@ layout(set = 3, binding = 0) uniform Compose {
   // are the scene's (u_scene is the scene, not a kept capture).
   uvec4 u_edge;
   // Fog: x: 1 where u_scene is the scene and the frame asks for fog, plus 2
-  // for the alpha only; y: the offset; z: the step.
+  // for the alpha only; y: the offset; z: the step. w (Silver Dawn): how
+  // strongly creases are shaded, in 255ths (shaded()); 0 for not.
   uvec4 u_fog;
   vec4 u_fog_colour;   // With its alpha.
   vec4 u_clear_colour; // What a pixel with no alpha in u_scene holds.
@@ -203,6 +204,34 @@ float covers(vec2 inside, vec4 scene) {
   return k > 0.5 / 255.0 && k < 254.5 / 255.0 ? min(scene.a, 1.0) : 1.0;
 }
 
+// Silver Dawn: depth for the eye, as light leaves creases and corners
+// darker. A pixel with nearer ones around it (not much nearer: an edge in
+// front is not a crease) is darkened by how many, from the scene's depths
+// in u_fog_marks. Above 1x only; nothing the DS draws is changed otherwise.
+vec4 shaded(vec4 scene, vec2 inside) {
+  if (u_fog.w == 0u || scene.a <= 0.0) return scene;
+  const ivec2 size = textureSize(u_fog_marks, 0);
+  const ivec2 p = clamp(ivec2(inside * vec2(size)), ivec2(0), size - 1);
+  const float d = float(depth_of(texelFetch(u_fog_marks, p, 0))) / 16777215.0;
+  if (d <= 0.0 || d >= 1.0) return scene;
+  // About two DS pixels away, at any resolution.
+  const float r = max(1.0, float(size.y) / 192.0) * 2.0;
+  float hidden = 0.0;
+  for (int k = 0; k < 8; ++k) {
+    const float a = float(k) * 0.785398 + 0.39;
+    for (int ring = 1; ring <= 2; ++ring) {
+      const ivec2 q = clamp(p + ivec2(vec2(cos(a), sin(a)) * r * float(ring)), ivec2(0), size - 1);
+      const float n = float(depth_of(texelFetch(u_fog_marks, q, 0))) / 16777215.0;
+      // As a part of the depth: the same at any distance.
+      const float nearer = (d - n) / d;
+      hidden += smoothstep(0.002, 0.015, nearer) * (1.0 - smoothstep(0.03, 0.09, nearer));
+    }
+  }
+  const float dark = float(u_fog.w & 255u) / 255.0 * clamp(hidden / 16.0 * 1.6, 0.0, 1.0);
+  if ((u_fog.w & 256u) != 0u) return vec4(vec3(1.0 - dark), 1.0) * scene.a;  // To look at the shading alone.
+  return vec4(scene.rgb * (1.0 - dark), scene.a);
+}
+
 // The scene's pixel at `inside`: finish.comp's where it is to be taken.
 vec4 scene_at(vec2 inside) {
   if (u_edge.w != 0u) {
@@ -229,7 +258,7 @@ vec4 scene_at(vec2 inside) {
       }
     }
   }
-  return fogged(texture(u_scene, inside), inside);
+  return shaded(fogged(texture(u_scene, inside), inside), inside);
 }
 
 // The modern effects (u_options.y), above 1x or in widescreen; at 1x

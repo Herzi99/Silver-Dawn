@@ -1706,6 +1706,8 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
     std::memcpy(uniforms.clear_colour, scene.clear_colour.data(), sizeof uniforms.clear_colour);
     for (std::size_t i = 0; i < scene.fog_table.size(); ++i) uniforms.fog_table[i / 4][i % 4] = scene.fog_table[i];
   }
+  // Silver Dawn: creases shaded (compose.frag, shaded()), above 1x.
+  if (given != nullptr && scale_ > 1) uniforms.fog[3] = depth_shading_;
   SDL_PushGPUFragmentUniformData(commands, 0, &uniforms, sizeof uniforms);
   SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
   SDL_EndGPURenderPass(pass);

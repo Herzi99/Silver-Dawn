@@ -149,6 +149,10 @@ class Hardware3D {
                                 float loss, bool go_on, const std::vector<std::uint32_t>* sides = nullptr);
   // A screen's 2D picture: the processor's (`pixels`: 256 * 192 colours
   // with marks), or the lines the graphics hardware draws it from.
+  // Silver Dawn: how strongly creases and corners are shaded above 1x, in
+  // 255ths; 0 for not.
+  void set_depth_shading(std::uint32_t strength) { depth_shading_ = std::min<std::uint32_t>(strength, 511); }
+
   struct Picture {
     const std::vector<std::uint32_t>* pixels = nullptr;
     const nds::Frame2D* lines = nullptr;
@@ -408,6 +412,7 @@ class Hardware3D {
   bool wide_ = false;  // aspect_.wide()
   // At the scale in use, and how wide the pictures are (picture_width()).
   int scale_ = 0;
+  std::uint32_t depth_shading_ = 0;
   int width_ = 0;
   SDL_GPUTexture* scene_target_ = nullptr;
   SDL_GPUTexture* fog_marks_ = nullptr;  // The scene's depths, and where fog is taken.
