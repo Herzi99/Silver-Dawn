@@ -45,7 +45,7 @@ jobs:
       - name: Install the ARM cross-toolchain and SDL's build dependencies
         if: runner.os == 'Linux'
         run: >
-          sudo apt-get update && sudo apt-get install -y clang lld llvm
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y clang lld llvm
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
           libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libgl-dev libdrm-dev libgbm-dev
           libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev mesa-vulkan-drivers
@@ -112,7 +112,7 @@ jobs:
       # SDL will not configure on Linux without X11 or Wayland headers.
       - name: Install the ARM cross-toolchain and SDL's build dependencies
         run: >
-          sudo apt-get update && sudo apt-get install -y clang lld llvm
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y clang lld llvm
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
           libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libgl-dev libdrm-dev libgbm-dev
           libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev
@@ -132,7 +132,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install the ARM cross-toolchain and SDL's build dependencies
         run: >
-          sudo apt-get update && sudo apt-get install -y clang lld llvm
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y clang lld llvm
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
           libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libgl-dev libdrm-dev libgbm-dev
           libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev
@@ -154,7 +154,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Clang, the ARM cross-toolchain and SDL's build dependencies
         run: >
-          sudo apt-get update && sudo apt-get install -y clang lld llvm
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y clang lld llvm
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
           libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libgl-dev libdrm-dev libgbm-dev
           libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev mesa-vulkan-drivers
