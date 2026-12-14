@@ -310,6 +310,7 @@ class Display {
   // `turn` (radians), then moved back by `back` times that distance.
   struct ViewChange {
     double tilt = 0, turn = 0, back = 0, distance = 0;
+    bool keep_flat = false;  // The flat groups (a HUD) drawn as they were, not left out.
   };
   static const HardwareScene* scene_from_view(const Kept3D& kept, const ViewChange& change, PolygonRenderer& renderer,
                                               const VideoMemory& video, HardwareScene& into);

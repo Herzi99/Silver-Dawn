@@ -671,18 +671,31 @@ const HardwareScene* Display::scene_from_view(const Kept3D& kept, const ViewChan
   // groups' first corners (in front of the camera) as the camera sees them.
   double distance = change.distance;
   if (distance <= 0) {
-    std::vector<double> depths;
+    // The camera follows the player, who is about in the middle of the
+    // view: the middle depth of the groups seen there (by their first
+    // corner), else of all the near ones.
+    std::vector<double> middle, all;
     for (const auto& g : groups) {
       if (!perspective(g.projection)) continue;
-      // Row vector (x, y, z, 1) times the position matrix: its z.
-      const double z = (double(g.first[0]) * g.position[2] + double(g.first[1]) * g.position[6] +
-                        double(g.first[2]) * g.position[10]) / 4096.0 + g.position[14];
-      if (z < 0) depths.push_back(-z);
+      // Row vector (x, y, z, 1) times the position matrix, then the
+      // projection: where its first corner is seen.
+      double view[4];
+      for (int c = 0; c < 4; ++c)
+        view[c] = (double(g.first[0]) * g.position[c] + double(g.first[1]) * g.position[4 + c] +
+                   double(g.first[2]) * g.position[8 + c]) / 4096.0 + g.position[12 + c];
+      if (view[2] >= 0) continue;  // Behind the camera.
+      double clip[4];
+      for (int c = 0; c < 4; ++c)
+        clip[c] = (view[0] * g.projection[c] + view[1] * g.projection[4 + c] + view[2] * g.projection[8 + c] +
+                   view[3] * g.projection[12 + c]) / 4096.0;
+      if (clip[3] <= 0) continue;
+      all.push_back(-view[2]);
+      if (std::abs(clip[0]) < 0.25 * clip[3] && std::abs(clip[1]) < 0.35 * clip[3]) middle.push_back(-view[2]);
     }
+    std::vector<double>& depths = middle.size() >= 3 ? middle : all;
     if (depths.empty()) return nullptr;
-    // The near ones: the place around the player, not the far backdrop
-    // (on the field, near pieces at about 11 to 12 units, the backdrop at
-    // nearly 100).
+    // Not the far backdrop (on the field, the place is at about 11 to 12
+    // units, the backdrop at nearly 100).
     std::sort(depths.begin(), depths.end());
     const double nearest = depths[depths.size() / 10];
     std::size_t near = 0;
@@ -716,6 +729,7 @@ const HardwareScene* Display::scene_from_view(const Kept3D& kept, const ViewChan
   std::size_t turned = 0;
   for (std::size_t i = 0; i < groups.size(); ++i) {
     const auto& g = groups[i];
+    if (!perspective(g.projection) && change.keep_flat) continue;  // As recorded.
     if (!perspective(g.projection)) {
       // Left out: pushed behind the camera, where nothing of it is drawn.
       Matrix away{};

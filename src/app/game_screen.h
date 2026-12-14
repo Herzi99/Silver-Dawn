@@ -243,11 +243,22 @@ class GameScreen {
   // Silver Dawn, SideColumn: a second camera on the bottom screen's 3D,
   // shown in the panel (nds::Display::scene_from_view).
   bool side_camera_ = false;
+  bool scenes_recorded_ = false;
   nds::PolygonRenderer side_renderer_;
   nds::HardwareScene side_scene_;
   std::vector<std::uint32_t> side_pixels_, side_sides_;
   SDL_Texture* side_shown_ = nullptr;
   void draw_side_camera();
+  // The bottom screen's newest scene seen through `change`; null when there
+  // is none (no 3D on it now, no recording). `wide`: whether it is.
+  const nds::HardwareScene* turned_scene(const nds::Display::ViewChange& change, nds::PolygonRenderer& renderer,
+                                         nds::HardwareScene& into, bool* wide);
+  // Silver Dawn: the field's camera turned by the player (right mouse
+  // button, wheel; Home puts it back).
+  nds::Display::ViewChange camera_;
+  bool camera_turned() const { return camera_.tilt != 0 || camera_.turn != 0 || camera_.back != 0; }
+  nds::PolygonRenderer camera_renderer_;
+  nds::HardwareScene camera_scene_;
   nds::HardwareScene between_scene_;
   nds::GeometryEngine::Frame between_hud_frame_;
   nds::Display::BetweenStats between_stats_;

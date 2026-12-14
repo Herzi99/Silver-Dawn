@@ -384,16 +384,22 @@ void GameScreen::apply_settings(bool first) {
   // with the graphics hardware. Original: as before, nothing recorded.
   // Silver Dawn: the second camera in the side column's panel, with the
   // graphics hardware; it needs the scenes' recordings.
-  const bool side_camera = hardware && layout_.arrangement == gfx::Arrangement::SideColumn;
-  if (side_camera != side_camera_) {
-    side_camera_ = side_camera;
-    console_->display().set_keep_scenes(side_camera);
-    console_->geometry().set_recording(side_camera || (hardware ? ui::frame_rate(s) : 0) != 0);
+  // Silver Dawn: with the graphics hardware, each scene is recorded, for
+  // the field's camera turned by the player and the side column's second
+  // camera.
+  side_camera_ = hardware && layout_.arrangement == gfx::Arrangement::SideColumn;
+  if (first)
+    if (const char* e = std::getenv("SD_CAMERA"))  // For tests: tilt,turn,back.
+      std::sscanf(e, "%lf,%lf,%lf", &camera_.tilt, &camera_.turn, &camera_.back);
+  if (hardware != scenes_recorded_) {
+    scenes_recorded_ = hardware;
+    console_->display().set_keep_scenes(hardware);
+    console_->geometry().set_recording(hardware || (hardware ? ui::frame_rate(s) : 0) != 0);
   }
   const int rate = hardware ? ui::frame_rate(s) : 0;
   if (rate != frame_rate_) {
     frame_rate_ = rate;
-    console_->geometry().set_recording(rate != 0 || side_camera_);
+    console_->geometry().set_recording(rate != 0 || scenes_recorded_);
     console_->display().set_blending(rate != 0);
     chain_ = Chain{};
     between_shown_ = false;
@@ -1097,6 +1103,22 @@ bool GameScreen::handle_events() {
         else if (bottom_only_button_ != SDL_GAMEPAD_BUTTON_INVALID && event.gbutton.button == bottom_only_button_)
           switch_bottom_screen_only();
         break;
+      case SDL_EVENT_MOUSE_MOTION:
+        // The right button held: the field's camera turned (across) and
+        // tilted (up and down).
+        if ((event.motion.state & SDL_BUTTON_RMASK) != 0) {
+          camera_.turn = std::clamp(camera_.turn + event.motion.xrel * 0.006, -3.1416, 3.1416);
+          camera_.tilt = std::clamp(camera_.tilt + event.motion.yrel * 0.006, -0.35, 1.2);
+        }
+        break;
+      case SDL_EVENT_MOUSE_WHEEL:
+        // Nearer or further away.
+        camera_.back = std::clamp(camera_.back - event.wheel.y * 0.12, -0.6, 3.0);
+        break;
+      case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        // The middle button: the game's own camera again.
+        if (event.button.button == SDL_BUTTON_MIDDLE) camera_ = {};
+        break;
       case SDL_EVENT_GAMEPAD_ADDED:
         add_gamepad(event.gdevice.which);
         break;
@@ -1166,7 +1188,7 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.hud_shift = wide_hud_ ? Hardware3D::side_shift(scale_3d(), aspect_) : 0;
   // The modern versions of the effects, as Hardware3D::modern_effects().
   c.modern_effects = scale_3d() > 1 || wide_;
-  c.between = frame_rate_ != 0 || side_camera_;
+  c.between = frame_rate_ != 0 || scenes_recorded_;
   c.hud_touch = wide_hud_ && layout_.wide_screen == 1;
   c.analog_walking = app_.settings.toggle(key::kAnalogWalking);
   c.skip_opening = app_.settings.toggle(key::kSkipOpening);
@@ -1344,6 +1366,12 @@ void GameScreen::draw_screen(int i, const Between* between) {
       if (!view.sides[n]->empty()) picture.sides = view.sides[n];
     }
     const nds::HardwareScene* scene = fill.fill == nds::Display::Fill::kScene ? view.scene : nullptr;
+    // The field's camera turned by the player (Silver Dawn).
+    if (scene != nullptr && i == 1 && between == nullptr && camera_turned()) {
+      nds::Display::ViewChange change = camera_;
+      change.keep_flat = true;
+      if (const nds::HardwareScene* turned = turned_scene(change, camera_renderer_, camera_scene_, nullptr)) scene = turned;
+    }
     if (scene != nullptr) picture.scroll_3d = &fill.scroll_3d;
     std::uint64_t capture = fill.capture;
     std::uint16_t brightness = fill.brightness;
@@ -1381,6 +1409,8 @@ void GameScreen::draw_screen(int i, const Between* between) {
 }
 
 bool GameScreen::draw_between(double at, bool first) {
+  // The camera turned: the game's scenes, turned, not blended.
+  if (camera_turned()) return false;
   const nds::Display::ScreenFill& fill = *view_.fills[1];
   Between between;
   nds::Display::Brightness bright;
@@ -1543,6 +1573,7 @@ void GameScreen::give_up_hardware(const char* why) {
   console_->display().set_blending(false);
   console_->display().set_keep_scenes(false);
   side_camera_ = false;
+  scenes_recorded_ = false;
   wide_ = false;
   aspect_ = nds::kNotWide;
   hardware_.set_wide(nds::kNotWide);
@@ -1775,42 +1806,47 @@ void GameScreen::draw() {
   draw_panel();
 }
 
-void GameScreen::draw_side_camera() {
-  side_shown_ = nullptr;
-  if (!side_camera_ || !hardware_.is_open() || hardware_failed_) return;
+const nds::HardwareScene* GameScreen::turned_scene(const nds::Display::ViewChange& change, nds::PolygonRenderer& renderer,
+                                                  nds::HardwareScene& into, bool* wide) {
   // The bottom screen's newest scene and what it needs, from the packet
   // (pipelined) or the console.
-  const nds::Display::Kept3D* kept = nullptr;
-  const nds::VideoMemory* video = nullptr;
   nds::Display::BetweenInputs inputs;
+  const nds::VideoMemory* video = nullptr;
   if (const FramePacket* p = view_.packet) {
-    if (!p->between) return;
+    if (!p->between) return nullptr;
     inputs = p->between_inputs;
-    kept = &inputs.scenes[1];
-    side_renderer_.set_registers(p->registers);
+    renderer.set_registers(p->registers);
     video = &p->video;
   } else {
     inputs = console_->display().between_inputs();
-    kept = &inputs.scenes[1];
-    side_renderer_.set_registers(console_->polygon_renderer().registers());
+    renderer.set_registers(console_->polygon_renderer().registers());
     video = &console_->bus().video_memory();
   }
+  const nds::Display::Kept3D& kept = inputs.scenes[1];
   // Only while the 3D is on the bottom screen now (the field, a battle).
-  if (kept->recording == nullptr || !kept->on_bottom || inputs.frames > kept->frame + 1 + nds::Display::kMostSceneGap)
-    return;
+  if (kept.recording == nullptr || !kept.on_bottom || inputs.frames > kept.frame + 1 + nds::Display::kMostSceneGap)
+    return nullptr;
+  if (wide != nullptr) *wide = kept.wide;
+  const nds::HardwareScene* scene = nds::Display::scene_from_view(kept, change, renderer, *video, into);
+  renderer.forget_textures_if_many();
+  return scene;
+}
+
+void GameScreen::draw_side_camera() {
+  side_shown_ = nullptr;
+  if (!side_camera_ || !hardware_.is_open() || hardware_failed_) return;
   nds::Display::ViewChange change;
   change.tilt = 0.45;   // From above,
   change.back = 1.5;    // further back, to see more of the place.
-  if (const char* e = std::getenv("SD_CAM")) std::sscanf(e, "%lf,%lf,%lf,%lf", &change.tilt, &change.back, &change.turn, &change.distance);
-  const nds::HardwareScene* scene = nds::Display::scene_from_view(*kept, change, side_renderer_, *video, side_scene_);
-  side_renderer_.forget_textures_if_many();
+  bool wide = false;
+  const nds::HardwareScene* scene = turned_scene(change, side_renderer_, side_scene_, &wide);
   if (scene == nullptr) return;
   // Everywhere the 3D, over black (and so at the sides in widescreen).
   constexpr std::uint32_t kAll3D = nds::DisplayEngine::kMark3D;
   side_pixels_.assign(static_cast<std::size_t>(gfx::kScreenWidth) * gfx::kScreenHeight, kAll3D);
   Hardware3D::Picture picture;
   picture.pixels = &side_pixels_;
-  if (kept->wide) {
+  if (wide) {
     side_sides_.assign(static_cast<std::size_t>(gfx::kScreenHeight) * 2 * nds::DisplayEngine::kSideColumns, kAll3D);
     picture.sides = &side_sides_;
   }
