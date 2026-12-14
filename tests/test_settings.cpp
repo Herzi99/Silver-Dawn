@@ -169,9 +169,12 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
   // 3D scenes by the graphics hardware, by default at the least resolution
   // that fills the screen as shown; or by the processor.
   CHECK(bd::ui::hardware_3d(s) && bd::ui::resolution_3d(s, 383) == 1 && bd::ui::resolution_3d(s, 384) == 2);
-  CHECK(bd::ui::resolution_3d(s, 1080) == 5 && bd::ui::resolution_3d(s, 1440) == 7 && bd::ui::resolution_3d(s, 4000) == 8);
+  CHECK(bd::ui::resolution_3d(s, 1080) == 5 && bd::ui::resolution_3d(s, 1440) == 7 && bd::ui::resolution_3d(s, 2160) == 11);
+  CHECK(bd::ui::resolution_3d(s, 4000) == 12);  // Silver Dawn: up to 12x (8x in Bright Dawn)
   CHECK(bd::ui::resolution_3d(s, 0) == 1);
   CHECK(s.set(bd::ui::key::k3DResolution, "3").ok() && bd::ui::resolution_3d(s, 1440) == 3);
+  CHECK(s.set(bd::ui::key::k3DResolution, "12").ok() && bd::ui::resolution_3d(s, 1440) == 12);
+  CHECK(s.set(bd::ui::key::k3DResolution, "3").ok());
   CHECK(s.set(bd::ui::key::k3DDrawing, "processor").ok() && !bd::ui::hardware_3d(s));
   // Outlines as wide as a DS pixel by default; one pixel, or none.
   CHECK(bd::ui::edge_marking(s) == bd::nds::EdgeMarking::OriginalThickness);
@@ -187,7 +190,9 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
   for (const auto& [name, language] : languages) CHECK(s.set(bd::ui::key::kLanguage, name).ok() && bd::ui::game_language(s) == language);
   CHECK(!s.set(bd::ui::key::kLanguage, "klingon").ok() && bd::ui::game_language(s) == Language::English);
   const bd::gfx::LayoutOptions defaults = bd::ui::layout_options(s);
-  CHECK(defaults.arrangement == bd::gfx::Arrangement::Stacked && defaults.scaling == bd::gfx::Scaling::WholeNumbers);
+  // Silver Dawn: the large touch screen by default, its top screen's picture on.
+  CHECK(defaults.arrangement == bd::gfx::Arrangement::MainScreen && defaults.scaling == bd::gfx::Scaling::WholeNumbers);
+  CHECK(defaults.top_overlay);
   CHECK(defaults.gap == 0 && !defaults.bottom_first);
   CHECK(s.set(bd::ui::key::kArrangement, "side_by_side").ok() && s.set(bd::ui::key::kScaling, "fill").ok());
   CHECK(s.set(bd::ui::key::kGap, "12").ok() && s.set(bd::ui::key::kTouchScreenFirst, "on").ok());
@@ -355,7 +360,11 @@ TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
   CHECK(s.set(key::kWidescreen, "16:10").ok() && bd::ui::widescreen(s) == bd::nds::kWide16x10 && s.shown(*hud));
   CHECK(bd::ui::layout_options(s).wide_width == bd::nds::kWide16x10.ds_width());
   CHECK(s.set(key::kWidescreen, "16:9").ok() && bd::ui::widescreen(s) == bd::nds::kWide16x9);
-  CHECK(!s.set(key::kWidescreen, "21:9").ok() && bd::ui::widescreen(s) == bd::nds::kWide16x9);
+  // Silver Dawn: 21:9 (an ultrawide monitor); still no others.
+  CHECK(s.set(key::kWidescreen, "21:9").ok() && bd::ui::widescreen(s) == bd::nds::kWide21x9);
+  CHECK(bd::nds::kWide21x9.ds_width() == 448);
+  CHECK(s.set(key::kWidescreen, "16:9").ok() && bd::ui::widescreen(s) == bd::nds::kWide16x9);
+  CHECK(!s.set(key::kWidescreen, "32:9").ok() && bd::ui::widescreen(s) == bd::nds::kWide16x9);
   // An older file's values, and the command line's "--widescreen" ("on").
   for (const char* on : {"on", "On", "yes", "true", "1"}) {
     Settings t(bd::ui::game_setting_definitions());
@@ -369,6 +378,6 @@ TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
   CHECK(off.set_for_run(key::kWidescreen, "on").ok() && bd::ui::widescreen(off) == bd::nds::kWide16x9);
   CHECK(off.set_for_run(key::kWidescreen, "16:10").ok() && bd::ui::widescreen(off) == bd::nds::kWide16x10);
   // The file says which values it takes: the choices, not the old ones.
-  CHECK(off.to_text().find("# One of off, 16:9, 16:10. Default: off.\ngraphics.widescreen = off\n") !=
+  CHECK(off.to_text().find("# One of off, 16:9, 16:10, 21:9. Default: off.\ngraphics.widescreen = off\n") !=
         std::string::npos);
 }

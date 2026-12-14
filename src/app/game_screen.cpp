@@ -438,6 +438,7 @@ void GameScreen::apply_settings(bool first) {
     log::writef(log::Level::Info, "game", "screens %s%s, %s, filter %s, gap %d; 3D textures %s",
                 layout_.arrangement == gfx::Arrangement::Stacked      ? "one above the other"
                 : layout_.arrangement == gfx::Arrangement::SideBySide ? "side by side"
+                : layout_.arrangement == gfx::Arrangement::MainScreen ? "the touch screen large, the top screen small"
                                                                       : "the touch screen alone",
                 layout_.bottom_first ? ", touch screen first" : "",
                 layout_.scaling == gfx::Scaling::WholeNumbers ? "whole-number scaling" : "filling the window",
@@ -1043,8 +1044,15 @@ bool GameScreen::handle_window_key(const SDL_KeyboardEvent& k) {
     return true;
   }
   if (k.scancode == SDL_SCANCODE_TAB) {
-    app_.set_setting(key::kArrangement,
-                     app_.settings.choice(key::kArrangement) == "stacked" ? "side_by_side" : "stacked");
+    // Large touch screen, then one above the other, then side by side.
+    const std::string& now = app_.settings.choice(key::kArrangement);
+    app_.set_setting(key::kArrangement, now == "main_screen" ? "stacked"
+                                        : now == "stacked"   ? "side_by_side"
+                                                             : "main_screen");
+    return true;
+  }
+  if (k.scancode == SDL_SCANCODE_F10) {
+    app_.set_setting(key::kTopOverlay, app_.settings.toggle(key::kTopOverlay) ? "off" : "on");
     return true;
   }
   if (k.scancode == SDL_SCANCODE_F12) {
@@ -1712,8 +1720,14 @@ void GameScreen::draw() {
     }
     SDL_RenderTexture(app_.renderer, texture, &from, &to);
   };
-  place(0, shown[0], screens_.top, screens_.top_wide);
-  place(1, shown[1], screens_.bottom, screens_.bottom_wide);
+  // The top screen's small picture goes over the touch screen (MainScreen).
+  if (screens_.top_over_bottom) {
+    place(1, shown[1], screens_.bottom, screens_.bottom_wide);
+    place(0, shown[0], screens_.top, screens_.top_wide);
+  } else {
+    place(0, shown[0], screens_.top, screens_.top_wide);
+    place(1, shown[1], screens_.bottom, screens_.bottom_wide);
+  }
   if (title_logo_ && title_shown_) draw_title_logo();
 }
 

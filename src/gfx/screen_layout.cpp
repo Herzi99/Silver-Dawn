@@ -27,7 +27,8 @@ double bottom_width(const LayoutOptions& options, double scale) {
 Size unscaled_size(const LayoutOptions& options, double scale = 1) {
   const double gap = std::max(options.gap, 0) * scale, height = kScreenHeight * scale;
   const double top = top_width(options, scale), bottom = bottom_width(options, scale);
-  if (options.arrangement == Arrangement::BottomOnly) return {bottom, height};
+  if (options.arrangement == Arrangement::BottomOnly || options.arrangement == Arrangement::MainScreen)
+    return {bottom, height};
   if (options.arrangement == Arrangement::Stacked) return {std::max(top, bottom), 2 * height + gap};
   return {top + bottom + gap, height};
 }
@@ -48,7 +49,8 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
     if (whole >= 1) scale = whole;
   }
   layout.scale = scale;
-  layout.top_wide = top_is_wide(options) && options.arrangement != Arrangement::BottomOnly;
+  layout.top_wide = top_is_wide(options) && options.arrangement != Arrangement::BottomOnly &&
+                    options.arrangement != Arrangement::MainScreen;
   layout.bottom_wide = bottom_is_wide(options);
   layout.wide_width = std::max<double>(options.wide_width, kScreenWidth);
 
@@ -60,6 +62,21 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
   if (options.arrangement == Arrangement::BottomOnly) {
     layout.top = Rect{left + bottom_w / 2, top + h / 2, 0, 0};
     layout.bottom = Rect{left, top, bottom_w, h};
+    return layout;
+  }
+  if (options.arrangement == Arrangement::MainScreen) {
+    layout.bottom = Rect{left, top, bottom_w, h};
+    // The top screen: a share of the window's height, at 4:3, in the
+    // top-right corner of the touch screen's picture, a little in from it.
+    const double small_h = std::min(kTopOverlayShare * height, h), small_w = small_h * kScreenWidth / kScreenHeight;
+    const double margin = 0.02 * small_h;
+    const double right = std::min(left + bottom_w, static_cast<double>(width));
+    if (options.top_overlay) {
+      layout.top = Rect{right - small_w - margin, std::max(top, 0.0) + margin, small_w, small_h};
+      layout.top_over_bottom = true;
+    } else {
+      layout.top = Rect{right, top, 0, 0};
+    }
     return layout;
   }
   const double first_w = options.bottom_first ? bottom_w : top_w, second_w = options.bottom_first ? top_w : bottom_w;
@@ -94,6 +111,11 @@ std::optional<Point> wide_touch(double x, double y, const std::vector<TouchMove>
 }
 
 std::optional<Point> touch_point(const ScreenLayout& layout, double x, double y, const std::vector<TouchMove>& moves) {
+  if (layout.top_over_bottom) {
+    // Not under the top screen's picture over the touch screen.
+    const Rect& t = layout.top;
+    if (t.w > 0 && t.h > 0 && x >= t.x && y >= t.y && x < t.x + t.w && y < t.y + t.h) return std::nullopt;
+  }
   Rect r = layout.bottom;
   if (layout.bottom_wide && !moves.empty() && r.w > 0 && r.h > 0 && x >= r.x && y >= r.y && x < r.x + r.w &&
       y < r.y + r.h) {

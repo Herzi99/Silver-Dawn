@@ -50,9 +50,14 @@ std::vector<SettingDef> game_setting_definitions() {
                         "Sets the window's size, in times the DS's size.", 1, 8, 2));
   defs.push_back(choice(key::kArrangement, "Display", "The two screens",
                         "Sets where the DS's two screens are placed.",
-                        {{"stacked", "One above the other"}, {"side_by_side", "Side by side"},
+                        {{"main_screen", "Large touch screen, top screen small"},
+                         {"stacked", "One above the other"}, {"side_by_side", "Side by side"},
                          {"bottom_only", "Bottom screen only"}},
-                        "stacked"));
+                        "main_screen"));
+  defs.push_back(toggle(key::kTopOverlay, "Display", "Top screen picture",
+                        "With the large touch screen, shows the top screen (map, status) small in the corner. "
+                        "F10 switches it.",
+                        true));
   // The arrangement to go back to from the touch screen alone (Controls,
   // Bottom screen only).
   SettingDef previous;
@@ -60,8 +65,9 @@ std::vector<SettingDef> game_setting_definitions() {
   previous.label = "Screens before the bottom screen only";
   previous.help = "Sets where the Bottom screen only hotkey goes back to.";
   previous.kind = SettingKind::Choice;
-  previous.choices = {{"stacked", "One above the other"}, {"side_by_side", "Side by side"}};
-  previous.default_value = "stacked";
+  previous.choices = {{"main_screen", "Large touch screen, top screen small"},
+                      {"stacked", "One above the other"}, {"side_by_side", "Side by side"}};
+  previous.default_value = "main_screen";
   defs.push_back(previous);
   defs.push_back(toggle(key::kTouchScreenFirst, "Display", "Touch screen first",
                         "Puts the touch screen above or left of the other.", false));
@@ -99,7 +105,9 @@ std::vector<SettingDef> game_setting_definitions() {
                          {"5", "5x"},
                          {"6", "6x"},
                          {"7", "7x"},
-                         {"8", "8x (2048 by 1536)"}},
+                         {"8", "8x (2048 by 1536)"},
+                         {"10", "10x (2560 by 1920)"},
+                         {"12", "12x (3072 by 2304, for 4K)"}},
                         "auto"));
   defs.push_back(toggle(key::kFineCoordinates, "Graphics", "High-resolution coordinates",
                         "Above 1x, places 3D models between the DS's pixels, so that they move smoothly.", true));
@@ -125,7 +133,8 @@ std::vector<SettingDef> game_setting_definitions() {
                            "With the graphics hardware, shows the 3D scene on the main screen wider: 16:9 (a "
                            "third wider) or 16:10 (a fifth wider, as the Steam Deck's screen). The 2D pictures "
                            "stay 4:3, but for the HUD (Widescreen HUD).",
-                           {{"off", "Off"}, {"16:9", "16:9"}, {"16:10", "16:10"}}, "off");
+                           {{"off", "Off"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9 (ultrawide)"}},
+                           "off");
   wide.aliases = {{"on", "16:9"}, {"yes", "16:9"}, {"true", "16:9"}, {"1", "16:9"},
                   {"no", "off"},  {"false", "off"}, {"0", "off"}};
   defs.push_back(wide);
@@ -392,7 +401,9 @@ gfx::LayoutOptions layout_options(const platform::Settings& settings) {
   const std::string& arrangement = settings.choice(key::kArrangement);
   options.arrangement = arrangement == "side_by_side"  ? gfx::Arrangement::SideBySide
                         : arrangement == "bottom_only" ? gfx::Arrangement::BottomOnly
+                        : arrangement == "main_screen" ? gfx::Arrangement::MainScreen
                                                        : gfx::Arrangement::Stacked;
+  options.top_overlay = settings.toggle(key::kTopOverlay);
   options.scaling = settings.choice(key::kScaling) == "fill" ? gfx::Scaling::Fit : gfx::Scaling::WholeNumbers;
   options.gap = static_cast<int>(settings.number(key::kGap));
   options.bottom_first = settings.toggle(key::kTouchScreenFirst);
@@ -448,9 +459,12 @@ unsigned worker_threads(const platform::Settings& settings, unsigned cores) {
 
 int resolution_3d(const platform::Settings& settings, int shown_height) {
   const std::string chosen = settings.choice(key::k3DResolution);
+  if (chosen == "10") return 10;
+  if (chosen == "12") return 12;
   if (chosen.size() == 1 && chosen[0] >= '1' && chosen[0] <= '8') return chosen[0] - '0';
-  // No more pixels than are shown: the rest of the way is smoothed.
-  return std::clamp(shown_height / 192, 1, 8);
+  // No more pixels than are shown: the rest of the way is smoothed (up to
+  // 12x, a 4K screen's height).
+  return std::clamp(shown_height / 192, 1, 12);
 }
 
 nds::UserSettings::Language game_language(const platform::Settings& settings) {

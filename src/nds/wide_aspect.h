@@ -59,7 +59,10 @@ struct WideAspect {
   // As the settings and the command line write it: "off", "16:9", "16:10".
   constexpr std::string_view name() const {
     if (!wide()) return "off";
-    return across == 16 && down == 9 ? "16:9" : across == 16 && down == 10 ? "16:10" : "other";
+    return across == 16 && down == 9    ? "16:9"
+           : across == 16 && down == 10 ? "16:10"
+           : across == 21 && down == 9  ? "21:9"
+                                        : "other";
   }
 
  private:
@@ -69,11 +72,15 @@ struct WideAspect {
 inline constexpr WideAspect kNotWide{4, 3};
 inline constexpr WideAspect kWide16x9{16, 9};
 inline constexpr WideAspect kWide16x10{16, 10};
+// Silver Dawn: an ultrawide monitor's (3440 by 1440 and the like): 448 DS
+// pixels across, a side of 96.
+inline constexpr WideAspect kWide21x9{21, 9};
 
 // "off", "16:9" or "16:10" as one of those; anything else, kNotWide.
 constexpr WideAspect wide_aspect_named(std::string_view name) {
   if (name == kWide16x9.name()) return kWide16x9;
   if (name == kWide16x10.name()) return kWide16x10;
+  if (name == kWide21x9.name()) return kWide21x9;
   return kNotWide;
 }
 
