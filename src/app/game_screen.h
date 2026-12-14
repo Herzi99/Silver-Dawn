@@ -32,6 +32,7 @@
 #include "audio/music_replacer.h"
 #include "app/build_tools.h"
 #include "app/frame_packet.h"
+#include "app/side_menu.h"
 #include "app/frame_pipe.h"
 #include "debug/asset_dump.h"
 #include "debug/frame_log_file.h"
@@ -60,6 +61,8 @@ class GameScreen {
  public:
   // `can_go_back`: the launcher is there to go back to.
   GameScreen(App& app, nds::Console& console, bool can_go_back);
+  // The pieces of the side column's menu, from the player's ROM.
+  void set_menu_assets(const rom::Rom& rom);
   GameScreen(const GameScreen&) = delete;
   GameScreen& operator=(const GameScreen&) = delete;
   ~GameScreen();
@@ -249,6 +252,10 @@ class GameScreen {
   std::vector<std::uint32_t> side_pixels_, side_sides_;
   SDL_Texture* side_shown_ = nullptr;
   void draw_side_camera();
+  // The panel's menu, of the game's own pieces (app/side_menu.h).
+  SideMenu side_menu_;
+  std::vector<std::uint8_t> side_menu_pixels_;
+  SDL_Texture* side_menu_texture_ = nullptr;
   // The bottom screen's newest scene seen through `change`; null when there
   // is none (no 3D on it now, no recording). `wide`: whether it is.
   const nds::HardwareScene* turned_scene(const nds::Display::ViewChange& change, nds::PolygonRenderer& renderer,

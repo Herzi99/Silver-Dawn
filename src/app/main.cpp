@@ -541,6 +541,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
         return played;
       }
       if (rom) screen->set_music(replacement_music(rom.value(), a.user_data));
+      if (rom) screen->set_menu_assets(rom.value());
       log::info("game", "started");
     } else {
       screen->attach(console);

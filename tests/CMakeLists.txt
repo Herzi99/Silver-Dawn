@@ -39,6 +39,7 @@ add_executable(bd_tests
   test_second_processor.cpp
   test_problem_report.cpp
   test_save_summary.cpp
+  test_party_view.cpp
   test_update_check.cpp
   test_music_download.cpp
   test_asset_dump.cpp

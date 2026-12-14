@@ -1,0 +1,225 @@
+#include "app/side_menu.h"
+
+#include <algorithm>
+#include <cstdio>
+
+#include "assets/texture_picture.h"
+
+namespace bd::app {
+namespace {
+
+// The faces of the playable characters, by their number: Matthew, Tyrell,
+// Karis, Rief, Amiti, Sveta, Eoleo and Himi.
+constexpr std::array<const char*, SideMenu::kCharacters> kFaces = {"mut", "terry", "caris", "crown",
+                                                                     "harmn", "heart", "leoleo", "himi"};
+constexpr const char* kFont = "data/font/LC1212.dat";
+// The speech window: a rounded box of parchment from (0, 4) to (46, 44)
+// (beside it, the pointers to the speaker).
+constexpr const char* kWindow = "data/window/window_n01";
+constexpr int kWindowLeft = 0, kWindowTop = 4, kWindowRight = 46, kWindowBottom = 44, kWindowCorner = 10;
+// The name plates: the first, blue-green, 64 by 8 at the top left.
+constexpr const char* kPlates = "data/window/name_p";
+constexpr int kPlateWidth = 64, kPlateHeight = 8, kPlateCap = 10;
+
+std::uint32_t rgba(int r, int g, int b, int a = 255) {
+  return static_cast<std::uint32_t>(r) | static_cast<std::uint32_t>(g) << 8 | static_cast<std::uint32_t>(b) << 16 |
+         static_cast<std::uint32_t>(a) << 24;
+}
+
+// The colours of the game's windows and bars.
+const std::uint32_t kInk = rgba(255, 255, 255), kInkOutline = rgba(24, 40, 56);
+const std::uint32_t kText = rgba(64, 40, 24), kTextOutline = rgba(255, 246, 222);
+const std::uint32_t kTrack = rgba(96, 64, 40), kHp = rgba(88, 200, 80), kPp = rgba(64, 136, 240);
+
+}  // namespace
+
+struct SideMenu::Canvas {
+  std::vector<std::uint8_t>& p;
+  void put(int x, int y, std::uint32_t c) {
+    if (x < 0 || y < 0 || x >= kWidth || y >= kHeight) return;
+    const unsigned a = c >> 24;
+    if (a == 0) return;
+    std::uint8_t* d = &p[(static_cast<std::size_t>(y) * kWidth + static_cast<std::size_t>(x)) * 4];
+    for (int k = 0; k < 3; ++k) {
+      const unsigned s = (c >> (8 * k)) & 255;
+      d[k] = static_cast<std::uint8_t>((s * a + d[k] * (255 - a)) / 255);
+    }
+    d[3] = static_cast<std::uint8_t>(std::max<unsigned>(d[3], a));
+  }
+  void fill(int x, int y, int w, int h, std::uint32_t c) {
+    for (int j = 0; j < h; ++j)
+      for (int i = 0; i < w; ++i) put(x + i, y + j, c);
+  }
+  // A part of `from` (sx, sy, sw, sh) drawn into (x, y, w, h), nearest.
+  void blit(const assets::Picture& from, int sx, int sy, int sw, int sh, int x, int y, int w, int h) {
+    if (sw <= 0 || sh <= 0 || w <= 0 || h <= 0) return;
+    for (int j = 0; j < h; ++j)
+      for (int i = 0; i < w; ++i) {
+        const int fx = sx + i * sw / w, fy = sy + j * sh / h;
+        const std::uint8_t* s = &from.rgba[(static_cast<std::size_t>(fy) * static_cast<std::size_t>(from.width) +
+                                            static_cast<std::size_t>(fx)) * 4];
+        put(x + i, y + j, rgba(s[0], s[1], s[2], s[3]));
+      }
+  }
+};
+
+bool SideMenu::load(const rom::Rom& rom, std::string& why) {
+  loaded_ = false;
+  for (std::size_t i = 0; i < kFaces.size(); ++i) {
+    const std::string base = std::string("data/faces/") + kFaces[i] + "_0";
+    auto face = assets::read_texture(rom, base + ".bin", base + "_pltt.bin", 64, assets::TextureFormat::Palette256);
+    if (face) faces_[i] = std::move(face.value());
+  }
+  auto window = assets::read_texture(rom, std::string(kWindow) + ".bin", std::string(kWindow) + ".ntfp.bin", 64,
+                                     assets::TextureFormat::Palette16);
+  if (!window) {
+    why = window.error().message;
+    return false;
+  }
+  window_ = std::move(window.value());
+  auto plates = assets::read_texture(rom, std::string(kPlates) + ".bin", std::string(kPlates) + ".ntfp.bin", 128,
+                                     assets::TextureFormat::A3I5);
+  if (!plates) {
+    why = plates.error().message;
+    return false;
+  }
+  plates_ = std::move(plates.value());
+  auto font = assets::read_font(rom, kFont);
+  if (!font) {
+    why = font.error().message;
+    return false;
+  }
+  font_ = std::move(font.value());
+  loaded_ = true;
+  last_.clear();
+  return true;
+}
+
+void SideMenu::draw_window(Canvas& c, int x, int y, int w, int h) const {
+  // Nine parts: the corners as they are (twice their size), the edges and
+  // the middle stretched.
+  const int k = kWindowCorner, s = 2, K = k * s;
+  const int l = kWindowLeft, t = kWindowTop, r = kWindowRight - k, b = kWindowBottom - k;
+  const int mw = kWindowRight - kWindowLeft - 2 * k, mh = kWindowBottom - kWindowTop - 2 * k;
+  c.blit(window_, l, t, k, k, x, y, K, K);
+  c.blit(window_, l + k, t, mw, k, x + K, y, w - 2 * K, K);
+  c.blit(window_, r, t, k, k, x + w - K, y, K, K);
+  c.blit(window_, l, t + k, k, mh, x, y + K, K, h - 2 * K);
+  c.blit(window_, l + k, t + k, mw, mh, x + K, y + K, w - 2 * K, h - 2 * K);
+  c.blit(window_, r, t + k, k, mh, x + w - K, y + K, K, h - 2 * K);
+  c.blit(window_, l, b, k, k, x, y + h - K, K, K);
+  c.blit(window_, l + k, b, mw, k, x + K, y + h - K, w - 2 * K, K);
+  c.blit(window_, r, b, k, k, x + w - K, y + h - K, K, K);
+}
+
+void SideMenu::draw_plate(Canvas& c, int x, int y, int w) const {
+  // The ends as they are, three times as high; the middle stretched.
+  const int s = 2, cap = kPlateCap * 2;
+  c.blit(plates_, 0, 0, kPlateCap, kPlateHeight, x, y, cap, kPlateHeight * s);
+  c.blit(plates_, kPlateCap, 0, kPlateWidth - 2 * kPlateCap, kPlateHeight, x + cap, y, w - 2 * cap, kPlateHeight * s);
+  c.blit(plates_, kPlateWidth - kPlateCap, 0, kPlateCap, kPlateHeight, x + w - cap, y, cap, kPlateHeight * s);
+}
+
+namespace {
+// UTF-8 to characters, enough for names.
+std::vector<char32_t> characters(const std::string& text) {
+  std::vector<char32_t> out;
+  for (std::size_t i = 0; i < text.size();) {
+    const unsigned char b = static_cast<unsigned char>(text[i]);
+    char32_t c = b;
+    int more = 0;
+    if (b >= 0xF0) c = b & 7, more = 3;
+    else if (b >= 0xE0) c = b & 15, more = 2;
+    else if (b >= 0xC0) c = b & 31, more = 1;
+    ++i;
+    for (; more > 0 && i < text.size(); --more, ++i) c = c << 6 | (static_cast<unsigned char>(text[i]) & 63);
+    out.push_back(c);
+  }
+  return out;
+}
+}  // namespace
+
+int SideMenu::text_width(const std::string& text) const {
+  int w = 0;
+  for (char32_t ch : characters(text))
+    if (const assets::Glyph* g = font_->find(ch)) w += g->advance;
+  return w;
+}
+
+void SideMenu::draw_text(Canvas& c, const std::string& text, int x, int y, std::uint32_t colour,
+                         std::uint32_t outline) const {
+  // As the game draws its text: each pixel of the font's a square of two,
+  // a one-pixel outline round the shapes.
+  const int s = 1, cw = font_->cell_width(), ch = font_->cell_height();
+  const int most = std::max(1, font_->max_value());
+  for (int pass = 0; pass < 2; ++pass) {
+    int at = x;
+    for (char32_t code : characters(text)) {
+      const assets::Glyph* g = font_->find(code);
+      if (g == nullptr) continue;
+      for (int j = 0; j < ch; ++j)
+        for (int i = 0; i < cw; ++i) {
+          const int v = g->pixels[static_cast<std::size_t>(j * cw + i)];
+          if (v == 0) continue;
+          const int px = at + (g->left + i) * s, py = y + j * s;
+          if (pass == 0) {
+            c.fill(px - 1, py - 1, s + 2, s + 2, outline);
+          } else {
+            const unsigned a = static_cast<unsigned>(255 * v / most);
+            c.fill(px, py, s, s, (colour & 0xFFFFFF) | a << 24);
+          }
+        }
+      at += g->advance * s;
+    }
+  }
+}
+
+bool SideMenu::draw(const std::vector<ui::PartyMember>& party, std::vector<std::uint8_t>& out) {
+  // What is shown, to draw only on a change.
+  std::string now;
+  for (const ui::PartyMember& m : party) {
+    char line[96];
+    std::snprintf(line, sizeof line, "%d %s %d %d %d %d %d|", m.who, m.name.c_str(), m.level, m.hp, m.max_hp, m.pp,
+                  m.max_pp);
+    now += line;
+  }
+  if (!loaded_) return false;
+  if (now == last_ && out.size() == static_cast<std::size_t>(kWidth) * kHeight * 4) return false;
+  last_ = now;
+  out.assign(static_cast<std::size_t>(kWidth) * kHeight * 4, 0);
+  Canvas c{out};
+  draw_window(c, 0, 0, kWidth, kHeight);
+  // Up to four, two by two.
+  const int pad = 8, cell_w = (kWidth - 2 * pad) / 2, cell_h = (kHeight - 2 * pad) / 2;
+  const std::size_t shown = std::min<std::size_t>(party.size(), 4);
+  for (std::size_t n = 0; n < shown; ++n) {
+    const ui::PartyMember& m = party[n];
+    // Alone, in the middle of the top row.
+    const int column = shown == 1 ? 0 : static_cast<int>(n % 2);
+    const int x = pad + column * cell_w + (shown == 1 ? cell_w / 2 : 0), y = pad + static_cast<int>(n / 2) * cell_h;
+    if (m.who >= 0 && m.who < kCharacters && faces_[static_cast<std::size_t>(m.who)])
+      c.blit(*faces_[static_cast<std::size_t>(m.who)], 0, 0, 64, 64, x + (cell_w - 64) / 2, y, 64, 64);
+    // The level at the face's top left, as the menus' small text.
+    char level[16];
+    std::snprintf(level, sizeof level, "Lv%d", m.level);
+    draw_text(c, level, x + 3, y + 2, kText, kTextOutline);
+    const int plate_y = y + 62, plate_w = cell_w - 4;
+    draw_plate(c, x + 2, plate_y, plate_w);
+    // The name in the middle of its plate, as the game shows a speaker's.
+    const int name_w = text_width(m.name);
+    draw_text(c, m.name, x + 2 + (plate_w - name_w) / 2, plate_y + 2, kInk, kInkOutline);
+    // HP and PP: their names, then bars.
+    const auto bar = [&](int at, const char* label, int value, int most, std::uint32_t colour) {
+      draw_text(c, label, x + 4, at - 3, kText, kTextOutline);
+      const int bx = x + 22, bw = cell_w - 28, bh = 5;
+      c.fill(bx - 1, at - 1, bw + 2, bh + 2, kTrack);
+      c.fill(bx, at, bw, bh, rgba(48, 32, 20));
+      if (most > 0) c.fill(bx, at, bw * std::clamp(value, 0, most) / most, bh, colour);
+    };
+    bar(plate_y + 22, "HP", m.hp, m.max_hp, kHp);
+    bar(plate_y + 34, "PP", m.pp, m.max_pp, kPp);
+  }
+  return true;
+}
+
+}  // namespace bd::app

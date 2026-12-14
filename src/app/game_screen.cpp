@@ -19,6 +19,7 @@
 #include "nds/scene_blend.h"
 #include "nds/scene_dump.h"
 #include "ui/game_settings.h"
+#include "ui/party_view.h"
 
 namespace bd::app {
 
@@ -61,6 +62,7 @@ GameScreen::~GameScreen() {
   frame_log::state().sync = false;
   detach();
   for (SDL_Gamepad* pad : gamepads_) SDL_CloseGamepad(pad);
+  if (side_menu_texture_ != nullptr) SDL_DestroyTexture(side_menu_texture_);
   if (top_ != nullptr) SDL_DestroyTexture(top_);
   if (bottom_ != nullptr) SDL_DestroyTexture(bottom_);
   for (SDL_Texture* t : enlarged_)
@@ -1857,9 +1859,38 @@ void GameScreen::draw_side_camera() {
   side_shown_ = t;
 }
 
+void GameScreen::set_menu_assets(const rom::Rom& rom) {
+  std::string why;
+  if (side_menu_.load(rom, why)) log::info("game", "the side column's menu is drawn of the game's pieces");
+  else log::warning("game", "the side column's menu cannot be drawn: " + why);
+}
+
 void GameScreen::draw_panel() {
   const gfx::Rect& r = screens_.panel;
   if (r.w < 8 || r.h < 8 || console_ == nullptr) return;
+  if (side_menu_.loaded()) {
+    // The party, as a menu of the game's own pieces.
+    const std::vector<ui::PartyMember> party =
+        ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize));
+    if (side_menu_texture_ == nullptr) {
+      side_menu_texture_ = SDL_CreateTexture(app_.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
+                                             SideMenu::kWidth, SideMenu::kHeight);
+      if (side_menu_texture_ != nullptr) {
+        SDL_SetTextureScaleMode(side_menu_texture_, SDL_SCALEMODE_PIXELART);
+        SDL_SetTextureBlendMode(side_menu_texture_, SDL_BLENDMODE_BLEND);
+      }
+      side_menu_pixels_.clear();
+    }
+    if (side_menu_texture_ == nullptr) return;
+    if (side_menu_.draw(party, side_menu_pixels_))
+      SDL_UpdateTexture(side_menu_texture_, nullptr, side_menu_pixels_.data(), SideMenu::kWidth * 4);
+    // At the panel's size, its shape kept.
+    const float scale = std::min(static_cast<float>(r.w) / SideMenu::kWidth, static_cast<float>(r.h) / SideMenu::kHeight);
+    const float w = SideMenu::kWidth * scale, h = SideMenu::kHeight * scale;
+    const SDL_FRect to{static_cast<float>(r.x + (r.w - w) / 2), static_cast<float>(r.y + (r.h - h) / 2), w, h};
+    SDL_RenderTexture(app_.renderer, side_menu_texture_, nullptr, &to);
+    return;
+  }
   draw_side_camera();
   if (side_shown_ == nullptr) return;
   // The middle of the picture, as wide as the panel's shape allows.

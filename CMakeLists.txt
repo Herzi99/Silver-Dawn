@@ -120,7 +120,7 @@ target_link_libraries(bd_rom PUBLIC bd_core)
 
 # Decodes the game's own formats, from the player's ROM, into what the
 # program can show.
-add_library(bd_assets STATIC src/assets/font.cpp src/assets/screen_picture.cpp)
+add_library(bd_assets STATIC src/assets/font.cpp src/assets/screen_picture.cpp src/assets/texture_picture.cpp)
 target_link_libraries(bd_assets PUBLIC bd_rom)
 
 # The Ogg Vorbis decoder (third_party/stb), compiled as it comes: without
@@ -288,7 +288,7 @@ target_link_libraries(bd_game PUBLIC bd_core)
 # What the window program's own screens show and keep, without the screens:
 # the settings and their descriptions, and following the game builder.
 add_library(bd_ui STATIC src/ui/build_progress.cpp src/ui/game_settings.cpp src/ui/problem_report.cpp
-            src/ui/save_summary.cpp src/ui/update_check.cpp src/ui/music_download.cpp)
+            src/ui/save_summary.cpp src/ui/party_view.cpp src/ui/update_check.cpp src/ui/music_download.cpp)
 target_link_libraries(bd_ui PUBLIC bd_platform bd_gfx bd_input bd_assets)
 
 add_executable(bdtool tools/bdtool/main.cpp tools/bdtool/boot.cpp)
@@ -352,6 +352,7 @@ if(BD_BUILD_APP)
     src/app/gui.cpp
     src/app/launcher.cpp
     src/app/menu_skin.cpp
+    src/app/side_menu.cpp
     src/app/menu_widgets.cpp
     src/app/settings_book.cpp
     src/app/system_info.cpp
