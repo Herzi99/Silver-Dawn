@@ -148,6 +148,9 @@ struct HardwareScene {
     // and high (2 to 8), or none (0).
     int hd_scale = 0;
     std::shared_ptr<const std::vector<std::uint32_t>> hd_pixels;
+    // Silver Dawn: its name in the asset dump and texture packs
+    // (PolygonRenderer::texture_pack_hash), by which a figure is known.
+    std::uint64_t pack_hash = 0;
   };
 
   std::uint64_t serial = 0;  // One more for each scene made.

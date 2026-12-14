@@ -32,6 +32,7 @@
 #include "audio/music_replacer.h"
 #include "app/build_tools.h"
 #include "app/frame_packet.h"
+#include "app/character_layer.h"
 #include "app/side_menu.h"
 #include "app/texture_pack.h"
 #include "app/frame_pipe.h"
@@ -253,6 +254,12 @@ class GameScreen {
   std::vector<std::uint32_t> side_pixels_, side_sides_;
   SDL_Texture* side_shown_ = nullptr;
   void draw_side_camera();
+  // The player's own figures in place of the game's (Silver Dawn).
+  const nds::HardwareScene* with_figures(const nds::HardwareScene* scene, float amount,
+                                         const nds::GeometryEngine::Matrix* view = nullptr);
+  nds::GeometryEngine::Matrix turned_view_{};
+  CharacterLayer figures_;
+  nds::HardwareScene figure_scene_;
   // Silver Dawn: the player's texture pack (app/texture_pack.h).
   TexturePack texture_pack_;
   void connect_texture_pack();

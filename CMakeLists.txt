@@ -353,6 +353,7 @@ if(BD_BUILD_APP)
     src/app/launcher.cpp
     src/app/menu_skin.cpp
     src/app/side_menu.cpp
+    src/app/character_layer.cpp
     src/app/texture_pack.cpp
     src/app/menu_widgets.cpp
     src/app/settings_book.cpp

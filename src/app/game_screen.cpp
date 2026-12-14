@@ -157,6 +157,13 @@ void GameScreen::connect_texture_pack() {
   // Silver Dawn: the player's texture pack, in each renderer that makes
   // scenes for the graphics hardware.
   if (!app_.user_data.empty()) texture_pack_.scan(app_.user_data / "textures");
+  if (!app_.user_data.empty()) {
+    std::string error;
+    if (figures_.load(app_.user_data / "characters", error))
+      log::info("figures", std::to_string(figures_.size()) + " of the player's own");
+    else if (!error.empty())
+      log::warning("figures", error);
+  }
   const auto find = [this](std::uint64_t hash, int width, int height) { return texture_pack_.find(hash, width, height); };
   for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
     r->find_replacement = texture_pack_.size() != 0 ? std::function<nds::PolygonRenderer::Replacement(std::uint64_t, int, int)>(find)
@@ -1399,6 +1406,8 @@ void GameScreen::draw_screen(int i, const Between* between) {
       brightness = static_cast<std::uint16_t>((brightness & 0x3FFF) | between->direction << 14);
       amount = between->amount;
     }
+    if (scene != nullptr && i == 1 && !figures_.empty())
+      scene = with_figures(scene, amount, between == nullptr && camera_turned() ? &turned_view_ : nullptr);
     bool failed = false;
     SDL_Texture* t =
         hardware_.draw(i, picture, scene, capture, &fill.lines, brightness, scale_3d(), failed, amount);
@@ -1842,9 +1851,19 @@ const nds::HardwareScene* GameScreen::turned_scene(const nds::Display::ViewChang
   if (kept.recording == nullptr || !kept.on_bottom || inputs.frames > kept.frame + 1 + nds::Display::kMostSceneGap)
     return nullptr;
   if (wide != nullptr) *wide = kept.wide;
-  const nds::HardwareScene* scene = nds::Display::scene_from_view(kept, change, renderer, *video, into);
+  const nds::HardwareScene* scene = nds::Display::scene_from_view(kept, change, renderer, *video, into, &turned_view_);
   renderer.forget_textures_if_many();
   return scene;
+}
+
+const nds::HardwareScene* GameScreen::with_figures(const nds::HardwareScene* scene, float amount,
+                                                  const nds::GeometryEngine::Matrix* view) {
+  const nds::Display::BetweenInputs& inputs =
+      view_.packet != nullptr ? view_.packet->between_inputs : console_->display().between_inputs();
+  const nds::Display::Kept3D& kept = inputs.scenes[1];
+  if (kept.recording == nullptr) return scene;
+  const double seconds = (static_cast<double>(inputs.frames) + std::max(amount, 0.0f)) / 59.8261;
+  return figures_.apply(*scene, *kept.recording, seconds, figure_scene_, view) ? &figure_scene_ : scene;
 }
 
 void GameScreen::draw_side_camera() {

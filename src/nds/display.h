@@ -313,7 +313,8 @@ class Display {
     bool keep_flat = false;  // The flat groups (a HUD) drawn as they were, not left out.
   };
   static const HardwareScene* scene_from_view(const Kept3D& kept, const ViewChange& change, PolygonRenderer& renderer,
-                                              const VideoMemory& video, HardwareScene& into);
+                                              const VideoMemory& video, HardwareScene& into,
+                                              GeometryEngine::Matrix* view_used = nullptr);
 
   DisplayEngine& main_engine() { return main_; }
   DisplayEngine& second_engine() { return second_; }

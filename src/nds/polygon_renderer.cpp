@@ -284,16 +284,17 @@ std::uint32_t PolygonRenderer::scene_texture(const Shape& shape) {
     ++frame_log::state().counts.textures_decoded;
     frame_log::state().counts.decoded_bytes += std::size_t{texels} * 4;
     if (on_new_texture) on_new_texture(shape.size_s, shape.size_t_, *pixels);
+    const std::uint64_t pack_hash = texture_pack_hash(shape.size_s, shape.size_t_, *pixels);
     Replacement replacement;
-    if (find_replacement)
-      replacement = find_replacement(texture_pack_hash(shape.size_s, shape.size_t_, *pixels), shape.size_s, shape.size_t_);
+    if (find_replacement) replacement = find_replacement(pack_hash, shape.size_s, shape.size_t_);
     // A picture of the DS's size is the texture itself, for every way of
     // drawing it.
     if (replacement.scale == 1 && replacement.pixels != nullptr && replacement.pixels->size() == pixels->size()) {
       *pixels = *replacement.pixels;
       replacement = {};
     }
-    found = decoded_.emplace(hash, Decoded{std::move(pixels), shape.size_s, shape.size_t_, 0, std::move(replacement)}).first;
+    found = decoded_.emplace(hash, Decoded{std::move(pixels), shape.size_s, shape.size_t_, 0, std::move(replacement), pack_hash})
+                .first;
   }
   found->second.last_used = scene_.serial;
   HardwareScene::Texture texture;
@@ -301,6 +302,7 @@ std::uint32_t PolygonRenderer::scene_texture(const Shape& shape) {
   texture.width = found->second.width;
   texture.height = found->second.height;
   texture.pixels = found->second.pixels;
+  texture.pack_hash = found->second.pack_hash;
   building_->textures.push_back(std::move(texture));
   if (found->second.replacement.pixels != nullptr) {
     building_->textures.back().hd_scale = found->second.replacement.scale;

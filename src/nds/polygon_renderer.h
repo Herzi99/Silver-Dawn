@@ -370,6 +370,7 @@ class PolygonRenderer {
     int width = 0, height = 0;
     std::uint64_t last_used = 0;
     Replacement replacement;
+    std::uint64_t pack_hash = 0;
   };
   const HardwareScene& build_into(HardwareScene& scene, const GeometryEngine::Frame& frame, const VideoMemory& video,
                                   bool wide);

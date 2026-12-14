@@ -662,7 +662,8 @@ const HardwareScene* Display::scene_between(const BetweenInputs& in, const WideH
 }
 
 const HardwareScene* Display::scene_from_view(const Kept3D& kept, const ViewChange& change, PolygonRenderer& renderer,
-                                              const VideoMemory& video, HardwareScene& into) {
+                                              const VideoMemory& video, HardwareScene& into,
+                                              GeometryEngine::Matrix* view_used) {
   if (kept.recording == nullptr || kept.recording->groups.empty()) return nullptr;
   using Matrix = GeometryEngine::Matrix;
   const auto& groups = kept.recording->groups;
@@ -725,6 +726,7 @@ const HardwareScene* Display::scene_from_view(const Kept3D& kept, const ViewChan
   Matrix view = GeometryEngine::product(translate(0, 0, distance), turn);
   view = GeometryEngine::product(view, tilt);
   view = GeometryEngine::product(view, translate(0, 0, -distance * (1 + change.back)));
+  if (view_used != nullptr) *view_used = view;
   std::vector<std::optional<Matrix>> clips(groups.size());
   std::size_t turned = 0;
   for (std::size_t i = 0; i < groups.size(); ++i) {
