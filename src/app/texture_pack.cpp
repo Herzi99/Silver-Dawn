@@ -31,7 +31,11 @@ void TexturePack::scan(const std::filesystem::path& folder) {
     if (name.size() < 22 || std::sscanf(name.c_str(), "%16" SCNx64 "_%dx%d.%3s", &hash, &width, &height, rest) != 4 ||
         std::string(rest) != "png" || name[16] != '_' || width <= 0 || height <= 0 || width > 1024 || height > 1024)
       continue;
-    files_[hash] = Entry{it->path(), width, height};
+    Entry entry;
+    entry.file = it->path();
+    entry.width = width;
+    entry.height = height;
+    files_[hash] = std::move(entry);
   }
   if (!files_.empty())
     log::info("3d", "texture pack: " + std::to_string(files_.size()) + " pictures in " + folder.string());

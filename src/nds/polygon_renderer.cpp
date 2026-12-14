@@ -296,7 +296,12 @@ std::uint32_t PolygonRenderer::scene_texture(const Shape& shape) {
     found = decoded_.emplace(hash, Decoded{std::move(pixels), shape.size_s, shape.size_t_, 0, std::move(replacement)}).first;
   }
   found->second.last_used = scene_.serial;
-  building_->textures.push_back({hash, found->second.width, found->second.height, found->second.pixels});
+  HardwareScene::Texture texture;
+  texture.key = hash;
+  texture.width = found->second.width;
+  texture.height = found->second.height;
+  texture.pixels = found->second.pixels;
+  building_->textures.push_back(std::move(texture));
   if (found->second.replacement.pixels != nullptr) {
     building_->textures.back().hd_scale = found->second.replacement.scale;
     building_->textures.back().hd_pixels = found->second.replacement.pixels;
