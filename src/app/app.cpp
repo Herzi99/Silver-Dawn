@@ -25,7 +25,7 @@ void App::set_setting(std::string_view key, std::string_view value) {
 void complain(SDL_Window* window, const std::string& message) {
   std::fprintf(stderr, "%s\n", message.c_str());
   log::error("message", message);
-  SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Bright Dawn", message.c_str(), window);
+  SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Silver Dawn", message.c_str(), window);
 }
 
 void open_folder(const std::filesystem::path& folder) {

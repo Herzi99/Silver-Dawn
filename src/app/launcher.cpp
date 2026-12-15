@@ -391,7 +391,7 @@ void Launcher::play(LauncherChoice& choice) {
 
 LauncherChoice Launcher::run() {
   LauncherChoice choice;
-  SDL_SetWindowTitle(app_.window, (std::string("Bright Dawn ") + BD_VERSION).c_str());
+  SDL_SetWindowTitle(app_.window, (std::string("Silver Dawn ") + BD_VERSION).c_str());
   const bool vsync = SDL_SetRenderVSync(app_.renderer, 1);
   log::info("launcher", "shown");
   bool done = false;
@@ -472,12 +472,12 @@ void Launcher::draw(LauncherChoice& choice, bool& done) {
   const ImGuiViewport* view = ImGui::GetMainViewport();
   ImGui::SetNextWindowPos(view->Pos);
   ImGui::SetNextWindowSize(view->Size);
-  ImGui::Begin("Bright Dawn", nullptr, kWholeWindow);
+  ImGui::Begin("Silver Dawn", nullptr, kWholeWindow);
   // The title on a panel of its own.
   ImGui::BeginChild("title", ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
   ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.8f);
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
-  ImGui::TextUnformatted("Bright Dawn");
+  ImGui::TextUnformatted("Silver Dawn");
   ImGui::PopStyleColor();
   ImGui::PopFont();
   ImGui::SameLine();
@@ -531,7 +531,7 @@ void Launcher::draw_setup() {
   if (built_state_ == BuiltState::OtherVersion || built_state_ == BuiltState::Broken)
     note("The game built before cannot be used (" + built_detail_ + "): build it again for this version.");
   if (update_found()) {
-    coloured(true, "Bright Dawn " + app_.update.result().latest.tag + " is out: you may want it before you build.");
+    coloured(true, "Silver Dawn " + app_.update.result().latest.tag + " is out: you may want it before you build.");
     if (small_button("Open its page") && !SDL_OpenURL(app_.update.result().latest.page.c_str()))
       log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
   }
@@ -566,7 +566,7 @@ void Launcher::draw_dressed(LauncherChoice& choice, bool& done) {
   ImGui::SetNextWindowPos(view->Pos);
   ImGui::SetNextWindowSize(view->Size);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-  ImGui::Begin("Bright Dawn", nullptr,
+  ImGui::Begin("Silver Dawn", nullptr,
                kWholeWindow | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar |
                    ImGuiWindowFlags_NoScrollWithMouse);
   ImGui::PopStyleVar();
@@ -575,7 +575,7 @@ void Launcher::draw_dressed(LauncherChoice& choice, bool& done) {
   const float scale = skin_.picture_scale(renderer);
 
   // The title on its ribbon, in the sky between the upper gears.
-  const char* title = "Bright Dawn";
+  const char* title = "Silver Dawn";
   const float ribbon_height = 20.0f * scale;
   ImFont* outlined = app_.gui.outlined_font();
   const float title_size = app_.gui.sharp_size(std::max(em, ribbon_height * 0.5f));
@@ -723,7 +723,7 @@ void Launcher::draw_update_popup() {
                   ImGui::GetColorU32(skin::kMessageEdge), 0.0f, 0, edge);
     list->PopClipRect();
   }
-  heading(("Bright Dawn " + latest.tag + " is out").c_str());
+  heading(("Silver Dawn " + latest.tag + " is out").c_str());
   note(std::string("You have ") + BD_VERSION + ".");
   ImGui::Spacing();
   const std::string notes = ui::notes_start(latest.notes, 6, 64);
@@ -780,7 +780,7 @@ void Launcher::draw_pages_dressed(LauncherChoice& choice, bool& done) {
                {Page::SilverDusk, "Silver Dusk", "Change the game with Silver Dusk's town builder, then play it."},
                {Page::Build, "Build", "Build the game from your ROM, so that its code runs natively."},
                {Page::Settings, "Settings", "How the game is shown and played, and how it is built."},
-               {Page::Updates, "Updates", "Whether a newer version of Bright Dawn is out."},
+               {Page::Updates, "Updates", "Whether a newer version of Silver Dawn is out."},
                {Page::Log, "Log", "Where this run's log is, for when something goes wrong."},
                {Page::Debug, "Debug", "The frame log: what each frame of the game costs."}};
   for (const auto& p : pages) {
@@ -872,11 +872,11 @@ void Launcher::explain(const char* text) {
 }
 
 std::string Launcher::standing_hint() const {
-  const std::string name = std::string("Bright Dawn ") + BD_VERSION;
+  const std::string name = std::string("Silver Dawn ") + BD_VERSION;
   if (building()) return "The game is being built from your ROM. This takes some minutes.";
   switch (page_) {
     case Page::Play:
-      if (update_found()) return "Bright Dawn " + app_.update.result().latest.tag + " is out: click here.";
+      if (update_found()) return "Silver Dawn " + app_.update.result().latest.tag + " is out: click here.";
       return "Choose a page on the left; Escape goes to the settings.";
     case Page::SilverDusk: return "Change the game with Silver Dusk's town builder; its ROM is built and played here.";
     case Page::Build: return "The game is built from your ROM, and its code then runs natively.";
@@ -1005,7 +1005,7 @@ void Launcher::draw_build() {
   requirement(rom_check_.ok, rom_check_.ok ? "Your ROM" : "Your ROM: choose it above", "");
   requirement(builder_.has_value(), builder_ ? "The builder's files" : "The builder's files were not found",
               builder_ ? utf8(*builder_)
-                       : "They come with Bright Dawn, in the folder \"builder\" next to the program.");
+                       : "They come with Silver Dawn, in the folder \"builder\" next to the program.");
   const std::optional<Download> python = python_download();
   if (python_.found) {
     requirement(true, "Python " + python_.version, "");
@@ -1212,7 +1212,7 @@ void Launcher::draw_build_controls() {
                 : "What the build needs is not all here yet.");
     // What is missing, when it is not the ROM (that is said above).
     if (rom_check_.ok && !can) {
-      if (!builder_) coloured(false, "The builder's files were not found: they come with Bright Dawn, in the folder "
+      if (!builder_) coloured(false, "The builder's files were not found: they come with Silver Dawn, in the folder "
                                      "\"builder\" next to the program.");
       else if (!python_.found && !python_download()) coloured(false, python_.problem + ": install Python 3.10 or later.");
       else coloured(false, "There is no folder for the built game on this computer.");
@@ -1301,7 +1301,7 @@ void Launcher::draw_updates() {
     case UpdateCheck::State::Done:
       switch (result.kind) {
         case ui::UpdateResult::Newer:
-          coloured(true, "Bright Dawn " + result.latest.tag + " is out.");
+          coloured(true, "Silver Dawn " + result.latest.tag + " is out.");
           break;
         case ui::UpdateResult::UpToDate: coloured(true, "This is the newest version."); break;
         case ui::UpdateResult::NotRelease:
@@ -1331,7 +1331,7 @@ void Launcher::draw_updates() {
     if (!SDL_OpenURL(std::string(ui::kReleasesPage).c_str()))
       log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
   }
-  explain("Open the list of Bright Dawn's releases on GitHub.");
+  explain("Open the list of Silver Dawn's releases on GitHub.");
   ImGui::Spacing();
   draw_toggle(ui::key::kCheckUpdates, {ui::key::kCheckUpdates});
   note("An update is not installed for you: download it from the release's page. Your settings and saves stay "

@@ -30,7 +30,7 @@ void UpdateCheck::start() {
                                          "--header",
                                          "Accept: application/vnd.github+json",
                                          "--user-agent",
-                                         "Bright-Dawn-launcher",
+                                         "Silver-Dawn-launcher",
                                          std::string(ui::kReleasesApi)};
   std::string error;
   if (!child_->start(args, false, error)) {

@@ -213,7 +213,7 @@ bool GameScreen::open(std::string& error) {
   }
   // Which code runs: linked in, the game built from the player's ROM, or
   // every instruction interpreted (play() decides and sets native_code).
-  title_ = std::string("Bright Dawn ") + BD_VERSION +
+  title_ = std::string("Silver Dawn ") + BD_VERSION +
            (!app_.native_code          ? " (interpreted)"
             : app_.translated_build    ? " (translated)"
                                        : " (built game)");
@@ -996,7 +996,7 @@ void GameScreen::write_row(const Row& row) {
                                                                         : "sharp";
     char line[1024];
     std::snprintf(line, sizeof line,
-                  "Bright Dawn frame log | GPU driver: %s, %s | device: %s | window: %d x %d | 3D resolution: %dx "
+                  "Silver Dawn frame log | GPU driver: %s, %s | device: %s | window: %d x %d | 3D resolution: %dx "
                   "(%d x %d, setting %s) | screen filter: %s | renderer: %s, 3D by %s | mode: %s",
                   driver.c_str(), version.empty() ? "version unknown" : version.c_str(), device.c_str(), w, h, scale,
                   256 * scale, 192 * scale, app_.settings.choice(ui::key::k3DResolution).c_str(), filter,

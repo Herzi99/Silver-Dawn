@@ -243,7 +243,7 @@ bool ask_vulkan(debug::GpuDescription& gpu) {
   auto create = reinterpret_cast<PFN_vkCreateInstance>(get(nullptr, "vkCreateInstance"));
   if (create == nullptr) return false;
   VkApplicationInfo app;
-  app.pApplicationName = "Bright Dawn performance report";
+  app.pApplicationName = "Silver Dawn performance report";
   app.apiVersion = kVulkan11;
   VkInstanceCreateInfo info;
   info.pApplicationInfo = &app;

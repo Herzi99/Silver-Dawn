@@ -10,7 +10,7 @@
 #include "game_library.h"
 
 #ifndef BD_GAME_BUILT_FOR
-#error "BD_GAME_BUILT_FOR must name the Bright Dawn version the library is built for"
+#error "BD_GAME_BUILT_FOR must name the Silver Dawn version the library is built for"
 #endif
 
 #if defined(_WIN32)

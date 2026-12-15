@@ -146,7 +146,7 @@ int game_font_scale(const assets::Font& font, float size) {
 const ImFontLoader* game_font_loader() {
   static const ImFontLoader loader = [] {
     ImFontLoader l;
-    l.Name = "Bright Dawn: the game's font";
+    l.Name = "Silver Dawn: the game's font";
     l.FontSrcInit = font_src_init;
     l.FontSrcDestroy = font_src_destroy;
     l.FontSrcContainsGlyph = font_src_contains_glyph;

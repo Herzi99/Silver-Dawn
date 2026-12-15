@@ -239,7 +239,7 @@ void start_log(const App& a, const CommandLine& cl, int argc, char** argv,
       platform::log_crashes();
     }
   }
-  log::info("start", std::string("Bright Dawn ") + BD_VERSION + (kHasTranslation ? ", the built game" : ""));
+  log::info("start", std::string("Silver Dawn ") + BD_VERSION + (kHasTranslation ? ", the built game" : ""));
   std::string line;
   for (int i = 0; i < argc; ++i) line += (i == 0 ? "" : " ") + std::string(argv[i]);
   log::info("start", "command line: " + line);
@@ -303,7 +303,7 @@ void set_window_icon(SDL_Window* window) {
 bool open_window(App& a, gfx::Point size, bool vulkan) {
   const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;
   if (vulkan) {
-    a.window = SDL_CreateWindow("Bright Dawn", size.x, size.y, flags | SDL_WINDOW_VULKAN);
+    a.window = SDL_CreateWindow("Silver Dawn", size.x, size.y, flags | SDL_WINDOW_VULKAN);
     if (a.window != nullptr) {
       a.gpu = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, "vulkan");
       if (a.gpu != nullptr) a.renderer = SDL_CreateGPURenderer(a.gpu, a.window);
@@ -326,7 +326,7 @@ bool open_window(App& a, gfx::Point size, bool vulkan) {
     }
   }
   if (a.renderer == nullptr) {
-    a.window = SDL_CreateWindow("Bright Dawn", size.x, size.y, flags);
+    a.window = SDL_CreateWindow("Silver Dawn", size.x, size.y, flags);
     if (a.window == nullptr) return false;
     a.renderer = SDL_CreateRenderer(a.window, nullptr);
     if (a.renderer == nullptr) {
@@ -714,7 +714,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
     case nds::StopReason::Unhandled: {
       char where[16];
       std::snprintf(where, sizeof where, "0x%08" PRIX32, result.address);
-      complain(a.window, std::string("The game stopped at ") + where + ": it needed something Bright Dawn "
+      complain(a.window, std::string("The game stopped at ") + where + ": it needed something Silver Dawn "
                              "does not do yet.\n\n" + result.detail);
       played.status = 2;
       if (can_go_back) played.end = app::GameEnd::ToLauncher;
@@ -758,7 +758,7 @@ int run(CommandLine& cl, int argc, char** argv) {
   }
   start_log(a, cl, argc, argv, settings_problems, data_problem);
 
-  SDL_SetAppMetadata("Bright Dawn", BD_VERSION, nullptr);
+  SDL_SetAppMetadata("Silver Dawn", BD_VERSION, nullptr);
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
     complain(nullptr, std::string("Cannot start SDL: ") + SDL_GetError());
     return 1;

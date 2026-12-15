@@ -20,8 +20,8 @@ namespace bd::ui {
 
 // The releases: on GitHub, and as its API lists them (newest first, the
 // pre-releases too, which "latest" leaves out).
-inline constexpr std::string_view kReleasesPage = "https://github.com/BoneyKK/Bright-Dawn/releases";
-inline constexpr std::string_view kReleasesApi = "https://api.github.com/repos/BoneyKK/Bright-Dawn/releases?per_page=10";
+inline constexpr std::string_view kReleasesPage = "https://github.com/Herzi99/Silver-Dawn/releases";
+inline constexpr std::string_view kReleasesApi = "https://api.github.com/repos/Herzi99/Silver-Dawn/releases?per_page=10";
 
 struct ReleaseVersion {
   int major = 0, minor = 0, patch = 0;

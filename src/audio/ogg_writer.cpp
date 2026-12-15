@@ -54,7 +54,7 @@ Status write_ogg(const std::filesystem::path& file, const std::int16_t* samples,
   Encoder e;
   if (vorbis_encode_init_vbr(&e.info, channels, rate, quality) != 0)
     return Error{ErrorCode::Unsupported, name + ": the encoder cannot take " + std::to_string(rate) + " samples a second"};
-  vorbis_comment_add_tag(&e.comment, "ENCODER", "Bright Dawn (libvorbis)");
+  vorbis_comment_add_tag(&e.comment, "ENCODER", "Silver Dawn (libvorbis)");
   for (const auto& [tag, value] : tags) vorbis_comment_add_tag(&e.comment, tag.c_str(), value.c_str());
   vorbis_analysis_init(&e.dsp, &e.info);
   vorbis_block_init(&e.dsp, &e.block);

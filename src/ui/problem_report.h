@@ -9,7 +9,7 @@
 namespace bd::ui {
 
 // The form for a new bug report (.github/ISSUE_TEMPLATE/bug.yml).
-inline constexpr std::string_view kNewIssueUrl = "https://github.com/BoneyKK/Bright-Dawn/issues/new";
+inline constexpr std::string_view kNewIssueUrl = "https://github.com/Herzi99/Silver-Dawn/issues/new";
 inline constexpr std::string_view kBugForm = "bug.yml";
 
 // What is filled in; an empty field is left for the player. Each one is a

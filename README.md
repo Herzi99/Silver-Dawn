@@ -1,24 +1,19 @@
-<h1 align="center"><img src="docs/logo/bright-dawn-lockup-dark.svg" alt="Bright Dawn" height="72"></h1>
+<h1 align="center">Silver Dawn</h1>
 
-Bright Dawn is a native PC version of *Golden Sun: Dark Dawn* (Nintendo DS,
+<p align="center"><i>Golden Sun: Dark Dawn</i> as a native PC game, with its mod builder built in.<br>
+A fork of <a href="https://github.com/BoneyKK/Bright-Dawn">Bright Dawn</a>, with
+<a href="https://github.com/Herzi99/SilverDusk">Silver Dusk</a> inside.</p>
+
+Silver Dawn is a native PC version of *Golden Sun: Dark Dawn* (Nintendo DS,
 2010), made by static recompilation: the game's own code, read from a ROM you
 supply, is translated to C++ and compiled for your computer, with an
-interpreter behind it for whatever is not translated. The aim is one unified
-screen, high-resolution and widescreen rendering, controller-first input, and
-packs for textures, models and music. It runs on Windows and Linux.
+interpreter behind it for whatever is not translated. It is built on Bright
+Dawn and adds a way to play and make mods, more of the game running natively,
+and new ways to see the game on a wide screen. It runs on Windows and Linux.
 
-To try Silver Dawn, this fork, download the latest pre-release for Windows or
-Linux from its [Releases page](https://github.com/Herzi99/Silver-Dawn/releases):
-each one says how to start it, the controls, and what changed since the last
-one. Bright Dawn itself, without Silver Dusk, is at
-[BoneyKK/Bright-Dawn](https://github.com/BoneyKK/Bright-Dawn).
+## Download and start
 
-## Silver Dawn: this fork
-
-Silver Dawn is Bright Dawn with [Silver Dusk](https://github.com/Herzi99/SilverDusk),
-the mod builder for *Dark Dawn*, built in. One download, one program:
-
-1. Download `bright-dawn-windows-x86_64.zip` (or the Linux package) from this fork's
+1. Download `bright-dawn-windows-x86_64.zip` (or the Linux package) from the
    [Releases page](https://github.com/Herzi99/Silver-Dawn/releases) and unpack it.
 2. Start **`bright-dawn.exe`** (on Linux `bright-dawn`). Only this one: Silver
    Dusk's town builder (`SilverDusk.exe`, next to it) is started from inside.
@@ -32,19 +27,35 @@ the mod builder for *Dark Dawn*, built in. One download, one program:
 - **Making a mod:** the **Silver Dusk** page in the menu, next to Play, opens
   your ROM in Silver Dusk's town builder. The ROM it writes is taken over by
   itself, built for your computer and played.
-- A patched game keeps its own save and its own built game, so the original
-  and every mod stay apart.
 
-*Deutsch:* Paket herunterladen und entpacken, **`bright-dawn.exe`** starten
-(nur diese), die eigene ROM ins Fenster ziehen: Beim ersten Mal wird das Spiel
-für deinen PC gebaut, dann **Play**. Einen Mod spielst du, indem du danach
-seine `.xdelta` ins Fenster ziehst. Eigene Mods baust du über den Reiter
-**Silver Dusk** im Menü: Er öffnet den Baukasten mit deiner ROM, und die ROM,
-die er ausgibt, wird von selbst übernommen, gebaut und gestartet.
+## What Silver Dawn adds to Bright Dawn
+
+| | Bright Dawn | Silver Dawn |
+| --- | --- | --- |
+| **Mods** | Not part of it: a patched ROM is played like any other | Silver Dusk's town builder and editors come with it and open from the menu; a mod's `.xdelta` dropped on the window is applied, built and played |
+| **Saves and built games** | One of each | One of each per game: the original and every mod keep their own save and their own built game, so they never mix |
+| **Native code** | The translator finds what it can by itself | It also knows the places the game was seen to jump to through tables and pointers, and the game's own patched branches are taken natively: in a test in the Goma cave, the instructions left to the interpreter fell from 2.5 million to 1.1 million, nearly all of them the copy protection's, which decrypts itself as it runs |
+| **Wide screens** | The two screens side by side or stacked | Also a side column: the field large, beside it the party as the game's menus show it (faces, HP and PP) and the field seen from above; one screen above the other with the touch screen larger; the 2D sides filled at 21:9 |
+| **Camera** | The game's own | Turned by you as well: the right mouse button and the wheel, the middle button sets it back |
+| **Texture packs** | Pictures of a texture's size | Also pictures 2, 4 or 8 times its size, drawn in its place |
+| **Beside Bright Dawn** | | Its own folder for settings, saves and logs (`SilverDawn`), so both can be installed at once |
+
+Everything else is Bright Dawn's, and Silver Dawn follows it.
+
+*Deutsch:* Silver Dawn ist *Golden Sun: Dark Dawn* als natives PC-Spiel, ein
+Fork von Bright Dawn mit dem Mod-Baukasten Silver Dusk eingebaut. Paket
+herunterladen, **`bright-dawn.exe`** starten (nur diese), die eigene ROM ins
+Fenster ziehen: Beim ersten Mal wird das Spiel für deinen PC gebaut, dann
+**Play**. Einen Mod spielst du, indem du danach seine `.xdelta` ins Fenster
+ziehst; eigene Mods baust du über den Reiter **Silver Dusk**, dessen ROM von
+selbst übernommen, gebaut und gestartet wird. Jedes Spiel behält seinen
+eigenen Spielstand. Dazu: mehr Code läuft nativ, eine Seitenspalte mit der
+Gruppe und einer zweiten Kamera von oben, eine selbst drehbare Kamera, 21:9
+und Texturpakete in doppelter bis achtfacher Größe.
 
 ## ROM and asset disclaimer
 
-**Bright Dawn contains no part of the game.** This repository and its
+**Silver Dawn, like Bright Dawn, contains no part of the game.** This repository and its
 packages hold no ROM, no game code, no pictures, no sound and no other game
 data, and they never will. To play, you need a ROM image dumped from a
 cartridge of the game that you own. Please do not ask for ROMs, or post

@@ -750,7 +750,7 @@ std::string not_native_report(const std::vector<Gap>& gaps) {
     instructions += g.instructions;
   }
   std::string out =
-      "# Bright Dawn: where the game's code ran in the interpreter, not natively.\n"
+      "# Silver Dawn: where the game's code ran in the interpreter, not natively.\n"
       "# Each line is a place to look at: the most instructions interpreted first.\n"
       "# The instruction is what memory holds there as this is written.\n";
   char line[256];
@@ -772,7 +772,7 @@ std::string not_native_report(const std::vector<Gap>& gaps) {
 
 const char* memory_area(u32 address) {
   address &= ~1u;
-  if (address >= 0xFFFF0000u) return "BIOS (Bright Dawn's own)";
+  if (address >= 0xFFFF0000u) return "BIOS (Silver Dawn's own)";
   if (address >= 0x02000000u && address < 0x03000000u) return "main memory";
   if (address < 0x02000000u) return "fast code memory";
   if (address >= 0x03000000u && address < 0x04000000u) return "shared memory";

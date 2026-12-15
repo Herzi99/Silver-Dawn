@@ -244,7 +244,7 @@ std::string PerfReport::json(const std::vector<Section>& sections, bool sync, bo
   std::string j = "{\n";
   // The summary first: lines to read before the numbers.
   std::vector<std::string> summary;
-  summary.push_back("Bright Dawn performance report");
+  summary.push_back("Silver Dawn performance report");
   for (const Section& s : sections)
     for (const Field& f : s.fields)
       if (f.key == "summary") summary.push_back(s.name + ": " + f.value);

@@ -17,7 +17,7 @@ TEST(percent_encode_keeps_only_unreserved_characters) {
 }
 
 TEST(problem_report_url_opens_the_bug_form) {
-  CHECK(problem_report_url({}) == "https://github.com/BoneyKK/Bright-Dawn/issues/new?template=bug.yml");
+  CHECK(problem_report_url({}) == "https://github.com/Herzi99/Silver-Dawn/issues/new?template=bug.yml");
 }
 
 TEST(problem_report_url_fills_in_what_is_known) {
@@ -28,12 +28,12 @@ TEST(problem_report_url_fills_in_what_is_known) {
   report.game_code = "BO5P";
   report.code = "The built game";
   CHECK(problem_report_url(report) ==
-        "https://github.com/BoneyKK/Bright-Dawn/issues/new?template=bug.yml"
+        "https://github.com/Herzi99/Silver-Dawn/issues/new?template=bug.yml"
         "&version=0.1.0-dev%20%28abc1234%29&os=Windows&renderer=vulkan&game-code=BO5P&code=The%20built%20game");
   // A field not known is left for the player, not sent empty.
   report.renderer.clear();
   report.game_code.clear();
   CHECK(problem_report_url(report) ==
-        "https://github.com/BoneyKK/Bright-Dawn/issues/new?template=bug.yml"
+        "https://github.com/Herzi99/Silver-Dawn/issues/new?template=bug.yml"
         "&version=0.1.0-dev%20%28abc1234%29&os=Windows&code=The%20built%20game");
 }

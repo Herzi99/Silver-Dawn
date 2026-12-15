@@ -211,7 +211,7 @@ void Settings::reset_all() {
 std::string Settings::to_text() const {
   std::string out;
   comment(out,
-          "Bright Dawn's settings, as chosen in the program. The file may be edited while the program is not "
+          "Silver Dawn's settings, as chosen in the program. The file may be edited while the program is not "
           "running: a line \"key = value\" for each setting; lines that start with # are comments.");
   for (const SettingDef& def : definitions_) {
     out += "\n";
@@ -224,7 +224,7 @@ std::string Settings::to_text() const {
   }
   if (!unknown_lines_.empty()) {
     out += "\n";
-    comment(out, "Not known to this version of Bright Dawn, kept as they were:");
+    comment(out, "Not known to this version of Silver Dawn, kept as they were:");
     for (const std::string& line : unknown_lines_) out += line + "\n";
   }
   return out;
