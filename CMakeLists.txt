@@ -342,6 +342,7 @@ if(BD_BUILD_APP)
     src/app/app.cpp
     src/app/audio_out.cpp
     src/app/build_tools.cpp
+    src/app/vcdiff.cpp
     src/app/child_process.cpp
     src/app/game_font.cpp
     src/app/hang_watch.cpp

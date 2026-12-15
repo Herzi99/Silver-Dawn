@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -13,6 +14,7 @@
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/asset_dump.h"
+#include "app/vcdiff.h"
 #include "game_library_host.h"
 #include "nds/program.h"
 #include "imgui.h"
@@ -129,6 +131,76 @@ void Launcher::choose_rom(const std::filesystem::path& path) {
   log::writef(rom_check_.ok ? log::Level::Info : log::Level::Warning, "launcher", "ROM %s: %s", utf8(path).c_str(),
               rom_check_.text.c_str());
   if (rom_check_.ok && app_.settings.value(ui::key::kRom) != utf8(path)) app_.set_setting(ui::key::kRom, utf8(path));
+}
+
+void Launcher::take_file(const std::filesystem::path& path) {
+  std::string ext = utf8(path.extension());
+  for (char& ch : ext) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  if (ext == ".xdelta" || ext == ".vcdiff" || ext == ".delta") {
+    apply_patch(path);
+    return;
+  }
+  patch_result_.clear();
+  choose_rom(path);
+  build_if_needed();
+}
+
+void Launcher::build_if_needed() {
+  if (app_.translated_build || !rom_check_.ok || built_state_ == BuiltState::Ready || building()) return;
+  if (!tools_checked_) check_tools();
+  if (!can_build()) {
+    page_ = Page::Build;  // Where it says what is missing.
+    return;
+  }
+  log::info("launcher", "the game of this ROM is not built yet: building it");
+  if (page_ != Page::SilverDusk) page_ = Page::Build;
+  start_build();
+}
+
+void Launcher::apply_patch(const std::filesystem::path& patch) {
+  patch_failed_ = true;
+  const auto read_all = [](const std::filesystem::path& p, std::vector<std::uint8_t>& out) {
+    std::ifstream in(p, std::ios::binary);
+    if (!in) return false;
+    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return true;
+  };
+  if (!rom_check_.ok) {
+    patch_result_ = "Choose your own, unpatched ROM first: the patch " + utf8(patch.filename()) + " is applied to it.";
+    log::warning("launcher", patch_result_);
+    return;
+  }
+  std::vector<std::uint8_t> source, delta, patched;
+  std::string error;
+  if (!read_all(rom_, source) || !read_all(patch, delta)) {
+    patch_result_ = "The ROM or the patch could not be read.";
+  } else if (!apply_vcdiff(source, delta, patched, error)) {
+    patch_result_ = "The patch " + utf8(patch.filename()) + " could not be applied: " + error + ".";
+  } else {
+    // The patched ROM next to the ROM, named after the patch; never over
+    // another file of that name with other contents.
+    std::filesystem::path out = rom_.parent_path() / (utf8(patch.stem()) + ".nds");
+    for (int n = 2; n < 100; ++n) {
+      std::vector<std::uint8_t> there;
+      std::error_code ec;
+      if (!std::filesystem::exists(out, ec) || (read_all(out, there) && there == patched)) break;
+      out = rom_.parent_path() / (utf8(patch.stem()) + " (" + std::to_string(n) + ").nds");
+    }
+    std::ofstream file(out, std::ios::binary | std::ios::trunc);
+    file.write(reinterpret_cast<const char*>(patched.data()), static_cast<std::streamsize>(patched.size()));
+    file.close();
+    if (!file) {
+      patch_result_ = "The patched ROM could not be written: " + utf8(out) + ".";
+    } else {
+      patch_failed_ = false;
+      patch_result_ = "The patch " + utf8(patch.filename()) + " is applied: " + utf8(out.filename()) + ".";
+      log::info("launcher", patch_result_);
+      choose_rom(out);
+      build_if_needed();
+      return;
+    }
+  }
+  log::warning("launcher", patch_result_);
 }
 
 void Launcher::read_save(std::string_view game_code) {
@@ -343,11 +415,12 @@ LauncherChoice Launcher::run() {
       chosen.swap(dialog_->path);
       dialog_error.swap(dialog_->error);
     }
-    if (chosen) choose_rom(from_utf8(*chosen));
+    if (chosen) take_file(from_utf8(*chosen));
     if (!dialog_error.empty()) log::warning("launcher", "the file dialog: " + dialog_error);
     if (rom_asked_) {
-      choose_rom(*rom_asked_);
+      const std::filesystem::path asked = *rom_asked_;
       rom_asked_.reset();
+      take_file(asked);
     }
     poll_build();
     poll_town_builder();
@@ -817,7 +890,9 @@ std::string Launcher::standing_hint() const {
 
 void Launcher::draw_rom_chooser() {
   heading("Your ROM");
-  note("Your own copy of Golden Sun: Dark Dawn, a .nds file.");
+  note("Your own copy of Golden Sun: Dark Dawn, a .nds file. Drop it on this window, or a patch (.xdelta) for it "
+       "after it: the patched game is made, built and played.");
+  if (!patch_result_.empty()) coloured(!patch_failed_, patch_result_);
   bool dialog_open = false;
   {
     std::lock_guard lock(dialog_->mutex);
@@ -843,7 +918,8 @@ void Launcher::draw_rom_chooser() {
   const bool choose = button("Choose...");
   explain("Choose your own copy of Golden Sun: Dark Dawn: a .nds file.");
   if (choose) {
-    static const SDL_DialogFileFilter filters[] = {{"Nintendo DS ROM", "nds"}, {"All files", "*"}};
+    static const SDL_DialogFileFilter filters[] = {
+        {"Nintendo DS ROM or patch", "nds;xdelta;vcdiff"}, {"All files", "*"}};
     std::string folder = rom_.empty() ? std::string() : utf8(rom_.parent_path());
     // The dialog may answer on another thread, after this launcher is gone:
     // it holds its own share of where the answer goes.
@@ -1040,6 +1116,7 @@ void Launcher::start_town_builder() {
   std::string error;
   town_started_ = std::filesystem::file_time_type::clock::now();
   town_rom_.reset();
+  town_source_ = rom_;
   // The town builder saves the ROM it writes as a browser download, or next
   // to the ROM it opened.
   town_folders_ = {rom_.parent_path(), town_builder_->parent_path()};
@@ -1068,18 +1145,21 @@ void Launcher::poll_town_builder() {
       const std::filesystem::path& p = it->path();
       std::string ext = utf8(p.extension());
       for (char& ch : ext) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-      if (ext != ".nds" || p == rom_ || !it->is_regular_file(ec)) continue;
+      if (ext != ".nds" || p == town_source_ || !it->is_regular_file(ec)) continue;
       const std::filesystem::file_time_type t = it->last_write_time(ec);
-      if (!ec && t > newest_time) {
+      // Only once it has been written whole: unchanged for two seconds.
+      if (!ec && t > newest_time && std::filesystem::file_time_type::clock::now() - t > std::chrono::seconds(2)) {
         newest_time = t;
         newest = p;
       }
     }
     ec.clear();
   }
-  if (newest && newest != town_rom_) {
+  if (newest && newest != town_rom_ && !building()) {
     town_rom_ = newest;
-    log::info("launcher", "Silver Dusk's town builder wrote " + utf8(*newest));
+    town_started_ = newest_time;  // A later one is taken too.
+    log::info("launcher", "Silver Dusk's town builder wrote " + utf8(*newest) + ": taken");
+    take_file(*newest);
   }
 }
 
@@ -1091,21 +1171,11 @@ void Launcher::draw_town_builder() {
              ImVec2(ImGui::GetFontSize() * 14, ImGui::GetFontSize() * 2.2f)))
     start_town_builder();
   ImGui::EndDisabled();
-  explain("Open this ROM in Silver Dusk's town builder. The ROM it writes is offered here, built for this computer "
-          "and then played.");
-  if (town_rom_) {
-    ImGui::TextWrapped("The town builder wrote %s.", utf8(town_rom_->filename()).c_str());
-    ImGui::BeginDisabled(building());
-    if (button("Use it and build it", ImVec2(ImGui::GetFontSize() * 14, ImGui::GetFontSize() * 2.2f))) {
-      const std::filesystem::path chosen = *town_rom_;
-      town_rom_.reset();
-      town_folders_.clear();
-      choose_rom(chosen);
-      if (rom_check_.ok && built_state_ != BuiltState::Ready && can_build()) start_build();
-    }
-    ImGui::EndDisabled();
-    explain("Play the town builder's ROM from now on: its game is built first when it is not built yet.");
-  }
+  explain("Open this ROM in Silver Dusk's town builder. The ROM it writes is taken here and built for this "
+          "computer, and then it is played.");
+  if (town_rom_)
+    ImGui::TextWrapped("The town builder wrote %s: it is the chosen ROM now%s.", utf8(town_rom_->filename()).c_str(),
+                       building() ? ", and its game is being built" : "");
 }
 
 void Launcher::draw_silver_dusk() {

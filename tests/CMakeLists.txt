@@ -10,6 +10,8 @@ add_executable(bd_tests
   test_audio.cpp
   test_sdat.cpp
   test_checksum.cpp
+  test_vcdiff.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/vcdiff.cpp
   test_machine_code_changes.cpp
   test_machine_interrupts.cpp
   test_compression.cpp

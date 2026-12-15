@@ -75,6 +75,12 @@ class Launcher {
 
   // Between frames only: the game's menus, read from the ROM, change.
   void choose_rom(const std::filesystem::path& path);
+  // A file the player gave (dropped, chosen, or written by the town builder):
+  // a ROM is chosen and its game built if it is not yet; a patch (.xdelta) is
+  // applied to the chosen ROM first.
+  void take_file(const std::filesystem::path& path);
+  void apply_patch(const std::filesystem::path& patch);
+  void build_if_needed();
   // The game's menus from the ROM, now open, for the launcher's look.
   void read_menu_art(const rom::Rom& rom);
   // In the game's look when its menus could be read from the ROM, and the
@@ -209,10 +215,13 @@ class Launcher {
   std::unique_ptr<ChildProcess> build_;
   std::optional<std::filesystem::path> town_builder_;     // SilverDusk.exe, if it is next to the program.
   std::unique_ptr<ChildProcess> town_process_;
+  std::filesystem::path town_source_;                   // The ROM it was opened with.
   std::filesystem::file_time_type town_started_{};       // When it was started: newer ROMs are its.
   std::vector<std::filesystem::path> town_folders_;     // Where its ROM is looked for.
   std::optional<std::filesystem::path> town_rom_;        // The newest ROM it wrote.
   std::uint64_t town_checked_at_ = 0;
+  std::string patch_result_;  // What became of the last patch given.
+  bool patch_failed_ = false;
   ui::BuildProgress progress_;
   std::deque<std::string> output_;
   bool scroll_to_end_ = false;
