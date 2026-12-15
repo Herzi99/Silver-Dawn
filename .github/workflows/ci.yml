@@ -67,11 +67,32 @@ jobs:
       - name: Package
         run: |
           cmake --install build --config Release --prefix package/bright-dawn
-          # Only what a player needs: the program, its licences, and the
-          # builder, with which the launcher builds the game library.
+          # Silver Dusk's town builder (MIT, built on DawnLab), from its own
+          # release, pinned and checked: the launcher's Silver Dusk page opens
+          # the ROM in it and builds and plays the ROM it writes.
+          sd_tag=0.2.8Beta
+          sd_url=https://github.com/Herzi99/SilverDusk/releases/download/$sd_tag
+          if [ "$RUNNER_OS" = Windows ]; then
+            curl -fsSL -o silverdusk.zip "$sd_url/SilverDusk-Windows.zip"
+            echo "f2263c56331a12d8c6f88b5258e6606f838ecc559faf2e6fee19b53a0abb8e9a  silverdusk.zip" | sha256sum -c -
+            (cd package/bright-dawn && cmake -E tar xf ../../silverdusk.zip)
+            sd_files="SilverDusk.exe SilverDusk_Baukasten.html"
+          else
+            curl -fsSL -o silverdusk.tar.gz "$sd_url/SilverDusk-Linux.tar.gz"
+            echo "18f4dbd2f7a0e719643b4c1f7c1063db3d49dc2bde6ca242e683c121d61eff9e  silverdusk.tar.gz" | sha256sum -c -
+            tar -xzf silverdusk.tar.gz -C package/bright-dawn silverdusk
+            sd_files="silverdusk"
+          fi
+          { curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$sd_tag/LICENSE"; echo;
+            curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$sd_tag/NOTICE.md"; } \
+            > package/bright-dawn/licenses/SilverDusk.txt
+          # Only what a player needs: the program, its licences, Silver Dusk's
+          # town builder, and the builder, with which the launcher builds the
+          # game library.
           exe=""; if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
-          expected=$(printf '%s\n' LICENSE.txt "bright-dawn$exe" licenses/DearImGui.txt licenses/SDL3.txt licenses/melonDS.txt \
-            licenses/SkyEmu.txt licenses/libogg.txt licenses/libvorbis.txt licenses/stb.txt | LC_ALL=C sort)
+          expected=$( (printf '%s\n' LICENSE.txt "bright-dawn$exe" licenses/DearImGui.txt licenses/SDL3.txt licenses/melonDS.txt \
+            licenses/SkyEmu.txt licenses/libogg.txt licenses/libvorbis.txt licenses/stb.txt licenses/SilverDusk.txt;
+            printf '%s\n' $sd_files) | LC_ALL=C sort)
           actual=$(cd package/bright-dawn && find . -type f -not -path './builder/*' | sed 's|^[.]/||' | LC_ALL=C sort)
           if [ "$actual" != "$expected" ]; then
             echo "The package holds:"; echo "$actual"; echo "It should hold:"; echo "$expected"; exit 1

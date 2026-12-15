@@ -49,7 +49,7 @@ Launcher::Launcher(App& app) : app_(app) {
   builder_ = find_builder();
   if (!program_.empty()) {
     std::error_code ec;
-    for (const char* name : {"SilverDusk.exe", "SilverDusk"}) {
+    for (const char* name : {"SilverDusk.exe", "silverdusk", "SilverDusk"}) {
       const std::filesystem::path candidate = program_.parent_path() / name;
       if (std::filesystem::is_regular_file(candidate, ec)) {
         town_builder_ = candidate;
