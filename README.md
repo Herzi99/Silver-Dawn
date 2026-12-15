@@ -7,9 +7,11 @@ interpreter behind it for whatever is not translated. The aim is one unified
 screen, high-resolution and widescreen rendering, controller-first input, and
 packs for textures, models and music. It runs on Windows and Linux.
 
-To try it, download the latest pre-release for Windows or Linux from the
-[Releases page](https://github.com/BoneyKK/Bright-Dawn/releases): each one
-says how to start it, the controls, and what changed since the last one.
+To try Silver Dawn, this fork, download the latest pre-release for Windows or
+Linux from its [Releases page](https://github.com/Herzi99/Silver-Dawn/releases):
+each one says how to start it, the controls, and what changed since the last
+one. Bright Dawn itself, without Silver Dusk, is at
+[BoneyKK/Bright-Dawn](https://github.com/BoneyKK/Bright-Dawn).
 
 ## Silver Dawn: this fork
 

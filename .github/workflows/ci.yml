@@ -254,5 +254,5 @@ jobs:
           gh release create "$tag" dist/* \
             --prerelease \
             --target "$GITHUB_SHA" \
-            --title "Bright Dawn $tag" \
+            --title "Silver Dawn $tag" \
             --notes-file release-notes.md
