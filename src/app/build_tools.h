@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "nds/program.h"
+
 namespace bd::app {
 
 struct FoundTool {
@@ -45,6 +47,26 @@ std::optional<Download> python_download();
 // Where the game library is kept: game/bright-dawn-game.dll (or .so) in the
 // user data directory.
 std::filesystem::path game_library_path(const std::filesystem::path& user_data);
+
+// What a program's code is: CRC-32 over the main program and every overlay
+// (number, load address and bytes). A patched game (Silver Dusk, say) that
+// changes code has another one than the release; one that changes only data
+// has the same.
+std::uint32_t program_code_id(const nds::Program& program);
+
+// The code of the European release, as Nintendo made it.
+bool is_release_code(std::uint32_t code_id);
+
+// For changed code, the folder of its own game library and the ending of its
+// own save's name: game/<id>/ and BO5P-<id>.sav, so that a patched game and
+// the release never share either. Empty for the release.
+std::string code_variant(std::uint32_t code_id);
+
+// The game library for this code: game/<id>/bright-dawn-game.dll when the
+// code is changed and that file is there, else the usual one (whose
+// translations the runtime checks against the code in memory, so it is still
+// right, only less of it is native).
+std::filesystem::path game_library_path(const std::filesystem::path& user_data, std::uint32_t code_id);
 
 // A path as UTF-8 text, for showing and for passing to programs.
 std::string utf8(const std::filesystem::path& path);

@@ -2,13 +2,21 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdio>
 #include <system_error>
 
 #include "app/child_process.h"
+#include "core/checksum.h"
 #include "game_library_host.h"
 #include "ui/build_progress.h"
 
 namespace bd::app {
+
+namespace {
+// program_code_id of the European release (BO5P, as Nintendo made it).
+constexpr std::uint32_t kReleaseCodeId = 0xa7765a6au;
+}  // namespace
+
 namespace {
 
 bool is_builder(const std::filesystem::path& folder) {
@@ -97,6 +105,36 @@ std::optional<Download> python_download() {
 
 std::filesystem::path game_library_path(const std::filesystem::path& user_data) {
   return user_data / "game" / runtime::GameLibrary::file_name();
+}
+
+std::uint32_t program_code_id(const nds::Program& program) {
+  std::vector<std::uint8_t> all(program.arm9.begin(), program.arm9.end());
+  for (const nds::OverlayCode& o : program.overlays) {
+    const std::uint32_t head[2] = {static_cast<std::uint32_t>(o.id), o.load_address};
+    for (const std::uint32_t v : head)
+      for (int b = 0; b < 4; ++b) all.push_back(static_cast<std::uint8_t>(v >> (8 * b)));
+    all.insert(all.end(), o.image.begin(), o.image.end());
+  }
+  return crc32(ByteSpan(all.data(), all.size()));
+}
+
+bool is_release_code(std::uint32_t code_id) { return code_id == kReleaseCodeId; }
+
+std::string code_variant(std::uint32_t code_id) {
+  if (is_release_code(code_id)) return {};
+  char text[16];
+  std::snprintf(text, sizeof text, "%08x", static_cast<unsigned>(code_id));
+  return text;
+}
+
+std::filesystem::path game_library_path(const std::filesystem::path& user_data, std::uint32_t code_id) {
+  const std::string variant = code_variant(code_id);
+  if (!variant.empty()) {
+    std::error_code ec;
+    const std::filesystem::path own = user_data / "game" / variant / runtime::GameLibrary::file_name();
+    if (std::filesystem::is_regular_file(own, ec)) return own;
+  }
+  return game_library_path(user_data);
 }
 
 }  // namespace bd::app

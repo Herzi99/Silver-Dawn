@@ -461,13 +461,19 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
   // The game's code: linked in (bright-dawn-game), or the game library built
   // from the player's ROM, or none. The library stays loaded while the
   // console that runs it exists.
+  // A patched game whose code differs from the release (Silver Dusk, say)
+  // has a game library and a save of its own (app/build_tools.h).
+  const std::uint32_t code_id = app::program_code_id(loaded.value());
+  const std::string variant = app::code_variant(code_id);
+  log::writef(log::Level::Info, "game", "the program's code: %08x (%s)", static_cast<unsigned>(code_id),
+              variant.empty() ? "the release" : "changed: its own game library and save");
   runtime::GameLibrary library;
   const TranslatedEntry* translation = kNoTranslations;
   if (!a.options.interpret_only) {
     if (a.translated_build) {
       translation = a.translation;
     } else if (a.settings.toggle(ui::key::kPlayBuilt) && !a.user_data.empty()) {
-      const std::filesystem::path path = app::game_library_path(a.user_data);
+      const std::filesystem::path path = app::game_library_path(a.user_data, code_id);
       if (std::filesystem::is_regular_file(path, ec)) {
         if (library.open(path, BD_VERSION)) {
           translation = library.table();
@@ -509,7 +515,8 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
     if (rom && !a.user_data.empty()) {
       const rom::KnownTitle* title = rom::identify_title(rom.value().header());
       a.report.game_code = title->game_code;
-      keeper.emplace(console.save_memory(), a.user_data / "saves" / (std::string(title->game_code) + ".sav"));
+      const std::string save_name = std::string(title->game_code) + (variant.empty() ? "" : "-" + variant) + ".sav";
+      keeper.emplace(console.save_memory(), a.user_data / "saves" / save_name);
       if (Status status = keeper->load(); status) {
         log::info("game", "the save is kept in " + app::utf8(keeper->path()));
       } else {
