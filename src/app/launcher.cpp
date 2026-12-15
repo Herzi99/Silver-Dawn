@@ -1040,7 +1040,11 @@ void Launcher::start_town_builder() {
   std::string error;
   town_started_ = std::filesystem::file_time_type::clock::now();
   town_rom_.reset();
+  // The town builder saves the ROM it writes as a browser download, or next
+  // to the ROM it opened.
   town_folders_ = {rom_.parent_path(), town_builder_->parent_path()};
+  if (const char* downloads = SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS); downloads != nullptr)
+    town_folders_.push_back(from_utf8(downloads));
   if (!town_process_->start({utf8(*town_builder_), utf8(rom_)}, false, error)) {
     town_process_.reset();
     log::warning("launcher", "Silver Dusk's town builder could not be started: " + error);
@@ -1117,6 +1121,8 @@ void Launcher::draw_silver_dusk() {
     return;
   }
   draw_town_builder();
+  note("The town builder's ROM is looked for in your downloads, next to the ROM and next to the town builder. "
+       "One saved anywhere else can be dropped on this window instead.");
   if (building() || !build_result_.empty()) {
     ImGui::Spacing();
     draw_build_controls();
