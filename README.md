@@ -11,6 +11,35 @@ To try it, download the latest pre-release for Windows or Linux from the
 [Releases page](https://github.com/BoneyKK/Bright-Dawn/releases): each one
 says how to start it, the controls, and what changed since the last one.
 
+## Silver Dawn: this fork
+
+Silver Dawn is Bright Dawn with [Silver Dusk](https://github.com/Herzi99/SilverDusk),
+the mod builder for *Dark Dawn*, built in. One download, one program:
+
+1. Download `Silver-Dawn-Windows.zip` (or the Linux package) from this fork's
+   [Releases page](https://github.com/Herzi99/Silver-Dawn/releases) and unpack it.
+2. Start **`bright-dawn.exe`** (on Linux `bright-dawn`). Only this one: Silver
+   Dusk's town builder (`SilverDusk.exe`, next to it) is started from inside.
+3. Drop your own ROM of *Golden Sun: Dark Dawn* (Europe, BO5P) on the window.
+   The first time, the game is built from it for your computer (some minutes;
+   Python and the compiler are fetched by themselves), then **Play**.
+
+- **Playing a mod:** drop the mod's patch (`.xdelta`) on the window after your
+  ROM. Silver Dawn applies it itself (no patching tool needed), writes the
+  patched ROM next to yours, builds it and plays it.
+- **Making a mod:** the **Silver Dusk** page in the menu, next to Play, opens
+  your ROM in Silver Dusk's town builder. The ROM it writes is taken over by
+  itself, built for your computer and played.
+- A patched game keeps its own save and its own built game, so the original
+  and every mod stay apart.
+
+*Deutsch:* Paket herunterladen und entpacken, **`bright-dawn.exe`** starten
+(nur diese), die eigene ROM ins Fenster ziehen: Beim ersten Mal wird das Spiel
+für deinen PC gebaut, dann **Play**. Einen Mod spielst du, indem du danach
+seine `.xdelta` ins Fenster ziehst. Eigene Mods baust du über den Reiter
+**Silver Dusk** im Menü: Er öffnet den Baukasten mit deiner ROM, und die ROM,
+die er ausgibt, wird von selbst übernommen, gebaut und gestartet.
+
 ## ROM and asset disclaimer
 
 **Bright Dawn contains no part of the game.** This repository and its
@@ -94,6 +123,7 @@ Bright Dawn stands on the work of these projects and people. Thank you.
 | [GBATEK](https://problemkaputt.de/gbatek.htm), by Martin Korth | The documentation of the DS hardware that much of the console model is written from | No licence stated; used as documentation only |
 | [DSDecmp](https://github.com/barubary/dsdecmp), by barubary | Its Golden Sun plugin, the only public description of the LZ40 compression, which the first decoder was written from; no code taken | MIT |
 | [graphify](https://github.com/Graphify-Labs/graphify), by Safi Shamsi and the Graphify contributors | Maps the repository's code into a graph for development; not part of the packages | Apache-2.0 |
+| [Silver Dusk](https://github.com/Herzi99/SilverDusk), by Herzi99, built on DawnLab by Neoma | The town builder and editors that come with the package (`SilverDusk.exe`, from its own release) | MIT |
 | DS Asset Lab, by BoneyKK | The parts of the translator from this earlier project (`tools/translator/dslab`), placed by its author under this project's licence | GPL-3.0 |
 | *Golden Sun: Dark Dawn*, by Camelot Software Planning, published by Nintendo | The game itself, which you supply | Not included |
 
