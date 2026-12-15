@@ -3,9 +3,13 @@
 #include <SDL3/SDL.h>
 
 #include <cstdio>
+#include <iterator>
+#include <fstream>
+#include <cctype>
 #include <system_error>
 
 #include "app/child_process.h"
+#include "app/vcdiff.h"
 #include "core/checksum.h"
 #include "game_library_host.h"
 #include "ui/build_progress.h"
@@ -131,6 +135,87 @@ std::filesystem::path game_library_build_path(const std::filesystem::path& user_
 std::string save_file_name(std::string_view game_code, std::uint32_t code_id) {
   const std::string variant = code_variant(code_id);
   return std::string(game_code) + (variant.empty() ? "" : "-" + variant) + ".sav";
+}
+
+namespace {
+bool read_file(const std::filesystem::path& p, std::vector<std::uint8_t>& out) {
+  std::ifstream in(p, std::ios::binary);
+  if (!in) return false;
+  out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  return true;
+}
+}  // namespace
+
+bool write_patched_rom(const std::filesystem::path& rom, const std::filesystem::path& patch,
+                       std::filesystem::path& written, std::string& error) {
+  std::vector<std::uint8_t> source, delta, patched;
+  if (!read_file(rom, source) || !read_file(patch, delta)) {
+    error = "the ROM or the patch could not be read";
+    return false;
+  }
+  if (!apply_vcdiff(source, delta, patched, error)) return false;
+  const std::string stem = patch.stem().empty() ? std::string("patched") : utf8(patch.stem());
+  std::filesystem::path out = rom.parent_path() / from_utf8(stem + ".nds");
+  for (int n = 2;; ++n) {
+    std::vector<std::uint8_t> there;
+    std::error_code ec;
+    if (!std::filesystem::exists(out, ec) || (read_file(out, there) && there == patched)) break;
+    if (n > 99) {
+      error = "too many patched ROMs of that name next to the ROM";
+      return false;
+    }
+    out = rom.parent_path() / from_utf8(stem + " (" + std::to_string(n) + ").nds");
+  }
+  std::ofstream file(out, std::ios::binary | std::ios::trunc);
+  file.write(reinterpret_cast<const char*>(patched.data()), static_cast<std::streamsize>(patched.size()));
+  file.close();
+  if (!file) {
+    error = "the patched ROM could not be written";
+    return false;
+  }
+  written = out;
+  return true;
+}
+
+bool take_over_save_file(const std::filesystem::path& from, const std::filesystem::path& to, std::string& error) {
+  error.clear();
+  std::error_code ec;
+  if (from.empty() || to.empty() || from == to || !std::filesystem::is_regular_file(from, ec) ||
+      std::filesystem::exists(to, ec))
+    return false;
+  std::filesystem::create_directories(to.parent_path(), ec);
+  if (!std::filesystem::copy_file(from, to, ec)) {
+    error = ec.message();
+    return false;
+  }
+  return true;
+}
+
+std::optional<std::filesystem::path> newest_rom_written(const std::vector<std::filesystem::path>& folders,
+                                                        const std::filesystem::path& except,
+                                                        std::filesystem::file_time_type since,
+                                                        std::filesystem::file_time_type now,
+                                                        std::chrono::seconds settle,
+                                                        std::filesystem::file_time_type* when) {
+  std::optional<std::filesystem::path> newest;
+  std::filesystem::file_time_type newest_time = since;
+  for (const std::filesystem::path& folder : folders) {
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+      const std::filesystem::path& p = it->path();
+      std::string ext = p.extension().string();
+      for (char& ch : ext) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+      std::error_code ec2;
+      if (ext != ".nds" || p == except || !it->is_regular_file(ec2)) continue;
+      const std::filesystem::file_time_type t = it->last_write_time(ec2);
+      if (!ec2 && t > newest_time && now - t >= settle) {
+        newest_time = t;
+        newest = p;
+      }
+    }
+  }
+  if (newest && when != nullptr) *when = newest_time;
+  return newest;
 }
 
 std::filesystem::path game_library_path(const std::filesystem::path& user_data, std::uint32_t code_id) {

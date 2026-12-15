@@ -165,48 +165,23 @@ void Launcher::build_if_needed() {
 
 void Launcher::apply_patch(const std::filesystem::path& patch) {
   patch_failed_ = true;
-  const auto read_all = [](const std::filesystem::path& p, std::vector<std::uint8_t>& out) {
-    std::ifstream in(p, std::ios::binary);
-    if (!in) return false;
-    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    return true;
-  };
   if (!rom_check_.ok) {
     patch_result_ = "Choose your own, unpatched ROM first: the patch " + utf8(patch.filename()) + " is applied to it.";
     log::warning("launcher", patch_result_);
     return;
   }
-  std::vector<std::uint8_t> source, delta, patched;
+  std::filesystem::path written;
   std::string error;
-  if (!read_all(rom_, source) || !read_all(patch, delta)) {
-    patch_result_ = "The ROM or the patch could not be read.";
-  } else if (!apply_vcdiff(source, delta, patched, error)) {
+  if (!write_patched_rom(rom_, patch, written, error)) {
     patch_result_ = "The patch " + utf8(patch.filename()) + " could not be applied: " + error + ".";
-  } else {
-    // The patched ROM next to the ROM, named after the patch; never over
-    // another file of that name with other contents.
-    std::filesystem::path out = rom_.parent_path() / (utf8(patch.stem()) + ".nds");
-    for (int n = 2; n < 100; ++n) {
-      std::vector<std::uint8_t> there;
-      std::error_code ec;
-      if (!std::filesystem::exists(out, ec) || (read_all(out, there) && there == patched)) break;
-      out = rom_.parent_path() / (utf8(patch.stem()) + " (" + std::to_string(n) + ").nds");
-    }
-    std::ofstream file(out, std::ios::binary | std::ios::trunc);
-    file.write(reinterpret_cast<const char*>(patched.data()), static_cast<std::streamsize>(patched.size()));
-    file.close();
-    if (!file) {
-      patch_result_ = "The patched ROM could not be written: " + utf8(out) + ".";
-    } else {
-      patch_failed_ = false;
-      patch_result_ = "The patch " + utf8(patch.filename()) + " is applied: " + utf8(out.filename()) + ".";
-      log::info("launcher", patch_result_);
-      choose_rom(out);
-      build_if_needed();
-      return;
-    }
+    log::warning("launcher", patch_result_);
+    return;
   }
-  log::warning("launcher", patch_result_);
+  patch_failed_ = false;
+  patch_result_ = "The patch " + utf8(patch.filename()) + " is applied: " + utf8(written.filename()) + ".";
+  log::info("launcher", patch_result_);
+  choose_rom(written);
+  build_if_needed();
 }
 
 std::filesystem::path Launcher::save_path(std::uint32_t code_id) const {
@@ -216,14 +191,12 @@ std::filesystem::path Launcher::save_path(std::uint32_t code_id) const {
 
 bool Launcher::take_over_save(std::uint32_t from_code, const std::string& from_name) {
   const std::filesystem::path from = save_path(from_code), to = save_path(code_id_);
-  std::error_code ec;
-  if (from.empty() || to.empty() || from == to || !std::filesystem::is_regular_file(from, ec) ||
-      std::filesystem::exists(to, ec))
-    return false;
-  std::filesystem::create_directories(to.parent_path(), ec);
-  if (!std::filesystem::copy_file(from, to, ec)) {
-    save_result_ = "The save of " + from_name + " could not be taken over: " + ec.message() + ".";
-    log::warning("launcher", save_result_);
+  std::string error;
+  if (!take_over_save_file(from, to, error)) {
+    if (!error.empty()) {
+      save_result_ = "The save of " + from_name + " could not be taken over: " + error + ".";
+      log::warning("launcher", save_result_);
+    }
     return false;
   }
   save_result_ = "The save of " + from_name + " is taken over; that game keeps its own as it was.";
@@ -1177,28 +1150,16 @@ void Launcher::start_town_builder() {
 void Launcher::poll_town_builder() {
   if (town_process_) town_process_->poll([](std::string_view line) { log::info("town builder", std::string(line)); });
   if (town_folders_.empty()) return;
-  // Once a second: the newest .nds written in its folders since it started.
+  // Once a second: the newest .nds written in its folders since it started,
+  // once it has been written whole (unchanged for two seconds).
   const std::uint64_t now = SDL_GetTicks();
   if (town_checked_at_ != 0 && now - town_checked_at_ < 1000) return;
   town_checked_at_ = now;
-  std::error_code ec;
-  std::optional<std::filesystem::path> newest;
-  std::filesystem::file_time_type newest_time = town_started_;
-  for (const std::filesystem::path& folder : town_folders_) {
-    for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
-      const std::filesystem::path& p = it->path();
-      std::string ext = utf8(p.extension());
-      for (char& ch : ext) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-      if (ext != ".nds" || p == town_source_ || !it->is_regular_file(ec)) continue;
-      const std::filesystem::file_time_type t = it->last_write_time(ec);
-      // Only once it has been written whole: unchanged for two seconds.
-      if (!ec && t > newest_time && std::filesystem::file_time_type::clock::now() - t > std::chrono::seconds(2)) {
-        newest_time = t;
-        newest = p;
-      }
-    }
-    ec.clear();
-  }
+  std::filesystem::file_time_type newest_time{};
+  const std::optional<std::filesystem::path> newest =
+      // The ROM it opened counts too: written again, it is the mod changed.
+      newest_rom_written(town_folders_, {}, town_started_, std::filesystem::file_time_type::clock::now(),
+                         std::chrono::seconds(2), &newest_time);
   if (newest && newest != town_rom_ && !building()) {
     town_rom_ = newest;
     town_started_ = newest_time;  // A later one is taken too.

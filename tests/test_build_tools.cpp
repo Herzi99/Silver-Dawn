@@ -1,0 +1,117 @@
+#include <chrono>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "app/build_tools.h"
+#include "test.h"
+
+namespace {
+
+namespace fs = std::filesystem;
+
+struct TempDir {
+  fs::path path;
+  TempDir() {
+    path = fs::temp_directory_path() /
+           ("bd_build_tools_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    fs::create_directories(path);
+  }
+  ~TempDir() {
+    std::error_code ec;
+    fs::remove_all(path, ec);
+  }
+};
+
+void write(const fs::path& p, const std::string& text) {
+  std::ofstream(p, std::ios::binary) << text;
+}
+
+std::string read(const fs::path& p) {
+  std::ifstream in(p, std::ios::binary);
+  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+// "Golden Sun: Dark Dawn, the town of Patchpatch, built again and again." to
+// its Silver Dusk line, as the town builder writes patches (see test_vcdiff).
+const std::string kSource = "Golden Sun: Dark Dawn, the town of Patchpatch, built again and again.";
+const std::string kTarget = "Golden Sun: Silver Dusk, the town of Patchpatch, built again and again and again!";
+const std::vector<std::uint8_t> kPatch = {
+    0xD6, 0xC3, 0xC4, 0x00, 0x00, 0x05, 0x45, 0x00, 0x32, 0x51, 0x00, 0x22, 0x06, 0x01, 0x8D, 0xE8,
+    0x1C, 0x53, 0x47, 0x6F, 0x6C, 0x64, 0x65, 0x6E, 0x20, 0x53, 0x75, 0x6E, 0x3A, 0x20, 0x53, 0x69,
+    0x6C, 0x76, 0x65, 0x72, 0x20, 0x44, 0x75, 0x73, 0x6B, 0x20, 0x61, 0x6E, 0x64, 0x20, 0x61, 0x67,
+    0x61, 0x69, 0x6E, 0x21, 0x01, 0x17, 0x13, 0x2F, 0x01, 0x0B, 0x15};
+
+}  // namespace
+
+TEST(build_tools_names_a_changed_game_apart) {
+  CHECK(bd::app::code_variant(bd::app::kReleaseCode).empty());
+  CHECK(bd::app::save_file_name("BO5P", bd::app::kReleaseCode) == "BO5P.sav");
+  CHECK(bd::app::save_file_name("BO5P", 0xfecd612bu) == "BO5P-fecd612b.sav");
+  const fs::path user = "user";
+  CHECK(bd::app::game_library_build_path(user, bd::app::kReleaseCode) == bd::app::game_library_path(user));
+  CHECK(bd::app::game_library_build_path(user, 0xfecd612bu).parent_path() == user / "game" / "fecd612b");
+  // Not built yet: the release's library, whose translations are checked.
+  CHECK(bd::app::game_library_path(user, 0xfecd612bu) == bd::app::game_library_path(user));
+}
+
+TEST(build_tools_writes_a_patched_rom_next_to_the_rom) {
+  TempDir dir;
+  write(dir.path / "game.nds", kSource);
+  std::ofstream(dir.path / "Mod.xdelta", std::ios::binary)
+      .write(reinterpret_cast<const char*>(kPatch.data()), static_cast<std::streamsize>(kPatch.size()));
+  fs::path written;
+  std::string error;
+  CHECK(bd::app::write_patched_rom(dir.path / "game.nds", dir.path / "Mod.xdelta", written, error));
+  CHECK(written == dir.path / "Mod.nds");
+  CHECK(read(written) == kTarget);
+  // Again: the same file, not a second one.
+  CHECK(bd::app::write_patched_rom(dir.path / "game.nds", dir.path / "Mod.xdelta", written, error));
+  CHECK(written == dir.path / "Mod.nds");
+  // Another file of that name is never written over.
+  write(dir.path / "Mod.nds", "something else");
+  CHECK(bd::app::write_patched_rom(dir.path / "game.nds", dir.path / "Mod.xdelta", written, error));
+  CHECK(written == dir.path / "Mod (2).nds");
+  CHECK(read(dir.path / "Mod.nds") == "something else");
+  // A patch for another ROM is refused and writes nothing.
+  write(dir.path / "other.nds", "Golden Sun: Dark Dawn, the town of Patchpitch, built again and again.");
+  CHECK(!bd::app::write_patched_rom(dir.path / "other.nds", dir.path / "Mod.xdelta", written, error));
+  CHECK(error == "this patch is for another ROM");
+}
+
+TEST(build_tools_takes_over_a_save_only_where_there_is_none) {
+  TempDir dir;
+  const fs::path from = dir.path / "saves" / "BO5P-11111111.sav", to = dir.path / "saves" / "BO5P-22222222.sav";
+  fs::create_directories(from.parent_path());
+  write(from, "the game so far");
+  std::string error;
+  CHECK(bd::app::take_over_save_file(from, to, error));
+  CHECK(read(to) == "the game so far");
+  CHECK(read(from) == "the game so far");
+  write(to, "played on");
+  CHECK(!bd::app::take_over_save_file(from, to, error));
+  CHECK(error.empty());
+  CHECK(read(to) == "played on");
+  CHECK(!bd::app::take_over_save_file(dir.path / "none.sav", dir.path / "new.sav", error));
+}
+
+TEST(build_tools_finds_the_rom_the_town_builder_wrote_once_written_whole) {
+  TempDir dir;
+  const auto now = fs::file_time_type::clock::now();
+  const auto started = now - std::chrono::minutes(10);
+  write(dir.path / "old.nds", "x");
+  fs::last_write_time(dir.path / "old.nds", now - std::chrono::hours(1));
+  write(dir.path / "notes.txt", "x");
+  CHECK(!bd::app::newest_rom_written({dir.path}, {}, started, now, std::chrono::seconds(2)));
+  write(dir.path / "SilverDusk_EU.nds", "x");
+  fs::last_write_time(dir.path / "SilverDusk_EU.nds", now - std::chrono::minutes(1));
+  write(dir.path / "Newer.NDS", "x");
+  fs::last_write_time(dir.path / "Newer.NDS", now);  // Still being written.
+  const auto found = bd::app::newest_rom_written({dir.path}, {}, started, now, std::chrono::seconds(2));
+  CHECK(found && *found == dir.path / "SilverDusk_EU.nds");
+  const auto later = bd::app::newest_rom_written({dir.path}, {}, started, now + std::chrono::seconds(5),
+                                                 std::chrono::seconds(2));
+  CHECK(later && *later == dir.path / "Newer.NDS");
+}

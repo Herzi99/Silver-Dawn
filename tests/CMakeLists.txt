@@ -183,6 +183,14 @@ endif()
 
 # The graphics hardware's 3D drawing against the processor's, on a Vulkan
 # device if there is one (else skipped).
+# The launcher's file work (builds, patches, saves of changed games).
+if(BD_BUILD_APP)
+  add_executable(bd_app_tests test_main.cpp test_build_tools.cpp)
+  target_link_libraries(bd_app_tests PRIVATE bd_app)
+  set_target_properties(bd_app_tests PROPERTIES BD_SYSTEM_LIBC ON)
+  add_test(NAME app_files COMMAND bd_app_tests)
+endif()
+
 if(BD_BUILD_APP)
   add_executable(bd_gpu_tests test_main.cpp test_hardware_3d.cpp test_frame_overlay.cpp)
   target_link_libraries(bd_gpu_tests PRIVATE bd_app)

@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <vector>
@@ -78,6 +79,28 @@ std::filesystem::path game_library_build_path(const std::filesystem::path& user_
 // The name of the save for this game code and code: BO5P.sav for the release,
 // BO5P-<id>.sav for changed code.
 std::string save_file_name(std::string_view game_code, std::uint32_t code_id);
+
+// A patch (.xdelta) applied to a ROM: the patched ROM is written next to the
+// ROM, named after the patch, never over another file of that name with
+// other contents ("<patch> (2).nds" then). The path written, or false with
+// `error` saying why not.
+bool write_patched_rom(const std::filesystem::path& rom, const std::filesystem::path& patch,
+                       std::filesystem::path& written, std::string& error);
+
+// The save `from` copied to `to` when `to` does not exist yet (the save of a
+// mod changed again, taken over); `from` is kept. False when nothing was
+// copied, with `error` set if copying failed.
+bool take_over_save_file(const std::filesystem::path& from, const std::filesystem::path& to, std::string& error);
+
+// The newest .nds file written in `folders` after `since` and unchanged for
+// `settle` (written whole), other than `except`: the ROM the town builder
+// wrote.
+std::optional<std::filesystem::path> newest_rom_written(const std::vector<std::filesystem::path>& folders,
+                                                        const std::filesystem::path& except,
+                                                        std::filesystem::file_time_type since,
+                                                        std::filesystem::file_time_type now,
+                                                        std::chrono::seconds settle,
+                                                        std::filesystem::file_time_type* when = nullptr);
 
 // A path as UTF-8 text, for showing and for passing to programs.
 std::string utf8(const std::filesystem::path& path);
