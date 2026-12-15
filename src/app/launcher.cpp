@@ -13,6 +13,7 @@
 #include "core/version.h"
 #include "debug/asset_dump.h"
 #include "game_library_host.h"
+#include "nds/program.h"
 #include "imgui.h"
 #include "platform/paths.h"
 #include "rom/game_id.h"
@@ -94,9 +95,23 @@ void Launcher::choose_rom(const std::filesystem::path& path) {
     const rom::KnownTitle* title = rom::identify_title(rom.value().header());
     rom_check_.ok = true;
     app_.report.game_code = title->game_code;
+    // A patched game (the town builder's, say) whose code is changed has a
+    // game library and a save of its own (build_tools.h).
+    code_id_ = kReleaseCode;
+    if (Result<nds::Program> program = nds::program_from_rom(rom.value()); program)
+      code_id_ = program_code_id(program.value());
+    const std::string variant = code_variant(code_id_);
     read_save(title->game_code);
     rom_check_.text = std::string("Golden Sun: Dark Dawn (") + rom::to_string(title->region) + ", " +
-                      std::string(title->game_code) + ")";
+                      std::string(title->game_code) + ")" +
+                      (variant.empty() ? std::string() : ", patched: its code is changed (" + variant + ")");
+  }
+  if (!app_.user_data.empty()) {
+    const std::filesystem::path library = game_library_build_path(app_.user_data, code_id_);
+    if (library != library_) {
+      library_ = library;
+      check_built_game();
+    }
   }
   if (rom_check_.ok) read_menu_art(rom.value());
   log::writef(rom_check_.ok ? log::Level::Info : log::Level::Warning, "launcher", "ROM %s: %s", utf8(path).c_str(),
@@ -108,7 +123,7 @@ void Launcher::read_save(std::string_view game_code) {
   save_.reset();
   if (app_.user_data.empty()) return;
   // Where the game's save is kept between runs (as main.cpp keeps it).
-  const std::filesystem::path file = app_.user_data / "saves" / (std::string(game_code) + ".sav");
+  const std::filesystem::path file = app_.user_data / "saves" / save_file_name(game_code, code_id_);
   std::ifstream in(file, std::ios::binary);
   if (!in) return;
   const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -300,6 +315,9 @@ LauncherChoice Launcher::run() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
       app_.gui.process_event(event);
+      // A ROM dropped on the window is chosen as if picked in the dialog.
+      if (event.type == SDL_EVENT_DROP_FILE && event.drop.data != nullptr && !building())
+        rom_asked_ = from_utf8(event.drop.data);
       if (event.type == SDL_EVENT_QUIT) {
         log::info("window", "closed");
         choice.kind = LauncherChoice::Quit;

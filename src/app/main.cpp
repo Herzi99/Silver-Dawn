@@ -515,8 +515,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
     if (rom && !a.user_data.empty()) {
       const rom::KnownTitle* title = rom::identify_title(rom.value().header());
       a.report.game_code = title->game_code;
-      const std::string save_name = std::string(title->game_code) + (variant.empty() ? "" : "-" + variant) + ".sav";
-      keeper.emplace(console.save_memory(), a.user_data / "saves" / save_name);
+      keeper.emplace(console.save_memory(), a.user_data / "saves" / app::save_file_name(title->game_code, code_id));
       if (Status status = keeper->load(); status) {
         log::info("game", "the save is kept in " + app::utf8(keeper->path()));
       } else {

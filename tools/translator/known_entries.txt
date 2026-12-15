@@ -1,0 +1,305 @@
+# Places Golden Sun: Dark Dawn (BO5P) was seen to enter where the translator found
+# no function by itself. Addresses only: '<address> arm|thumb'. More come from
+# Bright Dawn's not-native logs with tools/gamebuilder/harvest_entries.py.
+
+0x02041fd4 arm
+0x01ff9b64 thumb
+0x0203decc arm
+0x0204cb70 arm
+0x0200d49c arm
+0x0200d754 arm
+0x02041ee8 arm
+0x0204c550 arm
+0x0200d394 arm
+0x0200d4a4 arm
+0x0203b8d8 arm
+0x020095ec arm
+0x0203b8ec arm
+0x021c08a0 arm
+0x021c08b0 arm
+0x0204c5d4 arm
+0x02003434 arm
+0x02003438 arm
+0x0201c350 arm
+0x021a1f78 arm
+0x02053020 arm
+0x0214de5c thumb
+0x02030520 arm
+0x02009594 arm
+0x0201c8c4 arm
+0x02061494 arm
+0x02167ae8 thumb
+0x02061608 arm
+0x02061870 arm
+0x020021a8 arm
+0x0216797e thumb
+0x0216796e thumb
+0x02009308 arm
+0x020618fc arm
+0x02032694 arm
+0x02167ae2 thumb
+0x0216796a thumb
+0x02032580 arm
+0x0216797a thumb
+0x0200aaf4 arm
+0x020021b0 arm
+0x0203c024 arm
+0x020307d4 arm
+0x02054d6c arm
+0x021c08b4 arm
+0x021b9130 arm
+0x021b9148 arm
+0x01ff9b20 arm
+0x02054124 arm
+0x01ffa610 arm
+0x020426a0 arm
+0x020535c8 arm
+0x020535b0 arm
+0x0201bb18 arm
+0x01ff9b24 arm
+0x01ff9b28 arm
+0x01ff9b2c arm
+0x01ff9b30 arm
+0x01ff9b34 arm
+0x0203c118 arm
+0x0201b1f8 arm
+0x01ff9b38 arm
+0x01ff9b3c arm
+0x0203c124 arm
+0x01ff9b40 arm
+0x0202e5c8 arm
+0x02051590 arm
+0x020230ec arm
+0x02009118 arm
+0x01ff9b44 arm
+0x020021fc arm
+0x0203c094 arm
+0x020086d4 arm
+0x020426bc arm
+0x02059b84 arm
+0x01ff9b48 arm
+0x0214ba80 thumb
+0x0214ab42 thumb
+0x02121044 arm
+0x0214ba8a thumb
+0x0217245c thumb
+0x02117c34 arm
+0x0214b8b6 thumb
+0x0214b85a thumb
+0x02149f48 thumb
+0x02149f64 thumb
+0x021112d4 arm
+0x02149a38 arm
+0x0211e1c4 arm
+0x0216bcd8 arm
+0x0216f6f0 arm
+0x02149ed0 thumb
+0x021a1cc4 arm
+0x02181c98 arm
+0x0214bda8 thumb
+0x021724ca thumb
+0x02181344 arm
+0x021816dc arm
+0x0214bcfe thumb
+0x0219ab30 arm
+0x02114e44 arm
+0x0214b174 thumb
+0x0214b1ec thumb
+0x0214ba88 thumb
+0x0211e1f4 arm
+0x0214bc04 thumb
+0x02191840 arm
+0x021ee588 arm
+0x0217246c thumb
+0x0214bb86 thumb
+0x0214ba84 thumb
+0x02117368 arm
+0x0214aa60 thumb
+0x02110b30 arm
+0x0214b302 thumb
+0x021f3cc8 arm
+0x021ff7bc arm
+0x0217252e thumb
+0x0217247c thumb
+0x0211fd7c arm
+0x02182150 arm
+0x021722a8 thumb
+0x021a4fcc arm
+0x02171e64 thumb
+0x0217229c thumb
+0x02194094 arm
+0x0217feb4 arm
+0x0217177c thumb
+0x0214befe thumb
+0x0214b78a thumb
+0x0214ba76 thumb
+0x021724ba thumb
+0x021ab9ac arm
+0x0214ba8e thumb
+0x0214ba92 thumb
+0x0214bbf2 thumb
+0x0214b7be thumb
+0x02115384 arm
+0x0214bc70 thumb
+0x0214bfc0 thumb
+0x0218119c arm
+0x0211918c arm
+0x021a4fd4 arm
+0x0214ba90 thumb
+0x0212844c arm
+0x0214ba94 thumb
+0x0214ba96 thumb
+0x0214ba9a thumb
+0x021b0270 arm
+0x0214bc08 thumb
+0x0214bee8 thumb
+0x0214bef2 thumb
+0x0214bc76 thumb
+0x0214bf06 thumb
+0x02171de0 thumb
+0x0214ae5a thumb
+0x0211fb04 arm
+0x0214ae64 thumb
+0x0214ae68 thumb
+0x0214ae82 thumb
+0x0217179e thumb
+0x0214ae94 thumb
+0x0210cef4 arm
+0x02167a1a thumb
+0x0214aeb6 thumb
+0x0214aeda thumb
+0x0210c0d4 arm
+0x0214aeea thumb
+0x0214aefa thumb
+0x0211ea14 arm
+0x0214af2c thumb
+0x0214b532 thumb
+0x02128618 arm
+0x0214af58 thumb
+0x0214af5c thumb
+0x0214af8c thumb
+0x0214afae thumb
+0x0214afd4 thumb
+0x0214afda thumb
+0x02128470 arm
+0x0214aff8 thumb
+0x0214b90e thumb
+0x0214affc thumb
+0x02171ba0 thumb
+0x021b02c4 arm
+0x0214b008 thumb
+0x0211faf0 arm
+0x021a5020 arm
+0x0210dc00 arm
+0x02149410 arm
+0x021724c2 thumb
+0x0214b032 thumb
+0x0214b038 thumb
+0x02115744 arm
+0x0210abb8 arm
+0x0214b04e thumb
+0x0217131c thumb
+0x0214b05a thumb
+0x021a9f28 arm
+0x021a9f20 arm
+0x02121048 arm
+0x0214b070 thumb
+0x0214b080 thumb
+0x0214b0a4 thumb
+0x0210e0b8 arm
+0x0212d4c4 arm
+0x0214b0b8 thumb
+0x0212104c arm
+0x021affd0 arm
+0x021678cc thumb
+0x021b0268 arm
+0x0212d4e0 arm
+0x021a9f38 arm
+0x0214de14 thumb
+0x02121040 arm
+0x021f44a4 arm
+0x0214de1e thumb
+0x021a3ad0 arm
+0x02121060 arm
+0x0212105c arm
+0x02111c9c arm
+0x021af33c arm
+0x02121064 arm
+0x02117c50 arm
+0x021fb0c4 arm
+0x021ba9e4 arm
+0x021722a0 thumb
+0x021ee5dc arm
+0x021ee5d4 arm
+0x0212d8ec arm
+0x02121050 arm
+0x0211805c arm
+0x02172542 thumb
+0x021ee714 arm
+0x021ee1c8 arm
+0x0214de4a thumb
+0x0211574c arm
+0x0211573c arm
+0x02161d44 arm
+0x0212bbc8 arm
+0x0212b4b4 arm
+0x02117c38 arm
+0xffff0018 arm
+0xffff0040 arm
+0x01ffa900 arm
+0x0214bce2 thumb
+0x0214bbfe thumb
+0x0214ae90 thumb
+0x0214af24 thumb
+0x0214af50 thumb
+0x0214af7e thumb
+0x0214afd8 thumb
+0x0214b062 thumb
+0x0214de22 thumb
+0x02115734 arm
+0x021157f4 arm
+# from not-native-20261215-043922.log
+0x02037264 arm  # 129229 instructions interpreted
+0x02055ab4 arm  # 13208 instructions interpreted
+0x020325c8 arm  # 7965 instructions interpreted
+0x02192a50 arm  # 7317 instructions interpreted
+0x02116a90 arm  # 6129 instructions interpreted
+0x02117ef8 arm  # 4074 instructions interpreted
+0x0214e302 thumb  # 4059 instructions interpreted
+0x02033c70 arm  # 2939 instructions interpreted
+0x02192a4c arm  # 2498 instructions interpreted
+0x02032fec arm  # 1532 instructions interpreted
+0x02033d34 arm  # 1443 instructions interpreted
+0x0216742a thumb  # 592 instructions interpreted
+0x0216787a thumb  # 273 instructions interpreted
+0x0214e062 thumb  # 163 instructions interpreted
+0x0214e0ca thumb  # 124 instructions interpreted
+0x020026f4 arm  # 98 instructions interpreted
+0x02037324 arm  # 74 instructions interpreted
+0x02192a48 arm  # 71 instructions interpreted
+0x0216794e thumb  # 70 instructions interpreted
+0x02116988 arm  # 51 instructions interpreted
+0x02167aa6 thumb  # 37 instructions interpreted
+0x021fc114 arm  # 24 instructions interpreted
+0x02192a58 arm  # 17 instructions interpreted
+0x0216f6fc arm  # 16 instructions interpreted
+0x0216794a thumb  # 14 instructions interpreted
+0x02192a54 arm  # 14 instructions interpreted
+0x021673e6 thumb  # 12 instructions interpreted
+0x02116948 arm  # 9 instructions interpreted
+0x02116968 arm  # 9 instructions interpreted
+0x0211917c arm  # 9 instructions interpreted
+0x02117d0c arm  # 8 instructions interpreted
+0x02167aa0 thumb  # 8 instructions interpreted
+0x02041fec arm  # 7 instructions interpreted
+0x02055e84 arm  # 6 instructions interpreted
+0x02116ad0 arm  # 6 instructions interpreted
+0x01ff9b7c thumb  # 4 instructions interpreted
+0x02117c60 arm  # 2 instructions interpreted
+0x02117c68 arm  # 2 instructions interpreted
+0x02118068 arm  # 2 instructions interpreted
+0x021eea64 arm  # 2 instructions interpreted
+0x021eed50 arm  # 2 instructions interpreted
+0x02030800 arm  # 1 instructions interpreted
+0x0203b8e4 arm  # 1 instructions interpreted
+0x02041fe4 arm  # 1 instructions interpreted

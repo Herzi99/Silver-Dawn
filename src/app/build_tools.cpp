@@ -13,11 +13,6 @@
 namespace bd::app {
 
 namespace {
-// program_code_id of the European release (BO5P, as Nintendo made it).
-constexpr std::uint32_t kReleaseCodeId = 0xa7765a6au;
-}  // namespace
-
-namespace {
 
 bool is_builder(const std::filesystem::path& folder) {
   std::error_code ec;
@@ -118,13 +113,24 @@ std::uint32_t program_code_id(const nds::Program& program) {
   return crc32(ByteSpan(all.data(), all.size()));
 }
 
-bool is_release_code(std::uint32_t code_id) { return code_id == kReleaseCodeId; }
+bool is_release_code(std::uint32_t code_id) { return code_id == kReleaseCode; }
 
 std::string code_variant(std::uint32_t code_id) {
   if (is_release_code(code_id)) return {};
   char text[16];
   std::snprintf(text, sizeof text, "%08x", static_cast<unsigned>(code_id));
   return text;
+}
+
+std::filesystem::path game_library_build_path(const std::filesystem::path& user_data, std::uint32_t code_id) {
+  const std::string variant = code_variant(code_id);
+  if (variant.empty()) return game_library_path(user_data);
+  return user_data / "game" / variant / runtime::GameLibrary::file_name();
+}
+
+std::string save_file_name(std::string_view game_code, std::uint32_t code_id) {
+  const std::string variant = code_variant(code_id);
+  return std::string(game_code) + (variant.empty() ? "" : "-" + variant) + ".sav";
 }
 
 std::filesystem::path game_library_path(const std::filesystem::path& user_data, std::uint32_t code_id) {

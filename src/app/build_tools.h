@@ -54,6 +54,9 @@ std::filesystem::path game_library_path(const std::filesystem::path& user_data);
 // has the same.
 std::uint32_t program_code_id(const nds::Program& program);
 
+// program_code_id of the European release (BO5P), as Nintendo made it.
+inline constexpr std::uint32_t kReleaseCode = 0xa7765a6au;
+
 // The code of the European release, as Nintendo made it.
 bool is_release_code(std::uint32_t code_id);
 
@@ -67,6 +70,14 @@ std::string code_variant(std::uint32_t code_id);
 // translations the runtime checks against the code in memory, so it is still
 // right, only less of it is native).
 std::filesystem::path game_library_path(const std::filesystem::path& user_data, std::uint32_t code_id);
+
+// Where the builder puts the game library for this code: game/<id>/ for
+// changed code, the usual place for the release.
+std::filesystem::path game_library_build_path(const std::filesystem::path& user_data, std::uint32_t code_id);
+
+// The name of the save for this game code and code: BO5P.sav for the release,
+// BO5P-<id>.sav for changed code.
+std::string save_file_name(std::string_view game_code, std::uint32_t code_id);
 
 // A path as UTF-8 text, for showing and for passing to programs.
 std::string utf8(const std::filesystem::path& path);

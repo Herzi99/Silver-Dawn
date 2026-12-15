@@ -140,7 +140,41 @@ def plan_modules(code_dir: Path) -> list:
                         "entries": [(bios["entry"] & ~1, bool(bios["entry"] & 1))]})
     for m in modules:
         m["ranges"] = [(start, start + len(data)) for _, start, data in m["regions"]]
+    add_known_entries(modules)
     return modules
+
+
+# Places the game was seen to enter where no translation started: jumps through
+# tables and pointers that the analysis cannot follow. Addresses only, collected
+# from Bright Dawn's not-native logs (tools/gamebuilder/harvest_entries.py).
+KNOWN_ENTRIES = Path(__file__).with_name("known_entries.txt")
+
+
+def read_known_entries(path: Path = KNOWN_ENTRIES) -> list:
+    entries = []
+    if not path.is_file():
+        return entries
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        text = line.split("#", 1)[0].split()
+        if not text:
+            continue
+        if len(text) != 2 or text[1] not in ("arm", "thumb"):
+            raise ManifestError(f"{path}:{number}: expected '<address> arm|thumb'")
+        entries.append((int(text[0], 16) & ~1, text[1] == "thumb"))
+    return entries
+
+
+def add_known_entries(modules: list) -> None:
+    """Each known entry goes to every module whose memory holds its address
+    and whose bytes there can be the start of an instruction of its kind."""
+    for address, thumb in read_known_entries():
+        for m in modules:
+            for _, start, data in m["regions"]:
+                offset = address - start
+                if 0 <= offset <= len(data) - (2 if thumb else 4) and (thumb or offset % 4 == 0):
+                    if (address, thumb) not in m["entries"]:
+                        m["entries"] = m["entries"] + [(address, thumb)]
+                    break
 
 
 def contains(module: dict, address: int) -> bool:

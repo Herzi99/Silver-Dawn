@@ -189,7 +189,8 @@ class Launcher {
   };
   std::shared_ptr<DialogAnswer> dialog_ = std::make_shared<DialogAnswer>();
 
-  std::filesystem::path library_;  // Where the game library is kept.
+  std::filesystem::path library_;  // Where the game library is kept (for this ROM's code).
+  std::uint32_t code_id_ = kReleaseCode;  // program_code_id of the chosen ROM.
   std::filesystem::path program_;  // This program, which the library is built for.
   std::optional<std::filesystem::path> builder_;
   FoundTool python_;
