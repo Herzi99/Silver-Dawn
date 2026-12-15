@@ -81,6 +81,10 @@ class Launcher {
   void take_file(const std::filesystem::path& path);
   void apply_patch(const std::filesystem::path& patch);
   void build_if_needed();
+  // The save of the game the player played before, taken over by this one
+  // when it has none yet (a mod changed again in the town builder, say).
+  std::filesystem::path save_path(std::uint32_t code_id) const;
+  bool take_over_save(std::uint32_t from_code, const std::string& from_name);
   // The game's menus from the ROM, now open, for the launcher's look.
   void read_menu_art(const rom::Rom& rom);
   // In the game's look when its menus could be read from the ROM, and the
@@ -204,6 +208,12 @@ class Launcher {
 
   std::filesystem::path library_;  // Where the game library is kept (for this ROM's code).
   std::uint32_t code_id_ = kReleaseCode;  // program_code_id of the chosen ROM.
+  std::string game_code_;                 // Its game code (BO5P), when it is one.
+  // The game chosen before this one, whose save can be taken over.
+  std::optional<std::uint32_t> previous_code_;
+  std::string previous_name_;
+  std::optional<std::uint32_t> town_source_code_;  // The code of the ROM the town builder opened.
+  std::string save_result_;
   std::filesystem::path program_;  // This program, which the library is built for.
   std::optional<std::filesystem::path> builder_;
   FoundTool python_;

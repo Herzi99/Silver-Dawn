@@ -96,6 +96,11 @@ Launcher::~Launcher() {
 }
 
 void Launcher::choose_rom(const std::filesystem::path& path) {
+  if (rom_check_.ok && path != rom_) {
+    previous_code_ = code_id_;
+    previous_name_ = utf8(rom_.filename());
+  }
+  save_result_.clear();
   rom_ = path;
   rom_check_ = {};
   save_.reset();
@@ -115,6 +120,7 @@ void Launcher::choose_rom(const std::filesystem::path& path) {
     if (Result<nds::Program> program = nds::program_from_rom(rom.value()); program)
       code_id_ = program_code_id(program.value());
     const std::string variant = code_variant(code_id_);
+    game_code_ = title->game_code;
     read_save(title->game_code);
     rom_check_.text = std::string("Golden Sun: Dark Dawn (") + rom::to_string(title->region) + ", " +
                       std::string(title->game_code) + ")" +
@@ -201,6 +207,29 @@ void Launcher::apply_patch(const std::filesystem::path& patch) {
     }
   }
   log::warning("launcher", patch_result_);
+}
+
+std::filesystem::path Launcher::save_path(std::uint32_t code_id) const {
+  if (app_.user_data.empty() || game_code_.empty()) return {};
+  return app_.user_data / "saves" / save_file_name(game_code_, code_id);
+}
+
+bool Launcher::take_over_save(std::uint32_t from_code, const std::string& from_name) {
+  const std::filesystem::path from = save_path(from_code), to = save_path(code_id_);
+  std::error_code ec;
+  if (from.empty() || to.empty() || from == to || !std::filesystem::is_regular_file(from, ec) ||
+      std::filesystem::exists(to, ec))
+    return false;
+  std::filesystem::create_directories(to.parent_path(), ec);
+  if (!std::filesystem::copy_file(from, to, ec)) {
+    save_result_ = "The save of " + from_name + " could not be taken over: " + ec.message() + ".";
+    log::warning("launcher", save_result_);
+    return false;
+  }
+  save_result_ = "The save of " + from_name + " is taken over; that game keeps its own as it was.";
+  log::info("launcher", save_result_ + " (" + utf8(from) + " to " + utf8(to) + ")");
+  read_save(game_code_);
+  return true;
 }
 
 void Launcher::read_save(std::string_view game_code) {
@@ -893,6 +922,20 @@ void Launcher::draw_rom_chooser() {
   note("Your own copy of Golden Sun: Dark Dawn, a .nds file. Drop it on this window, or a patch (.xdelta) for it "
        "after it: the patched game is made, built and played.");
   if (!patch_result_.empty()) coloured(!patch_failed_, patch_result_);
+  if (!save_result_.empty()) coloured(save_result_.find("could not") == std::string::npos, save_result_);
+  // A game with no save yet can take over the one of the game played before
+  // (a mod changed again, a newer version of a mod).
+  {
+    std::error_code ec;
+    const std::filesystem::path mine = save_path(code_id_);
+    const std::filesystem::path theirs = previous_code_ ? save_path(*previous_code_) : std::filesystem::path();
+    if (rom_check_.ok && !mine.empty() && !theirs.empty() && mine != theirs &&
+        !std::filesystem::exists(mine, ec) && std::filesystem::is_regular_file(theirs, ec)) {
+      if (button(("Take over the save of " + previous_name_).c_str()))
+        take_over_save(*previous_code_, previous_name_);
+      explain("This game has no save yet: go on with the save of the game chosen before. That game keeps its own.");
+    }
+  }
   bool dialog_open = false;
   {
     std::lock_guard lock(dialog_->mutex);
@@ -1117,6 +1160,7 @@ void Launcher::start_town_builder() {
   town_started_ = std::filesystem::file_time_type::clock::now();
   town_rom_.reset();
   town_source_ = rom_;
+  town_source_code_ = code_id_;
   // The town builder saves the ROM it writes as a browser download, or next
   // to the ROM it opened.
   town_folders_ = {rom_.parent_path(), town_builder_->parent_path()};
@@ -1159,7 +1203,12 @@ void Launcher::poll_town_builder() {
     town_rom_ = newest;
     town_started_ = newest_time;  // A later one is taken too.
     log::info("launcher", "Silver Dusk's town builder wrote " + utf8(*newest) + ": taken");
+    const std::optional<std::uint32_t> source = town_source_code_;
+    const std::string source_name = utf8(town_source_.filename());
     take_file(*newest);
+    // The game goes on: what was played with the ROM it was made from is
+    // played on with it, when it has no save of its own yet.
+    if (source && rom_check_.ok && *source != code_id_) take_over_save(*source, source_name);
   }
 }
 
