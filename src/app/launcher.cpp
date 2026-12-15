@@ -417,13 +417,14 @@ void Launcher::draw(LauncherChoice& choice, bool& done) {
   const struct {
     Page page;
     const char* name;
-  } pages[] = {{Page::Play, "Play"},       {Page::Build, "Build the game"}, {Page::Settings, "Settings"},
-               {Page::Updates, "Updates"}, {Page::Log, "Log"},              {Page::Debug, "Debug"}};
+  } pages[] = {{Page::Play, "Play"},         {Page::SilverDusk, "Silver Dusk"}, {Page::Build, "Build the game"},
+               {Page::Settings, "Settings"}, {Page::Updates, "Updates"},         {Page::Log, "Log"},
+               {Page::Debug, "Debug"}};
   for (const auto& p : pages) {
     if (p.page == Page::Build && app_.translated_build) continue;
     if (ImGui::Selectable(p.name, page_ == p.page)) {
       page_ = p.page;
-      if (page_ == Page::Build && !tools_checked_) check_tools();
+      if ((page_ == Page::Build || page_ == Page::SilverDusk) && !tools_checked_) check_tools();
     }
   }
   ImGui::EndChild();
@@ -431,6 +432,7 @@ void Launcher::draw(LauncherChoice& choice, bool& done) {
   ImGui::BeginChild("page", ImVec2(0, 0), page_ == Page::Settings ? ImGuiChildFlags_None : ImGuiChildFlags_Borders);
   switch (page_) {
     case Page::Play: draw_start(choice, done); break;
+    case Page::SilverDusk: draw_silver_dusk(); break;
     case Page::Build: draw_build(); break;
     case Page::Settings: app_.settings_changed(book_.draw(app_.settings)); break;
     case Page::Updates: draw_updates(); break;
@@ -702,6 +704,7 @@ void Launcher::draw_pages_dressed(LauncherChoice& choice, bool& done) {
     const char* name;
     const char* hint;
   } pages[] = {{Page::Play, "Play", "Your save, and the Play button."},
+               {Page::SilverDusk, "Silver Dusk", "Change the game with Silver Dusk's town builder, then play it."},
                {Page::Build, "Build", "Build the game from your ROM, so that its code runs natively."},
                {Page::Settings, "Settings", "How the game is shown and played, and how it is built."},
                {Page::Updates, "Updates", "Whether a newer version of Bright Dawn is out."},
@@ -711,7 +714,7 @@ void Launcher::draw_pages_dressed(LauncherChoice& choice, bool& done) {
     if (p.page == Page::Build && app_.translated_build) continue;
     if (menu::choice_button(look(), p.name, page_ == p.page, ImVec2(-1.0f, em * 1.7f))) {
       page_ = p.page;
-      if (page_ == Page::Build && !tools_checked_) check_tools();
+      if ((page_ == Page::Build || page_ == Page::SilverDusk) && !tools_checked_) check_tools();
     }
     explain(p.hint);
   }
@@ -735,6 +738,7 @@ void Launcher::draw_pages_dressed(LauncherChoice& choice, bool& done) {
   begin_paper("page");
   switch (page_) {
     case Page::Play: break;
+    case Page::SilverDusk: draw_silver_dusk(); break;
     case Page::Build: draw_build(); break;
     case Page::Settings: break;
     case Page::Updates: draw_updates(); break;
@@ -801,6 +805,7 @@ std::string Launcher::standing_hint() const {
     case Page::Play:
       if (update_found()) return "Bright Dawn " + app_.update.result().latest.tag + " is out: click here.";
       return "Choose a page on the left; Escape goes to the settings.";
+    case Page::SilverDusk: return "Change the game with Silver Dusk's town builder; its ROM is built and played here.";
     case Page::Build: return "The game is built from your ROM, and its code then runs natively.";
     case Page::Settings: return "Point at a setting to see what it does.";
     case Page::Updates: return name + (update_found() ? ": a newer version is out." : ".");
@@ -1099,8 +1104,26 @@ void Launcher::draw_town_builder() {
   }
 }
 
-void Launcher::draw_build_controls() {
+void Launcher::draw_silver_dusk() {
+  draw_rom_chooser();
+  ImGui::Spacing();
+  heading("Silver Dusk");
+  note("Silver Dusk's town builder changes the game: towns, places, people, missions. The ROM it writes is built for "
+       "this computer here, so that it runs natively too, and then played. A patched game keeps a save of its own.");
+  ImGui::Spacing();
+  if (!town_builder_) {
+    coloured(false, "Silver Dusk's town builder was not found: put SilverDusk.exe next to the program" +
+                        (program_.empty() ? std::string(".") : " (" + utf8(program_.parent_path()) + ")."));
+    return;
+  }
   draw_town_builder();
+  if (building() || !build_result_.empty()) {
+    ImGui::Spacing();
+    draw_build_controls();
+  }
+}
+
+void Launcher::draw_build_controls() {
   const bool running = building();
   const bool can = can_build();
   if (!running) {

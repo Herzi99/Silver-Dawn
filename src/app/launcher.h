@@ -66,7 +66,7 @@ class Launcher {
   LauncherChoice run();
 
  private:
-  enum class Page { Play, Build, Settings, Updates, Log, Debug };
+  enum class Page { Play, SilverDusk, Build, Settings, Updates, Log, Debug };
   struct RomCheck {
     bool ok = false;
     std::string text;  // What it is, or what is wrong with it.
@@ -128,6 +128,7 @@ class Launcher {
   // Silver Dusk's town builder (SilverDusk.exe next to the program): started
   // with the chosen ROM; a ROM it writes is offered, built and played.
   void draw_town_builder();
+  void draw_silver_dusk();
   void start_town_builder();
   void poll_town_builder();
   // Everything the build printed, in what is left of the page.
