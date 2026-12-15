@@ -423,17 +423,13 @@ def lift_function(fn, names: dict, image=None) -> str:
     if addresses and addresses[0] != fn.addr:
         labels.add(fn.addr)
         lines.append(f"    goto L_{fn.addr:08x};")
-    # How many instructions run from each place that code is entered at (the
-    # start and every label) up to the next one: added to c.executed there,
-    # so that console time passes with the translated code. Instructions
-    # skipped by a branch out of the middle are counted all the same.
-    counts = {}
-    start = None
-    for a in addresses:
-        if start is None or a in labels:
-            start = a
-            counts[start] = 0
-        counts[start] += 1
+    # Every instruction adds one to c.executed as it is reached, so that
+    # console time passes with the translated code exactly as in the
+    # interpreter: counted ahead for a run of code, time came too early
+    # (a timer or a DMA seen before its time) and instructions skipped by a
+    # branch out of the middle were counted all the same, and the game ran
+    # apart from the interpreted one (things moving by the frame counter,
+    # its random numbers).
     for a in addresses:
         i = fn.insns[a]
         if prev is not None and prev.end != a and not ends_flow(prev):
@@ -441,8 +437,7 @@ def lift_function(fn, names: dict, image=None) -> str:
         prev = i
         if a in labels:
             lines.append(f"L_{a:08x}:")
-        if a in counts:
-            lines.append(f"    c.executed += {counts[a]};")
+        lines.append("    ++c.executed;")
         raw = f"{i.raw:08x}" if i.size == 4 else f"{i.raw:04x}"
         lines.append(f"    /* {a:08x} {raw:>8}  {i.text()} */")
         stmts = e.insn(i)
