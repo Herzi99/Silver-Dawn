@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 684" width="1000" height="684" role="img" aria-label="Projektkarte von Bright Dawn: jeder Teil und sein Stand">
+<title>Projektkarte von Bright Dawn: jeder Teil und sein Stand</title>
+<style>text{font:13px -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif}.sub{font-size:11px}.group text{font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.group rect{fill:none;stroke-dasharray:5 4}.box rect{stroke-width:1.5}.edge{stroke-width:1.4;fill:none;marker-end:url(#arrow)}.edge.stop{stroke-dasharray:4 3}.surface{fill:#fffdf8;stroke:#ddd4c4}text{fill:#2a2620}.sub{fill:#6d6458}.group rect{stroke:#ddd4c4}.group text{fill:#9a6b1f}.edge{stroke:#6d6458}.arrow{fill:#6d6458}.edge.stop{stroke:#b2452f}.done rect{fill:#e2f1e6;stroke:#2f7d4f}.done circle{fill:#2f7d4f}.part rect{fill:#fbefcf;stroke:#9a6b00}.part circle{fill:#9a6b00}.block rect{fill:#f8e1da;stroke:#b2452f}.block circle{fill:#b2452f}.none rect{fill:#ebeaee;stroke:#6b6b74}.none circle{fill:#6b6b74}@media (prefers-color-scheme:dark){.surface{fill:#201d16;stroke:#3a3428}text{fill:#ece5d8}.sub{fill:#a89e8e}.group rect{stroke:#3a3428}.group text{fill:#d9a54a}.edge{stroke:#a89e8e}.arrow{fill:#a89e8e}.edge.stop{stroke:#f08f78}.done rect{fill:#1d3325;stroke:#7fd19c}.done circle{fill:#7fd19c}.part rect{fill:#3a3016;stroke:#e8c25e}.part circle{fill:#e8c25e}.block rect{fill:#3d2119;stroke:#f08f78}.block circle{fill:#f08f78}.none rect{fill:#2b2a30;stroke:#b3b3bd}.none circle{fill:#b3b3bd}}</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0,0 L10,5 L0,10 z"></path></marker></defs>
+<rect class="surface" x="0.5" y="0.5" width="999" height="683" rx="10"></rect>
+<g class="done"><circle cx="18" cy="22" r="6"></circle><text x="30" y="27">Funktioniert</text></g>
+<g class="part"><circle cx="153" cy="22" r="6"></circle><text x="165" y="27">Teilweise</text></g>
+<g class="block"><circle cx="265" cy="22" r="6"></circle><text x="277" y="27">Blockiert gerade</text></g>
+<g class="none"><circle cx="430" cy="22" r="6"></circle><text x="442" y="27">Nicht begonnen</text></g>
+<g transform="translate(0 44)">
+<g class="group"><rect x="10" y="10" width="980" height="170" rx="10"></rect><text x="26" y="32">Einmal pro Version: das Spiel aus deiner ROM bauen</text></g>
+<g class="group"><rect x="10" y="200" width="980" height="430" rx="10"></rect><text x="26" y="222">Bei jedem Start: das Programm bright-dawn</text></g>
+<g class="box done"><rect x="30" y="50" width="150" height="58" rx="8"></rect><text x="45" y="74">Deine ROM</text><text class="sub" x="45" y="93">bringst du selbst mit</text></g>
+<g class="box done"><rect x="220" y="50" width="160" height="58" rx="8"></rect><text x="235" y="74">rom</text><text class="sub" x="235" y="93">lesen, prüfen, entpacken</text></g>
+<g class="box done"><rect x="420" y="50" width="160" height="58" rx="8"></rect><text x="435" y="74">Übersetzer</text><text class="sub" x="435" y="93">ARM-Code nach C++</text></g>
+<g class="box done"><rect x="620" y="50" width="160" height="58" rx="8"></rect><text x="635" y="74">Spiel-Builder</text><text class="sub" x="635" y="93">holt Compiler, baut</text></g>
+<g class="box done"><rect x="820" y="50" width="155" height="58" rx="8"></rect><text x="835" y="74">Spielbibliothek</text><text class="sub" x="835" y="93">bis Namenseingabe, 2x</text></g>
+<g class="box part"><rect x="220" y="120" width="160" height="48" rx="8"></rect><text x="235" y="140">Assets</text><text class="sub" x="235" y="157">nur Menübilder</text></g>
+<g class="box none"><rect x="420" y="120" width="160" height="48" rx="8"></rect><text x="435" y="140">Mods</text><text class="sub" x="435" y="157">Spieldateien ersetzen</text></g>
+<g class="box done"><rect x="30" y="240" width="300" height="68" rx="8"></rect><text x="45" y="264">app</text><text class="sub" x="45" y="283">Einrichtung und Launcher im Spiel-Look,</text><text class="sub" x="45" y="298">Einstellungsbuch, Pausenmenü, Bauen</text></g>
+<g class="box done"><rect x="370" y="240" width="190" height="68" rx="8"></rect><text x="385" y="264">ui</text><text class="sub" x="385" y="283">Einstellungen einmal beschrieben,</text><text class="sub" x="385" y="298">Baufortschritt</text></g>
+<g class="box done"><rect x="600" y="240" width="375" height="68" rx="8"></rect><text x="615" y="264">Laufzeit</text><text class="sub" x="615" y="283">zuerst die Spielbibliothek, dahinter der Interpreter;</text><text class="sub" x="615" y="298">Interrupts, Zeit, Aufrufe ohne Rückkehr bei 1024 gelöst</text></g>
+<g class="box part"><rect x="30" y="340" width="945" height="96" rx="8"></rect><text x="45" y="364">nds: die Konsole um den Prozessor</text><text class="sub" x="45" y="384">Funktioniert: Speicherkarte, Register, Interrupts, Timer, DMA, Recheneinheit, Modul, 2D-Engines, 3D-Geometrie und -Renderer, Bildaufnahme, Tasten, Touch.</text><text class="sub" x="45" y="402">Teilweise: Ersatz für den zweiten Prozessor (4 seiner Dienste, der Speicherchip in einer Datei; keine Musiksequenzen),</text><text class="sub" x="45" y="420">Zeit (ein Takt pro Befehl). Das Spiel läuft bis zur Namenseingabe, gebaut oder interpretiert.</text></g>
+<g class="box done"><rect x="30" y="468" width="290" height="62" rx="8"></rect><text x="45" y="492">gfx</text><text class="sub" x="45" y="511">Vulkan; 3D auf der GPU bis 8x</text></g>
+<g class="box none"><rect x="350" y="468" width="290" height="62" rx="8"></rect><text x="365" y="492">audio</text><text class="sub" x="365" y="511">48-kHz-Mix; OGG-Musikpakete</text></g>
+<g class="box done"><rect x="670" y="468" width="305" height="62" rx="8"></rect><text x="685" y="492">Eingabe</text><text class="sub" x="685" y="511">Tastatur, Controller, Stift</text></g>
+<g class="box done"><rect x="30" y="556" width="610" height="56" rx="8"></rect><text x="45" y="579">platform</text><text class="sub" x="45" y="597">Fenster, Pfade, Einstellungen, Bildtakt, Absturz- und Hänger-Notizen</text></g>
+<g class="box done"><rect x="670" y="556" width="305" height="56" rx="8"></rect><text x="685" y="579">core</text><text class="sub" x="685" y="597">Fehler, Log, Prüfsummen</text></g>
+<path class="edge" d="M180,79 H218"></path>
+<path class="edge" d="M380,79 H418"></path>
+<path class="edge" d="M580,79 H618"></path>
+<path class="edge" d="M780,79 H818"></path>
+<path class="edge" d="M300,108 V118"></path>
+<path class="edge" d="M330,274 H368"></path>
+<path class="edge" d="M897,108 V238"></path>
+<path class="edge" d="M180,340 C180,330 180,320 180,310"></path>
+<path class="edge" d="M787,308 V338"></path>
+<path class="edge" d="M175,436 V466"></path>
+<path class="edge" d="M495,436 V466"></path>
+<path class="edge" d="M822,436 V466"></path>
+<path class="edge" d="M175,530 V554"></path>
+<path class="edge" d="M822,530 V554"></path>
+</g>
+</svg>

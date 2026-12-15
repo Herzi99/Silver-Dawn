@@ -2,8 +2,9 @@
 
 <p align="center"><i>Golden Sun: Dark Dawn</i> as a native PC game, with its mod builder built in.<br>
 A fork of <a href="https://github.com/BoneyKK/Bright-Dawn">Bright Dawn</a>, with
-<a href="https://github.com/Herzi99/SilverDusk">Silver Dusk</a> inside.<br>
-<a href="#deutsch">Deutsch weiter unten</a></p>
+<a href="https://github.com/Herzi99/SilverDusk">Silver Dusk</a> inside.</p>
+
+<p align="center"><i>Die deutsche Übersetzung steht <a href="#deutsch">weiter unten</a>.</i></p>
 
 Silver Dawn is a native PC version of *Golden Sun: Dark Dawn* (Nintendo DS,
 2010), made by static recompilation: the game's own code, read from a ROM you
@@ -43,49 +44,6 @@ and new ways to see the game on a wide screen. It runs on Windows and Linux.
 
 Everything else is Bright Dawn's, and Silver Dawn follows it.
 
-## Deutsch
-
-**Silver Dawn** ist *Golden Sun: Dark Dawn* (Nintendo DS, 2010) als natives
-PC-Spiel, gemacht durch statische Rekompilierung: Der Code des Spiels wird aus
-deiner eigenen ROM gelesen, nach C++ übersetzt und für deinen Computer
-kompiliert; was nicht übersetzt ist, übernimmt ein Interpreter. Silver Dawn
-baut auf [Bright Dawn](https://github.com/BoneyKK/Bright-Dawn) auf und bringt
-den Mod-Baukasten [Silver Dusk](https://github.com/Herzi99/SilverDusk) gleich
-mit. Es läuft unter Windows und Linux.
-
-### Herunterladen und starten
-
-1. `bright-dawn-windows-x86_64.zip` (oder das Linux-Paket) von der
-   [Release-Seite](https://github.com/Herzi99/Silver-Dawn/releases) laden und
-   entpacken.
-2. **`bright-dawn.exe`** starten (unter Linux `bright-dawn`), nur diese:
-   Silver Dusk (`SilverDusk.exe`, liegt daneben) wird von innen geöffnet.
-3. Die eigene ROM von *Golden Sun: Dark Dawn* (Europa, BO5P) ins Fenster
-   ziehen. Beim ersten Mal wird das Spiel daraus für deinen PC gebaut (ein paar
-   Minuten; Python und den Compiler lädt Silver Dawn selbst), dann **Play**.
-
-- **Einen Mod spielen:** Nach der ROM die `.xdelta` des Mods ins Fenster
-  ziehen. Silver Dawn wendet den Patch selbst an (kein Patch-Programm nötig),
-  legt die gepatchte ROM neben deine, baut sie und startet sie.
-- **Einen Mod bauen:** Der Reiter **Silver Dusk** im Menü, neben Play, öffnet
-  deine ROM im Baukasten. Die ROM, die er ausgibt, wird von selbst übernommen,
-  gebaut und gestartet.
-
-### Was Silver Dawn gegenüber Bright Dawn mitbringt
-
-| | Bright Dawn | Silver Dawn |
-| --- | --- | --- |
-| **Mods** | Nicht dabei: eine gepatchte ROM wird wie jede andere gespielt | Silver Dusks Baukasten und Editoren sind dabei und öffnen sich aus dem Menü; eine `.xdelta` ins Fenster gezogen wird angewendet, gebaut und gestartet |
-| **Spielstände und gebaute Spiele** | Je eins | Je eins pro Spiel: Original und jeder Mod haben ihren eigenen Spielstand und ihr eigenes gebautes Spiel, nichts vermischt sich |
-| **Nativer Code** | Der Übersetzer findet, was er selbst findet | Er kennt zusätzlich die Stellen, die das Spiel über Tabellen und Zeiger anspringt, und vom Spiel umgeschriebene Sprünge laufen nativ: In einem Test in der Goma-Höhle fielen die interpretierten Befehle von 2,5 auf 1,1 Millionen, fast nur noch der Kopierschutz, der sich erst beim Laufen entschlüsselt |
-| **Breitbild** | Die beiden Bildschirme neben- oder übereinander | Dazu eine Seitenspalte: das Feld groß, daneben die Gruppe wie in den Menüs des Spiels (Gesichter, KP und PP) und das Feld von oben; übereinander mit größerem Touchscreen; die 2D-Seiten bei 21:9 gefüllt |
-| **Kamera** | Die des Spiels | Auch von dir drehbar: rechte Maustaste und Mausrad, die mittlere Taste stellt sie zurück |
-| **Texturpakete** | Bilder in Texturgröße | Auch Bilder in doppelter, vierfacher oder achtfacher Größe |
-| **Neben Bright Dawn** | | Eigener Ordner für Einstellungen, Spielstände und Logs (`SilverDawn`), beide lassen sich gleichzeitig installieren |
-
-Alles andere ist Bright Dawn, und Silver Dawn folgt ihm. Die ROM und alle
-Spieldaten sind nicht enthalten: Du brauchst deine eigene Kopie des Spiels.
-
 ## ROM and asset disclaimer
 
 **Silver Dawn, like Bright Dawn, contains no part of the game.** This repository and its
@@ -95,7 +53,7 @@ cartridge of the game that you own. Please do not ask for ROMs, or post
 links to them or any game data, in issues.
 
 Found a problem? *Report a problem*, in the launcher (Log) or the pause menu
-(Escape), opens the [report form](https://github.com/BoneyKK/Bright-Dawn/issues/new/choose)
+(Escape), opens the [report form](https://github.com/Herzi99/Silver-Dawn/issues/new/choose)
 filled in with your version and system, and the folder of the logs: attach
 the log, never the ROM, saves or other game files.
 
@@ -183,3 +141,149 @@ alongside; `third_party/stb` is under the MIT licence or in the public
 domain. libogg and libvorbis, which the build downloads, are under the
 BSD-3-Clause licence. `src/nds/sound_interpolation.cpp` is adapted from melonDS
 (Copyright 2016-2025 melonDS team, GPL-3.0-or-later), as its header says.
+
+## Deutsch
+
+**Silver Dawn** ist *Golden Sun: Dark Dawn* (Nintendo DS, 2010) als natives
+PC-Spiel, gemacht durch statische Rekompilierung: Der Code des Spiels wird aus
+einer ROM gelesen, die du selbst mitbringst, nach C++ übersetzt und für deinen
+Computer kompiliert; was nicht übersetzt ist, übernimmt ein Interpreter.
+Silver Dawn baut auf [Bright Dawn](https://github.com/BoneyKK/Bright-Dawn) auf
+und bringt eine Möglichkeit mit, Mods zu spielen und zu bauen, mehr nativ
+laufenden Code und neue Arten, das Spiel auf einem breiten Bildschirm zu sehen.
+Es läuft unter Windows und Linux.
+
+### Herunterladen und starten
+
+1. `bright-dawn-windows-x86_64.zip` (oder das Linux-Paket) von der
+   [Release-Seite](https://github.com/Herzi99/Silver-Dawn/releases) laden und
+   entpacken.
+2. **`bright-dawn.exe`** starten (unter Linux `bright-dawn`), nur diese:
+   Silver Dusk (`SilverDusk.exe`, liegt daneben) wird von innen geöffnet.
+3. Die eigene ROM von *Golden Sun: Dark Dawn* (Europa, BO5P) ins Fenster
+   ziehen. Beim ersten Mal wird das Spiel daraus für deinen PC gebaut (ein paar
+   Minuten; Python und den Compiler lädt Silver Dawn selbst), dann **Play**.
+
+- **Einen Mod spielen:** Nach der ROM die `.xdelta` des Mods ins Fenster
+  ziehen. Silver Dawn wendet den Patch selbst an (kein Patch-Programm nötig),
+  legt die gepatchte ROM neben deine, baut sie und startet sie.
+- **Einen Mod bauen:** Der Reiter **Silver Dusk** im Menü, neben Play, öffnet
+  deine ROM im Baukasten. Die ROM, die er ausgibt, wird von selbst übernommen,
+  gebaut und gestartet.
+
+### Was Silver Dawn gegenüber Bright Dawn mitbringt
+
+| | Bright Dawn | Silver Dawn |
+| --- | --- | --- |
+| **Mods** | Nicht dabei: eine gepatchte ROM wird wie jede andere gespielt | Silver Dusks Baukasten und Editoren sind dabei und öffnen sich aus dem Menü; eine `.xdelta` ins Fenster gezogen wird angewendet, gebaut und gestartet |
+| **Spielstände und gebaute Spiele** | Je eins | Je eins pro Spiel: Original und jeder Mod haben ihren eigenen Spielstand und ihr eigenes gebautes Spiel, nichts vermischt sich |
+| **Nativer Code** | Der Übersetzer findet, was er selbst findet | Er kennt zusätzlich die Stellen, die das Spiel über Tabellen und Zeiger anspringt, und vom Spiel umgeschriebene Sprünge laufen nativ: In einem Test in der Goma-Höhle fielen die interpretierten Befehle von 2,5 auf 1,1 Millionen, fast nur noch der Kopierschutz, der sich erst beim Laufen entschlüsselt |
+| **Breitbild** | Die beiden Bildschirme neben- oder übereinander | Dazu eine Seitenspalte: das Feld groß, daneben die Gruppe wie in den Menüs des Spiels (Gesichter, KP und PP) und das Feld von oben; übereinander mit größerem Touchscreen; die 2D-Seiten bei 21:9 gefüllt |
+| **Kamera** | Die des Spiels | Auch von dir drehbar: rechte Maustaste und Mausrad, die mittlere Taste stellt sie zurück |
+| **Texturpakete** | Bilder in Texturgröße | Auch Bilder in doppelter, vierfacher oder achtfacher Größe |
+| **Neben Bright Dawn** | | Eigener Ordner für Einstellungen, Spielstände und Logs (`SilverDawn`), beide lassen sich gleichzeitig installieren |
+
+Alles andere ist Bright Dawn, und Silver Dawn folgt ihm.
+
+### ROM- und Datenhinweis
+
+**Silver Dawn enthält wie Bright Dawn keinen Teil des Spiels.** Dieses
+Repository und seine Pakete enthalten keine ROM, keinen Spielcode, keine
+Bilder, keinen Ton und keine anderen Spieldaten, und das wird auch so bleiben.
+Zum Spielen brauchst du ein ROM-Abbild, das von einem Modul des Spiels
+stammt, das dir gehört. Bitte frag nicht nach ROMs und poste in Issues keine
+Links zu ROMs oder Spieldaten.
+
+Ein Problem gefunden? *Report a problem* im Launcher (Log) oder im Pausenmenü
+(Escape) öffnet das [Meldeformular](https://github.com/Herzi99/Silver-Dawn/issues/new/choose),
+ausgefüllt mit deiner Version und deinem System, und den Ordner mit den Logs:
+Häng das Log an, nie die ROM, Spielstände oder andere Spieldateien.
+
+Alles, was Silver Dawn vom Spiel nimmt, wird während des Laufs auf deinem
+eigenen Computer aus deiner eigenen ROM gelesen: die Bilder und die Schrift
+des Launchers und der Code des Spiels, den der Spiel-Builder übersetzt und
+kompiliert. Was aus deiner ROM entsteht, bleibt in deinem Benutzerdatenordner.
+
+Erkannte Fassungen, nach Spielcode des Moduls: `BO5E` (USA), `BO5P`
+(Europa), `BO5J` (Japan).
+
+*Golden Sun* ist eine Marke von Nintendo. Silver Dawn und Bright Dawn sind
+Fanprojekte, nicht verbunden mit Nintendo oder Camelot Software Planning und
+nicht von ihnen unterstützt.
+
+### Fahrplan und aktueller Stand
+
+Kurz gesagt: **spielbar durch den frühen Teil des Spiels.** Vom Vorspann an
+sind Saha, die erste Höhle, Kämpfe und das Speichern im Spiel erprobt;
+spätere Teile noch nicht. Musik und Soundeffekte spielen. Der Spielstand
+bleibt zwischen den Läufen erhalten. Jeder Teil im Einzelnen (englisch):
+[docs/STATUS.md](docs/STATUS.md).
+
+Die Projektkarte unten zeigt jeden Teil von Bright Dawn, auf dem Silver Dawn
+aufbaut, wie die Teile zusammenhängen, wie weit jeder ist und was als Nächstes
+kommt. Was Silver Dawn darüber hinaus mitbringt, steht in der Tabelle oben.
+
+<!-- project-map-de:start: made by tools/status/render_map.py from tools/status/project_map.de.json; change that file, not this part -->
+**Letzte Änderung** (11. Dezember 2026): Breitbild-Seiten auf dem Feld und in Menüs: Jeder Hintergrund geht an den Seiten mit eigenem Scrollen, eigener Priorität, eigenen Fenstern und Überblendungen weiter, und Sprites, die über den Bildschirmrand reichen, werden gezeichnet, von der Grafikkarte wie vom Prozessor (--check-2d vergleicht auch die Seiten); ein am Bildschirm festgemachter Hintergrund geht dort weiter, wo das, was der DS herumwickeln würde, einfarbig ist (der Verlauf des Statusbildschirms), sonst zeigt sich der Hintergrund. Der Kasten mit den Werten einer Figur auf dem Statusbildschirm rückt mit ihrem Porträt und den Dschinn-Symbolen an den linken Rand.
+
+![Projektkarte von Bright Dawn: jeder Teil und sein Stand](docs/status/project-map.de.svg)
+
+| Teil | Stand | Jetzt |
+| --- | --- | --- |
+| `rom` | 🟢 Funktioniert | Prüft die ROM, liest ihr Dateisystem, die Archive und jede Art von Kompression, die das Spiel benutzt. |
+| `Assets` | 🟡 Teilweise | Entschlüsselt die Menübilder und die Schrift des Spiels (NFTR) für den Launcher. Texturen, Modelle und Klänge: noch nicht. |
+| `Mods` | ⚪ Nicht begonnen | Geplant: Spieldateien ersetzen, ohne die ROM zu ändern. |
+| `Übersetzer` | 🟢 Funktioniert | Übersetzt 18.271 Funktionen des Spielcodes und den Interrupt-Einsprung von Bright Dawns eigenem BIOS nach C++, auf deinem Computer, mit Interrupt-Abfragen und Befehlszählern. Wo Code vor einem Sprung seine eigene Rücksprungadresse in lr legt, wird diese Adresse ebenfalls übersetzt, ebenso die Stelle, an der ein gesicherter Thread-Zustand fortgesetzt wird, und Code, dessen Adresse das Programm als Konstante lädt (zum Beispiel sein Interrupt-Handler). |
+| `Spiel-Builder` | 🟢 Funktioniert | Lädt für den Bau seinen Compiler (und unter Windows Python) herunter und löscht ihn danach. Der heruntergeladene Compiler ist an einem echten Bau noch nicht erprobt. |
+| `Spielbibliothek` | 🟢 Funktioniert | Wird gebaut, geladen und läuft: erreicht die Namenseingabe wie das interpretierte Spiel, etwa doppelt so schnell (600 Bilder in 11 s statt 24). |
+| `Laufzeit` | 🟢 Funktioniert | Führt übersetzten Code aus, mit dem Interpreter dahinter. Interrupts werden dort angenommen, wo übersetzter Code sie abfragt. Aufrufe, die nie zurückkehren, stapeln sich nicht mehr, bis das Programm abstürzt (der Windows-Absturz nach etwa 7 Minuten). Jeder Lauf schreibt ein Log der Stellen, die im Interpreter liefen, mit Grund. |
+| `nds` | 🟡 Teilweise | Das Konsolenmodell lässt das Spiel vom Titelbildschirm bis zu Kämpfen laufen, mit einem Spielstand von etwa zwei Dritteln des Spiels. Der Spielstand bleibt zwischen den Läufen erhalten, auch einer, der im Spiel angelegt wurde; die Sprache der Konsole ist eine Einstellung. Der Musikspieler des zweiten Prozessors ist nativ geschrieben. |
+| `gfx` | 🟢 Funktioniert | Beide Bildschirme in einem Fenster, in jeder Größe, übereinander, nebeneinander oder nur der Touchscreen, scharfe Pixel mit glatten Kanten. Gezeichnet über Vulkan oder, wo es das nicht gibt, mit dem Renderer des Systems. 3D-Szenen von der Grafikkarte in bis zu 8-facher DS-Auflösung, auch Kämpfe, mit Eckpunkten zwischen den DS-Pixeln, damit Modelle sich flüssig bewegen, auf einem oder beiden Bildschirmen, oder vom Prozessor. Die Bilder der 2D-Engines ebenfalls von der Grafikkarte, Pixel für Pixel wie der Prozessor sie zeichnet, außer wo eine Bildaufnahme die des Prozessors braucht. Die 3D-Ebene wird über ihr Scrollen (BG0HOFS) Zeile für Zeile verschoben, wie auf dem DS, von beiden. Umrisse (Originalstärke, 1 Pixel oder aus), Schatten und Nebel wie auf dem DS; bei 1x das Bild des Prozessors, Pixel für Pixel, mit der Glättung der Polygonkanten; über 1x Umrisse, die die Kanten der Modelle treffen, auf jeder Seite gleich breit und glatt, ohne das aufwendige Zeichnen nach den Regeln des DS; über 1x und im Breitbild kann MSAA (2x, 4x oder 8x, eine Einstellung) die Kanten der Modelle glätten, während das 2D scharf bleibt. Das 2D bleibt in DS-Auflösung: Das Spiel dreht und skaliert es nicht, größer gezeichnet sähe es gleich aus. Bildaufnahmen in derselben Auflösung, auch wo ein Hintergrund eine gedreht oder vergrößert zeigt (der Beginn eines Kampfes), und über 1x, wo das Spiel eine als 3D-Textur zurückliest. Kampfeffekte über 1x und im Breitbild: der Wirbel zu Kampfbeginn weich abgetastet und so breit wie das Bild, mit seinen Lichtstrahlen; die Bewegungsspur und der Wirbel in acht Bit bei der Helligkeit des DS; die Überblendung von Menü und Sieg über das ganze breite Bild; Ein- und Ausblenden sowie Blitze wie auf dem DS. Breitbild (3D), eine erste Fassung, 16:9 oder 16:10 (wie der Bildschirm des Steam Deck; das „an“ einer älteren Einstellungsdatei ist 16:9): Nur der Touchscreen ist breit (der obere Bildschirm bleibt 4:3): Seine 3D-Szene geht an jeder Seite weiter (43 DS-Pixel bei 16:9, 26 bei 16:10, bei jeder Skalierung), auch in Kämpfen; in Kämpfen geht auch das 2D bis an die Ränder (das ganze Bild des Hintergrunds, andere Hintergründe über ihre Matrix oder Karte, eine Bitmap, die eine Aufnahme zeigt, mit den Seiten der Aufnahme, das Kampflog verlängert, ein Textkasten oder ein am Bildschirm festgemachtes Bild gar nicht, auch nicht, was es verdeckt: nie gespiegelt, gestreckt oder über sein Randpixel; ein Bild quer über den Bildschirm in 3D nur so weit, wie seine Textur reicht), auf dem Feld und in Menüs geht jede Ebene an den Seiten weiter wie in Kämpfen, von der Grafikkarte wie vom Prozessor (gekachelte Ebenen mit demselben Scrollen, Sprites, die über den Rand reichen, ein am Bildschirm festgemachter Hintergrund nur dort, wo das, was der DS herumwickeln würde, einfarbig ist, wie der Verlauf des Statusbildschirms; das Feld unter einem Menü weichgezeichnet, wie das Spiel es weichzeichnet, in der Auflösung des Bildes und glatt, auch in der Mitte), die Bedienelemente rücken an die breiten Ränder (Breitbild-HUD: Symbole und Kästen rücken in die Ecken, auch der Wertekasten des Statusbildschirms, der Hilfekasten und der Befehlsring werden verlängert, mit ihrem Text; eine Berührung auf einem verschobenen Symbol erreicht das Spiel; eine Sprechblase und ihr Text bleiben, wo das Spiel sie hinsetzt; das Gesicht der handelnden Figur in einem Kampf mit den Werten der Gruppe; ein Element am Rand des DS-Bildschirms genau am breiten Rand; die L- und R-Leiste eines Menüs an die Seiten verteilt) oder bleiben auf Wunsch in der Mitte; neben einem Bild, das nicht breiter sein kann (ein am Bildschirm festgemachtes Menü), ein weiches Umgebungslicht aus seinen Randfarben (wie bei einer Videoseite) statt Schwarz; der Kastentest, mit dem das Feld Modelle aussortiert, und der Positionstest, mit dem eine Stadt Personen und Objekte gegen ihre Sichtebenen misst, schauen ein Stück über die breite Sicht hinaus, damit Modelle, Personen und Objekte an den Seiten gezeichnet werden (Personen dort bewegen sich dann, als wären sie im Bild); die Szene reicht bei jeder Skalierung über die Ränder des Bildes; auf dem Titel, dessen 3D abwechselnd auf jeden Bildschirm geht, ist der Touchscreen breit, mit der Aufnahme seiner Szene in ihrer Auflösung und mit ihren Seiten. Das Titellogo auch auf dem Touchscreen, über seinem Text (eine Einstellung, standardmäßig an; am nützlichsten mit „nur unterer Bildschirm“), neu gezeichnet aus dem 3D des oberen Bildschirms in der Auflösung des Fensters. Ein Bild, das größer als das Fenster ist, wird durch Mitteln verkleinert, ohne Treppen an den Kanten. Texturen in 3D-Szenen scharf wie auf dem DS oder auf Wunsch geglättet (bilinear oder der Dreipunktfilter des N64), vom Prozessor und von der Grafikkarte, bei 1x dasselbe Bild, nie über die Naht eines Polygons mit einem anderen Bild der Textur vermischt (keine Linien auf Flächen). Bildrate (Original, 60, 90 oder 120): das 3D des unteren Bildschirms wird zwischen den Szenen des Spiels gezeichnet, die Matrizen jedes Modells und die Kamera zeitlich überblendet (Slerp für die Drehung), dasselbe Modell zweimal über den Ort zugeordnet, nicht über einen Schnitt hinweg; Spur und Wirbel bei jeder Rate gleich lang und stark; das Spiel, der obere Bildschirm und das 2D in der eigenen Rate des Spiels. Arbeits-Threads: das Zeichnen in einem eigenen Thread, das 3D des Prozessors auf mehrere Threads verteilt, und SSE2-, AVX2- und NEON-Fassungen der Pixelschleifen, jedes Bild gleich wie mit einem Thread. |
+| `audio` | 🟢 Funktioniert | Musik und Soundeffekte spielen über dein Audiogerät (SDL 3), gemischt mit 48.000 Abtastwerten pro Sekunde in Gleitkomma und im Takt der Bilder gehalten. Klangqualität: Verbessert (die Mischung in voller Genauigkeit) oder Original (10 Bit, wie der DS); Interpolation der gesampelten Klänge des Spiels zwischen ihren Abtastwerten, auf die Arten von melonDS: Keine (wie der DS), Linear, Kosinus, Kubisch oder Gauß. Ersatzmusik: Ogg-Vorbis-Dateien im Musikordner spielen statt der Musik des Spiels, nach den Namen im Soundarchiv der ROM (SEQ_MAP1.ogg), jede mit eigener Schleife (aus ihren Tags oder music.ini), folgen dem Ein- und Ausblenden, den Pausen und dem Anhalten des Spiels und machen nach einem Jingle dort weiter, wo sie waren. Einstellungen, Ton: an oder aus, die Lautstärke, die Qualität, die Interpolation, die Ersatzmusik und ihre Lautstärke sowie ein Knopf, der den Musikordner öffnet (wird beim Start angelegt). Die Einrichtungsseite und die Bauseite laden das Musikpaket dorthin herunter (von einem Google-Drive-Link, der noch kommt); die Einrichtung lädt es zusammen mit dem Bau herunter, außer sein Häkchen ist entfernt. |
+| `Eingabe` | 🟢 Funktioniert | Tastatur, beliebig viele Controller, die Maus als Stift. Tasten und Knöpfe lassen sich unter Einstellungen, Steuerung belegen. Auf dem Feld läuft der linke Stick in jede Richtung, in jedem Tempo vom Gehen bis zum Rennen, und klettert Leitern hinauf und hinab (ein Stick fast gerade nach oben oder unten klettert und rutscht nicht vorbei). |
+| `ui, app` | 🟢 Funktioniert | Der Launcher sieht auf jeder Seite aus wie das Einstellungsmenü des Spiels, alles aus deiner ROM, mit seinen Seiten links aufgelistet: Die erste, Play, zeigt deinen Spielstand, deine ROM und den Play-Knopf; Maus, Tasten oder Controller. Die Einrichtung vor dem ersten Bau hat das eigene Aussehen des Programms. Einstellungsbuch, Pausenmenü. Einstellungen, Komfort: Start überspringt den Vorspann eines neuen Spiels. „Report a problem“ öffnet ein ausgefülltes Fehlerformular auf GitHub. Eine Seite Updates sagt, wenn auf GitHub ein neueres Release da ist (einmal bei jedem Start gefragt, ohne darauf zu warten; die Meldungsleiste der ersten Seite sagt es auch, und ein Fenster einmal pro Start zeigt die Version und den Anfang ihrer Notizen: Download-Seite öffnen, Später oder Diese Version überspringen). Eine Seite Debug schaltet das Bild-Log ein (was jedes Bild kostet, Teil für Teil), Pause und Einzelbild, eine Bild-Einblendung, eine Aufnahmetaste, einen Leistungsbericht zum Einfügen bei Claude, die Umgehungen bekannter GPU-Probleme und Assets dumpen: die 3D-Texturen des Spiels (PNG), seine gesampelten Klänge und seine Musik, jede Sequenz so aufgenommen, wie sie zu hören ist (Ogg Vorbis, mit libvorbis), in den Ordner dumps im Benutzerdatenordner geschrieben, sobald sie zum ersten Mal benutzt werden. |
+| `platform, core` | 🟢 Funktioniert | Fenster, Dateien, Einstellungen, Bildtakt, Log, Prüfsummen. Ein Absturz wird mit seinem Ort notiert, ein Spiel, das keine Bilder mehr fertigstellt, ebenfalls. Die Spielstanddatei wird in einem eigenen Thread geschrieben und vor dem Programmende fertig. |
+| `CI und Releases` | 🟢 Funktioniert | Jede Änderung wird unter Linux und Windows gebaut und getestet; ein Vorab-Release entsteht aus main nur, wenn der Besitzer eins anfordert (Actions, CI, Run workflow), nachdem alle Prüfungen bestanden sind. Seine Beschreibung nennt zuerst den Stand, dann die großen Änderungen seit dem letzten. Issue-Formulare für Fehler, ein hängendes Spiel oder falsche Grafik und Wünsche. Ein ThreadSanitizer-Job prüft die Threads auf Datenrennen. |
+
+**Als Nächstes:**
+
+1. Danach Mods.
+
+Dasselbe als eigene Seite (englisch): [die Projektkarte](https://claude.ai/artifact/Gt9rSTaUus5uaPnmhWNwN8).
+<!-- project-map-de:end -->
+
+### Danksagung
+
+Bright Dawn und damit Silver Dawn stehen auf der Arbeit dieser Projekte und
+Menschen. Danke.
+
+| Wer | Was davon genutzt wird | Lizenz |
+| --- | --- | --- |
+| [SkyEmu](https://github.com/skylersaleh/SkyEmu), von Skyler „Sky“ Saleh | Sein ARM-Kern (`third_party/skyemu`), der Interpreter hinter dem übersetzten Code | MIT |
+| [Dear ImGui](https://github.com/ocornut/imgui), von Omar Cornut | Zeichnet den Launcher, das Einstellungsbuch und das Pausenmenü (`third_party/imgui`) | MIT |
+| [SDL 3](https://libsdl.org), von Sam Lantinga und den SDL-Mitwirkenden | Fenster, Zeichnen (Vulkan und die Renderer des Systems), Eingabe, Controller; beim Bauen heruntergeladen und eingebaut | zlib |
+| [stb_vorbis und stb_image_write](https://github.com/nothings/stb), von Sean Barrett und den stb-Mitwirkenden | Liest die Ogg-Vorbis-Dateien eines Musikpakets; schreibt die PNG-Dateien des Asset-Dumps (`third_party/stb`) | MIT oder gemeinfrei |
+| [libogg und libvorbis](https://xiph.org/vorbis/), von der Xiph.Org Foundation | Schreiben die Ogg-Vorbis-Dateien des Asset-Dumps; beim Bauen heruntergeladen und eingebaut | BSD-3-Clause |
+| [Zig](https://ziglang.org), von der Zig Software Foundation | Der Compiler, den der Spiel-Builder herunterlädt, um das Spiel aus deiner ROM zu bauen (aus dem Paket [`ziglang`](https://pypi.org/project/ziglang/)) | MIT |
+| [LLVM und Clang](https://llvm.org), vom LLVM-Projekt | Der C++-Compiler in Zig; außerdem von den Tests benutzt, um ARM-Testprogramme zu bauen | Apache-2.0 mit LLVM-Ausnahmen |
+| [Python](https://www.python.org), von der Python Software Foundation | Führt den Spiel-Builder und den Übersetzer aus; unter Windows für den Bau heruntergeladen, falls nicht installiert | PSF-Lizenz |
+| [NooDS](https://github.com/Hydr8gon/NooDS), von Hydr8gon | Eine Referenz für das Verhalten der Konsole, etwa den Start-Handshake des zweiten Prozessors; kein Code übernommen | GPL-3.0-or-later |
+| [melonDS](https://melonds.kuribo64.net), von Arisotura und dem melonDS-Team | Die Klanginterpolation (Keine, Linear, Kosinus, Kubisch und Gauß), angepasst aus seiner Soundeinheit `src/SPU.cpp` (`src/nds/sound_interpolation.cpp`); und das Vorbild für den Standard-Bildfilter, scharfe Pixel mit glatten Kanten | GPL-3.0-or-later |
+| [GBATEK](https://problemkaputt.de/gbatek.htm), von Martin Korth | Die Dokumentation der DS-Hardware, nach der ein großer Teil des Konsolenmodells geschrieben ist | Keine Lizenz angegeben; nur als Dokumentation genutzt |
+| [DSDecmp](https://github.com/barubary/dsdecmp), von barubary | Sein Golden-Sun-Plugin, die einzige öffentliche Beschreibung der LZ40-Kompression, nach der der erste Decoder geschrieben wurde; kein Code übernommen | MIT |
+| [graphify](https://github.com/Graphify-Labs/graphify), von Safi Shamsi und den Graphify-Mitwirkenden | Bildet den Code des Repositorys für die Entwicklung als Graph ab; nicht Teil der Pakete | Apache-2.0 |
+| [Silver Dusk](https://github.com/Herzi99/SilverDusk), von Herzi99, aufgebaut auf DawnLab von Neoma | Der Baukasten und die Editoren, die mit dem Paket kommen (`SilverDusk.exe`, aus seinem eigenen Release) | MIT |
+| DS Asset Lab, von BoneyKK | Die Teile des Übersetzers aus diesem früheren Projekt (`tools/translator/dslab`), von ihrem Autor unter die Lizenz dieses Projekts gestellt | GPL-3.0 |
+| *Golden Sun: Dark Dawn*, von Camelot Software Planning, veröffentlicht von Nintendo | Das Spiel selbst, das du mitbringst | Nicht enthalten |
+
+Die Pakete enthalten im Ordner `licenses/` die Lizenzen des darin eingebauten Codes.
+
+### Lizenz
+
+Silver Dawn steht wie Bright Dawn unter der GPL-3.0; siehe [LICENSE](LICENSE).
+`third_party/skyemu` und `third_party/imgui` stehen unter der MIT-Lizenz, jeweils
+mit ihrer Lizenz daneben; `third_party/stb` steht unter der MIT-Lizenz oder ist
+gemeinfrei. libogg und libvorbis, die beim Bauen heruntergeladen werden, stehen
+unter der BSD-3-Clause-Lizenz. `src/nds/sound_interpolation.cpp` ist aus melonDS
+angepasst (Copyright 2016-2025 melonDS team, GPL-3.0-or-later), wie sein Kopf
+sagt.

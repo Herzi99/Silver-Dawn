@@ -9,6 +9,10 @@ they always agree:
   that diagram, the table of parts and what comes next;
 - with --html PATH, the page published as the project map artifact.
 
+The German translation of the map, tools/status/project_map.de.json (the
+same diagram, its texts in German), makes docs/status/project-map.de.svg and
+the part of README.md between the German project-map markers in the same way.
+
     python3 tools/status/render_map.py            # Write the SVG and README part.
     python3 tools/status/render_map.py --check    # Fail if they are not up to date.
     python3 tools/status/render_map.py --html map.html
@@ -35,6 +39,23 @@ SVG_IN_README = "docs/status/project-map.svg"
 START = ("<!-- project-map:start: made by tools/status/render_map.py from "
          "tools/status/project_map.json; change that file, not this part -->")
 END = "<!-- project-map:end -->"
+DATA_DE = ROOT / "tools/status/project_map.de.json"
+SVG_DE = ROOT / "docs/status/project-map.de.svg"
+START_DE = ("<!-- project-map-de:start: made by tools/status/render_map.py from "
+            "tools/status/project_map.de.json; change that file, not this part -->")
+END_DE = "<!-- project-map-de:end -->"
+
+# What the parts that are not the map's own data say, by language.
+WORDS = {
+    "en": {"svg": SVG_IN_README, "start": START, "end": END, "each": "each part and its status",
+           "last": "Last change", "head": "| Part | Status | Now |", "next": "Next:",
+           "page": "The same, as a page of its own: [the project map]"},
+    "de": {"svg": "docs/status/project-map.de.svg", "start": START_DE, "end": END_DE,
+           "each": "jeder Teil und sein Stand", "last": "Letzte Änderung", "head": "| Teil | Stand | Jetzt |",
+           "next": "Als Nächstes:", "page": "Dasselbe als eigene Seite (englisch): [die Projektkarte]"},
+}
+MONTHS_DE = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
+             "November", "Dezember")
 
 # Light and dark colours of each status, the same on GitHub and on the page.
 COLOURS = {
@@ -73,8 +94,10 @@ def load(path: Path = DATA) -> dict:
     return data
 
 
-def long_date(iso: str) -> str:
+def long_date(iso: str, lang: str = "en") -> str:
     day = dt.date.fromisoformat(iso)
+    if lang == "de":
+        return f"{day.day}. {MONTHS_DE[day.month - 1]} {day.year}"
     return f"{day.day} {day.strftime('%B')} {day.year}"
 
 
@@ -120,7 +143,7 @@ def diagram_body(data: dict) -> str:
 
 
 
-def github_svg(data: dict) -> str:
+def github_svg(data: dict, lang: str = "en") -> str:
     d = data["diagram"]
     width, height = d["width"], d["height"] + LEGEND_HEIGHT
     legend, x = [], 12
@@ -129,7 +152,7 @@ def github_svg(data: dict) -> str:
         legend.append(f'<g class="{status}"><circle cx="{x + 6}" cy="22" r="6"></circle>'
                       f'<text x="{x + 18}" y="27">{e(name)}</text></g>')
         x += 18 + int(len(name) * 7.6) + 26
-    title = f"{data['title']}: each part and its status"
+    title = f"{data['title']}: {WORDS[lang]['each']}"
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" '
         f'height="{height}" role="img" aria-label="{e(title)}">\n'
@@ -154,36 +177,39 @@ def md_cell(text: str) -> str:
     return text.replace("|", "\\|").replace("\n", " ")
 
 
-def readme_part(data: dict) -> str:
+def readme_part(data: dict, lang: str = "en") -> str:
+    w = WORDS[lang]
     statuses = data["statuses"]
     rows = [f"| `{md_cell(p['part'])}` | {MARKS[p['status']]} {statuses[p['status']]} | {md_cell(p['now'])} |"
             for p in data["parts"]]
     steps = [f"{n}. {step}" for n, step in enumerate(data["next"], 1)]
     change = data["last_change"]
     return "\n".join([
-        START,
-        f"**Last change** ({long_date(change['date'])}): {change['what']}",
+        w["start"],
+        f"**{w['last']}** ({long_date(change['date'], lang)}): {change['what']}",
         "",
-        f"![{data['title']}: each part and its status]({SVG_IN_README})",
+        f"![{data['title']}: {w['each']}]({w['svg']})",
         "",
-        "| Part | Status | Now |",
+        w["head"],
         "| --- | --- | --- |",
         *rows,
         "",
-        "**Next:**",
+        f"**{w['next']}**",
         "",
         *steps,
         "",
-        f"The same, as a page of its own: [the project map]({data['artifact']}).",
-        END,
+        f"{w['page']}({data['artifact']}).",
+        w["end"],
     ])
 
 
-def with_readme_part(readme: str, part: str) -> str:
-    start, end = readme.find("<!-- project-map:start"), readme.find(END)
+def with_readme_part(readme: str, part: str, lang: str = "en") -> str:
+    w = WORDS[lang]
+    marker = w["start"][:w["start"].index(":start") + len(":start")]  # "<!-- project-map:start", or -de
+    start, end = readme.find(marker), readme.find(w["end"])
     if start < 0 or end < start:
-        raise MapError("README.md has no project-map markers")
-    return readme[:start] + part + readme[end + len(END):]
+        raise MapError(f"README.md has no {'German ' if lang == 'de' else ''}project-map markers")
+    return readme[:start] + part + readme[end + len(w["end"]):]
 
 
 def page(data: dict) -> str:
@@ -330,26 +356,30 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     try:
         data = load()
-        svg = github_svg(data)
+        made = {SVG: github_svg(data)}
         readme_old = README.read_text(encoding="utf-8")
         readme_new = with_readme_part(readme_old, readme_part(data))
+        if DATA_DE.exists():
+            data_de = load(DATA_DE)
+            made[SVG_DE] = github_svg(data_de, "de")
+            readme_new = with_readme_part(readme_new, readme_part(data_de, "de"), "de")
     except (MapError, ValueError, KeyError) as error:
         print(f"render_map: {error}", file=sys.stderr)
         return 2
     if args.check:
-        stale = []
-        if not SVG.exists() or SVG.read_text(encoding="utf-8") != svg:
-            stale.append(str(SVG.relative_to(ROOT)))
+        stale = [str(path.relative_to(ROOT)) for path, text in made.items()
+                 if not path.exists() or path.read_text(encoding="utf-8") != text]
         if readme_new != readme_old:
             stale.append("README.md")
         if stale:
-            print("render_map: not made from tools/status/project_map.json: " + ", ".join(stale)
+            print("render_map: not made from tools/status/project_map.json (and .de.json): " + ", ".join(stale)
                   + "\nRun: python3 tools/status/render_map.py", file=sys.stderr)
             return 1
-        print("render_map: the README and its diagram match tools/status/project_map.json")
+        print("render_map: the README and its diagrams match tools/status/project_map.json and its translation")
     else:
-        SVG.parent.mkdir(parents=True, exist_ok=True)
-        SVG.write_text(svg, encoding="utf-8")
+        for path, text in made.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
         README.write_text(readme_new, encoding="utf-8")
     if args.html:
         args.html.write_text(page(data), encoding="utf-8")

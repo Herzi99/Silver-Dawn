@@ -1,0 +1,429 @@
+{
+  "title": "Projektkarte von Bright Dawn",
+  "artifact": "https://claude.ai/artifact/Gt9rSTaUus5uaPnmhWNwN8",
+  "last_change": {
+    "what": "Breitbild-Seiten auf dem Feld und in Menüs: Jeder Hintergrund geht an den Seiten mit eigenem Scrollen, eigener Priorität, eigenen Fenstern und Überblendungen weiter, und Sprites, die über den Bildschirmrand reichen, werden gezeichnet, von der Grafikkarte wie vom Prozessor (--check-2d vergleicht auch die Seiten); ein am Bildschirm festgemachter Hintergrund geht dort weiter, wo das, was der DS herumwickeln würde, einfarbig ist (der Verlauf des Statusbildschirms), sonst zeigt sich der Hintergrund. Der Kasten mit den Werten einer Figur auf dem Statusbildschirm rückt mit ihrem Porträt und den Dschinn-Symbolen an den linken Rand.",
+    "date": "2026-12-11"
+  },
+  "statuses": {
+    "done": "Funktioniert",
+    "part": "Teilweise",
+    "block": "Blockiert gerade",
+    "none": "Nicht begonnen"
+  },
+  "diagram": {
+    "width": 1000,
+    "height": 640,
+    "groups": [
+      {
+        "x": 10,
+        "y": 10,
+        "w": 980,
+        "h": 170,
+        "label": "Einmal pro Version: das Spiel aus deiner ROM bauen"
+      },
+      {
+        "x": 10,
+        "y": 200,
+        "w": 980,
+        "h": 430,
+        "label": "Bei jedem Start: das Programm bright-dawn"
+      }
+    ],
+    "boxes": [
+      {
+        "status": "done",
+        "x": 30,
+        "y": 50,
+        "w": 150,
+        "h": 58,
+        "label": "Deine ROM",
+        "label_y": 74,
+        "lines": [
+          {
+            "y": 93,
+            "text": "bringst du selbst mit"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 220,
+        "y": 50,
+        "w": 160,
+        "h": 58,
+        "label": "rom",
+        "label_y": 74,
+        "lines": [
+          {
+            "y": 93,
+            "text": "lesen, prüfen, entpacken"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 420,
+        "y": 50,
+        "w": 160,
+        "h": 58,
+        "label": "Übersetzer",
+        "label_y": 74,
+        "lines": [
+          {
+            "y": 93,
+            "text": "ARM-Code nach C++"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 620,
+        "y": 50,
+        "w": 160,
+        "h": 58,
+        "label": "Spiel-Builder",
+        "label_y": 74,
+        "lines": [
+          {
+            "y": 93,
+            "text": "holt Compiler, baut"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 820,
+        "y": 50,
+        "w": 155,
+        "h": 58,
+        "label": "Spielbibliothek",
+        "label_y": 74,
+        "lines": [
+          {
+            "y": 93,
+            "text": "bis Namenseingabe, 2x"
+          }
+        ]
+      },
+      {
+        "status": "part",
+        "x": 220,
+        "y": 120,
+        "w": 160,
+        "h": 48,
+        "label": "Assets",
+        "label_y": 140,
+        "lines": [
+          {
+            "y": 157,
+            "text": "nur Menübilder"
+          }
+        ]
+      },
+      {
+        "status": "none",
+        "x": 420,
+        "y": 120,
+        "w": 160,
+        "h": 48,
+        "label": "Mods",
+        "label_y": 140,
+        "lines": [
+          {
+            "y": 157,
+            "text": "Spieldateien ersetzen"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 30,
+        "y": 240,
+        "w": 300,
+        "h": 68,
+        "label": "app",
+        "label_y": 264,
+        "lines": [
+          {
+            "y": 283,
+            "text": "Einrichtung und Launcher im Spiel-Look,"
+          },
+          {
+            "y": 298,
+            "text": "Einstellungsbuch, Pausenmenü, Bauen"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 370,
+        "y": 240,
+        "w": 190,
+        "h": 68,
+        "label": "ui",
+        "label_y": 264,
+        "lines": [
+          {
+            "y": 283,
+            "text": "Einstellungen einmal beschrieben,"
+          },
+          {
+            "y": 298,
+            "text": "Baufortschritt"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 600,
+        "y": 240,
+        "w": 375,
+        "h": 68,
+        "label": "Laufzeit",
+        "label_y": 264,
+        "lines": [
+          {
+            "y": 283,
+            "text": "zuerst die Spielbibliothek, dahinter der Interpreter;"
+          },
+          {
+            "y": 298,
+            "text": "Interrupts, Zeit, Aufrufe ohne Rückkehr bei 1024 gelöst"
+          }
+        ]
+      },
+      {
+        "status": "part",
+        "x": 30,
+        "y": 340,
+        "w": 945,
+        "h": 96,
+        "label": "nds: die Konsole um den Prozessor",
+        "label_y": 364,
+        "lines": [
+          {
+            "y": 384,
+            "text": "Funktioniert: Speicherkarte, Register, Interrupts, Timer, DMA, Recheneinheit, Modul, 2D-Engines, 3D-Geometrie und -Renderer, Bildaufnahme, Tasten, Touch."
+          },
+          {
+            "y": 402,
+            "text": "Teilweise: Ersatz für den zweiten Prozessor (4 seiner Dienste, der Speicherchip in einer Datei; keine Musiksequenzen),"
+          },
+          {
+            "y": 420,
+            "text": "Zeit (ein Takt pro Befehl). Das Spiel läuft bis zur Namenseingabe, gebaut oder interpretiert."
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 30,
+        "y": 468,
+        "w": 290,
+        "h": 62,
+        "label": "gfx",
+        "label_y": 492,
+        "lines": [
+          {
+            "y": 511,
+            "text": "Vulkan; 3D auf der GPU bis 8x"
+          }
+        ]
+      },
+      {
+        "status": "none",
+        "x": 350,
+        "y": 468,
+        "w": 290,
+        "h": 62,
+        "label": "audio",
+        "label_y": 492,
+        "lines": [
+          {
+            "y": 511,
+            "text": "48-kHz-Mix; OGG-Musikpakete"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 670,
+        "y": 468,
+        "w": 305,
+        "h": 62,
+        "label": "Eingabe",
+        "label_y": 492,
+        "lines": [
+          {
+            "y": 511,
+            "text": "Tastatur, Controller, Stift"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 30,
+        "y": 556,
+        "w": 610,
+        "h": 56,
+        "label": "platform",
+        "label_y": 579,
+        "lines": [
+          {
+            "y": 597,
+            "text": "Fenster, Pfade, Einstellungen, Bildtakt, Absturz- und Hänger-Notizen"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 670,
+        "y": 556,
+        "w": 305,
+        "h": 56,
+        "label": "core",
+        "label_y": 579,
+        "lines": [
+          {
+            "y": 597,
+            "text": "Fehler, Log, Prüfsummen"
+          }
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "d": "M180,79 H218",
+        "stop": false
+      },
+      {
+        "d": "M380,79 H418",
+        "stop": false
+      },
+      {
+        "d": "M580,79 H618",
+        "stop": false
+      },
+      {
+        "d": "M780,79 H818",
+        "stop": false
+      },
+      {
+        "d": "M300,108 V118",
+        "stop": false
+      },
+      {
+        "d": "M330,274 H368",
+        "stop": false
+      },
+      {
+        "d": "M897,108 V238",
+        "stop": false
+      },
+      {
+        "d": "M180,340 C180,330 180,320 180,310",
+        "stop": false
+      },
+      {
+        "d": "M787,308 V338",
+        "stop": false
+      },
+      {
+        "d": "M175,436 V466",
+        "stop": false
+      },
+      {
+        "d": "M495,436 V466",
+        "stop": false
+      },
+      {
+        "d": "M822,436 V466",
+        "stop": false
+      },
+      {
+        "d": "M175,530 V554",
+        "stop": false
+      },
+      {
+        "d": "M822,530 V554",
+        "stop": false
+      }
+    ]
+  },
+  "parts": [
+    {
+      "part": "rom",
+      "status": "done",
+      "now": "Prüft die ROM, liest ihr Dateisystem, die Archive und jede Art von Kompression, die das Spiel benutzt."
+    },
+    {
+      "part": "Assets",
+      "status": "part",
+      "now": "Entschlüsselt die Menübilder und die Schrift des Spiels (NFTR) für den Launcher. Texturen, Modelle und Klänge: noch nicht."
+    },
+    {
+      "part": "Mods",
+      "status": "none",
+      "now": "Geplant: Spieldateien ersetzen, ohne die ROM zu ändern."
+    },
+    {
+      "part": "Übersetzer",
+      "status": "done",
+      "now": "Übersetzt 18.271 Funktionen des Spielcodes und den Interrupt-Einsprung von Bright Dawns eigenem BIOS nach C++, auf deinem Computer, mit Interrupt-Abfragen und Befehlszählern. Wo Code vor einem Sprung seine eigene Rücksprungadresse in lr legt, wird diese Adresse ebenfalls übersetzt, ebenso die Stelle, an der ein gesicherter Thread-Zustand fortgesetzt wird, und Code, dessen Adresse das Programm als Konstante lädt (zum Beispiel sein Interrupt-Handler)."
+    },
+    {
+      "part": "Spiel-Builder",
+      "status": "done",
+      "now": "Lädt für den Bau seinen Compiler (und unter Windows Python) herunter und löscht ihn danach. Der heruntergeladene Compiler ist an einem echten Bau noch nicht erprobt."
+    },
+    {
+      "part": "Spielbibliothek",
+      "status": "done",
+      "now": "Wird gebaut, geladen und läuft: erreicht die Namenseingabe wie das interpretierte Spiel, etwa doppelt so schnell (600 Bilder in 11 s statt 24)."
+    },
+    {
+      "part": "Laufzeit",
+      "status": "done",
+      "now": "Führt übersetzten Code aus, mit dem Interpreter dahinter. Interrupts werden dort angenommen, wo übersetzter Code sie abfragt. Aufrufe, die nie zurückkehren, stapeln sich nicht mehr, bis das Programm abstürzt (der Windows-Absturz nach etwa 7 Minuten). Jeder Lauf schreibt ein Log der Stellen, die im Interpreter liefen, mit Grund."
+    },
+    {
+      "part": "nds",
+      "status": "part",
+      "now": "Das Konsolenmodell lässt das Spiel vom Titelbildschirm bis zu Kämpfen laufen, mit einem Spielstand von etwa zwei Dritteln des Spiels. Der Spielstand bleibt zwischen den Läufen erhalten, auch einer, der im Spiel angelegt wurde; die Sprache der Konsole ist eine Einstellung. Der Musikspieler des zweiten Prozessors ist nativ geschrieben."
+    },
+    {
+      "part": "gfx",
+      "status": "done",
+      "now": "Beide Bildschirme in einem Fenster, in jeder Größe, übereinander, nebeneinander oder nur der Touchscreen, scharfe Pixel mit glatten Kanten. Gezeichnet über Vulkan oder, wo es das nicht gibt, mit dem Renderer des Systems. 3D-Szenen von der Grafikkarte in bis zu 8-facher DS-Auflösung, auch Kämpfe, mit Eckpunkten zwischen den DS-Pixeln, damit Modelle sich flüssig bewegen, auf einem oder beiden Bildschirmen, oder vom Prozessor. Die Bilder der 2D-Engines ebenfalls von der Grafikkarte, Pixel für Pixel wie der Prozessor sie zeichnet, außer wo eine Bildaufnahme die des Prozessors braucht. Die 3D-Ebene wird über ihr Scrollen (BG0HOFS) Zeile für Zeile verschoben, wie auf dem DS, von beiden. Umrisse (Originalstärke, 1 Pixel oder aus), Schatten und Nebel wie auf dem DS; bei 1x das Bild des Prozessors, Pixel für Pixel, mit der Glättung der Polygonkanten; über 1x Umrisse, die die Kanten der Modelle treffen, auf jeder Seite gleich breit und glatt, ohne das aufwendige Zeichnen nach den Regeln des DS; über 1x und im Breitbild kann MSAA (2x, 4x oder 8x, eine Einstellung) die Kanten der Modelle glätten, während das 2D scharf bleibt. Das 2D bleibt in DS-Auflösung: Das Spiel dreht und skaliert es nicht, größer gezeichnet sähe es gleich aus. Bildaufnahmen in derselben Auflösung, auch wo ein Hintergrund eine gedreht oder vergrößert zeigt (der Beginn eines Kampfes), und über 1x, wo das Spiel eine als 3D-Textur zurückliest. Kampfeffekte über 1x und im Breitbild: der Wirbel zu Kampfbeginn weich abgetastet und so breit wie das Bild, mit seinen Lichtstrahlen; die Bewegungsspur und der Wirbel in acht Bit bei der Helligkeit des DS; die Überblendung von Menü und Sieg über das ganze breite Bild; Ein- und Ausblenden sowie Blitze wie auf dem DS. Breitbild (3D), eine erste Fassung, 16:9 oder 16:10 (wie der Bildschirm des Steam Deck; das „an“ einer älteren Einstellungsdatei ist 16:9): Nur der Touchscreen ist breit (der obere Bildschirm bleibt 4:3): Seine 3D-Szene geht an jeder Seite weiter (43 DS-Pixel bei 16:9, 26 bei 16:10, bei jeder Skalierung), auch in Kämpfen; in Kämpfen geht auch das 2D bis an die Ränder (das ganze Bild des Hintergrunds, andere Hintergründe über ihre Matrix oder Karte, eine Bitmap, die eine Aufnahme zeigt, mit den Seiten der Aufnahme, das Kampflog verlängert, ein Textkasten oder ein am Bildschirm festgemachtes Bild gar nicht, auch nicht, was es verdeckt: nie gespiegelt, gestreckt oder über sein Randpixel; ein Bild quer über den Bildschirm in 3D nur so weit, wie seine Textur reicht), auf dem Feld und in Menüs geht jede Ebene an den Seiten weiter wie in Kämpfen, von der Grafikkarte wie vom Prozessor (gekachelte Ebenen mit demselben Scrollen, Sprites, die über den Rand reichen, ein am Bildschirm festgemachter Hintergrund nur dort, wo das, was der DS herumwickeln würde, einfarbig ist, wie der Verlauf des Statusbildschirms; das Feld unter einem Menü weichgezeichnet, wie das Spiel es weichzeichnet, in der Auflösung des Bildes und glatt, auch in der Mitte), die Bedienelemente rücken an die breiten Ränder (Breitbild-HUD: Symbole und Kästen rücken in die Ecken, auch der Wertekasten des Statusbildschirms, der Hilfekasten und der Befehlsring werden verlängert, mit ihrem Text; eine Berührung auf einem verschobenen Symbol erreicht das Spiel; eine Sprechblase und ihr Text bleiben, wo das Spiel sie hinsetzt; das Gesicht der handelnden Figur in einem Kampf mit den Werten der Gruppe; ein Element am Rand des DS-Bildschirms genau am breiten Rand; die L- und R-Leiste eines Menüs an die Seiten verteilt) oder bleiben auf Wunsch in der Mitte; neben einem Bild, das nicht breiter sein kann (ein am Bildschirm festgemachtes Menü), ein weiches Umgebungslicht aus seinen Randfarben (wie bei einer Videoseite) statt Schwarz; der Kastentest, mit dem das Feld Modelle aussortiert, und der Positionstest, mit dem eine Stadt Personen und Objekte gegen ihre Sichtebenen misst, schauen ein Stück über die breite Sicht hinaus, damit Modelle, Personen und Objekte an den Seiten gezeichnet werden (Personen dort bewegen sich dann, als wären sie im Bild); die Szene reicht bei jeder Skalierung über die Ränder des Bildes; auf dem Titel, dessen 3D abwechselnd auf jeden Bildschirm geht, ist der Touchscreen breit, mit der Aufnahme seiner Szene in ihrer Auflösung und mit ihren Seiten. Das Titellogo auch auf dem Touchscreen, über seinem Text (eine Einstellung, standardmäßig an; am nützlichsten mit „nur unterer Bildschirm“), neu gezeichnet aus dem 3D des oberen Bildschirms in der Auflösung des Fensters. Ein Bild, das größer als das Fenster ist, wird durch Mitteln verkleinert, ohne Treppen an den Kanten. Texturen in 3D-Szenen scharf wie auf dem DS oder auf Wunsch geglättet (bilinear oder der Dreipunktfilter des N64), vom Prozessor und von der Grafikkarte, bei 1x dasselbe Bild, nie über die Naht eines Polygons mit einem anderen Bild der Textur vermischt (keine Linien auf Flächen). Bildrate (Original, 60, 90 oder 120): das 3D des unteren Bildschirms wird zwischen den Szenen des Spiels gezeichnet, die Matrizen jedes Modells und die Kamera zeitlich überblendet (Slerp für die Drehung), dasselbe Modell zweimal über den Ort zugeordnet, nicht über einen Schnitt hinweg; Spur und Wirbel bei jeder Rate gleich lang und stark; das Spiel, der obere Bildschirm und das 2D in der eigenen Rate des Spiels. Arbeits-Threads: das Zeichnen in einem eigenen Thread, das 3D des Prozessors auf mehrere Threads verteilt, und SSE2-, AVX2- und NEON-Fassungen der Pixelschleifen, jedes Bild gleich wie mit einem Thread."
+    },
+    {
+      "part": "audio",
+      "status": "done",
+      "now": "Musik und Soundeffekte spielen über dein Audiogerät (SDL 3), gemischt mit 48.000 Abtastwerten pro Sekunde in Gleitkomma und im Takt der Bilder gehalten. Klangqualität: Verbessert (die Mischung in voller Genauigkeit) oder Original (10 Bit, wie der DS); Interpolation der gesampelten Klänge des Spiels zwischen ihren Abtastwerten, auf die Arten von melonDS: Keine (wie der DS), Linear, Kosinus, Kubisch oder Gauß. Ersatzmusik: Ogg-Vorbis-Dateien im Musikordner spielen statt der Musik des Spiels, nach den Namen im Soundarchiv der ROM (SEQ_MAP1.ogg), jede mit eigener Schleife (aus ihren Tags oder music.ini), folgen dem Ein- und Ausblenden, den Pausen und dem Anhalten des Spiels und machen nach einem Jingle dort weiter, wo sie waren. Einstellungen, Ton: an oder aus, die Lautstärke, die Qualität, die Interpolation, die Ersatzmusik und ihre Lautstärke sowie ein Knopf, der den Musikordner öffnet (wird beim Start angelegt). Die Einrichtungsseite und die Bauseite laden das Musikpaket dorthin herunter (von einem Google-Drive-Link, der noch kommt); die Einrichtung lädt es zusammen mit dem Bau herunter, außer sein Häkchen ist entfernt."
+    },
+    {
+      "part": "Eingabe",
+      "status": "done",
+      "now": "Tastatur, beliebig viele Controller, die Maus als Stift. Tasten und Knöpfe lassen sich unter Einstellungen, Steuerung belegen. Auf dem Feld läuft der linke Stick in jede Richtung, in jedem Tempo vom Gehen bis zum Rennen, und klettert Leitern hinauf und hinab (ein Stick fast gerade nach oben oder unten klettert und rutscht nicht vorbei)."
+    },
+    {
+      "part": "ui, app",
+      "status": "done",
+      "now": "Der Launcher sieht auf jeder Seite aus wie das Einstellungsmenü des Spiels, alles aus deiner ROM, mit seinen Seiten links aufgelistet: Die erste, Play, zeigt deinen Spielstand, deine ROM und den Play-Knopf; Maus, Tasten oder Controller. Die Einrichtung vor dem ersten Bau hat das eigene Aussehen des Programms. Einstellungsbuch, Pausenmenü. Einstellungen, Komfort: Start überspringt den Vorspann eines neuen Spiels. „Report a problem“ öffnet ein ausgefülltes Fehlerformular auf GitHub. Eine Seite Updates sagt, wenn auf GitHub ein neueres Release da ist (einmal bei jedem Start gefragt, ohne darauf zu warten; die Meldungsleiste der ersten Seite sagt es auch, und ein Fenster einmal pro Start zeigt die Version und den Anfang ihrer Notizen: Download-Seite öffnen, Später oder Diese Version überspringen). Eine Seite Debug schaltet das Bild-Log ein (was jedes Bild kostet, Teil für Teil), Pause und Einzelbild, eine Bild-Einblendung, eine Aufnahmetaste, einen Leistungsbericht zum Einfügen bei Claude, die Umgehungen bekannter GPU-Probleme und Assets dumpen: die 3D-Texturen des Spiels (PNG), seine gesampelten Klänge und seine Musik, jede Sequenz so aufgenommen, wie sie zu hören ist (Ogg Vorbis, mit libvorbis), in den Ordner dumps im Benutzerdatenordner geschrieben, sobald sie zum ersten Mal benutzt werden."
+    },
+    {
+      "part": "platform, core",
+      "status": "done",
+      "now": "Fenster, Dateien, Einstellungen, Bildtakt, Log, Prüfsummen. Ein Absturz wird mit seinem Ort notiert, ein Spiel, das keine Bilder mehr fertigstellt, ebenfalls. Die Spielstanddatei wird in einem eigenen Thread geschrieben und vor dem Programmende fertig."
+    },
+    {
+      "part": "CI und Releases",
+      "status": "done",
+      "now": "Jede Änderung wird unter Linux und Windows gebaut und getestet; ein Vorab-Release entsteht aus main nur, wenn der Besitzer eins anfordert (Actions, CI, Run workflow), nachdem alle Prüfungen bestanden sind. Seine Beschreibung nennt zuerst den Stand, dann die großen Änderungen seit dem letzten. Issue-Formulare für Fehler, ein hängendes Spiel oder falsche Grafik und Wünsche. Ein ThreadSanitizer-Job prüft die Threads auf Datenrennen."
+    }
+  ],
+  "next": [
+    "Danach Mods."
+  ]
+}
