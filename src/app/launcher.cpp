@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -46,6 +47,17 @@ Launcher::Launcher(App& app) : app_(app) {
   const std::string remembered = app_.settings.value(ui::key::kRom);
   if (!remembered.empty()) choose_rom(from_utf8(remembered));
   builder_ = find_builder();
+  if (!program_.empty()) {
+    std::error_code ec;
+    for (const char* name : {"SilverDusk.exe", "SilverDusk"}) {
+      const std::filesystem::path candidate = program_.parent_path() / name;
+      if (std::filesystem::is_regular_file(candidate, ec)) {
+        town_builder_ = candidate;
+        break;
+      }
+    }
+    log::info("launcher", "Silver Dusk's town builder: " + (town_builder_ ? utf8(*town_builder_) : std::string("not next to the program")));
+  }
   check_built_game();
   setup_ = needs_setup();
   // Without a ROM there is nothing to play: the page where it is chosen.
@@ -338,6 +350,7 @@ LauncherChoice Launcher::run() {
       rom_asked_.reset();
     }
     poll_build();
+    poll_town_builder();
     app_.update.poll();
     music_.poll();
     if (done) break;
@@ -1016,7 +1029,78 @@ bool Launcher::can_build() const {
   return rom_check_.ok && builder_ && (python_.found || python_download()) && !library_.empty() && !program_.empty();
 }
 
+void Launcher::start_town_builder() {
+  if (!town_builder_ || !rom_check_.ok || (town_process_ && town_process_->running())) return;
+  town_process_ = std::make_unique<ChildProcess>();
+  std::string error;
+  town_started_ = std::filesystem::file_time_type::clock::now();
+  town_rom_.reset();
+  town_folders_ = {rom_.parent_path(), town_builder_->parent_path()};
+  if (!town_process_->start({utf8(*town_builder_), utf8(rom_)}, false, error)) {
+    town_process_.reset();
+    log::warning("launcher", "Silver Dusk's town builder could not be started: " + error);
+    return;
+  }
+  log::info("launcher", "Silver Dusk's town builder started with " + utf8(rom_));
+}
+
+void Launcher::poll_town_builder() {
+  if (town_process_) town_process_->poll([](std::string_view line) { log::info("town builder", std::string(line)); });
+  if (town_folders_.empty()) return;
+  // Once a second: the newest .nds written in its folders since it started.
+  const std::uint64_t now = SDL_GetTicks();
+  if (town_checked_at_ != 0 && now - town_checked_at_ < 1000) return;
+  town_checked_at_ = now;
+  std::error_code ec;
+  std::optional<std::filesystem::path> newest;
+  std::filesystem::file_time_type newest_time = town_started_;
+  for (const std::filesystem::path& folder : town_folders_) {
+    for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+      const std::filesystem::path& p = it->path();
+      std::string ext = utf8(p.extension());
+      for (char& ch : ext) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+      if (ext != ".nds" || p == rom_ || !it->is_regular_file(ec)) continue;
+      const std::filesystem::file_time_type t = it->last_write_time(ec);
+      if (!ec && t > newest_time) {
+        newest_time = t;
+        newest = p;
+      }
+    }
+    ec.clear();
+  }
+  if (newest && newest != town_rom_) {
+    town_rom_ = newest;
+    log::info("launcher", "Silver Dusk's town builder wrote " + utf8(*newest));
+  }
+}
+
+void Launcher::draw_town_builder() {
+  if (!town_builder_) return;
+  const bool running = town_process_ && town_process_->running();
+  ImGui::BeginDisabled(!rom_check_.ok || running || building());
+  if (button(running ? "The town builder is open" : "Edit it with Silver Dusk",
+             ImVec2(ImGui::GetFontSize() * 14, ImGui::GetFontSize() * 2.2f)))
+    start_town_builder();
+  ImGui::EndDisabled();
+  explain("Open this ROM in Silver Dusk's town builder. The ROM it writes is offered here, built for this computer "
+          "and then played.");
+  if (town_rom_) {
+    ImGui::TextWrapped("The town builder wrote %s.", utf8(town_rom_->filename()).c_str());
+    ImGui::BeginDisabled(building());
+    if (button("Use it and build it", ImVec2(ImGui::GetFontSize() * 14, ImGui::GetFontSize() * 2.2f))) {
+      const std::filesystem::path chosen = *town_rom_;
+      town_rom_.reset();
+      town_folders_.clear();
+      choose_rom(chosen);
+      if (rom_check_.ok && built_state_ != BuiltState::Ready && can_build()) start_build();
+    }
+    ImGui::EndDisabled();
+    explain("Play the town builder's ROM from now on: its game is built first when it is not built yet.");
+  }
+}
+
 void Launcher::draw_build_controls() {
+  draw_town_builder();
   const bool running = building();
   const bool can = can_build();
   if (!running) {

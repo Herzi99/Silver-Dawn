@@ -36,6 +36,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "app/app.h"
 #include "app/build_tools.h"
@@ -124,6 +125,11 @@ class Launcher {
   bool can_build() const;
   // The build's button (or Stop, and how far it is), and its result.
   void draw_build_controls();
+  // Silver Dusk's town builder (SilverDusk.exe next to the program): started
+  // with the chosen ROM; a ROM it writes is offered, built and played.
+  void draw_town_builder();
+  void start_town_builder();
+  void poll_town_builder();
   // Everything the build printed, in what is left of the page.
   void draw_build_output();
   // The music pack: its button (or Stop, and how far it is), its result,
@@ -200,6 +206,12 @@ class Launcher {
 
   std::unique_ptr<Fetch> fetch_;
   std::unique_ptr<ChildProcess> build_;
+  std::optional<std::filesystem::path> town_builder_;     // SilverDusk.exe, if it is next to the program.
+  std::unique_ptr<ChildProcess> town_process_;
+  std::filesystem::file_time_type town_started_{};       // When it was started: newer ROMs are its.
+  std::vector<std::filesystem::path> town_folders_;     // Where its ROM is looked for.
+  std::optional<std::filesystem::path> town_rom_;        // The newest ROM it wrote.
+  std::uint64_t town_checked_at_ = 0;
   ui::BuildProgress progress_;
   std::deque<std::string> output_;
   bool scroll_to_end_ = false;
