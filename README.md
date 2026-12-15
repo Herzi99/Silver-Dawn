@@ -16,7 +16,7 @@ says how to start it, the controls, and what changed since the last one.
 Silver Dawn is Bright Dawn with [Silver Dusk](https://github.com/Herzi99/SilverDusk),
 the mod builder for *Dark Dawn*, built in. One download, one program:
 
-1. Download `Silver-Dawn-Windows.zip` (or the Linux package) from this fork's
+1. Download `bright-dawn-windows-x86_64.zip` (or the Linux package) from this fork's
    [Releases page](https://github.com/Herzi99/Silver-Dawn/releases) and unpack it.
 2. Start **`bright-dawn.exe`** (on Linux `bright-dawn`). Only this one: Silver
    Dusk's town builder (`SilverDusk.exe`, next to it) is started from inside.
