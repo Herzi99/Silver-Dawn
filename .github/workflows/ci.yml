@@ -233,6 +233,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -256,3 +258,32 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Silver Dawn $tag" \
             --notes-file release-notes.md
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+        id: publish
+      # A message on the owner's Discord server, when the repository has the
+      # secret DISCORD_WEBHOOK_URL (a channel's webhook); else nothing.
+      - name: Tell Discord
+        if: ${{ env.DISCORD_WEBHOOK_URL != '' }}
+        env:
+          TAG: ${{ steps.publish.outputs.tag }}
+        run: |
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          python3 - "$url" > discord.json <<'PY'
+          import json, sys
+          url = sys.argv[1]
+          tag = url.rsplit("/", 1)[1]
+          print(json.dumps({
+              "username": "Silver Dawn",
+              "embeds": [{
+                  "title": f"Silver Dawn {tag} ist da",
+                  "url": url,
+                  "description": (
+                      "Golden Sun: Dark Dawn als natives PC-Spiel, mit Silver Dusk eingebaut.\n"
+                      "Herunterladen: bright-dawn-windows-x86_64.zip, entpacken, bright-dawn.exe starten "
+                      "und die eigene ROM ins Fenster ziehen.\n\n"
+                      "Golden Sun: Dark Dawn as a native PC game, with Silver Dusk built in."),
+                  "color": 0xC0C8D8,
+              }],
+          }))
+          PY
+          curl -fsS -H "Content-Type: application/json" -d @discord.json "$DISCORD_WEBHOOK_URL"
