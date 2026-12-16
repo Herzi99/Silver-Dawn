@@ -212,15 +212,15 @@ TEST(layout_makes_both_screens_wide_with_touches_in_the_middle) {
   CHECK(stacked.top.x == 0 && stacked.top.y == 0 && stacked.top.w == 1026 && stacked.top.h == 576);
   CHECK(stacked.bottom.x == 0 && stacked.bottom.y == 576 && stacked.bottom.w == 1026 && stacked.bottom.h == 576);
   // Touches: the DS's 256 columns are the middle 768 pixels of the touch
-  // screen's 1026; the sides are not the DS's.
-  CHECK(!touch_point(stacked, 128.9, 600).has_value());
+  // screen's 1026; at the sides, the DS's edge columns.
+  CHECK(touch_point(stacked, 128.9, 600)->x == 0);
   const auto first = touch_point(stacked, 129, 576);
   CHECK(first.has_value() && first->x == 0 && first->y == 0);
   const auto middle = touch_point(stacked, 513, 576 + 288);
   CHECK(middle.has_value() && middle->x == 128 && middle->y == 96);
   const auto last = touch_point(stacked, 896.9, 1151.9);
   CHECK(last.has_value() && last->x == 255 && last->y == 191);
-  CHECK(!touch_point(stacked, 897, 600).has_value());
+  CHECK(touch_point(stacked, 897, 600)->x == 255);
   // Nothing on the top screen is a touch.
   CHECK(!touch_point(stacked, 512, 300).has_value());
   // At 4x, both 1368 across; the window as for one wide screen.
@@ -238,7 +238,7 @@ TEST(layout_makes_both_screens_wide_with_touches_in_the_middle) {
   CHECK(alone.bottom_wide && !alone.top_wide && alone.bottom.w == 1026 && alone.bottom.h == 576);
   const auto touch = touch_point(alone, 513, 288);
   CHECK(touch.has_value() && touch->x == 128 && touch->y == 96);
-  CHECK(!touch_point(alone, 100, 288).has_value());
+  CHECK(touch_point(alone, 100, 288)->x == 0);
   // 16:10: both 308 DS pixels across, stacked at 4 times: 1232, the DS's
   // 1024 pixels in the middle of each.
   options.arrangement = Arrangement::Stacked;
@@ -250,7 +250,7 @@ TEST(layout_makes_both_screens_wide_with_touches_in_the_middle) {
   CHECK(left == 104);
   const auto first16x10 = touch_point(narrower, left + 0.1, 768.1);
   CHECK(first16x10.has_value() && first16x10->x == 0 && first16x10->y == 0);
-  CHECK(!touch_point(narrower, left - 0.1, 800).has_value());
+  CHECK(touch_point(narrower, left - 0.1, 800)->x == 0);
   const auto last16x10 = touch_point(narrower, left + 1023.9, 1535.9);
   CHECK(last16x10.has_value() && last16x10->x == 255);
 }

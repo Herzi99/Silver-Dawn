@@ -214,7 +214,8 @@ TEST(layout_makes_a_16_10_screen) {
   CHECK(first.has_value() && first->x == 0 && first->y == 0);
   const auto last = touch_point(stacked, left + 767.9, 1151.9);
   CHECK(last.has_value() && last->x == 255 && last->y == 191);
-  CHECK(!touch_point(stacked, left - 0.1, 600).has_value() && !touch_point(stacked, left + 768.1, 600).has_value());
+  // At the sides: the edge columns.
+  CHECK(touch_point(stacked, left - 0.1, 600)->x == 0 && touch_point(stacked, left + 768.1, 600)->x == 255);
 }
 
 TEST(touch_maps_onto_the_middle_of_a_wide_touch_screen) {

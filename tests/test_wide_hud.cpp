@@ -285,7 +285,9 @@ TEST(wide_hud_touch_on_a_moved_icon_maps_back) {
       REQUIRE(with.has_value() && without.has_value());
       CHECK(with->x == without->x && with->y == without->y);
     }
-    CHECK(!touch_point(layout, window_x(-20.5), window_y(50.5), moves).has_value());
+    // At the side where nothing was moved: the DS's edge column.
+    const auto side = touch_point(layout, window_x(-20.5), window_y(50.5), moves);
+    CHECK(side.has_value() && side->x == 0 && side->y == 50);
     // From a script, in DS pixels.
     const auto scripted = wide_touch(-shift + 5.5, 170.5, moves);
     REQUIRE(scripted.has_value());
