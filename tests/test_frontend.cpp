@@ -223,15 +223,20 @@ TEST(touch_maps_onto_the_middle_of_a_wide_touch_screen) {
   options.wide_screen = 1;
   options.wide_width = bd::nds::kWide16x9.ds_width();
   const ScreenLayout layout = lay_out(1026, 1152, options);
-  // The DS's 256 columns are the middle 768 window pixels of the 1026.
-  CHECK(!touch_point(layout, 128.9, 600).has_value());
+  // The DS's 256 columns are the middle 768 window pixels of the 1026. At
+  // the sides, the edge column at the same height (the stylus held out
+  // there still points that way); above the touch screen, nothing.
+  const auto left = touch_point(layout, 10, 600);
+  CHECK(left.has_value() && left->x == 0 && left->y == 8);
+  CHECK(!touch_point(layout, 10, 575).has_value());
   const auto first = touch_point(layout, 129, 576);
   CHECK(first.has_value() && first->x == 0 && first->y == 0);
   const auto middle = touch_point(layout, 513, 576 + 288);
   CHECK(middle.has_value() && middle->x == 128 && middle->y == 96);
   const auto last = touch_point(layout, 896.9, 1151.9);
   CHECK(last.has_value() && last->x == 255 && last->y == 191);
-  CHECK(!touch_point(layout, 897, 600).has_value());
+  const auto right = touch_point(layout, 1020, 1151);
+  CHECK(right.has_value() && right->x == 255 && right->y == 191);
 }
 
 // The rim light beside a 4:3 picture on a wide screen: strips each way

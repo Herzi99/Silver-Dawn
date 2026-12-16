@@ -150,12 +150,20 @@ std::optional<Point> touch_point(const ScreenLayout& layout, double x, double y,
     for (const TouchMove& m : moves)
       if (a >= m.x0 && a < m.x1 && d >= m.y0 && d < m.y1) return wide_touch(across, down, moves);
   }
+  const Rect whole = r;
   if (layout.bottom_wide && !layout.bottom_stretched) {
     // The DS's screen: the columns in the middle (else stretched across).
     const double w = r.w * kScreenWidth / layout.wide_width;
     r = Rect{r.x + (r.w - w) / 2, r.y, w, r.h};
   }
   if (r.w <= 0 || r.h <= 0) return std::nullopt;
+  // At the wide screen's sides, past the DS's columns: its edge column, at
+  // the same height, so that the stylus held out there (walking on the
+  // field, a drag) still points that way.
+  const bool at_side = x >= whole.x && x < whole.x + whole.w && (x < r.x || x >= r.x + r.w);
+  if (at_side && y >= r.y && y < r.y + r.h)
+    return Point{x < r.x ? 0 : kScreenWidth - 1,
+                 std::clamp(static_cast<int>((y - r.y) * kScreenHeight / r.h), 0, kScreenHeight - 1)};
   if (x < r.x || y < r.y || x >= r.x + r.w || y >= r.y + r.h) return std::nullopt;
   const int across = static_cast<int>((x - r.x) * kScreenWidth / r.w);
   const int down = static_cast<int>((y - r.y) * kScreenHeight / r.h);
