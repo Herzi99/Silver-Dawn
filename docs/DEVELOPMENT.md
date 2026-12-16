@@ -1508,6 +1508,24 @@ Build the repository, run `bdtool validate`, `bdtool info`, `bdtool survey` and
 contains file names, sizes, addresses and statistics only, no game content. [docs/ROM_SURVEY.md](ROM_SURVEY.md) lists the questions that
 are still open.
 
+## No game data in the repository
+
+Players bring their own ROM. Nothing taken or made from it belongs in the
+repository: no ROM or save, no extracted or translated code, no game
+library, no patch (.xdelta), no dumped textures, sounds or models, and no
+packs painted or built on them. `.gitignore` keeps these out by accident;
+CI also runs `tools/ci/check_no_game_data.py`, which refuses any tracked file
+that has a DS cartridge header (whatever its name), a game-data ending, the
+name of a file extracted from a ROM, a dump folder, or more than 3 MB. No
+release is made while it fails.
+
+To have the same check before every commit:
+
+```sh
+printf '#!/bin/sh\nexec python3 tools/ci/check_no_game_data.py $(git diff --cached --name-only --diff-filter=AM)\n' > .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+```
+
 ## Code map (graphify)
 
 [graphify](https://github.com/Graphify-Labs/graphify) maps the repository's

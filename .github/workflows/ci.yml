@@ -205,6 +205,12 @@ jobs:
         run: |
           python3 -m unittest discover -s tools/status -v
           python3 tools/status/render_map.py --check
+      # Players bring their own ROM: nothing taken or made from it may be in
+      # the repository, whatever its name (tools/ci/check_no_game_data.py).
+      - name: Check the repository holds no game data
+        run: |
+          python3 -m unittest discover -s tools/ci -v
+          python3 tools/ci/check_no_game_data.py
       # The source archives of a release are made by git archive; the setup
       # for working with Claude Code and graphify is not part of a release.
       - name: Check the source archive leaves out the development setup

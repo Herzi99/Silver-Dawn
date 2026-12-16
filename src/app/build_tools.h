@@ -80,6 +80,21 @@ std::filesystem::path game_library_build_path(const std::filesystem::path& user_
 // BO5P-<id>.sav for changed code.
 std::string save_file_name(std::string_view game_code, std::uint32_t code_id);
 
+// The European ROM as Nintendo made it, untrimmed: the base every Silver Dusk
+// patch (.xdelta) is made against. CRC-32 and size of the whole file.
+inline constexpr std::uint32_t kReleaseRomCrc = 0xc92c3e10u;
+inline constexpr std::uint64_t kReleaseRomSize = 268435456u;
+
+// Why a ROM of this game code and code cannot take a patch, or empty when it
+// can: a patch is made against the unchanged European ROM, so another region
+// (whose code lies at other addresses) or a ROM already patched would give a
+// broken game.
+std::string patch_base_problem(std::string_view game_code, std::uint32_t code_id);
+
+// For a patch that failed: what is wrong with its base, when the file is not
+// the release ROM (trimmed, say), or empty.
+std::string patch_base_hint(std::uint64_t size, std::uint32_t file_crc);
+
 // A patch (.xdelta) applied to a ROM: the patched ROM is written next to the
 // ROM, named after the patch, never over another file of that name with
 // other contents ("<patch> (2).nds" then). The path written, or false with

@@ -124,7 +124,9 @@ void Launcher::choose_rom(const std::filesystem::path& path) {
     read_save(title->game_code);
     rom_check_.text = std::string("Golden Sun: Dark Dawn (") + rom::to_string(title->region) + ", " +
                       std::string(title->game_code) + ")" +
-                      (variant.empty() ? std::string() : ", patched: its code is changed (" + variant + ")");
+                      (variant.empty() ? std::string() : ", patched: its code is changed (" + variant + ")") +
+                      (title->region == rom::Region::Europe ? std::string()
+                                                           : ". It runs, but Silver Dusk mods need the European ROM");
   }
   if (!app_.user_data.empty()) {
     const std::filesystem::path library = game_library_build_path(app_.user_data, code_id_);
@@ -167,6 +169,11 @@ void Launcher::apply_patch(const std::filesystem::path& patch) {
   patch_failed_ = true;
   if (!rom_check_.ok) {
     patch_result_ = "Choose your own, unpatched ROM first: the patch " + utf8(patch.filename()) + " is applied to it.";
+    log::warning("launcher", patch_result_);
+    return;
+  }
+  if (const std::string problem = patch_base_problem(game_code_, code_id_); !problem.empty()) {
+    patch_result_ = "The patch " + utf8(patch.filename()) + " was not applied: " + problem + ".";
     log::warning("launcher", patch_result_);
     return;
   }

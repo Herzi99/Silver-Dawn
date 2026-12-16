@@ -78,7 +78,7 @@ TEST(build_tools_writes_a_patched_rom_next_to_the_rom) {
   // A patch for another ROM is refused and writes nothing.
   write(dir.path / "other.nds", "Golden Sun: Dark Dawn, the town of Patchpitch, built again and again.");
   CHECK(!bd::app::write_patched_rom(dir.path / "other.nds", dir.path / "Mod.xdelta", written, error));
-  CHECK(error == "this patch is for another ROM");
+  CHECK(error.rfind("this patch is for another ROM; your ROM is not the European ROM", 0) == 0);
 }
 
 TEST(build_tools_takes_over_a_save_only_where_there_is_none) {
@@ -114,4 +114,15 @@ TEST(build_tools_finds_the_rom_the_town_builder_wrote_once_written_whole) {
   const auto later = bd::app::newest_rom_written({dir.path}, {}, started, now + std::chrono::seconds(5),
                                                  std::chrono::seconds(2));
   CHECK(later && *later == dir.path / "Newer.NDS");
+}
+
+TEST(build_tools_takes_patches_only_on_the_unchanged_european_rom) {
+  using bd::app::patch_base_problem;
+  CHECK(patch_base_problem("BO5P", bd::app::kReleaseCode).empty());
+  CHECK(patch_base_problem("BO5E", bd::app::kReleaseCode).find("American") != std::string::npos);
+  CHECK(patch_base_problem("BO5J", bd::app::kReleaseCode).find("Japanese") != std::string::npos);
+  CHECK(patch_base_problem("BO5P", 0xfecd612bu).find("already patched") != std::string::npos);
+  CHECK(bd::app::patch_base_hint(bd::app::kReleaseRomSize, bd::app::kReleaseRomCrc).empty());
+  const std::string trimmed = bd::app::patch_base_hint(200u << 20, 0x12345678u);
+  CHECK(trimmed.find("12345678") != std::string::npos && trimmed.find("trimmed") != std::string::npos);
 }

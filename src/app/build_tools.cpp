@@ -146,6 +146,26 @@ bool read_file(const std::filesystem::path& p, std::vector<std::uint8_t>& out) {
 }
 }  // namespace
 
+std::string patch_base_problem(std::string_view game_code, std::uint32_t code_id) {
+  if (game_code == "BO5E" || game_code == "BO5J")
+    return std::string("this is the ") + (game_code == "BO5E" ? "American" : "Japanese") +
+           " version of the game; Silver Dusk patches are made for the European one (BO5P), whose code lies at "
+           "other addresses";
+  if (game_code != "BO5P") return "this is not Golden Sun: Dark Dawn";
+  if (!is_release_code(code_id))
+    return "this ROM is already patched (its code is changed); a patch is applied to the unchanged European ROM";
+  return {};
+}
+
+std::string patch_base_hint(std::uint64_t size, std::uint32_t file_crc) {
+  if (size == kReleaseRomSize && file_crc == kReleaseRomCrc) return {};
+  char text[64];
+  std::snprintf(text, sizeof text, "%08x", static_cast<unsigned>(file_crc));
+  return std::string("your ROM is not the European ROM as Nintendo made it (CRC-32 ") + text +
+         ", expected c92c3e10" + (size < kReleaseRomSize ? ", and it is trimmed" : "") +
+         "): use an unchanged, untrimmed dump";
+}
+
 bool write_patched_rom(const std::filesystem::path& rom, const std::filesystem::path& patch,
                        std::filesystem::path& written, std::string& error) {
   std::vector<std::uint8_t> source, delta, patched;
@@ -153,7 +173,11 @@ bool write_patched_rom(const std::filesystem::path& rom, const std::filesystem::
     error = "the ROM or the patch could not be read";
     return false;
   }
-  if (!apply_vcdiff(source, delta, patched, error)) return false;
+  if (!apply_vcdiff(source, delta, patched, error)) {
+    const std::string hint = patch_base_hint(source.size(), crc32(ByteSpan(source.data(), source.size())));
+    if (!hint.empty()) error += "; " + hint;
+    return false;
+  }
   const std::string stem = patch.stem().empty() ? std::string("patched") : utf8(patch.stem());
   std::filesystem::path out = rom.parent_path() / from_utf8(stem + ".nds");
   for (int n = 2;; ++n) {
