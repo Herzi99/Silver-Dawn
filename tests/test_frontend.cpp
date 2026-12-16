@@ -322,6 +322,21 @@ TEST(frame_clock_makes_a_step_due_after_one_console_frame_of_real_time) {
   CHECK(clock.alpha() == 0);
 }
 
+TEST(frame_clock_runs_two_or_three_times_as_fast_when_asked) {
+  bd::platform::FrameClock clock;
+  clock.set_speed(2);
+  clock.tick(0);
+  CHECK(clock.until_due() == 8357557);  // Half of 16715113.something, rounded up.
+  clock.tick(8357557);
+  CHECK(clock.step_due());
+  clock.step_taken();
+  clock.set_speed(3);
+  clock.tick(8357557 + 5571705);
+  CHECK(clock.step_due());
+  clock.set_speed(0);  // Never slower than the console.
+  CHECK(clock.speed() == 1);
+}
+
 TEST(frame_clock_says_how_far_into_the_next_step_real_time_is) {
   bd::platform::FrameClock clock;
   clock.tick(0);

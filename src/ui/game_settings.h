@@ -89,6 +89,11 @@ inline constexpr std::string_view kSoundChapter = "Sound";
 enum class Hotkey {
   None,              // A DS button.
   BottomScreenOnly,  // The touch screen alone, or back to the screens before.
+  // Fast forward: the game at its own speed, twice or three times as fast;
+  // the speed stays until another is chosen.
+  SpeedNormal,
+  SpeedTwice,
+  SpeedThrice,
   // Debug (launcher, Debug page), each only while its setting is on.
   PauseFrame,    // Pause and step: hold the game after the current frame.
   StepFrame,     // While held: run exactly one frame.
@@ -149,7 +154,7 @@ int msaa_samples(const platform::Settings& settings);
 nds::WideAspect widescreen(const platform::Settings& settings);
 // The pictures a second the bottom screen's 3D is drawn at (60 to
 // kMostFrameRate), or 0 for Original: as the game draws it.
-inline constexpr int kMostFrameRate = 120;
+inline constexpr int kMostFrameRate = 240;  // Screen: as many as it refreshes, up to this.
 int frame_rate(const platform::Settings& settings);
 // Worker threads (docs/DEVELOPMENT.md, "The thread model"): how many
 // threads the game's frames are worked on by, for a computer with `cores`

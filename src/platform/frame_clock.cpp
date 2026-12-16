@@ -15,7 +15,7 @@ void FrameClock::tick(std::uint64_t now) {
   last_ = now;
   constexpr std::uint64_t kLongest = 1'000'000'000ull;
   if (delta > kLongest) delta = kLongest;
-  account_ += delta * kCyclesPerSecond;
+  account_ += delta * kCyclesPerSecond * speed_;
   if (account_ > kMostBehind * kStep) {
     account_ = kStep;
     ++drops_;
@@ -61,7 +61,8 @@ double FrameClock::alpha() const {
 std::uint64_t FrameClock::until_due() const {
   if (account_ >= kStep) return 0;
   // Rounded up, so that waiting that long makes the step due.
-  return (kStep - account_ + kCyclesPerSecond - 1) / kCyclesPerSecond;
+  const std::uint64_t per_ns = kCyclesPerSecond * speed_;
+  return (kStep - account_ + per_ns - 1) / per_ns;
 }
 
 }  // namespace bd::platform

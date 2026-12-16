@@ -309,6 +309,11 @@ void GameScreen::apply_settings(bool first) {
   if (first || !overlay_allowed_) overlay_shown_ = overlay_allowed_;
   capture_hotkey_ = s.toggle(key::kCaptureHotkey);
   debug_keys_.clear();
+  for (const ui::Hotkey h : {ui::Hotkey::SpeedNormal, ui::Hotkey::SpeedTwice, ui::Hotkey::SpeedThrice}) {
+    const std::string k = ui::hotkey_binding(s, h, true), b = ui::hotkey_binding(s, h, false);
+    debug_keys_.push_back({h, k.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(k.c_str()),
+                           b.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(b.c_str())});
+  }
   for (const ui::Hotkey h : {ui::Hotkey::PauseFrame, ui::Hotkey::StepFrame, ui::Hotkey::ResumeFrame, ui::Hotkey::FrameOverlay,
                              ui::Hotkey::CaptureFrame}) {
     const bool on = h == ui::Hotkey::FrameOverlay ? overlay_allowed_ : h == ui::Hotkey::CaptureFrame ? capture_hotkey_ : pause_step_;
@@ -494,7 +499,7 @@ bool GameScreen::frame() {
   ++frames_run_;
   view_ = FrameView::of(*console_, frames_run_);
   update_music();
-  audio_.play(mixer_.mix());
+  play_sound();
   keep_capture();
   if (!handle_events()) return false;
   if (menu_open_ && !run_menu()) return false;
@@ -524,7 +529,7 @@ bool GameScreen::frame() {
   // between (a frame left unshown, or time dropped), they are left out for
   // a while, longer each time, and the screen is drawn as with Original,
   // so that they never slow the game.
-  bool rate_on = frame_rate_ != 0;
+  bool rate_on = frame_rate_ != 0 && speed_.load() == 1;
   if (rate_on && !app_.options.unthrottled) {
     if (!show || clock_.drops() != rate_drops_seen_) {
       rate_drops_seen_ = clock_.drops();
@@ -605,6 +610,7 @@ bool GameScreen::present_frame(bool capture_now, bool capture_last, bool rate_on
       frame_log::Scope frame_log_scope(frame_log::kFilter);
       draw_overlay();
     }
+    draw_speed();
     if (frame_log::enabled() && app_.gpu != nullptr) {
       frame_log::Scope frame_log_scope(frame_log::kVsyncWait);
       SDL_WaitForGPUSwapchain(app_.gpu, app_.window);
@@ -659,9 +665,10 @@ bool GameScreen::emulation_frame() {
   }
   // The time held (the menu, a setting changed) is no frame's.
   if (held) emulation_clock_.restart(SDL_GetTicksNS());
+  emulation_clock_.set_speed(speed_.load());
   ++frames_run_;
   update_music();
-  audio_.play(mixer_.mix());
+  play_sound();
   LiveInput live;
   EmulationConfig config;
   {
@@ -803,6 +810,7 @@ void GameScreen::run_pipelined() {
             draw();
           }
           if (overlay_shown_) draw_overlay();
+          draw_speed();
           wait_for_swapchain();
           {
             frame_log::Scope frame_log_scope(frame_log::kPresent);
@@ -852,6 +860,7 @@ void GameScreen::show_packet(FramePacket& packet, bool unthrottled) {
   }
   if (capture_asked_) capture_this_frame();
   if (overlay_shown_) draw_overlay();
+  draw_speed();
   wait_for_swapchain();
   {
     frame_log::Scope frame_log_scope(frame_log::kPresent);
@@ -2209,6 +2218,15 @@ bool GameScreen::debug_hotkey(SDL_Scancode code, SDL_GamepadButton button) {
     if (!((code != SDL_SCANCODE_UNKNOWN && d.code == code) || (button != SDL_GAMEPAD_BUTTON_INVALID && d.button == button)))
       continue;
     switch (d.hotkey) {
+      case ui::Hotkey::SpeedNormal:
+        set_speed(1);
+        break;
+      case ui::Hotkey::SpeedTwice:
+        set_speed(2);
+        break;
+      case ui::Hotkey::SpeedThrice:
+        set_speed(3);
+        break;
       case ui::Hotkey::PauseFrame:
         stepper_.pause();
         break;
@@ -2264,6 +2282,35 @@ bool GameScreen::hold_if_paused() {
 
 void GameScreen::draw_overlay() {
   draw_frame_overlay(app_.renderer, frame_overlay_lines(view_.frame, row_names_, row_values_, gpu_.name, stepper_.paused()));
+}
+
+void GameScreen::draw_speed() {
+  const unsigned speed = speed_.load();
+  if (speed <= 1 || overlay_shown_) return;
+  draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
+}
+
+void GameScreen::set_speed(unsigned speed) {
+  if (speed == speed_.load()) return;
+  speed_.store(speed);
+  clock_.set_speed(speed);
+  log::writef(log::Level::Info, "game", "speed: %ux", speed);
+}
+
+void GameScreen::play_sound() {
+  const std::vector<float>& mix = mixer_.mix();
+  const unsigned speed = speed_.load();
+  if (speed <= 1) {
+    audio_.play(mix);
+    return;
+  }
+  std::vector<float> fast;
+  fast.reserve(mix.size() / speed + 2);
+  for (std::size_t i = 0; i + 1 < mix.size(); i += 2 * speed) {
+    fast.push_back(mix[i]);
+    fast.push_back(mix[i + 1]);
+  }
+  audio_.play(fast);
 }
 
 bool GameScreen::write_window(const std::filesystem::path& file) {

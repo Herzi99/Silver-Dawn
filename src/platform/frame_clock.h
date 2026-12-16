@@ -39,6 +39,11 @@ class FrameClock {
   // the game was paused is not owed to it.
   void restart(std::uint64_t now);
 
+  // Runs the console `speed` times as fast as real time (1 to 3): each
+  // nanosecond of real time counts that many times.
+  void set_speed(unsigned speed) { speed_ = speed < 1 ? 1 : speed; }
+  unsigned speed() const { return speed_; }
+
   // Whether a whole step is in the account: time to run a console frame.
   bool step_due() const { return account_ >= kStep; }
   // How far real time is into the next step: 0 up to (not including) 1.
@@ -64,6 +69,7 @@ class FrameClock {
   // whole number, kCyclesPerFrame * 10^9.
   static constexpr std::uint64_t kStep = kCyclesPerFrame * 1'000'000'000ull;
   bool started_ = false;
+  unsigned speed_ = 1;
   std::uint64_t last_ = 0;
   std::uint64_t account_ = 0;
   std::uint64_t drops_ = 0;

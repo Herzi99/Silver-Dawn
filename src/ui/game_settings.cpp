@@ -137,8 +137,10 @@ std::vector<SettingDef> game_setting_definitions() {
                         "between two of the game's pictures, each model is drawn where it is at that time. The "
                         "game still runs at its own speed, and the top screen, the text and the menus stay as it "
                         "draws them. With vsync, a screen that refreshes fewer times a second shows as many as it "
-                        "refreshes. The 3D is shown about 25 ms later than with Original.",
-                        {{"original", "Original"}, {"60", "60"}, {"90", "90"}, {"120", "120"}}, "original"));
+                        "refreshes; Screen draws as many as it refreshes (144 on a 144 Hz screen), the smoothest. "
+                        "The 3D is shown about 25 ms later than with Original.",
+                        {{"original", "Original"}, {"60", "60"}, {"90", "90"}, {"120", "120"}, {"screen", "Screen"}},
+                        "original"));
   // Once a toggle: an older file's "on" is 16:9.
   SettingDef wide = choice(key::kWidescreen, "Graphics", "Widescreen (3D)",
                            "With the graphics hardware, shows the 3D scene on the main screen wider: 16:9 (a "
@@ -289,6 +291,9 @@ std::vector<SettingDef> game_setting_definitions() {
     // the debug ones on keys only.
     switch (c.hotkey) {
       case Hotkey::BottomScreenOnly: return std::string(keyboard ? "F9" : "rightstick");
+      case Hotkey::SpeedNormal: return std::string(keyboard ? "1" : "");
+      case Hotkey::SpeedTwice: return std::string(keyboard ? "2" : "");
+      case Hotkey::SpeedThrice: return std::string(keyboard ? "3" : "");
       case Hotkey::PauseFrame: return std::string(keyboard ? "F5" : "");
       case Hotkey::StepFrame: return std::string(keyboard ? "F6" : "");
       case Hotkey::ResumeFrame: return std::string(keyboard ? "F7" : "");
@@ -329,6 +334,12 @@ const std::vector<Control>& controls() {
     }
     list.push_back({"Bottom screen only", "controls.keyboard.bottom_screen_only",
                     "controls.controller.bottom_screen_only", input::DsButton::A, Hotkey::BottomScreenOnly});
+    list.push_back({"Speed: normal", "controls.keyboard.speed_normal", "controls.controller.speed_normal",
+                    input::DsButton::A, Hotkey::SpeedNormal});
+    list.push_back({"Speed: twice as fast", "controls.keyboard.speed_twice", "controls.controller.speed_twice",
+                    input::DsButton::A, Hotkey::SpeedTwice});
+    list.push_back({"Speed: three times as fast", "controls.keyboard.speed_thrice", "controls.controller.speed_thrice",
+                    input::DsButton::A, Hotkey::SpeedThrice});
     // Debug (launcher, Debug page).
     list.push_back({"Debug: pause", "controls.keyboard.debug_pause", "controls.controller.debug_pause",
                     input::DsButton::A, Hotkey::PauseFrame});
@@ -460,7 +471,11 @@ nds::WideAspect widescreen(const platform::Settings& settings) {
 
 int frame_rate(const platform::Settings& settings) {
   const std::string chosen = settings.choice(key::kFrameRate);
-  const int rate = chosen == "60" ? 60 : chosen == "90" ? 90 : chosen == "120" ? 120 : 0;
+  const int rate = chosen == "60"       ? 60
+                   : chosen == "90"     ? 90
+                   : chosen == "120"    ? 120
+                   : chosen == "screen" ? kMostFrameRate
+                                        : 0;
   return std::min(rate, kMostFrameRate);
 }
 

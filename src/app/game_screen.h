@@ -16,6 +16,7 @@
 // settings too, so they are kept.
 #pragma once
 
+#include <atomic>
 #include <SDL3/SDL.h>
 
 #include <array>
@@ -420,6 +421,14 @@ class GameScreen {
     SDL_GamepadButton button;
   };
   std::vector<DebugKey> debug_keys_;
+  // Fast forward (keys 1, 2, 3): how many times as fast as the console the
+  // game runs, until another speed is chosen. Read by the emulation thread.
+  std::atomic<unsigned> speed_{1};
+  void set_speed(unsigned speed);
+  void draw_speed();  // ">> 2x" in the corner while faster.
+  // A frame's sound played: at a higher speed, every speed-th sample of it,
+  // so that its queue does not grow (it sounds higher).
+  void play_sound();
   // The performance report, when asked for, and where it goes.
   std::unique_ptr<debug::PerfReport> perf_;
   std::filesystem::path perf_path_;

@@ -215,7 +215,7 @@ TEST(control_bindings_default_to_input_defaults) {
   CHECK(same(bd::ui::keyboard_bindings(s), bd::input::default_keyboard_bindings()));
   CHECK(same(bd::ui::controller_bindings(s), bd::input::default_controller_bindings()));
   // Every DS button has a row, and no control is bound twice.
-  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 6);  // And the hotkeys: Bottom screen only, five debug ones.
+  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 9);  // And the hotkeys: Bottom screen only, three speeds, five debug ones.
   CHECK(bd::ui::bound_twice(s, true).empty() && bd::ui::bound_twice(s, false).empty());
   // The bindings are not settings of a chapter: the Controls page draws them.
   CHECK(s.find("controls.keyboard.a") != nullptr && s.find("controls.keyboard.a")->chapter.empty());
@@ -380,4 +380,12 @@ TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
   // The file says which values it takes: the choices, not the old ones.
   CHECK(off.to_text().find("# One of off, 16:9, 16:10, 21:9. Default: off.\ngraphics.widescreen = off\n") !=
         std::string::npos);
+}
+
+TEST(frame_rate_screen_asks_for_as_many_as_the_screen_refreshes) {
+  Settings s(bd::ui::game_setting_definitions());
+  CHECK(bd::ui::frame_rate(s) == 0);
+  CHECK(s.from_text("graphics.frame_rate = 120\n").empty() && bd::ui::frame_rate(s) == 120);
+  // Capped by the screen's refresh where the pictures are shown (vsync).
+  CHECK(s.from_text("graphics.frame_rate = screen\n").empty() && bd::ui::frame_rate(s) == bd::ui::kMostFrameRate);
 }
