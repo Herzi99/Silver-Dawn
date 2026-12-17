@@ -86,6 +86,12 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kDrawnOffset = 0x220;  // Drawn while set.
   static constexpr std::uint32_t kPassOffset = 0x2F;    // Set: not in the way, not talked to.
   static constexpr std::uint32_t kAnimationsOffset = 0x1E8, kAnimationCountOffset = 0x1F8;
+  // While not 0, the game picks the animation itself each frame from how the
+  // person moves (STAND for one whose place now and before are the same). The
+  // game's own "play this animation" sets it to 0 first.
+  static constexpr std::uint32_t kAutoAnimationOffset = 0x28;
+  // In the animation player: the index playing (16 bits, signed).
+  static constexpr std::uint32_t kPlayingOffset = 0xA0;
 
   static constexpr std::int32_t kTrailStep = 0x600;   // 0.375 units.
   static constexpr std::int32_t kSpacing = 0x1800;    // 1.5 units.

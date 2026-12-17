@@ -439,6 +439,10 @@ u32 Machine::call_guest(u32 address, std::initializer_list<u32> arguments, u32 s
   int i = 0;
   for (const u32 argument : arguments) cpu_.r[i++] = argument;
   cpu_.r[13] = (r[13] - stack_room) & ~7u;
+  // With interrupts masked, as the game masks them around its own short
+  // critical work: an interrupt taken inside could switch to another thread,
+  // and control would not come back to this call.
+  cpu_.cpsr_ctrl |= 0x80u;
   call_function(address, kGuestCallReturn);
   const u32 result = cpu_.r[0];
   std::copy(r, r + 16, std::begin(cpu_.r));
