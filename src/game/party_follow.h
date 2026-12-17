@@ -85,6 +85,7 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kAnimationPlayerOffset = 0x164;
   static constexpr std::uint32_t kDrawnOffset = 0x220;  // Drawn while set.
   static constexpr std::uint32_t kPassOffset = 0x2F;    // Set: not in the way, not talked to.
+  static constexpr std::uint32_t kCharacterNumberOffset = 0x158;  // As made by kMakePerson.
   static constexpr std::uint32_t kAnimationsOffset = 0x1E8, kAnimationCountOffset = 0x1F8;
   // While not 0, the game picks the animation itself each frame from how the
   // person moves (STAND for one whose place now and before are the same). The
@@ -126,6 +127,9 @@ class PartyFollow : public runtime::Machine::CallHook {
   static void show(runtime::Bus& bus, Companion& c, bool shown);
 
   bool on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_t& leader) const;
+  // Whether the game has a person of its own for the companion's character
+  // (in a scene of the story): in a party slot, or among the people.
+  bool game_has(runtime::Bus& bus, const Companion& c) const;
   bool make(runtime::Machine& machine, std::uint32_t scene, std::uint32_t leader, Companion& companion, int place);
   void play(runtime::Machine& machine, Companion& companion, const char* name);
 
