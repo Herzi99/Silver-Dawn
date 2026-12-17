@@ -89,6 +89,18 @@ as in the game; the European release (BO5P, version 0) only, with
 others the stick is the d-pad. `--stick X,Y@F[-L]` pushes it in a scripted
 run (percent, -100 to 100).
 
+*Party walks behind* (Settings, Quality of life; 3 by default, Off, 1, 2 or
+3): on the field the front row of the party walks behind the leader, as in
+the earlier Golden Sun games (`src/game/party_follow.h`). The DS has neither
+the time nor the memory for it, so it is the program's: the machine runs it
+right after the field's per-frame function returns (`Machine::CallHook`),
+before the frame is drawn, and it calls the game's own functions
+(`Machine::call_guest`) to make each companion into a free townspeople slot,
+then sets its place on the leader's trail, its facing and its animation
+(STAND, WALK, RUN) every frame. A companion the game puts into a scene
+itself is not drawn twice. Not yet on the world map or the ship; the
+European release only.
+
 Escape, or a controller's guide button, pauses the game and opens its menu:
 continue, the settings, report a problem, back to the launcher, quit. F11 or Alt+Enter switches
 full screen, Tab puts the screens side by side or one above the other, F9

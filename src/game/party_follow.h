@@ -1,0 +1,118 @@
+// The party walking behind the leader on the field of Golden Sun: Dark
+// Dawn, as in the earlier games. Silver Dawn only: the DS has neither the
+// time nor the memory for it, so a mod asks for it and the program does it.
+//
+// How it is done. The field's per-frame function (kHookAddress, slot 4 of
+// the field's virtual table kFieldControlTable) moves every character; the
+// program runs right after it returns (Machine::CallHook), before the frame
+// is drawn. There:
+// - the companions are the front row of the party order (kPartyOrder, the
+//   first four, 0xff ends) without the leader, up to `count` of them;
+// - a companion that is not there is made the way the game puts people into
+//   an area (kMakePerson), but into a free townspeople slot (8 to 31,
+//   kPeople; kPlace) rather than its party slot, since the game takes the
+//   character in a party slot for the player; it is put behind the leader,
+//   standing, facing the leader's way; while the game has the character
+//   itself (a scene of the story puts it into its party slot), the companion
+//   is not drawn;
+// - the leader's place is kept as a trail (a point every kTrailStep); each
+//   companion stands on the trail kSpacing further back than the one before,
+//   faces the way it went, and walks (WALK, or RUN when the leader runs) while
+//   it moves and stands (STAND) once it has stopped for kStandFrames.
+// The game makes the area's people afresh when an area loads, and the
+// companions with them: a slot that no longer holds the companion put there
+// means it is gone, and it is made again.
+//
+// The addresses are those of the European release (BO5P, version 0); with
+// any other, nothing is done.
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <deque>
+
+#include "runtime/machine.h"
+
+namespace bd::game {
+
+// A place on the field, in 1/4096ths of a unit.
+struct FieldPoint {
+  std::int32_t x = 0, y = 0, z = 0;
+};
+
+// The game's facing (65536 a turn) for a step of `dx`, `dz` (0: toward +z).
+std::uint16_t facing_for(std::int32_t dx, std::int32_t dz);
+
+// The point `distance` back along `trail` (newest last) from `from`, or the
+// oldest point if the trail is shorter.
+FieldPoint point_back(const FieldPoint& from, const std::deque<FieldPoint>& trail, std::int64_t distance);
+
+class PartyFollow : public runtime::Machine::CallHook {
+ public:
+  static constexpr std::uint32_t kHookAddress = 0x02149D2D;  // Thumb.
+  static constexpr std::uint32_t kHookCode = 0x1C05B5F8;       // Its first two instructions.
+
+  static constexpr std::uint32_t kGameCodeAddress = 0x027FFE0C, kGameCode = 0x50354F42;  // "BO5P".
+  static constexpr std::uint32_t kVersionWord = 0x027FFE1C;
+
+  static constexpr std::uint32_t kScenePointer = 0x020792FC, kFieldControlTable = 0x021DCFAC;
+  static constexpr std::uint32_t kState = 0x0207B204, kModeOffset = 0x2C42, kCharacterOffset = 0x2BEC;
+  static constexpr std::uint32_t kOtherMode = 4;  // A control of another kind (the ship, for one).
+  static constexpr std::uint32_t kPartyOrder = 0x0207DDF2;
+  static constexpr std::uint32_t kFlags = 0x0207BD0C, kSixthCharacterFlag = 47, kSixthCharacter = 5;
+  static constexpr std::uint32_t kCharacters = 0x021ED664;  // Party slots 0 to 7.
+  static constexpr std::uint32_t kPeople = 0x021ED6F8;      // Indexed by slot, 8 to 31.
+  static constexpr std::uint32_t kFirstPeopleSlot = 8, kLastPeopleSlot = 31;
+
+  // The game's functions.
+  static constexpr std::uint32_t kMakePerson = 0x0214658C;    // (scene, character) -> actor
+  static constexpr std::uint32_t kPlace = 0x021468FC;         // (scene, slot, actor, kind)
+  static constexpr std::uint32_t kSetPosition = 0x021114E8;   // (actor + 0x5c, x, y, z)
+  static constexpr std::uint32_t kSetFacing = 0x021117DC;     // (actor + 0x5c, facing)
+  static constexpr std::uint32_t kSetMotionFlags = 0x02111844;  // (actor + 0x5c, flags)
+  static constexpr std::uint32_t kSetHome = 0x0211D7D8;       // (actor, x, y, z)
+  static constexpr std::uint32_t kSetBehaviour = 0x0211D6A0;  // (actor, kind)
+  static constexpr std::uint32_t kPlayAnimation = 0x0210F600;  // (actor + 0x164, index, 1, 1)
+
+  // In an actor.
+  static constexpr std::uint32_t kPositionOffset = 0x5C, kFacingOffset = 0x110;
+  static constexpr std::uint32_t kAnimationPlayerOffset = 0x164;
+  static constexpr std::uint32_t kDrawnOffset = 0x220;  // Drawn while set.
+  static constexpr std::uint32_t kAnimationsOffset = 0x1E8, kAnimationCountOffset = 0x1F8;
+
+  static constexpr std::int32_t kTrailStep = 0x600;   // 0.375 units.
+  static constexpr std::int32_t kSpacing = 0x1800;    // 1.5 units.
+  static constexpr std::int32_t kRunStep = 0xC0;      // A frame's move above this is a run.
+  static constexpr int kStandFrames = 3;
+  static constexpr int kMostCompanions = 3;
+
+  // Up to how many walk behind the leader, 0 for none. Any thread.
+  void set_count(int count) { count_.store(count); }
+
+  void before(runtime::Machine& machine) override;
+  void after(runtime::Machine& machine) override;
+
+ private:
+  struct Companion {
+    std::uint32_t character = 0xFF;
+    std::uint32_t slot = 0, actor = 0;
+    FieldPoint place;
+    int animation = -1;   // Index playing, as set here.
+    int still_frames = 0;
+    std::uint32_t drawn = 1;  // Its draw byte as made.
+    bool hidden = false;
+  };
+
+  bool on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_t& leader) const;
+  bool make(runtime::Machine& machine, std::uint32_t scene, std::uint32_t leader, Companion& companion, int place);
+  void play(runtime::Machine& machine, Companion& companion, const char* name);
+
+  std::atomic<int> count_{0};
+  std::array<Companion, kMostCompanions> companions_{};
+  std::deque<FieldPoint> trail_;  // Oldest first.
+  std::uint32_t leader_ = 0;      // The leader's actor the trail is of.
+  FieldPoint last_leader_;
+};
+
+}  // namespace bd::game
