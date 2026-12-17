@@ -9,9 +9,10 @@
 // - the companions are the front row of the party order (kPartyOrder, the
 //   first four, 0xff ends) without the leader, up to `count` of them;
 // - a companion that is not there is made the way the game puts people into
-//   an area (kMakePerson), but into a free townspeople slot (8 to 31,
-//   kPeople; kPlace) rather than its party slot, since the game takes the
-//   character in a party slot for the player; it is put behind the leader,
+//   an area (kMakePerson), which puts it into the area's list of things; it
+//   is put into no slot, neither its party slot (the game takes the
+//   character there for the player) nor a townspeople slot (the scenes of
+//   the story put their own people there by number); it is put behind the leader,
 //   standing, facing the leader's way; while the game has the character
 //   itself (a scene of the story puts it into its party slot), the companion
 //   is not drawn;
@@ -22,9 +23,9 @@
 //   Its place is written as both the place now and the one before, as the
 //   game would otherwise draw it partly back toward the one before; it is
 //   not in the leader's way (kPassOffset), so the leader walks through.
-// The game makes the area's people afresh when an area loads, and the
-// companions with them: a slot that no longer holds the companion put there
-// means it is gone, and it is made again. On the world map too; on the ship
+// The game makes the area's things afresh when an area loads, and the
+// companions with them: a companion no longer in the area's list is gone,
+// and it is made again. On the world map too; on the ship
 // (and while switched off) they are hidden, and come out at the leader's
 // place when it goes ashore.
 //
@@ -72,7 +73,6 @@ class PartyFollow : public runtime::Machine::CallHook {
 
   // The game's functions.
   static constexpr std::uint32_t kMakePerson = 0x0214658C;    // (scene, character) -> actor
-  static constexpr std::uint32_t kPlace = 0x021468FC;         // (scene, slot, actor, kind)
   static constexpr std::uint32_t kSetPosition = 0x021114E8;   // (actor + 0x5c, x, y, z)
   static constexpr std::uint32_t kSetFacing = 0x021117DC;     // (actor + 0x5c, facing)
   static constexpr std::uint32_t kSetMotionFlags = 0x02111844;  // (actor + 0x5c, flags)
@@ -86,6 +86,11 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kDrawnOffset = 0x220;  // Drawn while set.
   static constexpr std::uint32_t kPassOffset = 0x2F;    // Set: not in the way, not talked to.
   static constexpr std::uint32_t kCharacterNumberOffset = 0x158;  // As made by kMakePerson.
+  // The area's list of things: its node in the scene, and the links of a
+  // thing in it (0x02009424, 0x02009460, 0x02009494).
+  static constexpr std::uint32_t kSceneListOffset = 0x18;
+  static constexpr std::uint32_t kListPrevious = 0x8, kListNext = 0xC, kListFirstChild = 0x10;
+  static constexpr int kLongestList = 4096;
   static constexpr std::uint32_t kAnimationsOffset = 0x1E8, kAnimationCountOffset = 0x1F8;
   // While not 0, the game picks the animation itself each frame from how the
   // person moves (STAND for one whose place now and before are the same). The
@@ -112,7 +117,8 @@ class PartyFollow : public runtime::Machine::CallHook {
  private:
   struct Companion {
     std::uint32_t character = 0xFF;
-    std::uint32_t slot = 0, actor = 0;
+    std::uint32_t actor = 0;
+    std::uint32_t kind = 0;  // Its first word (the class), as made.
     FieldPoint place;
     int animation = -1;   // Index playing, as set here.
     std::uint16_t facing = 0;
@@ -122,7 +128,7 @@ class PartyFollow : public runtime::Machine::CallHook {
     bool hidden = false;   // Not drawn (show).
     bool resting = false;  // Hidden while switched off or on the ship.
   };
-  bool present(runtime::Bus& bus, const Companion& c) const;
+  bool present(runtime::Bus& bus, std::uint32_t scene, const Companion& c) const;
   // Draws it or not.
   static void show(runtime::Bus& bus, Companion& c, bool shown);
 
