@@ -21,7 +21,9 @@
 //   it moves and stands (STAND) once it has stopped for kStandFrames.
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
-// means it is gone, and it is made again.
+// means it is gone, and it is made again. On the world map too; on the ship
+// (and while switched off) they are hidden, and come out at the leader's
+// place when it goes ashore.
 //
 // The addresses are those of the European release (BO5P, version 0); with
 // any other, nothing is done.
@@ -58,7 +60,7 @@ class PartyFollow : public runtime::Machine::CallHook {
 
   static constexpr std::uint32_t kScenePointer = 0x020792FC, kFieldControlTable = 0x021DCFAC;
   static constexpr std::uint32_t kState = 0x0207B204, kModeOffset = 0x2C42, kCharacterOffset = 0x2BEC;
-  static constexpr std::uint32_t kOtherMode = 4;  // A control of another kind (the ship, for one).
+  static constexpr std::uint32_t kOtherMode = 4;  // On the ship.
   static constexpr std::uint32_t kPartyOrder = 0x0207DDF2;
   static constexpr std::uint32_t kFlags = 0x0207BD0C, kSixthCharacterFlag = 47, kSixthCharacter = 5;
   static constexpr std::uint32_t kCharacters = 0x021ED664;  // Party slots 0 to 7.
@@ -101,8 +103,12 @@ class PartyFollow : public runtime::Machine::CallHook {
     int animation = -1;   // Index playing, as set here.
     int still_frames = 0;
     std::uint32_t drawn = 1;  // Its draw byte as made.
-    bool hidden = false;
+    bool hidden = false;   // Not drawn (show).
+    bool resting = false;  // Hidden while switched off or on the ship.
   };
+  bool present(runtime::Bus& bus, const Companion& c) const;
+  // Draws it or not.
+  static void show(runtime::Bus& bus, Companion& c, bool shown);
 
   bool on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_t& leader) const;
   bool make(runtime::Machine& machine, std::uint32_t scene, std::uint32_t leader, Companion& companion, int place);

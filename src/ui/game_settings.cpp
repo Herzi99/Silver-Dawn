@@ -215,7 +215,7 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(choice(key::kPartyFollow, "Quality of life", "Party walks behind",
                         "On the field, the front row of the party walks behind the leader, as in the earlier "
                         "Golden Sun games: up to this many. They follow the leader's way, walk and stand, and "
-                        "are made again in each area. Not on the world map yet.",
+                        "are made again in each area, the world map too; on the ship they are hidden.",
                         {{"off", "Off"}, {"1", "1"}, {"2", "2"}, {"3", "3"}}, "3"));
   SettingDef rom;
   rom.key = std::string(key::kRom);

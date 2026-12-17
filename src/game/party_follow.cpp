@@ -72,7 +72,6 @@ bool PartyFollow::on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_
   if (bus.read32(kHookAddress & ~1u) != kHookCode) return false;
   scene = bus.read32(kScenePointer);
   if (!in_main_memory(scene) || bus.read32(scene) != kFieldControlTable) return false;
-  if (read16(bus, kState + kModeOffset) == kOtherMode) return false;
   const std::uint32_t number =
       flag_set(bus, kSixthCharacterFlag) ? kSixthCharacter : read16(bus, kState + kCharacterOffset);
   if (number >= 8) return false;
@@ -149,15 +148,42 @@ void PartyFollow::play(runtime::Machine& machine, Companion& companion, const ch
   }
 }
 
+bool PartyFollow::present(runtime::Bus& bus, const Companion& c) const {
+  return c.actor != 0 && bus.read32(kPeople + 4 * c.slot) == c.actor;
+}
+
+void PartyFollow::show(runtime::Bus& bus, Companion& c, bool shown) {
+  if (c.hidden == !shown) return;
+  write8(bus, c.actor + kDrawnOffset, shown ? c.drawn : 0);
+  c.hidden = !shown;
+}
+
 void PartyFollow::after(runtime::Machine& machine) {
   const int count = count_.load();
   runtime::Bus& bus = machine.bus();
   std::uint32_t scene = 0, leader = 0;
-  if (count <= 0 || !on_field(bus, scene, leader)) {
-    // Gone with the area, or left for the game to take away.
+  // Another scene (a menu, a battle): the companions are kept as they are.
+  if (!on_field(bus, scene, leader)) return;
+
+  const FieldPoint lead = place_of(bus, leader);
+  if (leader != leader_) {
+    // Another area: the companions went with the old one.
     for (Companion& c : companions_) c = Companion{};
     trail_.clear();
-    leader_ = 0;
+    leader_ = leader;
+    last_leader_ = lead;
+  }
+
+  // Switched off, or on the ship: those made are hidden until they are
+  // wanted again; then they come out where the leader is.
+  if (count <= 0 || read16(bus, kState + kModeOffset) == kOtherMode) {
+    for (Companion& c : companions_) {
+      if (!present(bus, c)) continue;
+      show(bus, c, false);
+      c.resting = true;
+    }
+    trail_.clear();
+    last_leader_ = lead;
     return;
   }
 
@@ -174,12 +200,6 @@ void PartyFollow::after(runtime::Machine& machine) {
     wanted[static_cast<std::size_t>(n++)] = character;
   }
 
-  const FieldPoint lead = place_of(bus, leader);
-  if (leader != leader_) {
-    trail_.clear();
-    leader_ = leader;
-    last_leader_ = lead;
-  }
   const double moved = distance(lead, last_leader_);
   last_leader_ = lead;
   if (trail_.empty() || distance(lead, trail_.back()) >= kTrailStep) {
@@ -189,10 +209,11 @@ void PartyFollow::after(runtime::Machine& machine) {
 
   for (std::size_t k = 0; k < companions_.size(); ++k) {
     Companion& c = companions_[k];
-    const bool there = c.actor != 0 && bus.read32(kPeople + 4 * c.slot) == c.actor;
+    const bool there = present(bus, c);
     if (c.character != wanted[k] || !there) {
-      // Another character now, or gone with the area: the old one is left
-      // to the game (it goes with the area).
+      // Another character now (or none), or gone: one still there is no
+      // longer drawn, and goes with the area.
+      if (there) show(bus, c, false);
       c = Companion{};
       c.character = wanted[k];
       if (c.character == 0xFF) continue;
@@ -208,15 +229,17 @@ void PartyFollow::after(runtime::Machine& machine) {
       }
       continue;
     }
+    if (c.resting) {
+      // Out again (off the ship, or switched on): at the leader's place.
+      c.resting = false;
+      c.place = lead;
+    }
 
     // The game has the character itself (in a scene of the story): it is
     // not drawn twice; it stands where it is until it is free again.
     const bool game_has_it = bus.read32(kCharacters + 4 * c.character) != 0;
-    if (game_has_it != c.hidden) {
-      write8(bus, c.actor + kDrawnOffset, game_has_it ? 0 : c.drawn);
-      c.hidden = game_has_it;
-    }
-    if (c.hidden) continue;
+    show(bus, c, !game_has_it);
+    if (game_has_it) continue;
     const FieldPoint want = point_back(lead, trail_, static_cast<std::int64_t>(kSpacing) * static_cast<std::int64_t>(k + 1));
     const std::int32_t dx = want.x - c.place.x, dz = want.z - c.place.z;
     const double step = std::hypot(static_cast<double>(dx), static_cast<double>(dz));
