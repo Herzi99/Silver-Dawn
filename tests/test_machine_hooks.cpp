@@ -79,17 +79,55 @@ void f_status(ds::Cpu& c) {
   c.ret_to = c.r[14];
 }
 
+// 0x5400: r5 calls deep (each call to itself), then calls 0x5100 there.
+void f_down(ds::Cpu& c) {
+  c.executed += 2;
+  const u32 back = c.r[14];
+  c.r[13] -= 8;
+  const u32 next = c.r[5] != 0 ? 0x5400u : 0x5100u;
+  if (c.r[5] != 0) c.r[5] -= 1;
+  c.r[14] = 0x00005411u;
+  ds::enter(c, 0x00005411u);
+  ds::call(c, next);
+  if (ds::leave(c, 0x00005411u)) return;
+  c.r[13] += 8;
+  c.ret_to = back;
+}
+
+// 0x5500: r0 calls deep (each call to itself), counting them in r3; the
+// innermost returns the count in r0.
+void f_deep(ds::Cpu& c) {
+  c.executed += 2;
+  const u32 back = c.r[14];
+  if (c.r[0] == 0) {
+    c.r[0] = c.r[3];
+    c.ret_to = back;
+    return;
+  }
+  c.r[0] -= 1;
+  c.r[3] += 1;
+  c.r[13] -= 8;
+  c.r[14] = 0x00005511u;
+  ds::enter(c, 0x00005511u);
+  ds::call(c, 0x00005500u);
+  if (ds::leave(c, 0x00005511u)) return;
+  c.r[13] += 8;
+  c.ret_to = back;
+}
+
 const TranslatedEntry kTable[] = {
     {0x00005000u, f_caller, -1, nullptr, 0},
     {0x00005100u, f_inner, -1, nullptr, 0},
     {0x00005200u, f_add, -1, nullptr, 0},
     {0x00005300u, f_status, -1, nullptr, 0},
+    {0x00005400u, f_down, -1, nullptr, 0},
+    {0x00005500u, f_deep, -1, nullptr, 0},
     {0, nullptr, 0, nullptr, 0},
 };
 
 struct Hook : bd::runtime::Machine::CallHook {
   int before_calls = 0, after_calls = 0;
-  u32 r0_before = 0, r0_after = 0, sum = 0, status_inside = 0, status_after = 0, room = 0;
+  u32 r0_before = 0, r0_after = 0, sum = 0, status_inside = 0, status_after = 0;
   void before(bd::runtime::Machine& machine) override {
     ++before_calls;
     r0_before = machine.cpu().r[0];
@@ -97,7 +135,6 @@ struct Hook : bd::runtime::Machine::CallHook {
   void after(bd::runtime::Machine& machine) override {
     ++after_calls;
     r0_after = machine.cpu().r[0];
-    room = machine.nesting_room();
     sum = machine.call_guest(0x5200, {2, 3}, 0x40);
     status_inside = machine.call_guest(0x5300, {});
     status_after = machine.cpu().cpsr_ctrl;
@@ -152,15 +189,28 @@ TEST(a_guest_function_called_from_a_hook_runs_with_interrupts_masked) {
   CHECK(hook.status_after == 0x1F);
 }
 
-TEST(a_hook_sees_the_room_left_for_nested_calls) {
+struct DeepHook : bd::runtime::Machine::CallHook {
+  u32 depth = 0, count = 0;
+  void before(bd::runtime::Machine&) override {}
+  void after(bd::runtime::Machine& machine) override {
+    depth = machine.cpu().depth;
+    count = machine.call_guest(0x5500, {600});
+  }
+};
+
+TEST(a_guest_function_called_deep_down_may_nest_deep_itself) {
+  // The hooked function is reached 600 calls deep, and the guest function
+  // called from its hook nests 600 more: together past kDeepestNesting, which
+  // would let go of every call site, the guest call's included.
   Rig rig;
-  Hook hook;
-  CHECK(rig.machine.nesting_room() == bd::runtime::Machine::kDeepestNesting);
+  DeepHook hook;
   rig.machine.set_call_hook(0x5100, &hook);
-  rig.machine.call_function(0x5000, kReturn);
-  // Inside a call or two: less room than at the top, but most of it.
-  CHECK(hook.room > 0 && hook.room < bd::runtime::Machine::kDeepestNesting);
-  CHECK(hook.room > bd::runtime::Machine::kDeepestNesting - 8);
+  rig.machine.cpu().r[5] = 600;
+  rig.machine.call_function(0x5400, kReturn);
+  CHECK(rig.hardware.unhandled_count == 0);
+  CHECK(hook.depth > 600);
+  CHECK(hook.count == 600);
+  CHECK(rig.machine.cpu().r[13] == 0x7000);
 }
 
 TEST(no_hook_once_it_is_removed) {
