@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <string>
+
+#include "core/log.h"
 
 namespace bd::game {
 
@@ -203,6 +206,7 @@ void PartyFollow::after(runtime::Machine& machine) {
   if (leader != leader_) {
     // Another area: the companions went with the old one.
     for (Companion& c : companions_) c = Companion{};
+    taken_.fill(false);
     trail_.clear();
     leader_ = leader;
     last_leader_ = lead;
@@ -243,17 +247,26 @@ void PartyFollow::after(runtime::Machine& machine) {
   for (std::size_t k = 0; k < companions_.size(); ++k) {
     Companion& c = companions_[k];
     const bool there = present(bus, c);
+    if (c.actor != 0 && c.character == wanted[k] && !there) {
+      // The game took its slot in this area (a scene of the story puts its
+      // own person there): it is not made again before the next area, as a
+      // scene may put more people into the free slots and find it there.
+      taken_[c.character & 7] = true;
+      log::info("party", "companion " + std::to_string(c.character) + " taken from slot " +
+                             std::to_string(c.slot) + " by the game; back in the next area");
+    }
     if (c.character != wanted[k] || !there) {
       // Another character now (or none), or gone: one still there is no
       // longer drawn, and goes with the area.
       if (there) show(bus, c, false);
       c = Companion{};
+      if (wanted[k] == 0xFF || taken_[wanted[k] & 7]) continue;
       c.character = wanted[k];
-      if (c.character == 0xFF) continue;
       if (!make(machine, scene, leader, c, static_cast<int>(k))) {
         c = Companion{};
         continue;
       }
+      log::info("party", "companion " + std::to_string(c.character) + " made in slot " + std::to_string(c.slot));
       // The trail behind the leader starts where the companions stand.
       if (k + 1 == static_cast<std::size_t>(n) || k + 1 == companions_.size()) {
         trail_.clear();
