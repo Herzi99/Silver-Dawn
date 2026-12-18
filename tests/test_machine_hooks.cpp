@@ -72,16 +72,24 @@ void f_add(ds::Cpu& c) {
   c.ret_to = c.r[14];
 }
 
+// 0x5300: r0 = the status register's control bits.
+void f_status(ds::Cpu& c) {
+  c.executed += 1;
+  c.r[0] = c.cpsr_ctrl;
+  c.ret_to = c.r[14];
+}
+
 const TranslatedEntry kTable[] = {
     {0x00005000u, f_caller, -1, nullptr, 0},
     {0x00005100u, f_inner, -1, nullptr, 0},
     {0x00005200u, f_add, -1, nullptr, 0},
+    {0x00005300u, f_status, -1, nullptr, 0},
     {0, nullptr, 0, nullptr, 0},
 };
 
 struct Hook : bd::runtime::Machine::CallHook {
   int before_calls = 0, after_calls = 0;
-  u32 r0_before = 0, r0_after = 0, sum = 0;
+  u32 r0_before = 0, r0_after = 0, sum = 0, status_inside = 0, status_after = 0;
   void before(bd::runtime::Machine& machine) override {
     ++before_calls;
     r0_before = machine.cpu().r[0];
@@ -90,6 +98,8 @@ struct Hook : bd::runtime::Machine::CallHook {
     ++after_calls;
     r0_after = machine.cpu().r[0];
     sum = machine.call_guest(0x5200, {2, 3}, 0x40);
+    status_inside = machine.call_guest(0x5300, {});
+    status_after = machine.cpu().cpsr_ctrl;
   }
 };
 
@@ -128,6 +138,17 @@ TEST(a_guest_function_called_from_a_hook_leaves_the_registers_as_they_were) {
   CHECK(rig.memory.read32(kResult) == 11);
   CHECK(rig.memory.read32(kKept) == 7);
   CHECK(rig.machine.cpu().r[13] == 0x7000);
+}
+
+TEST(a_guest_function_called_from_a_hook_runs_with_interrupts_masked) {
+  Rig rig;
+  Hook hook;
+  rig.machine.set_call_hook(0x5100, &hook);
+  rig.machine.call_function(0x5000, kReturn);
+  CHECK(rig.hardware.unhandled_count == 0);
+  CHECK((hook.status_inside & 0x80u) != 0);
+  // Afterwards as before: interrupts are enabled again.
+  CHECK(hook.status_after == 0x1F);
 }
 
 TEST(no_hook_once_it_is_removed) {

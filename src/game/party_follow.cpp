@@ -23,6 +23,11 @@ std::uint32_t read8(runtime::Bus& bus, std::uint32_t address) {
   return (bus.read32(address & ~3u) >> ((address & 3) * 8)) & 0xFF;
 }
 
+void write16(runtime::Bus& bus, std::uint32_t address, std::uint32_t value) {
+  const std::uint32_t word = address & ~3u, shift = (address & 2) * 8;
+  bus.write32(word, (bus.read32(word) & ~(0xFFFFu << shift)) | ((value & 0xFFFF) << shift));
+}
+
 void write8(runtime::Bus& bus, std::uint32_t address, std::uint32_t value) {
   const std::uint32_t word = address & ~3u, shift = (address & 3) * 8;
   bus.write32(word, (bus.read32(word) & ~(0xFFu << shift)) | ((value & 0xFF) << shift));
@@ -144,10 +149,16 @@ void PartyFollow::play(runtime::Machine& machine, Companion& companion, const ch
       }
     }
     if (!same) continue;
-    if (companion.animation != static_cast<int>(i)) {
+    // Chosen here, not by the game from how the companion moves: its place
+    // now and before are written the same, so the game would pick STAND.
+    write16(bus, companion.actor + kAutoAnimationOffset, 0);
+    // The index playing, as the player has it: the game may have changed it.
+    const auto playing = static_cast<std::int16_t>(
+        read16(bus, companion.actor + kAnimationPlayerOffset + kPlayingOffset));
+    if (playing != static_cast<int>(i)) {
       machine.call_guest(kPlayAnimation, {companion.actor + kAnimationPlayerOffset, i, 1, 1});
-      companion.animation = static_cast<int>(i);
     }
+    companion.animation = static_cast<int>(i);
     return;
   }
 }

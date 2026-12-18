@@ -296,7 +296,8 @@ class Machine {
   // From a CallHook: calls the guest function at `address` (bit 0 set =
   // Thumb) with up to four arguments, on a stack `stack_room` bytes below the
   // current one (where the hook may have put data for it), and returns its
-  // result (r0). Every register is as before afterwards.
+  // result (r0). Interrupts are masked during the call. Every register is as
+  // before afterwards.
   std::uint32_t call_guest(std::uint32_t address, std::initializer_list<std::uint32_t> arguments,
                            std::uint32_t stack_room = 0);
   // Guest writes made by translated and interpreted code come through here.
