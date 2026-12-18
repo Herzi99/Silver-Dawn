@@ -38,6 +38,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <string>
 #include <deque>
 
 #include "runtime/machine.h"
@@ -132,12 +133,20 @@ class PartyFollow : public runtime::Machine::CallHook {
     bool resting = false;  // Hidden while switched off or on the ship.
     bool making = false;   // Asked for: the game makes it before its next field frame.
     int start = -1;        // An animation to start, before the next field frame.
+    bool game_had = false; // The game had the character last frame (game_has).
   };
   bool present(runtime::Bus& bus, const Companion& c) const;
   // Draws it or not.
   static void show(runtime::Bus& bus, Companion& c, bool shown);
 
   bool on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_t& leader) const;
+  // The field's control (the scene the people are in), or 0 when the field
+  // is not there.
+  std::uint32_t field_scene(runtime::Bus& bus) const;
+  // Why on_field is false, for the log.
+  const char* off_field_reason(runtime::Bus& bus) const;
+  // Logs what the companions do when it changes (following, or why not).
+  void note(const std::string& doing);
   // Whether the game has a person of its own for the companion's character
   // (in a scene of the story): in a party slot, or among the people.
   bool game_has(runtime::Bus& bus, const Companion& c) const;
@@ -157,6 +166,9 @@ class PartyFollow : public runtime::Machine::CallHook {
   std::uint32_t area_ = 0;        // Counts the areas: one made for an earlier one is not placed.
   int ask_ = -1;                  // The companion to ask the game to make in before, or -1.
   int waited_ = 0;                // Field frames the asked-for one has been waited for.
+  std::string doing_;             // What note last logged.
+  mutable std::uint32_t field_ = 0;  // The field's control, as last seen at the scene pointer.
+  int without_after_ = 0;         // Field frames begun (before) without coming back (after).
   FieldPoint last_leader_;
 };
 

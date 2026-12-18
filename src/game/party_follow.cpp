@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <utility>
@@ -11,6 +12,12 @@
 namespace bd::game {
 
 namespace {
+
+std::string hex(std::uint32_t value) {
+  char text[12];
+  std::snprintf(text, sizeof text, "0x%08X", value);
+  return text;
+}
 
 constexpr double kPi = 3.14159265358979323846;
 constexpr std::uint32_t kMainMemory = 0x02000000, kMainMemorySize = 0x00400000;
@@ -90,13 +97,27 @@ FieldPoint point_back(const FieldPoint& from, const std::deque<FieldPoint>& trai
   return here;
 }
 
+std::uint32_t PartyFollow::field_scene(runtime::Bus& bus) const {
+  const std::uint32_t scene = bus.read32(kScenePointer);
+  if (in_main_memory(scene) && bus.read32(scene) == kFieldControlTable) {
+    field_ = scene;
+    return scene;
+  }
+  // After a menu (the game's, or a message: searching a barrel), the scene
+  // pointer still points to it, while the field goes on: the field's own,
+  // as long as it is there.
+  if (in_main_memory(field_) && bus.read32(field_) == kFieldControlTable) return field_;
+  field_ = 0;
+  return 0;
+}
+
 bool PartyFollow::on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_t& leader) const {
   if (bus.read32(kGameCodeAddress) != kGameCode || ((bus.read32(kVersionWord) >> 16) & 0xFF) != 0) return false;
   // The hooked address holds the field's function only while the field's
   // overlay is in memory.
   if (bus.read32(kHookAddress & ~1u) != kHookCode) return false;
-  scene = bus.read32(kScenePointer);
-  if (!in_main_memory(scene) || bus.read32(scene) != kFieldControlTable) return false;
+  scene = field_scene(bus);
+  if (scene == 0) return false;
   const std::uint32_t number =
       flag_set(bus, kSixthCharacterFlag) ? kSixthCharacter : read16(bus, kState + kCharacterOffset);
   if (number >= 8) return false;
@@ -104,8 +125,33 @@ bool PartyFollow::on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_
   return in_main_memory(leader);
 }
 
+const char* PartyFollow::off_field_reason(runtime::Bus& bus) const {
+  if (bus.read32(kGameCodeAddress) != kGameCode || ((bus.read32(kVersionWord) >> 16) & 0xFF) != 0)
+    return "not the European game";
+  if (bus.read32(kHookAddress & ~1u) != kHookCode) return "the field's code is not in memory";
+  const std::uint32_t scene = bus.read32(kScenePointer);
+  if (field_scene(bus) == 0) {
+    static std::string text;
+    text = "another scene than the field (" + hex(scene) + ", " + hex(in_main_memory(scene) ? bus.read32(scene) : 0) + ")";
+    return text.c_str();
+  }
+  const std::uint32_t number =
+      flag_set(bus, kSixthCharacterFlag) ? kSixthCharacter : read16(bus, kState + kCharacterOffset);
+  if (number >= 8) return "no leader";
+  return "the leader has no person";
+}
+
+void PartyFollow::note(const std::string& doing) {
+  if (doing_ == doing) return;
+  doing_ = doing;
+  log::info("party", std::string("the companions: ") + doing);
+}
+
 void PartyFollow::before(runtime::Machine& machine) {
   runtime::Bus& bus = machine.bus();
+  // A field frame that does not come back to its caller leaves the
+  // companions standing: logged, to find out when.
+  if (++without_after_ == 120) log::info("party", "120 field frames begun without coming back to their caller");
   // The animations chosen in after, started as the game's own calls.
   for (Companion& c : companions_) {
     if (c.start < 0) continue;
@@ -273,12 +319,20 @@ void PartyFollow::after(runtime::Machine& machine) {
   const int count = count_.load();
   runtime::Bus& bus = machine.bus();
   std::uint32_t scene = 0, leader = 0;
+  if (without_after_ >= 120) log::info("party", "a field frame came back to its caller again");
+  without_after_ = 0;
   // Another scene (a menu, a battle): the companions are kept as they are.
-  if (!on_field(bus, scene, leader)) return;
+  if (!on_field(bus, scene, leader)) {
+    note(off_field_reason(bus));
+    return;
+  }
 
   const FieldPoint lead = place_of(bus, leader);
   if (leader != leader_) {
     // Another area: the companions went with the old one.
+    log::info("party", "another leader's person: " + hex(leader) + ", character " +
+                           std::to_string(flag_set(bus, kSixthCharacterFlag) ? kSixthCharacter
+                                                                             : read16(bus, kState + kCharacterOffset)));
     for (Companion& c : companions_) c = Companion{};
     taken_.fill(false);
     trail_.clear();
@@ -299,6 +353,7 @@ void PartyFollow::after(runtime::Machine& machine) {
   // Switched off, or on the ship: those made are hidden until they are
   // wanted again; then they come out where the leader is.
   if (count <= 0 || read16(bus, kState + kModeOffset) == kOtherMode) {
+    note(count <= 0 ? "switched off" : "on the ship");
     for (Companion& c : companions_) {
       if (!present(bus, c)) continue;
       show(bus, c, false);
@@ -308,6 +363,8 @@ void PartyFollow::after(runtime::Machine& machine) {
     last_leader_ = lead;
     return;
   }
+
+  note("following");
 
   // Who walks behind: the front row without the leader.
   const std::uint32_t leader_character =
@@ -369,6 +426,11 @@ void PartyFollow::after(runtime::Machine& machine) {
     // The game has the character itself (in a scene of the story): it is
     // not drawn twice; it stands where it is until it is free again.
     const bool game_has_it = game_has(bus, c);
+    if (game_has_it != c.game_had) {
+      c.game_had = game_has_it;
+      log::info("party", "companion " + std::to_string(c.character) +
+                             (game_has_it ? ": the game has the character itself; it stands" : ": free again"));
+    }
     show(bus, c, !game_has_it);
     if (game_has_it) continue;
     const FieldPoint want = point_back(lead, trail_, static_cast<std::int64_t>(kSpacing) * static_cast<std::int64_t>(k + 1));
