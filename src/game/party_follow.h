@@ -86,10 +86,11 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kDrawnOffset = 0x220;  // Drawn while set.
   static constexpr std::uint32_t kPassOffset = 0x2F;    // Set: not in the way, not talked to.
   static constexpr std::uint32_t kCharacterNumberOffset = 0x158;  // As made by kMakePerson.
-  // The links of a thing in the area's list of things (0x020093BC to
-  // 0x020094E0): the parent (the first child only), the one before and
-  // after, and a parent's first child.
-  static constexpr std::uint32_t kListParent = 0x4, kListPrevious = 0x8, kListNext = 0xC, kListFirstChild = 0x10;
+  // The area's list of things: its node in the scene, and the links of a
+  // thing in it (0x02009424, 0x02009460, 0x02009494).
+  static constexpr std::uint32_t kSceneListOffset = 0x18;
+  static constexpr std::uint32_t kListPrevious = 0x8, kListNext = 0xC, kListFirstChild = 0x10;
+  static constexpr int kLongestList = 4096;
   static constexpr std::uint32_t kAnimationsOffset = 0x1E8, kAnimationCountOffset = 0x1F8;
   // While not 0, the game picks the animation itself each frame from how the
   // person moves (STAND for one whose place now and before are the same). The
@@ -130,7 +131,7 @@ class PartyFollow : public runtime::Machine::CallHook {
     bool hidden = false;   // Not drawn (show).
     bool resting = false;  // Hidden while switched off or on the ship.
   };
-  bool present(runtime::Bus& bus, const Companion& c) const;
+  bool present(runtime::Bus& bus, std::uint32_t scene, const Companion& c) const;
   // Draws it or not.
   static void show(runtime::Bus& bus, Companion& c, bool shown);
 
