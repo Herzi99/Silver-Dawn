@@ -300,6 +300,14 @@ class Machine {
   // before afterwards.
   std::uint32_t call_guest(std::uint32_t address, std::initializer_list<std::uint32_t> arguments,
                            std::uint32_t stack_room = 0);
+  // How many more nested calls there is room for before the machine lets go
+  // of all waiting call sites (kDeepestNesting): a guest call that goes
+  // deeper than this is cut off. A hook calls the guest only with room.
+  std::uint32_t nesting_room() const {
+    if (runs_ == 0) return kDeepestNesting;
+    const std::uint32_t limit = floor_depth_ + kDeepestNesting;
+    return cpu_.depth < limit ? limit - cpu_.depth : 0;
+  }
   // Guest writes made by translated and interpreted code come through here.
   void watch_write(std::uint32_t address) {
     const std::uint32_t offset = address - watch_start_;
