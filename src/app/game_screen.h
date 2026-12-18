@@ -142,6 +142,7 @@ class GameScreen {
     bool analog_walking = false, skip_opening = false;
     int party_follow = 0;  // Companions behind the leader (game/party_follow.h).
     unsigned battle_speed = 1;  // Battles this many times as fast (Settings, Quality of life).
+    double walk_speed = 1;      // Walking on the field this many times as fast (the same).
     bool hud_touch = false;  // The widescreen HUD's moves apply to the touch screen.
   };
   LiveInput sample_input(const nds::HudPlan& plan);

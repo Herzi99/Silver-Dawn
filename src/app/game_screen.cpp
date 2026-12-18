@@ -1276,6 +1276,8 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.party_follow = follow == "1" ? 1 : follow == "2" ? 2 : follow == "3" ? 3 : 0;
   const std::string battle = app_.settings.choice(key::kBattleSpeed);
   c.battle_speed = battle == "4" ? 4 : battle == "2" ? 2 : 1;
+  const std::string walk = app_.settings.choice(key::kWalkSpeed);
+  c.walk_speed = walk == "1.5" ? 1.5 : walk == "2" ? 2 : walk == "3" ? 3 : 1;
   return c;
 }
 
@@ -1375,6 +1377,23 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   walk.stick_directions = input::directions_from_stick(stick_x, stick_y);
   walk.touching = touching;
   walk.enabled = config.analog_walking;
+  walk.speed = config.walk_speed;
+  if (config.walk_speed > 1) {
+    // Faster than the game walks: the d-pad walks as the stick does, as a
+    // walk to a point (game/stick_walk.h), at a pace of its own. Without
+    // the analog walk the stick is the d-pad here too.
+    if (!config.analog_walking) {
+      walk.held |= walk.stick_directions;
+      walk.stick_x = walk.stick_y = 0;
+    }
+    const std::uint32_t pad = walk.held & game::StickWalk::kDirections;
+    if (pad != 0 && !touching) {
+      game::StickWalk::pad_as_stick(pad, walk.stick_x, walk.stick_y);
+      walk.stick_directions = pad;
+      walk.held &= ~game::StickWalk::kDirections;
+    }
+    walk.enabled = true;
+  }
   held = stick_walk_.frame(memory, walk);
   if (stick_walk_.mode() != stick_mode_) {
     stick_mode_ = stick_walk_.mode();

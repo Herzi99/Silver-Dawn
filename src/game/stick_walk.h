@@ -155,7 +155,20 @@ class StickWalk {
     std::uint32_t stick_directions = 0;   // The d-pad as the stick presses it.
     bool touching = false;                // The stylus.
     bool enabled = true;                  // Settings, Controls.
+    // Walking speed (Settings, Quality of life): the pace written is the
+    // one at which the character moves this many times as fast. The game
+    // keeps the pace of its own d-pad at kRunPace at most; a walk to a
+    // point it does not.
+    double speed = 1;
   };
+
+  // The pace at which the character moves `speed` times as fast as at `pace`
+  // (the game: the larger of pace * 384 / 20 + 128 and 256).
+  static std::int32_t faster_pace(std::int32_t pace, double speed);
+
+  // A d-pad's directions (bits of kDirections) as a stick pushed all the
+  // way, for a walk at a speed of its own; the same in every direction.
+  static void pad_as_stick(std::uint32_t directions, int& x, int& y);
 
   // Once a frame, before the game's next: returns the buttons the game is
   // to be given.
@@ -171,7 +184,7 @@ class StickWalk {
   // The field's control object and the character, or nothing where they are
   // not (or the release is another).
   static bool find_field(const GuestMemory& memory, Field& field);
-  void walk(GuestMemory& memory, const Field& field, const StickPush& push, bool run);
+  void walk(GuestMemory& memory, const Field& field, const StickPush& push, bool run, double speed);
   // In a walk, when the game's control has run: whether the character is
   // held against something, and so walks straight up or down.
   void follow_place(const GuestMemory& memory, const Field& field, const StickPush& push, bool control_ran);

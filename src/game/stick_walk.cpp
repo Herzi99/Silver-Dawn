@@ -85,7 +85,21 @@ void StickWalk::write_pace(GuestMemory& memory, std::uint32_t control, std::int3
   pace_written_ = pace;
 }
 
-void StickWalk::walk(GuestMemory& memory, const Field& field, const StickPush& push, bool run) {
+std::int32_t StickWalk::faster_pace(std::int32_t pace, double speed) {
+  if (speed <= 1) return pace;
+  const double moves = std::max(pace * 384.0 / 20.0 + 128.0, 256.0) * speed;
+  return static_cast<std::int32_t>(std::lround((moves - 128.0) * 20.0 / 384.0));
+}
+
+void StickWalk::pad_as_stick(std::uint32_t directions, int& x, int& y) {
+  const int dx = ((directions & 0x10) != 0 ? 1 : 0) - ((directions & 0x20) != 0 ? 1 : 0);
+  const int dy = ((directions & kDown) != 0 ? 1 : 0) - ((directions & kUp) != 0 ? 1 : 0);
+  const int full = (dx != 0 && dy != 0) ? 23170 : 32767;  // 32767 / sqrt(2) on a diagonal.
+  x = dx * full;
+  y = dy * full;
+}
+
+void StickWalk::walk(GuestMemory& memory, const Field& field, const StickPush& push, bool run, double speed) {
   const std::uint32_t control = field.control;
   const std::uint32_t x = memory.read32(field.character + kPositionOffset);
   const std::uint32_t z = memory.read32(field.character + kPositionOffset + 8);
@@ -95,7 +109,7 @@ void StickWalk::walk(GuestMemory& memory, const Field& field, const StickPush& p
   memory.write32(control + kWalkTargetOffset + 8, z + static_cast<std::uint32_t>(step.z));
   write16(memory, control + kWalkFramesOffset, kWalkFrames);
   // The game takes kPaceDecay off before it moves, with no direction held.
-  write_pace(memory, control, (run ? kRunPace : pace_for(push)) + kPaceDecay);
+  write_pace(memory, control, faster_pace(run ? kRunPace : pace_for(push), speed) + kPaceDecay);
   walk_written_ = true;
   walk_control_ = control;
   way_ = step;
@@ -217,7 +231,7 @@ std::uint32_t StickWalk::frame(GuestMemory& memory, const Input& input) {
     way.y = straight_;
   }
   // B is the run: any button held stops the game's walk to a point.
-  walk(memory, field, way, (input.held & kB) != 0);
+  walk(memory, field, way, (input.held & kB) != 0, input.speed);
   return input.held & ~kB;
 }
 

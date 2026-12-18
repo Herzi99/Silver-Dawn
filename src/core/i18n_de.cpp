@@ -840,6 +840,12 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "speed chosen with 1, 2 and 3 again. The game itself stays as it is.",
        "Lässt Kämpfe so viel schneller laufen, von der Kampfmusik, bis das Feld wieder da ist; danach gilt "
        "wieder das Tempo von 1, 2 und 3. Das Spiel selbst bleibt, wie es ist."},
+      {"Walking speed",
+       "Gehtempo"},
+      {"On the field, the leader walks and runs this many times as fast as the game's run, with the d-pad "
+       "and the stick alike; the rest of the game stays as it is. Climbing is not faster.",
+       "Auf dem Feld geht und rennt die Spitze so viel schneller als das Rennen des Spiels, mit Steuerkreuz "
+       "und Stick gleichermaßen; der Rest des Spiels bleibt, wie er ist. Klettern wird nicht schneller."},
       {"Keep the last seconds for bug reports",
        "Letzte Sekunden für Fehlerberichte aufheben"},
       {"Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the log, to a "

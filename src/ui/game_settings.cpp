@@ -224,6 +224,10 @@ std::vector<SettingDef> game_setting_definitions() {
                         "Runs battles this many times as fast, from the battle's music until the field is back; then "
                         "the speed chosen with 1, 2 and 3 again. The game itself stays as it is.",
                         {{"off", "Off"}, {"2", "2x"}, {"4", "4x"}}, "off"));
+  defs.push_back(choice(key::kWalkSpeed, "Quality of life", "Walking speed",
+                        "On the field, the leader walks and runs this many times as fast as the game's run, with the "
+                        "d-pad and the stick alike; the rest of the game stays as it is. Climbing is not faster.",
+                        {{"off", "Off"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}, "off"));
   defs.push_back(toggle(key::kBugClip, "Quality of life", "Keep the last seconds for bug reports",
                         "Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the "
                         "log, to a folder of their own in the captures folder of the user data folder.",
