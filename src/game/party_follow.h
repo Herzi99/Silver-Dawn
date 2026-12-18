@@ -24,7 +24,10 @@
 //   not in the leader's way (kPassOffset), so the leader walks through.
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
-// means it is gone, and it is made again. On the world map too; on the ship
+// means it is gone, and it is made again in the next area. (Within an area,
+// the game takes a companion's slot only for a person of a scene of the
+// story; it is not made again there, since the scene may put more people
+// into the free slots, and would find a companion there.) On the world map too; on the ship
 // (and while switched off) they are hidden, and come out at the leader's
 // place when it goes ashore.
 //
@@ -138,6 +141,8 @@ class PartyFollow : public runtime::Machine::CallHook {
 
   std::atomic<int> count_{0};
   std::array<Companion, kMostCompanions> companions_{};
+  // By character: the game took the companion's slot in this area.
+  std::array<bool, 8> taken_{};
   std::deque<FieldPoint> trail_;  // Oldest first.
   std::uint32_t leader_ = 0;      // The leader's actor the trail is of.
   FieldPoint last_leader_;
