@@ -1443,8 +1443,11 @@ and its output, with a button to stop it. Nothing needs installing first:
 The build needs about 2 GB of free space while it runs, and a few minutes on
 four cores. Only the library stays, in `game` in the user data folder, with
 `build.log`, everything the build printed, beside it. A library is used only
-by the version of `bright-dawn` it was built for; after an update, build it
-again. Settings, Game, *Play the built game* turns it off; `--interpret-only`
+by a `bright-dawn` with the same game key (`bright-dawn --game-key`): a key
+of the builder's files the library is made from (the translator, the game
+builder and the runtime files under `builder/src/runtime`). An update that
+changes none of them needs no new build; one that changes any of them does,
+and the launcher asks for it. Settings, Game, *Play the built game* turns it off; `--interpret-only`
 does the same for one run.
 
 From a source tree or a package, the same builder runs from the command line:

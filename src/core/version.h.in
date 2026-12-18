@@ -10,3 +10,7 @@
 // built it.
 #define BD_BUILD_ID "@BD_BUILD_ID@"
 #define BD_COMMIT "@BD_COMMIT@"
+// The files the built game depends on, as one key (see CMakeLists.txt): the
+// game builder builds it into the game, and a built game is used only with a
+// program of the same key.
+#define BD_GAME_KEY "@BD_GAME_KEY@"
