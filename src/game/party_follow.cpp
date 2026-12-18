@@ -105,6 +105,17 @@ bool PartyFollow::on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_
 }
 
 void PartyFollow::before(runtime::Machine& machine) {
+  runtime::Bus& bus = machine.bus();
+  // The animations chosen in after, started as the game's own calls.
+  for (Companion& c : companions_) {
+    if (c.start < 0) continue;
+    const int start = c.start;
+    c.start = -1;
+    if (c.making || !present(bus, c)) continue;
+    const std::uint32_t player = c.actor + kAnimationPlayerOffset;
+    if (!machine.call_guest_first(kPlayAnimation, {player, static_cast<std::uint32_t>(start), 1, 1}, nullptr))
+      c.animation = -1;  // Chosen again in after.
+  }
   // A companion asked for in after: the game makes its person before this
   // field frame, as its own call (it may have to read the model from the
   // cartridge, and wait for that), and made places it.
@@ -112,7 +123,6 @@ void PartyFollow::before(runtime::Machine& machine) {
   const auto k = static_cast<std::size_t>(ask_);
   ask_ = -1;
   std::uint32_t scene = 0, leader = 0;
-  runtime::Bus& bus = machine.bus();
   if (!on_field(bus, scene, leader) || leader != leader_ || !companions_[k].making) {
     if (companions_[k].making) companions_[k] = Companion{};
     return;
@@ -225,9 +235,9 @@ void PartyFollow::play(runtime::Machine& machine, Companion& companion, const ch
     // The index playing, as the player has it: the game may have changed it.
     const auto playing = static_cast<std::int16_t>(
         read16(bus, companion.actor + kAnimationPlayerOffset + kPlayingOffset));
-    if (playing != static_cast<int>(i)) {
-      machine.call_guest(kPlayAnimation, {companion.actor + kAnimationPlayerOffset, i, 1, 1});
-    }
+    // Started before the next field frame, as the game's own call: it may
+    // have to read the animation from the cartridge, and wait for that.
+    companion.start = playing != static_cast<int>(i) ? static_cast<int>(i) : -1;
     companion.animation = static_cast<int>(i);
     return;
   }

@@ -131,6 +131,7 @@ class PartyFollow : public runtime::Machine::CallHook {
     bool hidden = false;   // Not drawn (show).
     bool resting = false;  // Hidden while switched off or on the ship.
     bool making = false;   // Asked for: the game makes it before its next field frame.
+    int start = -1;        // An animation to start, before the next field frame.
   };
   bool present(runtime::Bus& bus, const Companion& c) const;
   // Draws it or not.

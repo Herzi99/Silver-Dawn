@@ -264,36 +264,51 @@ void Machine::guest_first_returned(ds::Cpu&) {
 }
 
 bool Machine::call_guest_first(u32 address, std::initializer_list<u32> arguments, AfterGuest then) {
-  if (first_.armed || first_.running || !in_hook_) return false;
-  first_ = {};
-  first_.armed = true;
-  first_.address = address;
+  if (first_.running || !in_hook_ || first_.calls.size() >= kMostFirst) return false;
+  FirstCall call;
+  call.address = address;
   int i = 0;
   for (const u32 argument : arguments) {
-    if (i < 4) first_.arguments[i] = argument;
+    if (i < 4) call.arguments[i] = argument;
     ++i;
   }
-  first_.then = std::move(then);
+  call.then = std::move(then);
+  first_.calls.push_back(std::move(call));
   return true;
 }
 
+void Machine::enter_first_call() {
+  const FirstCall& call = first_.calls.front();
+  for (int i = 0; i < 4; ++i) cpu_.r[i] = call.arguments[i];
+  cpu_.r[14] = kGuestFirstReturn;
+  guest_first_machine = this;
+}
+
 void Machine::finish_guest_first() {
-  if (!first_.running) {
+  if (!first_.running || first_.calls.empty()) {
     // Nothing is waiting here: control came to this address some other way.
     system_.unhandled(cpu_, kGuestFirstReturn, "a return to a guest call that is not waiting");
     stop();
     return;
   }
-  GuestFirst first = std::move(first_);
-  first_ = {};
   const u32 result = cpu_.r[0];
-  if (hook_ != nullptr && first.then) {
+  AfterGuest then = std::move(first_.calls.front().then);
+  first_.calls.erase(first_.calls.begin());
+  if (hook_ != nullptr && then) {
     in_hook_ = true;
-    first.then(*this, result);
+    then(*this, result);
     in_hook_ = false;
     if (stopped_) return;
   }
+  if (!first_.calls.empty()) {
+    // The next one asked for.
+    enter_first_call();
+    dispatch_jump(first_.calls.front().address);
+    return;
+  }
   // The hooked call, as it was made.
+  const GuestFirst first = std::move(first_);
+  first_ = {};
   for (int i = 0; i < 4; ++i) cpu_.r[i] = first.saved[i];
   cpu_.r[14] = first.saved_return;
   dispatch_jump(first.hooked);
@@ -458,19 +473,14 @@ void Machine::call_hooked(u32 address) {
   hook_->before(*this);
   in_hook_ = false;
   if (stopped_) return;
-  if (first_.armed) {
-    // The guest function asked for first, then (finish_guest_first) this.
-    first_.armed = false;
+  if (!first_.calls.empty() && !first_.running) {
+    // The guest functions asked for first, then (finish_guest_first) this.
     first_.running = true;
     first_.hooked = address;
-    for (int i = 0; i < 4; ++i) {
-      first_.saved[i] = cpu_.r[i];
-      cpu_.r[i] = first_.arguments[i];
-    }
+    for (int i = 0; i < 4; ++i) first_.saved[i] = cpu_.r[i];
     first_.saved_return = cpu_.r[14];
-    cpu_.r[14] = kGuestFirstReturn;
-    guest_first_machine = this;
-    address = first_.address;
+    enter_first_call();
+    address = first_.calls.front().address;
   }
   // The call site waiting for it (ds::enter, before the call).
   const u32 depth = cpu_.depth;

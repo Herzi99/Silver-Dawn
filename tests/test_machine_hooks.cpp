@@ -235,7 +235,8 @@ TEST(no_hook_once_it_is_removed) {
 struct FirstHook : bd::runtime::Machine::CallHook {
   int before_calls = 0, after_calls = 0, then_calls = 0;
   bool asked = false, asked_again = true;
-  u32 first_result = 0, then_sum = 0, r0_after = 0;
+  u32 first_result = 0, then_sum = 0, r0_after = 0, second_result = 0;
+  bool second_after_first = false;
   void before(bd::runtime::Machine& machine) override {
     ++before_calls;
     asked = machine.call_guest_first(0x5600, {2, 3}, [this](bd::runtime::Machine& m, u32 result) {
@@ -243,7 +244,10 @@ struct FirstHook : bd::runtime::Machine::CallHook {
       first_result = result;
       then_sum = m.call_guest(0x5600, {4, 1});
     });
-    asked_again = machine.call_guest_first(0x5600, {1, 1}, nullptr);
+    asked_again = machine.call_guest_first(0x5600, {1, 1}, [this](bd::runtime::Machine&, u32 result) {
+      second_result = result;
+      second_after_first = then_calls == 1;
+    });
   }
   void after(bd::runtime::Machine& machine) override {
     ++after_calls;
@@ -258,7 +262,9 @@ TEST(a_guest_function_asked_for_first_runs_before_the_hooked_one_as_the_game_s_o
   rig.machine.call_function(0x5000, kReturn);
   CHECK(rig.hardware.unhandled_count == 0);
   CHECK(hook.asked);
-  CHECK(!hook.asked_again);  // One at a time.
+  CHECK(hook.asked_again);
+  CHECK(hook.second_result == 3);  // Run one after the other, in order.
+  CHECK(hook.second_after_first);
   CHECK(hook.then_calls == 1);
   CHECK(hook.first_result == 7);
   CHECK(hook.then_sum == 9);

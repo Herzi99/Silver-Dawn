@@ -303,20 +303,22 @@ class Machine {
   // before afterwards.
   std::uint32_t call_guest(std::uint32_t address, std::initializer_list<std::uint32_t> arguments,
                            std::uint32_t stack_room = 0);
-  // From CallHook::before: the hooked call becomes a call of the guest
-  // function at `address` (bit 0 set = Thumb) with up to four arguments
-  // first; when that returns, `then` runs with its result (r0) as a hook does
-  // (it may use call_guest), and then the hooked function is called as it
-  // was, with its own arguments and return address. Unlike call_guest, the
-  // guest function runs as the game's own code: it may wait for an interrupt
-  // (the cartridge's, for a file it reads) and let other threads run
-  // meanwhile, and control comes back to `then` whenever that thread goes
-  // on. Returns false when one is still waiting for its `then`.
+  // From CallHook::before: the hooked call becomes calls of the guest
+  // functions asked for (address, bit 0 set = Thumb; up to four arguments),
+  // one after the other; when each returns, its `then` (may be empty) runs
+  // with its result (r0) as a hook does (it may use call_guest), and after
+  // the last the hooked function is called as it was, with its own arguments
+  // and return address. Unlike call_guest, they run as the game's own code:
+  // they may wait for an interrupt (the cartridge's, for a file they read)
+  // or for another thread, and let other threads run meanwhile; control
+  // comes back whenever that thread goes on. Returns false when called
+  // outside before, while earlier ones still run, or past kMostFirst.
   using AfterGuest = std::function<void(Machine&, std::uint32_t result)>;
   bool call_guest_first(std::uint32_t address, std::initializer_list<std::uint32_t> arguments, AfterGuest then);
-  bool guest_first_waiting() const { return first_.armed || first_.running; }
-  // Forgets one that never came back (the game was started again).
+  bool guest_first_waiting() const { return !first_.calls.empty(); }
+  // Forgets those that never came back (the game was started again).
   void forget_guest_first() { first_ = {}; }
+  static constexpr std::size_t kMostFirst = 8;
   // Where a guest function called by call_guest_first returns to: no code is there.
   static constexpr std::uint32_t kGuestFirstReturn = 0xFFFF0F10;
 
@@ -362,17 +364,22 @@ class Machine {
   std::uint32_t hook_address_ = 0;
   CallHook* hook_ = nullptr;
   bool in_hook_ = false;
-  // call_guest_first: asked for (armed) in before, running until it returns
-  // to kGuestFirstReturn.
-  struct GuestFirst {
-    bool armed = false, running = false;
+  // call_guest_first: asked for in before, then running one after the
+  // other until the last returns to kGuestFirstReturn.
+  struct FirstCall {
     std::uint32_t address = 0;
     std::uint32_t arguments[4] = {};
     AfterGuest then;
+  };
+  struct GuestFirst {
+    std::vector<FirstCall> calls;      // The one running first, once running.
+    bool running = false;
     std::uint32_t hooked = 0;          // The hooked function, called after.
     std::uint32_t saved[4] = {};       // Its arguments,
     std::uint32_t saved_return = 0;    // and return address.
   } first_;
+  // Sets up the first of first_.calls to run, returning to kGuestFirstReturn.
+  void enter_first_call();
   static void guest_first_returned(ds::Cpu& cpu);
   void call_hooked(std::uint32_t address);
   void finish_guest_first();
