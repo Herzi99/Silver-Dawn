@@ -59,6 +59,7 @@ inline constexpr std::string_view kSkipOpening = "quality_of_life.skip_opening";
 inline constexpr std::string_view kPartyFollow = "quality_of_life.party_follow";
 inline constexpr std::string_view kBattleSpeed = "quality_of_life.battle_speed";
 inline constexpr std::string_view kWalkSpeed = "quality_of_life.walk_speed";
+inline constexpr std::string_view kEncounterRate = "quality_of_life.encounter_rate";
 inline constexpr std::string_view kBugClip = "quality_of_life.bug_clip";
 inline constexpr std::string_view kAnalogWalking = "controls.analog_walking";
 inline constexpr std::string_view kBuildJobs = "builder.jobs";

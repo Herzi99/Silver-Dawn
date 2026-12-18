@@ -846,6 +846,18 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "and the stick alike; the rest of the game stays as it is. Climbing is not faster.",
        "Auf dem Feld geht und rennt die Spitze so viel schneller als das Rennen des Spiels, mit Steuerkreuz "
        "und Stick gleichermaßen; der Rest des Spiels bleibt, wie er ist. Klettern wird nicht schneller."},
+      {"Random battles",
+       "Zufallskämpfe"},
+      {"How often battles come while walking: as the game has them, half as often, twice as often or never. "
+       "Battles of the story, and those you start yourself, stay as they are.",
+       "Wie oft beim Gehen Kämpfe kommen: wie im Spiel, halb so oft, doppelt so oft oder nie. Kämpfe der "
+       "Geschichte und solche, die du selbst beginnst, bleiben, wie sie sind."},
+      {"Normal",
+       "Normal"},
+      {"Half as often",
+       "Halb so oft"},
+      {"Twice as often",
+       "Doppelt so oft"},
       {"Keep the last seconds for bug reports",
        "Letzte Sekunden für Fehlerberichte aufheben"},
       {"Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the log, to a "

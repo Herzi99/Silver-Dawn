@@ -228,6 +228,11 @@ std::vector<SettingDef> game_setting_definitions() {
                         "On the field, the leader walks and runs this many times as fast as the game's run, with the "
                         "d-pad and the stick alike; the rest of the game stays as it is. Climbing is not faster.",
                         {{"off", "Off"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}, "off"));
+  defs.push_back(choice(key::kEncounterRate, "Quality of life", "Random battles",
+                        "How often battles come while walking: as the game has them, half as often, twice as often "
+                        "or never. Battles of the story, and those you start yourself, stay as they are.",
+                        {{"normal", "Normal"}, {"half", "Half as often"}, {"double", "Twice as often"}, {"off", "Off"}},
+                        "normal"));
   defs.push_back(toggle(key::kBugClip, "Quality of life", "Keep the last seconds for bug reports",
                         "Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the "
                         "log, to a folder of their own in the captures folder of the user data folder.",

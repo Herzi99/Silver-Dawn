@@ -1,0 +1,48 @@
+#include "game/encounter_rate.h"
+
+#include <algorithm>
+
+namespace bd::game {
+
+std::uint16_t EncounterRate::scaled(std::uint16_t rate, Rate setting) {
+  switch (setting) {
+    case Rate::Normal: return rate;
+    case Rate::Half: return rate == 0 ? 0 : static_cast<std::uint16_t>(std::max(1, rate / 2));
+    case Rate::Double: return static_cast<std::uint16_t>(std::min(255, rate * 2));
+    case Rate::Off: return 0;
+  }
+  return rate;
+}
+
+bool EncounterRate::tables_found(const GuestMemory& memory) {
+  if (memory.read32(kGameCodeAddress) != kGameCode || ((memory.read32(kVersionWord) >> 16) & 0xFF) != 0) return false;
+  for (const Signature& s : kSignature) {
+    const std::uint32_t row = kTables + s.row * kRowSize;
+    if ((memory.read32(row) >> 16) != s.area || memory.read32(row + 4) != s.groups) return false;
+  }
+  return true;
+}
+
+void EncounterRate::frame(GuestMemory& memory, Rate setting) {
+  if (!tables_found(memory)) {
+    // Not loaded (or not the game's): loaded again, they are the game's own.
+    written_set_.fill(false);
+    written_any_ = false;
+    return;
+  }
+  if (setting == Rate::Normal && !written_any_) return;
+  for (std::size_t i = 0; i < kRows; ++i) {
+    const std::uint32_t at = kTables + static_cast<std::uint32_t>(i) * kRowSize;
+    const std::uint32_t word = memory.read32(at);
+    const auto rate = static_cast<std::uint16_t>(word & 0xFFFF);
+    // A rate that is not the one written: the game's own, loaded afresh.
+    if (!written_set_[i] || rate != written_[i]) own_[i] = rate;
+    const std::uint16_t want = scaled(own_[i], setting);
+    if (want != rate) memory.write32(at, (word & 0xFFFF0000u) | want);
+    written_[i] = want;
+    written_set_[i] = setting != Rate::Normal;
+  }
+  written_any_ = setting != Rate::Normal;
+}
+
+}  // namespace bd::game

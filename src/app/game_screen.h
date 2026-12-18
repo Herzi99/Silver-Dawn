@@ -43,6 +43,7 @@
 #include "debug/frame_stepper.h"
 #include "debug/gpu_info.h"
 #include "debug/perf_report.h"
+#include "game/encounter_rate.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
 #include "game/stick_walk.h"
@@ -143,6 +144,7 @@ class GameScreen {
     int party_follow = 0;  // Companions behind the leader (game/party_follow.h).
     unsigned battle_speed = 1;  // Battles this many times as fast (Settings, Quality of life).
     double walk_speed = 1;      // Walking on the field this many times as fast (the same).
+    game::EncounterRate::Rate encounter_rate = game::EncounterRate::Rate::Normal;  // Random battles (the same).
     bool hud_touch = false;  // The widescreen HUD's moves apply to the touch screen.
   };
   LiveInput sample_input(const nds::HudPlan& plan);
@@ -404,6 +406,7 @@ class GameScreen {
   // Start skips the story at the start of a new game, up to the title
   // (Settings, Quality of life).
   game::OpeningSkip opening_skip_;
+  game::EncounterRate encounter_rate_;
   bool was_skipping_ = false;
   game::StickWalk stick_walk_;
   // The party behind the leader (game/party_follow.h; Settings, Quality of

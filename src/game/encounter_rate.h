@@ -1,0 +1,69 @@
+// How often random battles come in Golden Sun: Dark Dawn: normal, half as
+// often, twice as often or never (Settings, Quality of life).
+//
+// How the game rolls them: while the player walks where battles are, the
+// field's code finds the encounter table of the place (one of kTables rows of
+// kRowSize bytes at kTables in main memory, in the field's overlay: the rate,
+// 16-bit, then the area, 16-bit, eight enemy groups, 16-bit, and their eight
+// weights, 8-bit). A rate of 0 is no battles there. Otherwise the rate, made
+// larger by up to 5 for each level the area is above the party, times the
+// way walked, is added to a count in the save; at a threshold of its own
+// the battle comes, and the count starts again. So the rate is how often:
+// half the rate is half as often, twice the rate twice as often.
+//
+// The tables are data the game only reads, loaded with the overlay: each
+// frame the rates are written as the setting wants them, from the rates the
+// game loaded (a rate that is not the one written was loaded afresh). Back
+// to normal, the game's own are written back. Only where the tables are as
+// the game has them (kSignature) and the release is the European one; else
+// nothing is written.
+//
+// The addresses are those of the European release (game code BO5P, ROM
+// version 0).
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+#include "game/opening_skip.h"
+
+namespace bd::game {
+
+class EncounterRate {
+ public:
+  static constexpr std::uint32_t kGameCodeAddress = 0x027FFE0C, kGameCode = 0x50354F42;  // "BO5P".
+  static constexpr std::uint32_t kVersionWord = 0x027FFE1C;  // The version is its third byte.
+  static constexpr std::uint32_t kTables = 0x021C44E0;
+  static constexpr std::uint32_t kRowSize = 28;
+  static constexpr std::size_t kRows = 146;
+
+  // The tables as the game has them, whatever the rates: rows 2 to 4 are
+  // areas 2 to 4, their first two groups 106 and 107.
+  struct Signature {
+    std::uint32_t row, area, groups;
+  };
+  static constexpr std::array<Signature, 3> kSignature{{{2, 2, 106 | (107u << 16)},
+                                                        {3, 3, 106 | (107u << 16)},
+                                                        {4, 4, 106 | (107u << 16)}}};
+
+  enum class Rate { Normal, Half, Double, Off };
+
+  // A rate of the game's as the setting wants it.
+  static std::uint16_t scaled(std::uint16_t rate, Rate setting);
+
+  // Once a frame: writes the rates.
+  void frame(GuestMemory& memory, Rate setting);
+
+  // Whether the rates in memory are the game's own.
+  bool all_own() const { return !written_any_; }
+
+ private:
+  static bool tables_found(const GuestMemory& memory);
+
+  std::array<std::uint16_t, kRows> own_{};      // The game's, as last loaded.
+  std::array<std::uint16_t, kRows> written_{};  // What was written, where written_set_.
+  std::array<bool, kRows> written_set_{};
+  bool written_any_ = false;
+};
+
+}  // namespace bd::game

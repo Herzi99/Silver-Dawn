@@ -1278,6 +1278,9 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.battle_speed = battle == "4" ? 4 : battle == "2" ? 2 : 1;
   const std::string walk = app_.settings.choice(key::kWalkSpeed);
   c.walk_speed = walk == "1.5" ? 1.5 : walk == "2" ? 2 : walk == "3" ? 3 : 1;
+  const std::string battles = app_.settings.choice(key::kEncounterRate);
+  using Rate = game::EncounterRate::Rate;
+  c.encounter_rate = battles == "half" ? Rate::Half : battles == "double" ? Rate::Double : battles == "off" ? Rate::Off : Rate::Normal;
   return c;
 }
 
@@ -1401,6 +1404,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     if (stick_mode_ == game::StickWalk::Mode::Pad) log::debug("input", "the left stick is the d-pad");
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
+  encounter_rate_.frame(memory, config.encounter_rate);
   party_follow_.set_count(config.party_follow);
   battle_speed_ = config.battle_speed;
   if (opening_skip_.skipping() && !was_skipping_) log::info("game", "the opening is skipped (Start), up to the title");
