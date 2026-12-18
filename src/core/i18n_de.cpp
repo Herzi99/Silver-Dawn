@@ -834,6 +834,12 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Auf dem Feld läuft die vordere Reihe der Gruppe hinter der Spitze her, wie in den früheren "
        "Golden-Sun-Spielen: bis zu so viele. Sie folgen dem Weg der Spitze, gehen und stehen und werden in "
        "jedem Gebiet neu erstellt, auch auf der Weltkarte; auf dem Schiff sind sie ausgeblendet."},
+      {"Battle speed",
+       "Kampftempo"},
+      {"Runs battles this many times as fast, from the battle's music until the field is back; then the "
+       "speed chosen with 1, 2 and 3 again. The game itself stays as it is.",
+       "Lässt Kämpfe so viel schneller laufen, von der Kampfmusik, bis das Feld wieder da ist; danach gilt "
+       "wieder das Tempo von 1, 2 und 3. Das Spiel selbst bleibt, wie es ist."},
       {"Parallel jobs",
        "Gleichzeitige Aufträge"},
       {"Sets how many files the builder compiles at once; 0 for one for each processor.",

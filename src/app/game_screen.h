@@ -16,6 +16,7 @@
 // settings too, so they are kept.
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <SDL3/SDL.h>
 
@@ -140,6 +141,7 @@ class GameScreen {
     int hud_shift = 0;
     bool analog_walking = false, skip_opening = false;
     int party_follow = 0;  // Companions behind the leader (game/party_follow.h).
+    unsigned battle_speed = 1;  // Battles this many times as fast (Settings, Quality of life).
     bool hud_touch = false;  // The widescreen HUD's moves apply to the touch screen.
   };
   LiveInput sample_input(const nds::HudPlan& plan);
@@ -430,6 +432,14 @@ class GameScreen {
   // Fast forward (keys 1, 2, 3): how many times as fast as the console the
   // game runs, until another speed is chosen. Read by the emulation thread.
   std::atomic<unsigned> speed_{1};
+  // In a battle (its music played, the field not back yet), with Battle
+  // speed on: battles run this fast, or at speed_ if that is faster.
+  std::atomic<unsigned> battle_boost_{1};
+  bool in_battle_ = false;
+  bool battle_music_ = false;  // A battle theme played at the last frame's end.
+  unsigned battle_speed_ = 1;  // The setting, as the emulation thread has it.
+  void watch_battle();         // At each frame's end, on the emulation thread.
+  unsigned speed_now() const { return std::max(speed_.load(), battle_boost_.load()); }
   void set_speed(unsigned speed);
   void draw_speed();  // ">> 2x" in the corner while faster.
   // A frame's sound played: at a higher speed, every speed-th sample of it,

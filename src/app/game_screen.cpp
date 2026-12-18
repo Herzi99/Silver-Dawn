@@ -138,7 +138,36 @@ void GameScreen::connect_dump() {
 
 void GameScreen::set_music(std::unique_ptr<audio::MusicReplacer> music) { music_ = std::move(music); }
 
+void GameScreen::watch_battle() {
+  if (console_ == nullptr) return;
+  // A battle begins with its music (the game's battle themes are SEQ_SEN...)
+  // and ends when the field is the scene again.
+  bool battle_music = false;
+  if (music_)
+    for (unsigned p = 0; p < audio::MusicReplacer::kPlayers; ++p)
+      if (music_->playing(p).starts_with("SEQ_SEN")) battle_music = true;
+  const std::uint32_t scene = console_->bus().main_read(game::PartyFollow::kScenePointer, 4);
+  const bool field = scene >= 0x02000000u && scene < 0x02400000u &&
+                     console_->bus().main_read(scene, 4) == game::PartyFollow::kFieldControlTable;
+  // Begun: its music starts now (not one still named from before).
+  const bool music_began = battle_music && !battle_music_;
+  battle_music_ = battle_music;
+  if (!in_battle_ && music_began && !field) {
+    in_battle_ = true;
+    log::info("game", "a battle began");
+  } else if (in_battle_ && field) {
+    in_battle_ = false;
+    log::info("game", "back on the field after the battle");
+  }
+  const unsigned boost = in_battle_ ? battle_speed_ : 1;
+  if (boost != battle_boost_.load()) {
+    battle_boost_.store(boost);
+    if (!pipe_) clock_.set_speed(speed_now());
+  }
+}
+
 void GameScreen::update_music() {
+  watch_battle();
   if (dump_ && console_ != nullptr) {
     std::uint32_t busy = 0;
     for (unsigned p = 0; p < nds::SequencePlayer::kPlayers; ++p) {
@@ -537,7 +566,7 @@ bool GameScreen::frame() {
   // between (a frame left unshown, or time dropped), they are left out for
   // a while, longer each time, and the screen is drawn as with Original,
   // so that they never slow the game.
-  bool rate_on = frame_rate_ != 0 && speed_.load() == 1;
+  bool rate_on = frame_rate_ != 0 && speed_now() == 1;
   if (rate_on && !app_.options.unthrottled) {
     if (!show || clock_.drops() != rate_drops_seen_) {
       rate_drops_seen_ = clock_.drops();
@@ -673,7 +702,7 @@ bool GameScreen::emulation_frame() {
   }
   // The time held (the menu, a setting changed) is no frame's.
   if (held) emulation_clock_.restart(SDL_GetTicksNS());
-  emulation_clock_.set_speed(speed_.load());
+  emulation_clock_.set_speed(speed_now());
   ++frames_run_;
   update_music();
   play_sound();
@@ -1233,6 +1262,8 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.skip_opening = app_.settings.toggle(key::kSkipOpening);
   const std::string follow = app_.settings.choice(key::kPartyFollow);
   c.party_follow = follow == "1" ? 1 : follow == "2" ? 2 : follow == "3" ? 3 : 0;
+  const std::string battle = app_.settings.choice(key::kBattleSpeed);
+  c.battle_speed = battle == "4" ? 4 : battle == "2" ? 2 : 1;
   return c;
 }
 
@@ -1340,6 +1371,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
   party_follow_.set_count(config.party_follow);
+  battle_speed_ = config.battle_speed;
   if (opening_skip_.skipping() && !was_skipping_) log::info("game", "the opening is skipped (Start), up to the title");
   was_skipping_ = opening_skip_.skipping();
   if (held != console_->keypad().held()) console_->keypad().set_held(held);
@@ -2296,7 +2328,7 @@ void GameScreen::draw_overlay() {
 }
 
 void GameScreen::draw_speed() {
-  const unsigned speed = speed_.load();
+  const unsigned speed = speed_now();
   if (speed <= 1 || overlay_shown_) return;
   draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
 }
@@ -2304,13 +2336,13 @@ void GameScreen::draw_speed() {
 void GameScreen::set_speed(unsigned speed) {
   if (speed == speed_.load()) return;
   speed_.store(speed);
-  clock_.set_speed(speed);
+  clock_.set_speed(speed_now());
   log::writef(log::Level::Info, "game", "speed: %ux", speed);
 }
 
 void GameScreen::play_sound() {
   const std::vector<float>& mix = mixer_.mix();
-  const unsigned speed = speed_.load();
+  const unsigned speed = speed_now();
   if (speed <= 1) {
     audio_.play(mix);
     return;

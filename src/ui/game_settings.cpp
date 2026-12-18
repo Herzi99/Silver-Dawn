@@ -220,6 +220,10 @@ std::vector<SettingDef> game_setting_definitions() {
                         "Golden Sun games: up to this many. They follow the leader's way, walk and stand, and "
                         "are made again in each area, the world map too; on the ship they are hidden.",
                         {{"off", "Off"}, {"1", "1"}, {"2", "2"}, {"3", "3"}}, "3"));
+  defs.push_back(choice(key::kBattleSpeed, "Quality of life", "Battle speed",
+                        "Runs battles this many times as fast, from the battle's music until the field is back; then "
+                        "the speed chosen with 1, 2 and 3 again. The game itself stays as it is.",
+                        {{"off", "Off"}, {"2", "2x"}, {"4", "4x"}}, "off"));
   SettingDef rom;
   rom.key = std::string(key::kRom);
   rom.label = "ROM";
