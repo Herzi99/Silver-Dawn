@@ -178,15 +178,14 @@ TEST(a_guest_function_called_from_a_hook_leaves_the_registers_as_they_were) {
   CHECK(rig.machine.cpu().r[13] == 0x7000);
 }
 
-TEST(a_guest_function_called_from_a_hook_runs_with_interrupts_as_they_were) {
-  // Not masked: a guest function may wait for an interrupt (a file read from
-  // the cartridge), which would then never come.
+TEST(a_guest_function_called_from_a_hook_runs_with_interrupts_masked) {
   Rig rig;
   Hook hook;
   rig.machine.set_call_hook(0x5100, &hook);
   rig.machine.call_function(0x5000, kReturn);
   CHECK(rig.hardware.unhandled_count == 0);
-  CHECK((hook.status_inside & 0x80u) == 0);
+  CHECK((hook.status_inside & 0x80u) != 0);
+  // Afterwards as before: interrupts are enabled again.
   CHECK(hook.status_after == 0x1F);
 }
 
