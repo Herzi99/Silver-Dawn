@@ -460,6 +460,15 @@ class GameScreen {
   std::size_t clip_next_ = 0;
   std::uint64_t clip_due_ns_ = 0;
   void keep_clip();   // Before the picture is presented: a shot when one is due.
+  // Unsaved play (Settings, Quality of life): the frames run since the game
+  // last wrote its save (the chip's writes and erases), counted on the
+  // thread that runs the game; a quit or a way back to the launcher after
+  // kUnsavedFrames of them asks first.
+  static constexpr std::uint64_t kUnsavedFrames = 2 * 60 * 60;
+  std::uint64_t save_edits_ = 0, saved_at_frame_ = 0;
+  std::atomic<std::uint64_t> unsaved_frames_{0};
+  void count_unsaved();
+  bool leave_anyway(bool to_launcher);  // On the main thread; false: play on.
   void write_clip();  // F12: the shots, oldest first, and the log.
   // A frame's sound played: at a higher speed, every speed-th sample of it,
   // so that its queue does not grow (it sounds higher).

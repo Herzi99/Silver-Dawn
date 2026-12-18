@@ -233,6 +233,10 @@ std::vector<SettingDef> game_setting_definitions() {
                         "or never. Battles of the story, and those you start yourself, stay as they are.",
                         {{"normal", "Normal"}, {"half", "Half as often"}, {"double", "Twice as often"}, {"off", "Off"}},
                         "normal"));
+  defs.push_back(toggle(key::kUnsavedWarning, "Quality of life", "Ask before quitting unsaved",
+                        "Quitting, or going back to the launcher, asks first when the game was not saved in the "
+                        "last two minutes of play.",
+                        true));
   defs.push_back(toggle(key::kBugClip, "Quality of life", "Keep the last seconds for bug reports",
                         "Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the "
                         "log, to a folder of their own in the captures folder of the user data folder.",

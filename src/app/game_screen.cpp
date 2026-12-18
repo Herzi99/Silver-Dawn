@@ -213,6 +213,9 @@ void GameScreen::connect_texture_pack() {
 void GameScreen::attach(nds::Console& console) {
   detach();
   console_ = &console;
+  save_edits_ = console.save_memory().statistics().bytes_written + console.save_memory().statistics().sectors_erased;
+  saved_at_frame_ = frames_run_;
+  unsaved_frames_.store(0);
   connect_party_follow();
   connect_sound();
   connect_texture_pack();
@@ -1166,6 +1169,7 @@ bool GameScreen::handle_events() {
   while (SDL_PollEvent(&event)) {
     switch (event.type) {
       case SDL_EVENT_QUIT:
+        if (!leave_anyway(false)) break;
         log::info("window", "closed");
         end_ = GameEnd::Quit;
         return false;
@@ -1405,6 +1409,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
   encounter_rate_.frame(memory, config.encounter_rate);
+  count_unsaved();
   party_follow_.set_count(config.party_follow);
   battle_speed_ = config.battle_speed;
   if (opening_skip_.skipping() && !was_skipping_) log::info("game", "the opening is skipped (Start), up to the title");
@@ -2209,7 +2214,7 @@ bool GameScreen::run_menu() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
       app_.gui.process_event(event);
-      if (event.type == SDL_EVENT_QUIT) {
+      if (event.type == SDL_EVENT_QUIT && leave_anyway(false)) {
         log::info("window", "closed");
         end_ = GameEnd::Quit;
         return false;
@@ -2268,11 +2273,11 @@ void GameScreen::draw_menu() {
     if (ImGui::IsItemHovered())
       ImGui::SetTooltip("%s", i18n::tr("Opens the form for a problem report on GitHub, and the log folder.\n"
                         "Attach the log; never the ROM, saves or other game files."));
-    if (can_go_back_ && ImGui::Button(i18n::tr("Back to the launcher"), button)) {
+    if (can_go_back_ && ImGui::Button(i18n::tr("Back to the launcher"), button) && leave_anyway(true)) {
       log::info("game", "back to the launcher");
       end_ = GameEnd::ToLauncher;
     }
-    if (ImGui::Button(i18n::tr("Quit"), button)) {
+    if (ImGui::Button(i18n::tr("Quit"), button) && leave_anyway(false)) {
       log::info("game", "quit from the menu");
       end_ = GameEnd::Quit;
     }
@@ -2423,6 +2428,37 @@ void GameScreen::capture_this_frame() {
   const std::filesystem::path row = folder / (name + ".csv");
   if (!row_values_.empty() && static_cast<std::uint64_t>(row_values_[0]) == view_.frame) write_capture_row(row);
   else capture_row_pending_ = row;
+}
+
+void GameScreen::count_unsaved() {
+  if (console_ == nullptr) return;
+  const auto& saved = console_->save_memory().statistics();
+  const std::uint64_t edits = saved.bytes_written + saved.sectors_erased;
+  if (edits != save_edits_) {
+    save_edits_ = edits;
+    saved_at_frame_ = frames_run_;
+  }
+  unsaved_frames_.store(frames_run_ - saved_at_frame_);
+}
+
+bool GameScreen::leave_anyway(bool to_launcher) {
+  if (!app_.settings.toggle(key::kUnsavedWarning)) return true;
+  const std::uint64_t frames = unsaved_frames_.load();
+  if (frames < kUnsavedFrames) return true;
+  const std::uint64_t minutes = frames / (60 * 60);
+  const std::string message = i18n::trf(
+      "The game was not saved in the last {0} minutes of play. What was done since is lost when the game ends.",
+      {std::to_string(minutes)});
+  const SDL_MessageBoxButtonData buttons[] = {
+      {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, i18n::tr("Play on")},
+      {0, 1, to_launcher ? i18n::tr("Back to the launcher") : i18n::tr("Quit")},
+  };
+  const SDL_MessageBoxData box{SDL_MESSAGEBOX_WARNING, app_.window, "Silver Dawn", message.c_str(),
+                               static_cast<int>(std::size(buttons)), buttons, nullptr};
+  int chosen = 0;
+  if (!SDL_ShowMessageBox(&box, &chosen)) return true;  // No box: as without the setting.
+  log::info("game", chosen == 1 ? "left with unsaved play" : "played on, not to lose unsaved play");
+  return chosen == 1;
 }
 
 void GameScreen::keep_clip() {

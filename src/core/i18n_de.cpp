@@ -858,6 +858,18 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Halb so oft"},
       {"Twice as often",
        "Doppelt so oft"},
+      {"Ask before quitting unsaved",
+       "Vor dem Beenden ohne Speichern fragen"},
+      {"Quitting, or going back to the launcher, asks first when the game was not saved in the last two "
+       "minutes of play.",
+       "Beenden oder die Rückkehr zum Startfenster fragt erst nach, wenn das Spiel in den letzten zwei "
+       "Minuten Spielzeit nicht gespeichert wurde."},
+      {"The game was not saved in the last {0} minutes of play. What was done since is lost when the game "
+       "ends.",
+       "Das Spiel wurde in den letzten {0} Minuten Spielzeit nicht gespeichert. Was seitdem geschehen ist, "
+       "geht beim Beenden verloren."},
+      {"Play on",
+       "Weiterspielen"},
       {"Keep the last seconds for bug reports",
        "Letzte Sekunden für Fehlerberichte aufheben"},
       {"Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the log, to a "
