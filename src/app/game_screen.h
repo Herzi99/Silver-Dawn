@@ -43,6 +43,7 @@
 #include "debug/gpu_info.h"
 #include "debug/perf_report.h"
 #include "game/opening_skip.h"
+#include "game/party_follow.h"
 #include "game/stick_walk.h"
 #include "app/hardware_3d.h"
 #include "app/settings_book.h"
@@ -138,6 +139,7 @@ class GameScreen {
     bool fine_positions = false, modern_effects = false, between = false;
     int hud_shift = 0;
     bool analog_walking = false, skip_opening = false;
+    int party_follow = 0;  // Companions behind the leader (game/party_follow.h).
     bool hud_touch = false;  // The widescreen HUD's moves apply to the touch screen.
   };
   LiveInput sample_input(const nds::HudPlan& plan);
@@ -401,6 +403,10 @@ class GameScreen {
   game::OpeningSkip opening_skip_;
   bool was_skipping_ = false;
   game::StickWalk stick_walk_;
+  // The party behind the leader (game/party_follow.h; Settings, Quality of
+  // life), run by the machine around the field's frame.
+  game::PartyFollow party_follow_;
+  void connect_party_follow();
   game::StickWalk::Mode stick_mode_ = game::StickWalk::Mode::Idle;
   // The frame log, when it is on (debug/frame_log.h).
   std::unique_ptr<frame_log::File> frame_log_;

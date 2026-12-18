@@ -1,0 +1,141 @@
+// A program's function run around a guest call (Machine::CallHook), and guest
+// functions called from it (Machine::call_guest). The "translated" functions
+// are written by hand the way the translator writes them.
+#include <array>
+#include <cstdint>
+
+#include "machine.h"
+#include "test.h"
+
+namespace {
+
+using ds::u32;
+
+constexpr u32 kReturn = 0x2000;
+constexpr u32 kResult = 0x8010, kKept = 0x8014;
+
+class Memory : public bd::runtime::Bus {
+ public:
+  std::uint8_t read8(u32 a) override { return bytes_[a & 0xFFFF]; }
+  std::uint16_t read16(u32 a) override { return static_cast<std::uint16_t>(read8(a) | (read8(a + 1) << 8)); }
+  u32 read32(u32 a) override { return read16(a) | (static_cast<u32>(read16(a + 2)) << 16); }
+  void write8(u32 a, std::uint8_t v) override { bytes_[a & 0xFFFF] = v; }
+  void write16(u32 a, std::uint16_t v) override {
+    write8(a, static_cast<std::uint8_t>(v));
+    write8(a + 1, static_cast<std::uint8_t>(v >> 8));
+  }
+  void write32(u32 a, u32 v) override {
+    write16(a, static_cast<std::uint16_t>(v));
+    write16(a + 2, static_cast<std::uint16_t>(v >> 16));
+  }
+
+ private:
+  std::array<std::uint8_t, 0x10000> bytes_{};
+};
+
+class Hardware : public bd::runtime::System {
+ public:
+  u32 software_interrupt(ds::Cpu&, u32, u32 return_address) override { return return_address; }
+  u32 coprocessor_read(ds::Cpu&, int, int, int, int, int) override { return 0; }
+  void coprocessor_write(ds::Cpu&, int, int, int, int, int, u32) override {}
+  void unhandled(ds::Cpu&, u32, const char*) override { ++unhandled_count; }
+  int unhandled_count = 0;
+};
+
+// 0x5000: r0 = 10, r4 = 7; calls 0x5100 through the runtime; keeps r0 and r4.
+void f_caller(ds::Cpu& c) {
+  c.executed += 5;
+  const u32 back = c.r[14];  // Kept as "push {lr}" would.
+  c.r[0] = 10;
+  c.r[4] = 7;
+  c.r[14] = 0x00005011u;
+  ds::enter(c, 0x00005011u);
+  ds::call(c, 0x00005100u);
+  if (ds::leave(c, 0x00005011u)) return;
+  c.wr32(kResult, c.r[0]);
+  c.wr32(kKept, c.r[4]);
+  c.ret_to = back;
+}
+
+// 0x5100: r0 += 1.
+void f_inner(ds::Cpu& c) {
+  c.executed += 2;
+  c.r[0] += 1;
+  c.ret_to = c.r[14];
+}
+
+// 0x5200: r0 = r0 + r1, and r4 is used.
+void f_add(ds::Cpu& c) {
+  c.executed += 3;
+  c.r[0] += c.r[1];
+  c.r[4] = 99;
+  c.ret_to = c.r[14];
+}
+
+const TranslatedEntry kTable[] = {
+    {0x00005000u, f_caller, -1, nullptr, 0},
+    {0x00005100u, f_inner, -1, nullptr, 0},
+    {0x00005200u, f_add, -1, nullptr, 0},
+    {0, nullptr, 0, nullptr, 0},
+};
+
+struct Hook : bd::runtime::Machine::CallHook {
+  int before_calls = 0, after_calls = 0;
+  u32 r0_before = 0, r0_after = 0, sum = 0;
+  void before(bd::runtime::Machine& machine) override {
+    ++before_calls;
+    r0_before = machine.cpu().r[0];
+  }
+  void after(bd::runtime::Machine& machine) override {
+    ++after_calls;
+    r0_after = machine.cpu().r[0];
+    sum = machine.call_guest(0x5200, {2, 3}, 0x40);
+  }
+};
+
+struct Rig {
+  Memory memory;
+  Hardware hardware;
+  bd::runtime::Machine machine{memory, hardware, kTable};
+  Rig() {
+    ds::Cpu& c = machine.cpu();
+    c.r[13] = 0x7000;
+    c.cpsr_ctrl = 0x1F;
+  }
+};
+
+}  // namespace
+
+TEST(a_call_hook_runs_before_and_after_the_hooked_function) {
+  Rig rig;
+  Hook hook;
+  rig.machine.set_call_hook(0x5100, &hook);
+  rig.machine.call_function(0x5000, kReturn);
+  CHECK(rig.hardware.unhandled_count == 0);
+  CHECK(hook.before_calls == 1);
+  CHECK(hook.after_calls == 1);
+  CHECK(hook.r0_before == 10);
+  CHECK(hook.r0_after == 11);
+}
+
+TEST(a_guest_function_called_from_a_hook_leaves_the_registers_as_they_were) {
+  Rig rig;
+  Hook hook;
+  rig.machine.set_call_hook(0x5100, &hook);
+  rig.machine.call_function(0x5000, kReturn);
+  CHECK(hook.sum == 5);
+  // The hooked function's result and the caller's register are untouched.
+  CHECK(rig.memory.read32(kResult) == 11);
+  CHECK(rig.memory.read32(kKept) == 7);
+  CHECK(rig.machine.cpu().r[13] == 0x7000);
+}
+
+TEST(no_hook_once_it_is_removed) {
+  Rig rig;
+  Hook hook;
+  rig.machine.set_call_hook(0x5100, &hook);
+  rig.machine.set_call_hook(0, nullptr);
+  rig.machine.call_function(0x5000, kReturn);
+  CHECK(hook.before_calls == 0);
+  CHECK(rig.memory.read32(kResult) == 11);
+}

@@ -21,6 +21,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <string>
 #include <vector>
@@ -147,6 +148,8 @@ std::string not_native_report(const std::vector<Gap>& gaps);
 class Machine {
  public:
   static constexpr std::uint32_t kDeepestNesting = 1024;
+  // Where a guest function called by call_guest returns to: no code is there.
+  static constexpr std::uint32_t kGuestCallReturn = 0xFFFF0F00;
 
   // `table` ends with an entry whose function is null. All three arguments
   // must outlive the machine.
@@ -273,6 +276,29 @@ class Machine {
   }
   Bus& bus() { return bus_; }
   System& system() { return system_; }
+
+  // A function of the program's that runs when guest code calls the guest
+  // function at an address, before and after it (when it returns to its
+  // caller), on the processor that runs the guest. Only calls that go through
+  // the runtime are seen: calls through a register, to overlays, from the
+  // interpreter; a translated function calling another directly is not. There
+  // is one hook; setting it again replaces it, a null `hook` removes it.
+  struct CallHook {
+    virtual ~CallHook() = default;
+    virtual void before(Machine& machine) = 0;
+    virtual void after(Machine& machine) = 0;
+  };
+  void set_call_hook(std::uint32_t address, CallHook* hook) {
+    hook_address_ = hook != nullptr ? address : 0;
+    hook_ = hook;
+  }
+
+  // From a CallHook: calls the guest function at `address` (bit 0 set =
+  // Thumb) with up to four arguments, on a stack `stack_room` bytes below the
+  // current one (where the hook may have put data for it), and returns its
+  // result (r0). Every register is as before afterwards.
+  std::uint32_t call_guest(std::uint32_t address, std::initializer_list<std::uint32_t> arguments,
+                           std::uint32_t stack_room = 0);
   // Guest writes made by translated and interpreted code come through here.
   void watch_write(std::uint32_t address) {
     const std::uint32_t offset = address - watch_start_;
@@ -312,6 +338,9 @@ class Machine {
   int waiting_call_site(std::uint32_t address, std::uint32_t stack_pointer) const;
   void arrive(int call_site);
   void run_from(std::uint32_t address);
+  std::uint32_t hook_address_ = 0;
+  CallHook* hook_ = nullptr;
+  bool in_hook_ = false;
   bool interrupt_due() const { return interrupt_line_ && (cpu_.cpsr_ctrl & 0x80u) == 0; }
   // When the call sites waiting are nested kDeepestNesting deep above the
   // outermost run: arranges for all of them to give up and for the run the

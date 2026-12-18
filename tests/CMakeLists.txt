@@ -14,6 +14,7 @@ add_executable(bd_tests
   ${PROJECT_SOURCE_DIR}/src/app/vcdiff.cpp
   test_machine_code_changes.cpp
   test_machine_interrupts.cpp
+  test_machine_hooks.cpp
   test_compression.cpp
   test_arm9_bus.cpp
   test_arm9_io.cpp
@@ -53,6 +54,7 @@ add_executable(bd_tests
   test_texture_pack.cpp
   test_opening_skip.cpp
   test_stick_walk.cpp
+  test_party_follow.cpp
   test_settings.cpp
   test_system_control.cpp
   test_timing.cpp

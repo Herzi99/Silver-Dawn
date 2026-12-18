@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 
 #include "interp/arm_core.h"
 #include "../debug/frame_log.h"
@@ -406,7 +407,45 @@ void Machine::dispatch_call(u32 address) {
   // The processor is about to run `address`: an interrupt can come first.
   if (interrupt_due() && interrupt(address)) return;
   if (drop_deep_nesting(address)) return;
+  if (address == hook_address_ && address != 0 && !in_hook_) {
+    in_hook_ = true;
+    hook_->before(*this);
+    in_hook_ = false;
+    if (stopped_) return;
+    // The call site waiting for it (ds::enter, before the call).
+    const u32 depth = cpu_.depth;
+    const u32 caller = depth != 0 && depth <= ds::Cpu::kMaxFrames ? cpu_.frames[depth - 1].ret : 0;
+    run_from(address);
+    // Returned to that call site, not further out: after.
+    if (!stopped_ && caller != 0 && cpu_.unwind == 0 && cpu_.ret_to == caller && cpu_.depth == depth) {
+      in_hook_ = true;
+      const u32 ret_to = cpu_.ret_to;
+      hook_->after(*this);
+      cpu_.ret_to = ret_to;
+      in_hook_ = false;
+    }
+    return;
+  }
   run_from(address);
+}
+
+u32 Machine::call_guest(u32 address, std::initializer_list<u32> arguments, u32 stack_room) {
+  // The hooked call's processor state, kept whole: what the guest function
+  // changes is put back.
+  u32 r[16];
+  std::copy(std::begin(cpu_.r), std::end(cpu_.r), r);
+  const bool n = cpu_.N, z = cpu_.Z, c = cpu_.C, v = cpu_.V, q = cpu_.Q;
+  const u32 control = cpu_.cpsr_ctrl, ret_to = cpu_.ret_to;
+  int i = 0;
+  for (const u32 argument : arguments) cpu_.r[i++] = argument;
+  cpu_.r[13] = (r[13] - stack_room) & ~7u;
+  call_function(address, kGuestCallReturn);
+  const u32 result = cpu_.r[0];
+  std::copy(r, r + 16, std::begin(cpu_.r));
+  cpu_.N = n; cpu_.Z = z; cpu_.C = c; cpu_.V = v; cpu_.Q = q;
+  cpu_.cpsr_ctrl = control;
+  cpu_.ret_to = ret_to;
+  return result;
 }
 
 void Machine::dispatch_jump(u32 address) {
