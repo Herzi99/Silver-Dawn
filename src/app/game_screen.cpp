@@ -2478,7 +2478,7 @@ void GameScreen::write_clip() {
   std::filesystem::copy_file(log::file_path(), folder / "log.txt", std::filesystem::copy_options::overwrite_existing, error);
   std::thread([shots = std::move(shots), folder] {
     for (std::size_t i = 0; i < shots.size(); ++i) {
-      char name[32];
+      char name[64];
       std::snprintf(name, sizeof name, "%02zu-frame-%" PRIu64 ".png", i + 1, shots[i].frame);
       (void)gfx::write_png(folder / name, shots[i].width, shots[i].height, shots[i].rgba.data());
     }
