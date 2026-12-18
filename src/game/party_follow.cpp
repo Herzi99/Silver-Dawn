@@ -167,6 +167,22 @@ bool PartyFollow::present(runtime::Bus& bus, const Companion& c) const {
   return c.actor != 0 && bus.read32(kPeople + 4 * c.slot) == c.actor;
 }
 
+bool PartyFollow::game_has(runtime::Bus& bus, const Companion& c) const {
+  if (bus.read32(kCharacters + 4 * c.character) != 0) return true;
+  // A person of the same kind as the companion (its first word, the class),
+  // with the same character, that is not one of the companions.
+  const std::uint32_t kind = bus.read32(c.actor);
+  for (std::uint32_t s = kFirstPeopleSlot; s <= kLastPeopleSlot; ++s) {
+    const std::uint32_t other = bus.read32(kPeople + 4 * s);
+    if (!in_main_memory(other) || bus.read32(other) != kind) continue;
+    if (std::any_of(companions_.begin(), companions_.end(),
+                    [other](const Companion& k) { return k.actor == other; }))
+      continue;
+    if (bus.read32(other + kCharacterNumberOffset) == c.character) return true;
+  }
+  return false;
+}
+
 void PartyFollow::show(runtime::Bus& bus, Companion& c, bool shown) {
   if (c.hidden == !shown) return;
   write8(bus, c.actor + kDrawnOffset, shown ? c.drawn : 0);
@@ -251,7 +267,7 @@ void PartyFollow::after(runtime::Machine& machine) {
 
     // The game has the character itself (in a scene of the story): it is
     // not drawn twice; it stands where it is until it is free again.
-    const bool game_has_it = bus.read32(kCharacters + 4 * c.character) != 0;
+    const bool game_has_it = game_has(bus, c);
     show(bus, c, !game_has_it);
     if (game_has_it) continue;
     const FieldPoint want = point_back(lead, trail_, static_cast<std::int64_t>(kSpacing) * static_cast<std::int64_t>(k + 1));
