@@ -58,6 +58,7 @@ inline constexpr std::string_view kRom = "game.rom";
 inline constexpr std::string_view kSkipOpening = "quality_of_life.skip_opening";
 inline constexpr std::string_view kPartyFollow = "quality_of_life.party_follow";
 inline constexpr std::string_view kBattleSpeed = "quality_of_life.battle_speed";
+inline constexpr std::string_view kBugClip = "quality_of_life.bug_clip";
 inline constexpr std::string_view kAnalogWalking = "controls.analog_walking";
 inline constexpr std::string_view kBuildJobs = "builder.jobs";
 inline constexpr std::string_view kBuildCompiler = "builder.compiler";
@@ -98,6 +99,9 @@ enum class Hotkey {
   SpeedNormal,
   SpeedTwice,
   SpeedThrice,
+  // Bug report: the last seconds of the window, with the log (while its
+  // setting is on).
+  BugClip,
   // Debug (launcher, Debug page), each only while its setting is on.
   PauseFrame,    // Pause and step: hold the game after the current frame.
   StepFrame,     // While held: run exactly one frame.

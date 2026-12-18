@@ -442,6 +442,21 @@ class GameScreen {
   unsigned speed_now() const { return std::max(speed_.load(), battle_boost_.load()); }
   void set_speed(unsigned speed);
   void draw_speed();  // ">> 2x" in the corner while faster.
+  // Bug report clip (Settings, Quality of life): five pictures a second of
+  // the window's last ten seconds, written with the log on F12.
+  struct ClipShot {
+    int width = 0, height = 0;
+    std::uint64_t frame = 0;
+    std::vector<std::uint32_t> rgba;  // Red in the lowest byte, as gfx::write_png.
+  };
+  static constexpr std::size_t kClipShots = 50;
+  static constexpr std::uint64_t kClipEveryNs = 200'000'000;
+  bool clip_on_ = false;
+  std::vector<ClipShot> clip_;  // A ring of up to kClipShots.
+  std::size_t clip_next_ = 0;
+  std::uint64_t clip_due_ns_ = 0;
+  void keep_clip();   // Before the picture is presented: a shot when one is due.
+  void write_clip();  // F12: the shots, oldest first, and the log.
   // A frame's sound played: at a higher speed, every speed-th sample of it,
   // so that its queue does not grow (it sounds higher).
   void play_sound();
