@@ -1,0 +1,47 @@
+// The program's own texts in the player's language: its launcher, settings,
+// menus and messages (the game's texts come from the ROM). English is what
+// the code is written in; German comes from a table (i18n_de.cpp), English
+// text by English text. A text the table lacks stays English.
+//
+//   ImGui::Button(i18n::tr("Play"));
+//   note(i18n::trf("The patch {0} is applied: {1}.", {patch, written}));
+//
+// {0}, {1} … stand for the arguments, so that a translation may put them in
+// another order. "Label##id" (an ImGui label with an id) is translated by
+// its label; the id stays.
+#pragma once
+
+#include <initializer_list>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace bd::i18n {
+
+enum class Language { English, German };
+
+// The language the texts are shown in, from now on. Any thread.
+void set_language(Language language);
+Language language();
+
+// The language the computer is set to, as far as the program has texts for
+// it (English otherwise).
+Language system_language();
+
+// `english` in the current language. The result lives as long as the
+// program (a table entry, or `english` itself).
+const char* tr(const char* english);
+std::string tr(const std::string& english);
+
+// `english` with {0}, {1} … replaced by `arguments`, in the current language.
+std::string trf(const char* english, std::initializer_list<std::string_view> arguments);
+// The same in English, whatever the language: for the log, which stays
+// English so that anyone can read a report.
+std::string fill(const char* english, std::initializer_list<std::string_view> arguments);
+
+// The German table: every English text and its German one, in the order
+// written (for tests).
+const std::vector<std::pair<const char*, const char*>>& german_table();
+
+}  // namespace bd::i18n

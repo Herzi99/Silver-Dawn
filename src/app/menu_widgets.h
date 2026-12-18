@@ -23,6 +23,7 @@ struct Look {
   Gui* gui = nullptr;
 };
 
+// Labels and texts are shown in the program's language (i18n::tr).
 // A choice: true when clicked.
 bool choice_button(const Look* look, const char* label, bool chosen, ImVec2 size = ImVec2(0, 0));
 // A button that does something: true when clicked.

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "core/i18n.h"
 #include "imgui_internal.h"
 
 namespace bd::app::menu {
@@ -29,17 +30,20 @@ bool styled_button(const char* label, ImVec2 size, const ImVec4& fill, const ImV
 }  // namespace
 
 bool choice_button(const Look* look, const char* label, bool chosen, ImVec2 size) {
+  label = i18n::tr(label);
   if (look == nullptr) return ImGui::RadioButton(label, chosen);
   return styled_button(label, size, chosen ? skin::kChosen : skin::kButton, chosen ? skin::kChosenText : skin::kButtonText,
                        look->gui->plain_font());
 }
 
 bool action_button(const Look* look, const char* label, ImVec2 size) {
+  label = i18n::tr(label);
   if (look == nullptr) return ImGui::Button(label, size);
   return styled_button(label, size, skin::kAction, skin::kText, look->gui->outlined_font());
 }
 
 void label(const Look* look, const char* text) {
+  text = i18n::tr(text);
   if (look == nullptr) {
     ImGui::TextUnformatted(text);
     return;
