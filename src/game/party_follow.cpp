@@ -104,9 +104,26 @@ bool PartyFollow::on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_
   return in_main_memory(leader);
 }
 
-void PartyFollow::before(runtime::Machine&) {}
+void PartyFollow::before(runtime::Machine& machine) {
+  // A companion asked for in after: the game makes its person before this
+  // field frame, as its own call (it may have to read the model from the
+  // cartridge, and wait for that), and made places it.
+  if (ask_ < 0) return;
+  const auto k = static_cast<std::size_t>(ask_);
+  ask_ = -1;
+  std::uint32_t scene = 0, leader = 0;
+  runtime::Bus& bus = machine.bus();
+  if (!on_field(bus, scene, leader) || leader != leader_ || !companions_[k].making) {
+    if (companions_[k].making) companions_[k] = Companion{};
+    return;
+  }
+  const std::uint32_t area = area_;
+  if (!machine.call_guest_first(kMakePerson, {scene, companions_[k].character},
+                                [this, k, area](runtime::Machine& m, std::uint32_t actor) { made(m, k, area, actor); }))
+    companions_[k].making = false;
+}
 
-bool PartyFollow::make(runtime::Machine& machine, std::uint32_t scene, std::uint32_t leader, Companion& companion,
+bool PartyFollow::make(runtime::Machine& machine, std::uint32_t leader, std::uint32_t actor, Companion& companion,
                        int place) {
   runtime::Bus& bus = machine.bus();
   std::uint32_t slot = 0;
@@ -117,8 +134,8 @@ bool PartyFollow::make(runtime::Machine& machine, std::uint32_t scene, std::uint
     }
   }
   if (slot == 0) return false;
-  const std::uint32_t actor = machine.call_guest(kMakePerson, {scene, companion.character});
-  if (!in_main_memory(actor)) return false;
+  std::uint32_t scene = 0, lead_actor = 0;
+  if (!on_field(bus, scene, lead_actor) || lead_actor != leader) return false;
   machine.call_guest(kPlace, {scene, slot, actor, 0xFFFFFFFFu});
   // Behind the leader, the way it faces.
   const FieldPoint lead = place_of(bus, leader);
@@ -145,8 +162,42 @@ bool PartyFollow::make(runtime::Machine& machine, std::uint32_t scene, std::uint
   companion.still_frames = kStandFrames;
   companion.drawn = read8(bus, actor + kDrawnOffset);
   companion.hidden = false;
+  companion.making = false;
   play(machine, companion, "STAND");
   return true;
+}
+
+void PartyFollow::made(runtime::Machine& machine, std::size_t k, std::uint32_t area, std::uint32_t actor) {
+  runtime::Bus& bus = machine.bus();
+  Companion& c = companions_[k];
+  waited_ = 0;
+  if (!in_main_memory(actor)) {
+    log::warning("party", "companion " + std::to_string(c.character) + " was not made");
+    c = Companion{};
+    return;
+  }
+  if (area != area_ || !c.making) {
+    // Another area by now, or no longer wanted: it is not placed.
+    log::warning("party", "a companion made for an area left, or no longer wanted: not placed");
+    return;
+  }
+  if (!make(machine, leader_, actor, c, static_cast<int>(k))) {
+    log::warning("party", "companion " + std::to_string(c.character) + " made, but there is no free slot: not placed");
+    c = Companion{};
+    return;
+  }
+  const auto [free_bytes, largest] = heap_free(bus);
+  log::info("party", "companion " + std::to_string(c.character) + " made in slot " + std::to_string(c.slot) +
+                         "; the game's heap has " + std::to_string(free_bytes / 1024) + " KB free, the largest block " +
+                         std::to_string(largest / 1024) + " KB");
+  // The trail behind the leader starts where the companions stand, once the
+  // last of them is out.
+  if (std::none_of(companions_.begin(), companions_.end(), [](const Companion& o) { return o.making; })) {
+    trail_.clear();
+    for (std::size_t j = companions_.size(); j-- > 0;)
+      if (companions_[j].actor != 0) trail_.push_back(companions_[j].place);
+    trail_.push_back(place_of(bus, leader_));
+  }
 }
 
 void PartyFollow::play(runtime::Machine& machine, Companion& companion, const char* name) {
@@ -223,6 +274,16 @@ void PartyFollow::after(runtime::Machine& machine) {
     trail_.clear();
     leader_ = leader;
     last_leader_ = lead;
+    ++area_;
+    ask_ = -1;
+  }
+  // One asked for that never came back (the game started again).
+  if (machine.guest_first_waiting() && ++waited_ > kMostWait) {
+    log::warning("party", "a companion asked for did not come; asked again");
+    machine.forget_guest_first();
+    waited_ = 0;
+    for (Companion& c : companions_)
+      if (c.making) c = Companion{};
   }
 
   // Switched off, or on the ship: those made are hidden until they are
@@ -259,6 +320,10 @@ void PartyFollow::after(runtime::Machine& machine) {
 
   for (std::size_t k = 0; k < companions_.size(); ++k) {
     Companion& c = companions_[k];
+    if (c.making) {
+      if (c.character != wanted[k]) c.making = false;  // Not wanted now: not placed when it comes.
+      else continue;
+    }
     const bool there = present(bus, c);
     if (c.actor != 0 && c.character == wanted[k] && !there) {
       // The game took its slot in this area (a scene of the story puts its
@@ -275,19 +340,13 @@ void PartyFollow::after(runtime::Machine& machine) {
       c = Companion{};
       if (wanted[k] == 0xFF || taken_[wanted[k] & 7]) continue;
       c.character = wanted[k];
-      if (!make(machine, scene, leader, c, static_cast<int>(k))) {
+      // Asked for, one at a time: the game makes it before its next field
+      // frame (before), and it is placed then (made).
+      if (ask_ < 0 && !machine.guest_first_waiting()) {
+        c.making = true;
+        ask_ = static_cast<int>(k);
+      } else {
         c = Companion{};
-        continue;
-      }
-      const auto [free_bytes, largest] = heap_free(bus);
-      log::info("party", "companion " + std::to_string(c.character) + " made in slot " + std::to_string(c.slot) +
-                             "; the game's heap has " + std::to_string(free_bytes / 1024) + " KB free, the largest block " +
-                             std::to_string(largest / 1024) + " KB");
-      // The trail behind the leader starts where the companions stand.
-      if (k + 1 == static_cast<std::size_t>(n) || k + 1 == companions_.size()) {
-        trail_.clear();
-        for (std::size_t j = k + 1; j-- > 0;) trail_.push_back(companions_[j].place);
-        trail_.push_back(lead);
       }
       continue;
     }

@@ -109,6 +109,8 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr int kMostTurn = 0x1800;  // A frame's turn, of 65536.
   static constexpr int kStandFrames = 3;
   static constexpr int kMostCompanions = 3;
+  // Field frames to wait for a companion asked for before asking again.
+  static constexpr int kMostWait = 600;
 
   // Up to how many walk behind the leader, 0 for none. Any thread.
   void set_count(int count) { count_.store(count); }
@@ -128,6 +130,7 @@ class PartyFollow : public runtime::Machine::CallHook {
     std::uint32_t drawn = 1;  // Its draw byte as made.
     bool hidden = false;   // Not drawn (show).
     bool resting = false;  // Hidden while switched off or on the ship.
+    bool making = false;   // Asked for: the game makes it before its next field frame.
   };
   bool present(runtime::Bus& bus, const Companion& c) const;
   // Draws it or not.
@@ -137,7 +140,11 @@ class PartyFollow : public runtime::Machine::CallHook {
   // Whether the game has a person of its own for the companion's character
   // (in a scene of the story): in a party slot, or among the people.
   bool game_has(runtime::Bus& bus, const Companion& c) const;
-  bool make(runtime::Machine& machine, std::uint32_t scene, std::uint32_t leader, Companion& companion, int place);
+  // Puts the person the game made (`actor`) into a free slot behind the
+  // leader as companion `place`; false when there is no free slot.
+  bool make(runtime::Machine& machine, std::uint32_t leader, std::uint32_t actor, Companion& companion, int place);
+  // The game made companion `k`'s person (call_guest_first in before).
+  void made(runtime::Machine& machine, std::size_t k, std::uint32_t area, std::uint32_t actor);
   void play(runtime::Machine& machine, Companion& companion, const char* name);
 
   std::atomic<int> count_{0};
@@ -146,6 +153,9 @@ class PartyFollow : public runtime::Machine::CallHook {
   std::array<bool, 8> taken_{};
   std::deque<FieldPoint> trail_;  // Oldest first.
   std::uint32_t leader_ = 0;      // The leader's actor the trail is of.
+  std::uint32_t area_ = 0;        // Counts the areas: one made for an earlier one is not placed.
+  int ask_ = -1;                  // The companion to ask the game to make in before, or -1.
+  int waited_ = 0;                // Field frames the asked-for one has been waited for.
   FieldPoint last_leader_;
 };
 

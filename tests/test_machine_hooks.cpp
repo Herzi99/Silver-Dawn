@@ -115,6 +115,14 @@ void f_deep(ds::Cpu& c) {
   c.ret_to = back;
 }
 
+// 0x5600: r0 = 2 * r0 + r1, as a function that keeps r4 to r11.
+void f_twice(ds::Cpu& c) {
+  c.executed += 2;
+  c.r[0] = 2 * c.r[0] + c.r[1];
+  c.r[1] = 0xDEAD;  // r1 to r3 are free to change.
+  c.ret_to = c.r[14];
+}
+
 const TranslatedEntry kTable[] = {
     {0x00005000u, f_caller, -1, nullptr, 0},
     {0x00005100u, f_inner, -1, nullptr, 0},
@@ -122,6 +130,7 @@ const TranslatedEntry kTable[] = {
     {0x00005300u, f_status, -1, nullptr, 0},
     {0x00005400u, f_down, -1, nullptr, 0},
     {0x00005500u, f_deep, -1, nullptr, 0},
+    {0x00005600u, f_twice, -1, nullptr, 0},
     {0, nullptr, 0, nullptr, 0},
 };
 
@@ -221,4 +230,49 @@ TEST(no_hook_once_it_is_removed) {
   rig.machine.call_function(0x5000, kReturn);
   CHECK(hook.before_calls == 0);
   CHECK(rig.memory.read32(kResult) == 11);
+}
+
+struct FirstHook : bd::runtime::Machine::CallHook {
+  int before_calls = 0, after_calls = 0, then_calls = 0;
+  bool asked = false, asked_again = true;
+  u32 first_result = 0, then_sum = 0, r0_after = 0;
+  void before(bd::runtime::Machine& machine) override {
+    ++before_calls;
+    asked = machine.call_guest_first(0x5600, {2, 3}, [this](bd::runtime::Machine& m, u32 result) {
+      ++then_calls;
+      first_result = result;
+      then_sum = m.call_guest(0x5600, {4, 1});
+    });
+    asked_again = machine.call_guest_first(0x5600, {1, 1}, nullptr);
+  }
+  void after(bd::runtime::Machine& machine) override {
+    ++after_calls;
+    r0_after = machine.cpu().r[0];
+  }
+};
+
+TEST(a_guest_function_asked_for_first_runs_before_the_hooked_one_as_the_game_s_own_call) {
+  Rig rig;
+  FirstHook hook;
+  rig.machine.set_call_hook(0x5100, &hook);
+  rig.machine.call_function(0x5000, kReturn);
+  CHECK(rig.hardware.unhandled_count == 0);
+  CHECK(hook.asked);
+  CHECK(!hook.asked_again);  // One at a time.
+  CHECK(hook.then_calls == 1);
+  CHECK(hook.first_result == 7);
+  CHECK(hook.then_sum == 9);
+  // Then the hooked function, with its own argument, back to its caller.
+  CHECK(hook.after_calls == 1);
+  CHECK(hook.r0_after == 11);
+  CHECK(rig.memory.read32(kResult) == 11);
+  CHECK(rig.memory.read32(kKept) == 7);
+  CHECK(rig.machine.cpu().r[13] == 0x7000);
+  CHECK(!rig.machine.guest_first_waiting());
+}
+
+TEST(a_guest_function_can_be_asked_for_first_only_from_a_hook) {
+  Rig rig;
+  CHECK(!rig.machine.call_guest_first(0x5600, {1, 1}, nullptr));
+  CHECK(!rig.machine.guest_first_waiting());
 }

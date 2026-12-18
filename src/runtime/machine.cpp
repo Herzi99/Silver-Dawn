@@ -254,7 +254,53 @@ bool Machine::in_program_images(const TranslatedEntry& entry) const {
   return false;
 }
 
+namespace {
+// The machine whose call_guest_first is running (one at a time).
+Machine* guest_first_machine = nullptr;
+}  // namespace
+
+void Machine::guest_first_returned(ds::Cpu&) {
+  if (guest_first_machine != nullptr) guest_first_machine->finish_guest_first();
+}
+
+bool Machine::call_guest_first(u32 address, std::initializer_list<u32> arguments, AfterGuest then) {
+  if (first_.armed || first_.running || !in_hook_) return false;
+  first_ = {};
+  first_.armed = true;
+  first_.address = address;
+  int i = 0;
+  for (const u32 argument : arguments) {
+    if (i < 4) first_.arguments[i] = argument;
+    ++i;
+  }
+  first_.then = std::move(then);
+  return true;
+}
+
+void Machine::finish_guest_first() {
+  if (!first_.running) {
+    // Nothing is waiting here: control came to this address some other way.
+    system_.unhandled(cpu_, kGuestFirstReturn, "a return to a guest call that is not waiting");
+    stop();
+    return;
+  }
+  GuestFirst first = std::move(first_);
+  first_ = {};
+  const u32 result = cpu_.r[0];
+  if (hook_ != nullptr && first.then) {
+    in_hook_ = true;
+    first.then(*this, result);
+    in_hook_ = false;
+    if (stopped_) return;
+  }
+  // The hooked call, as it was made.
+  for (int i = 0; i < 4; ++i) cpu_.r[i] = first.saved[i];
+  cpu_.r[14] = first.saved_return;
+  dispatch_jump(first.hooked);
+}
+
 Machine::Function Machine::lookup(u32 address) {
+  if ((address & ~1u) == kGuestFirstReturn) return &Machine::guest_first_returned;
   auto it = std::lower_bound(
       table_.begin(), table_.end(), address,
       [](const TranslatedEntry& e, u32 a) { return e.address < a; });
@@ -402,28 +448,51 @@ bool Machine::drop_deep_nesting(u32 continue_at) {
   return true;
 }
 
+// The hooked function, called with a call site waiting for it (ds::enter
+// before the call): the hook runs before it, and after it when it returns to
+// that call site. From translated code (dispatch_call) and from interpreted
+// code alike: after the call sites were let go of, the function's caller may
+// go on interpreted.
+void Machine::call_hooked(u32 address) {
+  in_hook_ = true;
+  hook_->before(*this);
+  in_hook_ = false;
+  if (stopped_) return;
+  if (first_.armed) {
+    // The guest function asked for first, then (finish_guest_first) this.
+    first_.armed = false;
+    first_.running = true;
+    first_.hooked = address;
+    for (int i = 0; i < 4; ++i) {
+      first_.saved[i] = cpu_.r[i];
+      cpu_.r[i] = first_.arguments[i];
+    }
+    first_.saved_return = cpu_.r[14];
+    cpu_.r[14] = kGuestFirstReturn;
+    guest_first_machine = this;
+    address = first_.address;
+  }
+  // The call site waiting for it (ds::enter, before the call).
+  const u32 depth = cpu_.depth;
+  const u32 caller = depth != 0 && depth <= ds::Cpu::kMaxFrames ? cpu_.frames[depth - 1].ret : 0;
+  run_from(address);
+  // Returned to that call site, not further out: after.
+  if (!stopped_ && caller != 0 && cpu_.unwind == 0 && cpu_.ret_to == caller && cpu_.depth == depth) {
+    in_hook_ = true;
+    const u32 ret_to = cpu_.ret_to;
+    hook_->after(*this);
+    cpu_.ret_to = ret_to;
+    in_hook_ = false;
+  }
+}
+
 void Machine::dispatch_call(u32 address) {
   count_translated();
   // The processor is about to run `address`: an interrupt can come first.
   if (interrupt_due() && interrupt(address)) return;
   if (drop_deep_nesting(address)) return;
   if (address == hook_address_ && address != 0 && !in_hook_) {
-    in_hook_ = true;
-    hook_->before(*this);
-    in_hook_ = false;
-    if (stopped_) return;
-    // The call site waiting for it (ds::enter, before the call).
-    const u32 depth = cpu_.depth;
-    const u32 caller = depth != 0 && depth <= ds::Cpu::kMaxFrames ? cpu_.frames[depth - 1].ret : 0;
-    run_from(address);
-    // Returned to that call site, not further out: after.
-    if (!stopped_ && caller != 0 && cpu_.unwind == 0 && cpu_.ret_to == caller && cpu_.depth == depth) {
-      in_hook_ = true;
-      const u32 ret_to = cpu_.ret_to;
-      hook_->after(*this);
-      cpu_.ret_to = ret_to;
-      in_hook_ = false;
-    }
+    call_hooked(address);
     return;
   }
   run_from(address);
@@ -749,7 +818,8 @@ bool Machine::interpret(u32 start, u32* continue_at) {
       ds::enter(cpu_, next);
       {
         frame_log::Scope frame_log_native(frame_log::kArm9);
-        function(cpu_);
+        if (target == hook_address_ && hook_address_ != 0 && !in_hook_) call_hooked(target);
+        else function(cpu_);
       }
       if (ds::leave(cpu_, next)) return true;  // Control went to an outer call site.
       restart_at(next);
