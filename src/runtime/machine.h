@@ -296,10 +296,12 @@ class Machine {
   // From a CallHook: calls the guest function at `address` (bit 0 set =
   // Thumb) with up to four arguments, on a stack `stack_room` bytes below the
   // current one (where the hook may have put data for it), and returns its
-  // result (r0). Interrupts are masked during the call, and it runs as the
-  // outermost run (see run_from): call sites nested too deep inside it are
-  // let go of down to it, never the hooked code's. Every register is as
-  // before afterwards.
+  // result (r0). It runs as the outermost run (see run_from): call sites
+  // nested too deep inside it are let go of down to it, never the hooked
+  // code's, and control that goes elsewhere inside it (an interrupt that
+  // switches threads) is followed until it comes back. Interrupts are taken
+  // as they come: the guest function may wait for one (the cartridge's, for
+  // a file it reads). Every register is as before afterwards.
   std::uint32_t call_guest(std::uint32_t address, std::initializer_list<std::uint32_t> arguments,
                            std::uint32_t stack_room = 0);
   // Guest writes made by translated and interpreted code come through here.
