@@ -55,10 +55,7 @@ FieldPoint place_of(runtime::Bus& bus, std::uint32_t actor) {
 }
 
 double distance(const FieldPoint& a, const FieldPoint& b) {
-  // Up and down too: a climb is a way along the trail as walking is.
-  const double dx = static_cast<double>(a.x) - b.x, dy = static_cast<double>(a.y) - b.y,
-               dz = static_cast<double>(a.z) - b.z;
-  return std::sqrt(dx * dx + dy * dy + dz * dz);
+  return std::hypot(static_cast<double>(a.x) - b.x, static_cast<double>(a.z) - b.z);
 }
 
 // The game's heap's free bytes, and its largest free block, for the log.
@@ -90,10 +87,9 @@ FieldPoint point_back(const FieldPoint& from, const std::deque<FieldPoint>& trai
     const double step = distance(here, *it);
     if (step >= left && step > 0) {
       const double t = left / step;
-      // Climbed if the leader climbed on its way to the nearer end.
       return {static_cast<std::int32_t>(std::lround(here.x + (it->x - here.x) * t)),
               static_cast<std::int32_t>(std::lround(here.y + (it->y - here.y) * t)),
-              static_cast<std::int32_t>(std::lround(here.z + (it->z - here.z) * t)), here.climb};
+              static_cast<std::int32_t>(std::lround(here.z + (it->z - here.z) * t))};
     }
     left -= step;
     here = *it;
@@ -260,20 +256,6 @@ void PartyFollow::made(runtime::Machine& machine, std::size_t k, std::uint32_t a
   }
 }
 
-bool PartyFollow::playing(runtime::Bus& bus, std::uint32_t actor, const char* name) {
-  const std::uint32_t list = bus.read32(actor + kAnimationsOffset);
-  const std::uint32_t count = bus.read32(actor + kAnimationCountOffset);
-  const auto index = static_cast<std::int16_t>(read16(bus, actor + kAnimationPlayerOffset + kPlayingOffset));
-  if (!in_main_memory(list) || index < 0 || static_cast<std::uint32_t>(index) >= count || count > 256) return false;
-  const std::uint32_t entry = bus.read32(list + 12 * static_cast<std::uint32_t>(index));
-  if (!in_main_memory(entry)) return false;
-  const std::uint32_t text = bus.read32(entry + 4);
-  if (!in_main_memory(text)) return false;
-  for (std::size_t k = 0; k <= std::strlen(name); ++k)
-    if (read8(bus, text + static_cast<std::uint32_t>(k)) != static_cast<std::uint8_t>(name[k])) return false;
-  return true;
-}
-
 void PartyFollow::play(runtime::Machine& machine, Companion& companion, const char* name) {
   runtime::Bus& bus = machine.bus();
   const std::uint32_t list = bus.read32(companion.actor + kAnimationsOffset);
@@ -345,8 +327,7 @@ void PartyFollow::after(runtime::Machine& machine) {
     return;
   }
 
-  FieldPoint lead = place_of(bus, leader);
-  lead.climb = playing(bus, leader, kClimb);
+  const FieldPoint lead = place_of(bus, leader);
   if (leader != leader_) {
     // Another area: the companions went with the old one.
     log::info("party", "another leader's person: " + hex(leader) + ", character " +
@@ -399,7 +380,7 @@ void PartyFollow::after(runtime::Machine& machine) {
   }
 
   last_leader_ = lead;
-  if (trail_.empty() || distance(lead, trail_.back()) >= kTrailStep || lead.climb != trail_.back().climb) {
+  if (trail_.empty() || distance(lead, trail_.back()) >= kTrailStep) {
     trail_.push_back(lead);
     while (trail_.size() > 64) trail_.pop_front();
   }
@@ -456,14 +437,7 @@ void PartyFollow::after(runtime::Machine& machine) {
     const std::int32_t dx = want.x - c.place.x, dz = want.z - c.place.z;
     const double step = std::hypot(static_cast<double>(dx), static_cast<double>(dz));
     const std::uint32_t p = c.actor + kPositionOffset;
-    if (want.climb) {
-      // Climbs where the leader climbed, facing the wall as the leader does
-      // (or did, last on it).
-      if (lead.climb) c.facing = static_cast<std::uint16_t>(read16(bus, leader + kFacingOffset));
-      c.still_frames = 0;
-      c.running = false;
-      play(machine, c, kClimb);
-    } else if (step > kStillStep) {
+    if (step > kStillStep) {
       // Turns toward the way it goes, a little each frame.
       const auto turn = static_cast<std::int16_t>(facing_for(dx, dz) - c.facing);
       c.facing = static_cast<std::uint16_t>(c.facing + std::clamp<int>(turn, -kMostTurn, kMostTurn));

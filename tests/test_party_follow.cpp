@@ -44,21 +44,8 @@ TEST(a_companion_waits_at_the_trails_start_when_it_is_short) {
 }
 
 TEST(the_height_follows_the_trail_too) {
-  // Up a slope: the way back is measured along it, height and all.
   const std::deque<FieldPoint> trail{{0, 0, 0}};
-  const FieldPoint leader{0x2000, 0x2000, 0};
-  const FieldPoint p = point_back(leader, trail, 0x16A1);  // Half the slope's length.
-  CHECK(near(p.x, 0x1000) && near(p.y, 0x1000));
-}
-
-TEST(a_climb_is_a_way_along_the_trail_and_is_marked) {
-  // Straight up a vine: the companions are below, climbing.
-  std::deque<FieldPoint> trail{{0, 0, 0, false}, {0, 0x1000, 0, true}};
-  FieldPoint leader{0, 0x3000, 0, true};
+  const FieldPoint leader{0x2000, 0x1000, 0};
   const FieldPoint p = point_back(leader, trail, 0x1000);
-  CHECK(near(p.x, 0) && near(p.y, 0x2000));
-  CHECK(p.climb);
-  // Past where the climb began: walking again.
-  const FieldPoint q = point_back(leader, trail, 0x3800);
-  CHECK(!q.climb);
+  CHECK(near(p.x, 0x1000) && near(p.y, 0x800));
 }
