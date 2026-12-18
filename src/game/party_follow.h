@@ -101,6 +101,7 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kAutoAnimationOffset = 0x28;
   // In the animation player: the index playing (16 bits, signed).
   static constexpr std::uint32_t kPlayingOffset = 0xA0;
+  static constexpr const char* kClimb = "TSUTA";  // The animation of climbing a vine.
 
   static constexpr std::int32_t kTrailStep = 0x600;   // 0.375 units.
   static constexpr std::int32_t kSpacing = 0x1800;    // 1.5 units.
@@ -156,6 +157,8 @@ class PartyFollow : public runtime::Machine::CallHook {
   // The game made companion `k`'s person (call_guest_first in before).
   void made(runtime::Machine& machine, std::size_t k, std::uint32_t area, std::uint32_t actor);
   void play(runtime::Machine& machine, Companion& companion, const char* name);
+  // Whether `actor` plays the animation `name` now.
+  static bool playing(runtime::Bus& bus, std::uint32_t actor, const char* name);
 
   std::atomic<int> count_{0};
   std::array<Companion, kMostCompanions> companions_{};

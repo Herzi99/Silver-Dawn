@@ -256,6 +256,20 @@ void PartyFollow::made(runtime::Machine& machine, std::size_t k, std::uint32_t a
   }
 }
 
+bool PartyFollow::playing(runtime::Bus& bus, std::uint32_t actor, const char* name) {
+  const std::uint32_t list = bus.read32(actor + kAnimationsOffset);
+  const std::uint32_t count = bus.read32(actor + kAnimationCountOffset);
+  const auto index = static_cast<std::int16_t>(read16(bus, actor + kAnimationPlayerOffset + kPlayingOffset));
+  if (!in_main_memory(list) || index < 0 || static_cast<std::uint32_t>(index) >= count || count > 256) return false;
+  const std::uint32_t entry = bus.read32(list + 12 * static_cast<std::uint32_t>(index));
+  if (!in_main_memory(entry)) return false;
+  const std::uint32_t text = bus.read32(entry + 4);
+  if (!in_main_memory(text)) return false;
+  for (std::size_t k = 0; k <= std::strlen(name); ++k)
+    if (read8(bus, text + static_cast<std::uint32_t>(k)) != static_cast<std::uint8_t>(name[k])) return false;
+  return true;
+}
+
 void PartyFollow::play(runtime::Machine& machine, Companion& companion, const char* name) {
   runtime::Bus& bus = machine.bus();
   const std::uint32_t list = bus.read32(companion.actor + kAnimationsOffset);
@@ -350,10 +364,12 @@ void PartyFollow::after(runtime::Machine& machine) {
       if (c.making) c = Companion{};
   }
 
-  // Switched off, or on the ship: those made are hidden until they are
-  // wanted again; then they come out where the leader is.
-  if (count <= 0 || read16(bus, kState + kModeOffset) == kOtherMode) {
-    note(count <= 0 ? "switched off" : "on the ship");
+  // Switched off, on the ship, or the leader climbs (a vine): those made are
+  // hidden until they are wanted again; then they come out where the leader
+  // is, at the top or the bottom.
+  const bool climbing = playing(bus, leader, kClimb);
+  if (count <= 0 || read16(bus, kState + kModeOffset) == kOtherMode || climbing) {
+    note(count <= 0 ? "switched off" : climbing ? "hidden while the leader climbs" : "on the ship");
     for (Companion& c : companions_) {
       if (!present(bus, c)) continue;
       show(bus, c, false);
