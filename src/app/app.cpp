@@ -2,14 +2,19 @@
 
 #include <cstdio>
 
+#include "core/i18n.h"
 #include "core/log.h"
 #include "app/build_tools.h"
+#include "ui/game_settings.h"
 
 namespace bd::app {
 
 void App::settings_changed(const std::vector<std::string>& keys) {
   if (keys.empty()) return;
-  for (const std::string& key : keys) log::info("settings", key + " = " + settings.value(key));
+  for (const std::string& key : keys) {
+    log::info("settings", key + " = " + settings.value(key));
+    if (key == ui::key::kProgramLanguage) i18n::set_language(ui::program_language(settings));
+  }
   if (settings_path.empty()) return;
   if (Status saved = settings.save(settings_path); !saved) log::warning("settings", saved.error().message);
 }

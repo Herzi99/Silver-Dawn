@@ -11,6 +11,7 @@
 #include <string>
 #include <system_error>
 
+#include "core/i18n.h"
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/frame_log.h"
@@ -2194,17 +2195,17 @@ void GameScreen::draw_menu() {
     ImGui::Begin("Paused", nullptr, flags | ImGuiWindowFlags_AlwaysAutoResize);
     const ImVec2 button(-1, 0);
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-    if (ImGui::Button("Continue", button)) menu_open_ = false;
-    if (ImGui::Button("Settings", button)) menu_page_ = MenuPage::Settings;
-    if (ImGui::Button("Report a problem", button)) report_problem(app_);
+    if (ImGui::Button(i18n::tr("Continue"), button)) menu_open_ = false;
+    if (ImGui::Button(i18n::tr("Settings"), button)) menu_page_ = MenuPage::Settings;
+    if (ImGui::Button(i18n::tr("Report a problem"), button)) report_problem(app_);
     if (ImGui::IsItemHovered())
-      ImGui::SetTooltip("Opens the form for a problem report on GitHub, and the log folder.\n"
-                        "Attach the log; never the ROM, saves or other game files.");
-    if (can_go_back_ && ImGui::Button("Back to the launcher", button)) {
+      ImGui::SetTooltip("%s", i18n::tr("Opens the form for a problem report on GitHub, and the log folder.\n"
+                        "Attach the log; never the ROM, saves or other game files."));
+    if (can_go_back_ && ImGui::Button(i18n::tr("Back to the launcher"), button)) {
       log::info("game", "back to the launcher");
       end_ = GameEnd::ToLauncher;
     }
-    if (ImGui::Button("Quit", button)) {
+    if (ImGui::Button(i18n::tr("Quit"), button)) {
       log::info("game", "quit from the menu");
       end_ = GameEnd::Quit;
     }
@@ -2214,10 +2215,10 @@ void GameScreen::draw_menu() {
   ImGui::SetNextWindowPos(ImVec2(view->Pos.x + view->Size.x * 0.05f, view->Pos.y + view->Size.y * 0.05f));
   ImGui::SetNextWindowSize(ImVec2(view->Size.x * 0.9f, view->Size.y * 0.9f));
   ImGui::Begin("Settings", nullptr, flags);
-  if (ImGui::Button("Back")) menu_page_ = MenuPage::Main;
+  if (ImGui::Button(i18n::tr("Back"))) menu_page_ = MenuPage::Main;
   ImGui::SameLine();
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-  ImGui::TextWrapped("Changes take effect at once and are kept.");
+  ImGui::TextWrapped("%s", i18n::tr("Changes take effect at once and are kept."));
   ImGui::PopStyleColor();
   app_.settings_changed(book_.draw(app_.settings));
   ImGui::End();

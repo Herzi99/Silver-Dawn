@@ -55,6 +55,7 @@ add_executable(bd_tests
   test_opening_skip.cpp
   test_stick_walk.cpp
   test_party_follow.cpp
+  test_i18n.cpp
   test_settings.cpp
   test_system_control.cpp
   test_timing.cpp
@@ -76,6 +77,11 @@ add_executable(bd_tests
 target_compile_definitions(bd_tests PRIVATE BD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 target_link_libraries(bd_tests PRIVATE bd_test_support bd_audio bd_platform bd_nds bd_gfx bd_input bd_game bd_ui bd_assets bd_debug bd_asset_dump)
 add_test(NAME unit COMMAND bd_tests)
+# Every text the program shows has a German translation (src/core/i18n_de.cpp).
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME translations COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/check_translations.py)
+endif()
 
 # End-to-end checks of the command-line tool against a generated ROM.
 add_executable(make_test_rom make_test_rom.cpp)

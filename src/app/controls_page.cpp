@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "core/i18n.h"
 #include "imgui.h"
 #include "ui/game_settings.h"
 
@@ -112,7 +113,7 @@ void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, st
   };
 
   if (look == nullptr) {
-    ImGui::TextWrapped("Click a binding, then press the key or controller button for it. Escape stops waiting.");
+    ImGui::TextWrapped("%s", i18n::tr("Click a binding, then press the key or controller button for it. Escape stops waiting."));
   }
   if (menu::action_button(look, "Reset to defaults") && !settling_) {
     stop_waiting();
@@ -148,8 +149,8 @@ void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, st
       const std::string& key = keyboard ? c.keyboard_key : c.controller_key;
       ImGui::SameLine(keyboard ? label_width : label_width + column + em);
       const std::string value = settings.value(key);
-      std::string text = waiting_for_ == key ? (keyboard ? "Press a key..." : "Press a controller button...")
-                         : value.empty()     ? "(none)"
+      std::string text = waiting_for_ == key ? i18n::tr(keyboard ? "Press a key..." : "Press a controller button...")
+                         : value.empty()     ? i18n::tr("(none)")
                                              : value;
       text += "##" + key;
       const bool clicked = look != nullptr ? menu::choice_button(look, text.c_str(), waiting_for_ == key, ImVec2(column, 0))
@@ -166,8 +167,9 @@ void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, st
         }
       }
       if (twice(key))
-        warning += std::string(warning.empty() ? "" : " ") + (keyboard ? "Key" : "Controller button") +
-                   " also bound to " + also_on(c, keyboard) + ".";
+        warning += std::string(warning.empty() ? "" : " ") +
+                   i18n::trf(keyboard ? "Key also bound to {0}." : "Controller button also bound to {0}.",
+                             {also_on(c, keyboard)});
     }
     if (!warning.empty()) {
       // Dark red on parchment, amber on ImGui's dark background.
@@ -176,8 +178,8 @@ void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, st
       ImGui::PopStyleColor();
     }
     if (menu::end_strip(look))
-      hovered_help_ = "Click a binding, then press the key or controller button for " + c.label +
-                      ". Escape stops waiting.";
+      hovered_help_ = i18n::trf("Click a binding, then press the key or controller button for {0}. Escape stops waiting.",
+                                {i18n::tr(c.label)});
     ImGui::PopID();
   }
 }

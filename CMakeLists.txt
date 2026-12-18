@@ -95,6 +95,8 @@ endif()
 
 add_library(bd_core STATIC
   src/core/checksum.cpp
+  src/core/i18n.cpp
+  src/core/i18n_de.cpp
   src/core/log.cpp
   src/core/pixel_kernels.cpp
   src/core/result.cpp

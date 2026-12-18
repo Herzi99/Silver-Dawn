@@ -36,6 +36,7 @@
 #include "app/launcher.h"
 #include "app/window_icon.h"
 #include "audio/music_replacer.h"
+#include "core/i18n.h"
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/frame_log.h"
@@ -758,6 +759,7 @@ int run(CommandLine& cl, int argc, char** argv) {
       return 1;
     }
   }
+  i18n::set_language(ui::program_language(a.settings));
   start_log(a, cl, argc, argv, settings_problems, data_problem);
 
   SDL_SetAppMetadata("Silver Dawn", BD_VERSION, nullptr);
