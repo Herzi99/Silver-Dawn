@@ -198,9 +198,6 @@ void PartyFollow::after(runtime::Machine& machine) {
   std::uint32_t scene = 0, leader = 0;
   // Another scene (a menu, a battle): the companions are kept as they are.
   if (!on_field(bus, scene, leader)) return;
-  // Too deep in nested calls for the game's functions called here: the
-  // machine would cut them off. The companions wait for the next frame.
-  if (machine.nesting_room() < kNestingNeeded) return;
 
   const FieldPoint lead = place_of(bus, leader);
   if (leader != leader_) {

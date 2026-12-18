@@ -443,7 +443,23 @@ u32 Machine::call_guest(u32 address, std::initializer_list<u32> arguments, u32 s
   // critical work: an interrupt taken inside could switch to another thread,
   // and control would not come back to this call.
   cpu_.cpsr_ctrl |= 0x80u;
+  // As the outermost run, for as long as the call lasts: call sites nested
+  // too deep inside it are let go of down to it, and it goes on (as
+  // run_from does for the outermost run), instead of being let go of with
+  // the hooked code's own, however deep that is already.
+  const u32 runs = runs_, floor = floor_depth_, run_depth = run_depth_, jump_to = jump_to_, resume_at = resume_at_;
+  const bool jump_pending = jump_pending_, resume = resume_;
+  runs_ = 0;
+  jump_pending_ = false;
+  resume_ = false;
   call_function(address, kGuestCallReturn);
+  runs_ = runs;
+  floor_depth_ = floor;
+  run_depth_ = run_depth;
+  jump_to_ = jump_to;
+  resume_at_ = resume_at;
+  jump_pending_ = jump_pending;
+  resume_ = resume;
   const u32 result = cpu_.r[0];
   std::copy(r, r + 16, std::begin(cpu_.r));
   cpu_.N = n; cpu_.Z = z; cpu_.C = c; cpu_.V = v; cpu_.Q = q;

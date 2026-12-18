@@ -105,9 +105,6 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr int kMostTurn = 0x1800;  // A frame's turn, of 65536.
   static constexpr int kStandFrames = 3;
   static constexpr int kMostCompanions = 3;
-  // Nested calls the game's functions called here need at most, with room to
-  // spare (runtime::Machine::nesting_room).
-  static constexpr std::uint32_t kNestingNeeded = 128;
 
   // Up to how many walk behind the leader, 0 for none. Any thread.
   void set_count(int count) { count_.store(count); }
