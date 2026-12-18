@@ -94,7 +94,7 @@ bool PartyFollow::make(runtime::Machine& machine, std::uint32_t scene, std::uint
   // put their own people into those slots by number, and one put where a
   // companion was would end it, or a scene would find a companion where it
   // looks for its own person. kMakePerson has put it into the area's list of
-  // things already (under kSceneListOffset), which moves and draws it.
+  // things already, which moves and draws it.
   const std::uint32_t actor = machine.call_guest(kMakePerson, {scene, companion.character});
   if (!in_main_memory(actor)) return false;
   // Behind the leader, the way it faces.
@@ -159,22 +159,17 @@ void PartyFollow::play(runtime::Machine& machine, Companion& companion, const ch
   }
 }
 
-bool PartyFollow::present(runtime::Bus& bus, std::uint32_t scene, const Companion& c) const {
+bool PartyFollow::present(runtime::Bus& bus, const Companion& c) const {
   if (c.actor == 0 || !in_main_memory(c.actor) || bus.read32(c.actor) != c.kind) return false;
-  // Still in the area's list of things, where kMakePerson put it: next to
-  // the list's node in the scene (kListNext, kListPrevious), or under it
-  // (kListFirstChild). An area that loads anew has a list of its own.
-  const std::uint32_t node = scene + kSceneListOffset;
-  const auto walk = [&](std::uint32_t from, std::uint32_t link) {
-    std::uint32_t at = from;
-    for (int i = 0; i < kLongestList && in_main_memory(at); ++i) {
-      if (at == c.actor) return true;
-      at = bus.read32(at + link);
-    }
-    return false;
+  // Still in the area's list of things, where kMakePerson put it: one of its
+  // neighbours points back at it. Taking a thing out of the list
+  // (0x020093BC) sets its three links to 0 and joins its neighbours, so a
+  // companion taken out, or one of an area gone, has none that does.
+  const auto back = [&](std::uint32_t link, std::uint32_t back_link) {
+    const std::uint32_t other = bus.read32(c.actor + link);
+    return in_main_memory(other) && bus.read32(other + back_link) == c.actor;
   };
-  return walk(bus.read32(node + kListNext), kListNext) || walk(bus.read32(node + kListPrevious), kListPrevious) ||
-         walk(bus.read32(node + kListFirstChild), kListNext);
+  return back(kListParent, kListFirstChild) || back(kListPrevious, kListNext) || back(kListNext, kListPrevious);
 }
 
 bool PartyFollow::game_has(runtime::Bus& bus, const Companion& c) const {
@@ -222,7 +217,7 @@ void PartyFollow::after(runtime::Machine& machine) {
   // wanted again; then they come out where the leader is.
   if (count <= 0 || read16(bus, kState + kModeOffset) == kOtherMode) {
     for (Companion& c : companions_) {
-      if (!present(bus, scene, c)) continue;
+      if (!present(bus, c)) continue;
       show(bus, c, false);
       c.resting = true;
     }
@@ -252,7 +247,7 @@ void PartyFollow::after(runtime::Machine& machine) {
 
   for (std::size_t k = 0; k < companions_.size(); ++k) {
     Companion& c = companions_[k];
-    const bool there = present(bus, scene, c);
+    const bool there = present(bus, c);
     if (c.character != wanted[k] || !there) {
       // Another character now (or none), or gone: one still there is no
       // longer drawn, and goes with the area.
