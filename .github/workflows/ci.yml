@@ -110,6 +110,7 @@ jobs:
           py=python3; if [ "$RUNNER_OS" = Windows ]; then py=python; fi
           "$py" package/bright-dawn/builder/tools/gamebuilder/build_game.py --help > /dev/null
           package/bright-dawn/bright-dawn --version
+          package/bright-dawn/bright-dawn --game-key
           # The window must be able to open on the systems the package is for.
           drivers=$(package/bright-dawn/bright-dawn --video-drivers)
           echo "$drivers"

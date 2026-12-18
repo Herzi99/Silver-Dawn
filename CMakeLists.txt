@@ -40,6 +40,27 @@ set(BD_VERSION_STRING "${PROJECT_VERSION}-${BD_BUILD_ID}")
 if(BD_COMMIT)
   string(APPEND BD_VERSION_STRING " (${BD_COMMIT})")
 endif()
+# What the built game (the game library, built on the player's computer from
+# their ROM) depends on: the files of the builder folder that go into it. A
+# game built with the same files works with this program, whatever its own
+# version; the launcher asks for a new build only when one of them changed.
+file(GLOB_RECURSE bd_game_inputs LIST_DIRECTORIES false
+     "${CMAKE_SOURCE_DIR}/tools/gamebuilder/*" "${CMAKE_SOURCE_DIR}/tools/translator/*")
+list(FILTER bd_game_inputs EXCLUDE REGEX "(/__pycache__/|\\.pyc$)")
+foreach(bd_file ds_cpu.h translated_table.h game_library.h game_library_glue.cpp)
+  list(APPEND bd_game_inputs "${CMAKE_SOURCE_DIR}/src/runtime/${bd_file}")
+endforeach()
+list(SORT bd_game_inputs)
+set(bd_game_list "")
+foreach(bd_file IN LISTS bd_game_inputs)
+  file(SHA256 "${bd_file}" bd_file_hash)
+  file(RELATIVE_PATH bd_file_name "${CMAKE_SOURCE_DIR}" "${bd_file}")
+  string(APPEND bd_game_list "${bd_file_name} ${bd_file_hash}\n")
+endforeach()
+string(SHA256 bd_game_hash "${bd_game_list}")
+string(SUBSTRING "${bd_game_hash}" 0 16 BD_GAME_KEY)
+# A change to any of them configures again, for a new key.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${bd_game_inputs})
 configure_file(src/core/version.h.in ${CMAKE_BINARY_DIR}/generated/core/version.h @ONLY)
 
 # Shared compile settings. Every Bright Dawn target links this.

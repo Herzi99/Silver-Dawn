@@ -181,6 +181,9 @@ if(TARGET bright-dawn)
   add_test(NAME app_reports_its_build COMMAND bright-dawn --version)
   set_tests_properties(app_reports_its_build PROPERTIES
     PASS_REGULAR_EXPRESSION "^bright-dawn [0-9]+[.][0-9]+[.][0-9]+-[a-z0-9.]+( [(][0-9a-f]+[)])?\n$")
+  # And the key of the files a built game depends on, for the game builder.
+  add_test(NAME app_reports_its_game_key COMMAND bright-dawn --game-key)
+  set_tests_properties(app_reports_its_game_key PROPERTIES PASS_REGULAR_EXPRESSION "^bright-dawn-game-key [0-9a-f]{16}\n$")
 endif()
 
 # The graphics hardware's 3D drawing against the processor's, on a Vulkan

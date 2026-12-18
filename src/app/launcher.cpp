@@ -248,7 +248,7 @@ void Launcher::check_built_game() {
   // Loaded to be checked, and let go again: it is loaded for good when the
   // game is played, and must not be held while the builder replaces it.
   runtime::GameLibrary library;
-  if (library.open(library_, BD_VERSION)) {
+  if (library.open(library_, BD_GAME_KEY)) {
     built_state_ = BuiltState::Ready;
     built_detail_ = std::string("built for ") + library.built_for();
   } else {

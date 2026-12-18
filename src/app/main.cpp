@@ -187,6 +187,8 @@ constexpr const char* kUsage =
     "  --extract-code ROM DIR  check the ROM, write its program code to DIR (for the\n"
     "                        game builder), and stop\n"
     "  --version             print the version, and stop\n"
+    "  --game-key            print the key a built game must have (for the game\n"
+    "                        builder), and stop\n"
     "\n"
     "Keyboard, unless changed in Settings, Controls: arrows, X = A, Z = B, S = X,\n"
     "A = Y, Q = L, W = R, Enter = Start, Right Shift = Select. Controllers: by\n"
@@ -475,7 +477,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
     } else if (a.settings.toggle(ui::key::kPlayBuilt) && !a.user_data.empty()) {
       const std::filesystem::path path = app::game_library_path(a.user_data, code_id);
       if (std::filesystem::is_regular_file(path, ec)) {
-        if (library.open(path, BD_VERSION)) {
+        if (library.open(path, BD_GAME_KEY)) {
           translation = library.table();
           log::info("game", "the game library " + app::utf8(path) + ", built for " + library.built_for());
         } else {
@@ -853,6 +855,9 @@ int main(int argc, char** argv) {
     const bool has_value = i + 1 < argc;
     if (arg == "--version") {
       std::printf("bright-dawn %s\n", BD_VERSION);
+      return 0;
+    } else if (arg == "--game-key") {
+      std::printf("bright-dawn-game-key %s\n", BD_GAME_KEY);
       return 0;
     } else if (arg == "--help" || arg == "-h") {
       std::printf("%s", kUsage);
