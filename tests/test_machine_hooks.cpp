@@ -89,7 +89,7 @@ const TranslatedEntry kTable[] = {
 
 struct Hook : bd::runtime::Machine::CallHook {
   int before_calls = 0, after_calls = 0;
-  u32 r0_before = 0, r0_after = 0, sum = 0, status_inside = 0, status_after = 0;
+  u32 r0_before = 0, r0_after = 0, sum = 0, status_inside = 0, status_after = 0, room = 0;
   void before(bd::runtime::Machine& machine) override {
     ++before_calls;
     r0_before = machine.cpu().r[0];
@@ -97,6 +97,7 @@ struct Hook : bd::runtime::Machine::CallHook {
   void after(bd::runtime::Machine& machine) override {
     ++after_calls;
     r0_after = machine.cpu().r[0];
+    room = machine.nesting_room();
     sum = machine.call_guest(0x5200, {2, 3}, 0x40);
     status_inside = machine.call_guest(0x5300, {});
     status_after = machine.cpu().cpsr_ctrl;
@@ -149,6 +150,17 @@ TEST(a_guest_function_called_from_a_hook_runs_with_interrupts_masked) {
   CHECK((hook.status_inside & 0x80u) != 0);
   // Afterwards as before: interrupts are enabled again.
   CHECK(hook.status_after == 0x1F);
+}
+
+TEST(a_hook_sees_the_room_left_for_nested_calls) {
+  Rig rig;
+  Hook hook;
+  CHECK(rig.machine.nesting_room() == bd::runtime::Machine::kDeepestNesting);
+  rig.machine.set_call_hook(0x5100, &hook);
+  rig.machine.call_function(0x5000, kReturn);
+  // Inside a call or two: less room than at the top, but most of it.
+  CHECK(hook.room > 0 && hook.room < bd::runtime::Machine::kDeepestNesting);
+  CHECK(hook.room > bd::runtime::Machine::kDeepestNesting - 8);
 }
 
 TEST(no_hook_once_it_is_removed) {
