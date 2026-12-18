@@ -14,6 +14,7 @@ add_executable(bd_tests
   ${PROJECT_SOURCE_DIR}/src/app/vcdiff.cpp
   test_machine_code_changes.cpp
   test_machine_interrupts.cpp
+  test_machine_hooks.cpp
   test_compression.cpp
   test_arm9_bus.cpp
   test_arm9_io.cpp
@@ -53,6 +54,8 @@ add_executable(bd_tests
   test_texture_pack.cpp
   test_opening_skip.cpp
   test_stick_walk.cpp
+  test_party_follow.cpp
+  test_i18n.cpp
   test_settings.cpp
   test_system_control.cpp
   test_timing.cpp
@@ -74,6 +77,11 @@ add_executable(bd_tests
 target_compile_definitions(bd_tests PRIVATE BD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
 target_link_libraries(bd_tests PRIVATE bd_test_support bd_audio bd_platform bd_nds bd_gfx bd_input bd_game bd_ui bd_assets bd_debug bd_asset_dump)
 add_test(NAME unit COMMAND bd_tests)
+# Every text the program shows has a German translation (src/core/i18n_de.cpp).
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME translations COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/check_translations.py)
+endif()
 
 # End-to-end checks of the command-line tool against a generated ROM.
 add_executable(make_test_rom make_test_rom.cpp)
@@ -179,6 +187,9 @@ if(TARGET bright-dawn)
   add_test(NAME app_reports_its_build COMMAND bright-dawn --version)
   set_tests_properties(app_reports_its_build PROPERTIES
     PASS_REGULAR_EXPRESSION "^bright-dawn [0-9]+[.][0-9]+[.][0-9]+-[a-z0-9.]+( [(][0-9a-f]+[)])?\n$")
+  # And the key of the files a built game depends on, for the game builder.
+  add_test(NAME app_reports_its_game_key COMMAND bright-dawn --game-key)
+  set_tests_properties(app_reports_its_game_key PROPERTIES PASS_REGULAR_EXPRESSION "^bright-dawn-game-key [0-9a-f]+\n$")
 endif()
 
 # The graphics hardware's 3D drawing against the processor's, on a Vulkan

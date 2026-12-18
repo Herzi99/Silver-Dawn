@@ -412,13 +412,16 @@ def main(argv: list) -> int:
         OUT.say(f"ROM: {rom}" if rom else f"Program code: {given_code}")
         OUT.say(f"Library: {out}")
 
-        version_line = output_of([program, "--version"], "asking the program its version").strip().splitlines()
-        if not version_line or not version_line[0].startswith("bright-dawn "):
-            raise BuildError(f"{program} did not name its version")
-        version = version_line[0][len("bright-dawn "):]
-        if '"' in version or "\\" in version:
-            raise BuildError(f"the program's version cannot be used: {version}")
-        OUT.say(f"For Bright Dawn {version}")
+        # The key of the files the built game depends on (the program's
+        # --game-key): the program uses a built game only with the same key,
+        # so that a new program needs no new build while they are the same.
+        key_line = output_of([program, "--game-key"], "asking the program its game key").strip().splitlines()
+        if not key_line or not key_line[0].startswith("bright-dawn-game-key "):
+            raise BuildError(f"{program} did not name its game key")
+        version = key_line[0][len("bright-dawn-game-key "):]
+        if not version or '"' in version or "\\" in version:
+            raise BuildError(f"the program's game key cannot be used: {version}")
+        OUT.say(f"For game key {version}")
 
         if args.temp:
             args.temp.mkdir(parents=True, exist_ok=True)

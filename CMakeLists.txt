@@ -40,6 +40,27 @@ set(BD_VERSION_STRING "${PROJECT_VERSION}-${BD_BUILD_ID}")
 if(BD_COMMIT)
   string(APPEND BD_VERSION_STRING " (${BD_COMMIT})")
 endif()
+# What the built game (the game library, built on the player's computer from
+# their ROM) depends on: the files of the builder folder that go into it. A
+# game built with the same files works with this program, whatever its own
+# version; the launcher asks for a new build only when one of them changed.
+file(GLOB_RECURSE bd_game_inputs LIST_DIRECTORIES false
+     "${CMAKE_SOURCE_DIR}/tools/gamebuilder/*" "${CMAKE_SOURCE_DIR}/tools/translator/*")
+list(FILTER bd_game_inputs EXCLUDE REGEX "(/__pycache__/|\\.pyc$)")
+foreach(bd_file ds_cpu.h translated_table.h game_library.h game_library_glue.cpp)
+  list(APPEND bd_game_inputs "${CMAKE_SOURCE_DIR}/src/runtime/${bd_file}")
+endforeach()
+list(SORT bd_game_inputs)
+set(bd_game_list "")
+foreach(bd_file IN LISTS bd_game_inputs)
+  file(SHA256 "${bd_file}" bd_file_hash)
+  file(RELATIVE_PATH bd_file_name "${CMAKE_SOURCE_DIR}" "${bd_file}")
+  string(APPEND bd_game_list "${bd_file_name} ${bd_file_hash}\n")
+endforeach()
+string(SHA256 bd_game_hash "${bd_game_list}")
+string(SUBSTRING "${bd_game_hash}" 0 16 BD_GAME_KEY)
+# A change to any of them configures again, for a new key.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${bd_game_inputs})
 configure_file(src/core/version.h.in ${CMAKE_BINARY_DIR}/generated/core/version.h @ONLY)
 
 # Shared compile settings. Every Bright Dawn target links this.
@@ -74,6 +95,8 @@ endif()
 
 add_library(bd_core STATIC
   src/core/checksum.cpp
+  src/core/i18n.cpp
+  src/core/i18n_de.cpp
   src/core/log.cpp
   src/core/pixel_kernels.cpp
   src/core/result.cpp
@@ -281,10 +304,10 @@ add_library(bd_gfx STATIC src/gfx/png_file.cpp src/gfx/screen_image.cpp src/gfx/
 target_link_libraries(bd_gfx PUBLIC bd_core PRIVATE bd_stb_image_write)
 add_library(bd_input STATIC src/input/bindings.cpp)
 target_link_libraries(bd_input PUBLIC bd_core)
-# What Bright Dawn knows of the game itself: the skip of the opening and
-# walking with the stick.
-add_library(bd_game STATIC src/game/opening_skip.cpp src/game/stick_walk.cpp)
-target_link_libraries(bd_game PUBLIC bd_core)
+# What Bright Dawn knows of the game itself: the skip of the opening,
+# walking with the stick and the party walking behind the leader.
+add_library(bd_game STATIC src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp)
+target_link_libraries(bd_game PUBLIC bd_core bd_runtime)
 # What the window program's own screens show and keep, without the screens:
 # the settings and their descriptions, and following the game builder.
 add_library(bd_ui STATIC src/ui/build_progress.cpp src/ui/game_settings.cpp src/ui/problem_report.cpp

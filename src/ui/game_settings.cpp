@@ -193,6 +193,9 @@ std::vector<SettingDef> game_setting_definitions() {
                                    "Sets how loud the replacement music is, in percent of its usual level.", 0, 200, 100);
   music_volume.shown_with = std::string(key::kReplaceMusic);
   defs.push_back(music_volume);
+  defs.push_back(choice(key::kProgramLanguage, "Game", "Program language",
+                        "The language of the launcher, the settings and the menus. Automatic: as the computer is set.",
+                        {{"auto", "Automatic"}, {"german", "German (Deutsch)"}, {"english", "English"}}, "auto"));
   defs.push_back(toggle(key::kPlayBuilt, "Game", "Play the built game",
                         "Plays the game built from your ROM, when there is one.",
                         true));
@@ -212,6 +215,11 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(toggle(key::kSkipOpening, "Quality of life", "Skip the opening with Start",
                         "In a new game, Start skips the long story at the start, up to the game's title.",
                         true));
+  defs.push_back(choice(key::kPartyFollow, "Quality of life", "Party walks behind",
+                        "On the field, the front row of the party walks behind the leader, as in the earlier "
+                        "Golden Sun games: up to this many. They follow the leader's way, walk and stand, and "
+                        "are made again in each area, the world map too; on the ship they are hidden.",
+                        {{"off", "Off"}, {"1", "1"}, {"2", "2"}, {"3", "3"}}, "3"));
   SettingDef rom;
   rom.key = std::string(key::kRom);
   rom.label = "ROM";
@@ -457,6 +465,13 @@ bool hardware_3d(const platform::Settings& settings) { return settings.choice(ke
 int msaa_samples(const platform::Settings& settings) {
   const std::string& v = settings.choice(key::kAntiAliasing);
   return v == "msaa2" ? 2 : v == "msaa4" ? 4 : v == "msaa8" ? 8 : 1;
+}
+
+i18n::Language program_language(const platform::Settings& settings) {
+  const std::string& chosen = settings.choice(key::kProgramLanguage);
+  if (chosen == "german") return i18n::Language::German;
+  if (chosen == "english") return i18n::Language::English;
+  return i18n::system_language();
 }
 
 nds::EdgeMarking edge_marking(const platform::Settings& settings) {

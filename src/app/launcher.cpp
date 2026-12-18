@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iterator>
 
+#include "core/i18n.h"
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/asset_dump.h"
@@ -107,9 +108,9 @@ void Launcher::choose_rom(const std::filesystem::path& path) {
   rom_typed_ = utf8(path);
   Result<rom::Rom> rom = rom::Rom::open(path);
   if (!rom) {
-    rom_check_.text = rom.error().message;
+    rom_check_.text = rom_check_.shown = rom.error().message;
   } else if (Status status = rom::require_dark_dawn(rom.value().header()); !status) {
-    rom_check_.text = status.error().message;
+    rom_check_.text = rom_check_.shown = status.error().message;
   } else {
     const rom::KnownTitle* title = rom::identify_title(rom.value().header());
     rom_check_.ok = true;
@@ -122,11 +123,16 @@ void Launcher::choose_rom(const std::filesystem::path& path) {
     const std::string variant = code_variant(code_id_);
     game_code_ = title->game_code;
     read_save(title->game_code);
-    rom_check_.text = std::string("Golden Sun: Dark Dawn (") + rom::to_string(title->region) + ", " +
-                      std::string(title->game_code) + ")" +
-                      (variant.empty() ? std::string() : ", patched: its code is changed (" + variant + ")") +
-                      (title->region == rom::Region::Europe ? std::string()
-                                                           : ". It runs, but Silver Dusk mods need the European ROM");
+    const std::string region = rom::to_string(title->region), code(title->game_code);
+    const bool europe = title->region == rom::Region::Europe;
+    const auto text = [&](auto&& say) {
+      return say("Golden Sun: Dark Dawn ({0}, {1})", {say(region.c_str(), {}), code}) +
+             (variant.empty() ? std::string() : say(", patched: its code is changed ({0})", {variant})) +
+             (europe ? std::string() : say(". It runs, but Silver Dusk mods need the European ROM", {}));
+    };
+    // In the log in English, on the screen in the player's language.
+    rom_check_.text = text([](const char* t, std::initializer_list<std::string_view> a) { return i18n::fill(t, a); });
+    rom_check_.shown = text([](const char* t, std::initializer_list<std::string_view> a) { return i18n::trf(t, a); });
   }
   if (!app_.user_data.empty()) {
     const std::filesystem::path library = game_library_build_path(app_.user_data, code_id_);
@@ -168,25 +174,29 @@ void Launcher::build_if_needed() {
 void Launcher::apply_patch(const std::filesystem::path& patch) {
   patch_failed_ = true;
   if (!rom_check_.ok) {
-    patch_result_ = "Choose your own, unpatched ROM first: the patch " + utf8(patch.filename()) + " is applied to it.";
-    log::warning("launcher", patch_result_);
+    constexpr const char* kText = "Choose your own, unpatched ROM first: the patch {0} is applied to it.";
+    patch_result_ = i18n::trf(kText, {utf8(patch.filename())});
+    log::warning("launcher", i18n::fill(kText, {utf8(patch.filename())}));
     return;
   }
   if (const std::string problem = patch_base_problem(game_code_, code_id_); !problem.empty()) {
-    patch_result_ = "The patch " + utf8(patch.filename()) + " was not applied: " + problem + ".";
-    log::warning("launcher", patch_result_);
+    constexpr const char* kText = "The patch {0} was not applied: {1}.";
+    patch_result_ = i18n::trf(kText, {utf8(patch.filename()), problem});
+    log::warning("launcher", i18n::fill(kText, {utf8(patch.filename()), problem}));
     return;
   }
   std::filesystem::path written;
   std::string error;
   if (!write_patched_rom(rom_, patch, written, error)) {
-    patch_result_ = "The patch " + utf8(patch.filename()) + " could not be applied: " + error + ".";
-    log::warning("launcher", patch_result_);
+    constexpr const char* kText = "The patch {0} could not be applied: {1}.";
+    patch_result_ = i18n::trf(kText, {utf8(patch.filename()), error});
+    log::warning("launcher", i18n::fill(kText, {utf8(patch.filename()), error}));
     return;
   }
   patch_failed_ = false;
-  patch_result_ = "The patch " + utf8(patch.filename()) + " is applied: " + utf8(written.filename()) + ".";
-  log::info("launcher", patch_result_);
+  constexpr const char* kApplied = "The patch {0} is applied: {1}.";
+  patch_result_ = i18n::trf(kApplied, {utf8(patch.filename()), utf8(written.filename())});
+  log::info("launcher", i18n::fill(kApplied, {utf8(patch.filename()), utf8(written.filename())}));
   choose_rom(written);
   build_if_needed();
 }
@@ -201,13 +211,17 @@ bool Launcher::take_over_save(std::uint32_t from_code, const std::string& from_n
   std::string error;
   if (!take_over_save_file(from, to, error)) {
     if (!error.empty()) {
-      save_result_ = "The save of " + from_name + " could not be taken over: " + error + ".";
-      log::warning("launcher", save_result_);
+      constexpr const char* kText = "The save of {0} could not be taken over: {1}.";
+      save_failed_ = true;
+      save_result_ = i18n::trf(kText, {from_name, error});
+      log::warning("launcher", i18n::fill(kText, {from_name, error}));
     }
     return false;
   }
-  save_result_ = "The save of " + from_name + " is taken over; that game keeps its own as it was.";
-  log::info("launcher", save_result_ + " (" + utf8(from) + " to " + utf8(to) + ")");
+  constexpr const char* kTaken = "The save of {0} is taken over; that game keeps its own as it was.";
+  save_failed_ = false;
+  save_result_ = i18n::trf(kTaken, {from_name});
+  log::info("launcher", i18n::fill(kTaken, {from_name}) + " (" + utf8(from) + " to " + utf8(to) + ")");
   read_save(game_code_);
   return true;
 }
@@ -248,7 +262,7 @@ void Launcher::check_built_game() {
   // Loaded to be checked, and let go again: it is loaded for good when the
   // game is played, and must not be held while the builder replaces it.
   runtime::GameLibrary library;
-  if (library.open(library_, BD_VERSION)) {
+  if (library.open(library_, BD_GAME_KEY)) {
     built_state_ = BuiltState::Ready;
     built_detail_ = std::string("built for ") + library.built_for();
   } else {
@@ -290,7 +304,7 @@ void Launcher::start_build() {
   // No Python here: one is fetched for this build, and removed after it.
   const std::optional<Download> download = python_download();
   if (!download) {
-    finish_build(false, python_.problem + ": install Python 3.10 or later");
+    finish_build(false, "{0}: install Python 3.10 or later", {python_.problem});
     return;
   }
   fetch_ = std::make_unique<Fetch>();
@@ -299,7 +313,7 @@ void Launcher::start_build() {
              " MB), from " + download->url);
   if (!fetch_->start(*download, error)) {
     fetch_.reset();
-    finish_build(false, download->what + " could not be fetched: " + error);
+    finish_build(false, "{0} could not be fetched: {1}", {download->what, error});
   }
 }
 
@@ -328,7 +342,7 @@ void Launcher::start_builder(const std::vector<std::string>& python) {
   std::string error;
   if (!build_->start(args, true, error)) {
     build_.reset();
-    finish_build(false, "The builder could not be started: " + error);
+    finish_build(false, "The builder could not be started: {0}", {error});
   }
 }
 
@@ -341,13 +355,18 @@ void Launcher::stop_build() {
   if (build_ != nullptr) build_->close_input();
 }
 
-void Launcher::finish_build(bool ok, const std::string& result) {
+void Launcher::finish_build(bool ok, const char* result, std::initializer_list<std::string_view> arguments) {
   const std::uint64_t seconds = (SDL_GetTicks() - build_started_at_) / 1000;
   char took[64];
   std::snprintf(took, sizeof took, " (%" PRIu64 " min %" PRIu64 " s)", seconds / 60, seconds % 60);
   build_failed_ = !ok;
-  build_result_ = result.empty() ? std::string("The game was built") + took + "." : result;
-  (build_failed_ ? log::warning : log::info)("builder", build_result_);
+  if (result == nullptr) {
+    build_result_ = i18n::trf("The game was built{0}.", {took});
+    log::info("builder", i18n::fill("The game was built{0}.", {took}));
+  } else {
+    build_result_ = i18n::trf(result, arguments);
+    (build_failed_ ? log::warning : log::info)("builder", i18n::fill(result, arguments));
+  }
   build_.reset();
   // Python fetched for the build goes with it.
   fetch_.reset();
@@ -361,7 +380,11 @@ void Launcher::poll_build() {
     if (fetch_->state() == Fetch::State::Done) {
       start_builder({utf8(fetch_->program())});
     } else if (fetch_->state() == Fetch::State::Failed) {
-      finish_build(false, stopping_ ? "The build was stopped." : "Python could not be fetched: " + fetch_->error());
+      if (stopping_) {
+        finish_build(false, "The build was stopped.");
+      } else {
+        finish_build(false, "Python could not be fetched: {0}", {fetch_->error()});
+      }
     }
     return;
   }
@@ -381,15 +404,14 @@ void Launcher::poll_build() {
   if (stopping_) {
     finish_build(false, "The build was stopped.");
   } else if (ok) {
-    finish_build(true, "");
+    finish_build(true, nullptr);
   } else {
     const std::uint64_t seconds = (SDL_GetTicks() - build_started_at_) / 1000;
     char took[64];
     std::snprintf(took, sizeof took, " (%" PRIu64 " min %" PRIu64 " s)", seconds / 60, seconds % 60);
-    finish_build(false, "The build failed" + std::string(took) + ": " +
-                            (progress_.error().empty() ? "exit status " + std::to_string(build_->exit_code())
-                                                       : progress_.error()) +
-                            ".");
+    const std::string why =
+        progress_.error().empty() ? "exit status " + std::to_string(build_->exit_code()) : progress_.error();
+    finish_build(false, "The build failed{0}: {1}.", {took, why});
   }
 }
 
@@ -491,7 +513,7 @@ void Launcher::draw(LauncherChoice& choice, bool& done) {
   ImGui::PopFont();
   ImGui::SameLine();
   ImGui::AlignTextToFramePadding();
-  ImGui::TextDisabled("%s%s", BD_VERSION, app_.translated_build ? ", the built game" : "");
+  ImGui::TextDisabled("%s%s", BD_VERSION, app_.translated_build ? i18n::tr(", the built game") : "");
   ImGui::EndChild();
 
   const float index_width = ImGui::GetFontSize() * 11;
@@ -504,7 +526,7 @@ void Launcher::draw(LauncherChoice& choice, bool& done) {
                {Page::Debug, "Debug"}};
   for (const auto& p : pages) {
     if (p.page == Page::Build && app_.translated_build) continue;
-    if (ImGui::Selectable(p.name, page_ == p.page)) {
+    if (ImGui::Selectable(i18n::tr(p.name), page_ == p.page)) {
       page_ = p.page;
       if ((page_ == Page::Build || page_ == Page::SilverDusk) && !tools_checked_) check_tools();
     }
@@ -535,12 +557,12 @@ void Launcher::draw_setup() {
   ImGui::Begin("Setup", nullptr, kWholeWindow);
   ImGui::PopStyleVar();
   ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.25f);
-  ImGui::TextWrapped("Before you start playing, you need to build the game once.");
+  ImGui::TextWrapped("%s", i18n::tr("Before you start playing, you need to build the game once."));
   ImGui::PopFont();
   if (built_state_ == BuiltState::OtherVersion || built_state_ == BuiltState::Broken)
-    note("The game built before cannot be used (" + built_detail_ + "): build it again for this version.");
+    note(i18n::trf("The game built before cannot be used ({0}): build it again for this version.", {built_detail_}));
   if (update_found()) {
-    coloured(true, "Silver Dawn " + app_.update.result().latest.tag + " is out: you may want it before you build.");
+    coloured(true, i18n::trf("Silver Dawn {0} is out: you may want it before you build.", {app_.update.result().latest.tag}));
     if (small_button("Open its page") && !SDL_OpenURL(app_.update.result().latest.page.c_str()))
       log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
   }
@@ -551,7 +573,7 @@ void Launcher::draw_setup() {
   // The music pack with the build, where it can be had and is not here yet.
   if (!building() && !music_.busy() && music_.state() != MusicDownload::State::Done &&
       ui::download_url(music_pack_link())) {
-    ImGui::Checkbox("Download the music pack too", &music_with_build_);
+    ImGui::Checkbox(i18n::tr("Download the music pack too"), &music_with_build_);
     explain("Download the music pack from Google Drive while the game is built, into the music folder (not "
             "if it has music in it already). It can also be downloaded later, on the Build page.");
   }
@@ -644,9 +666,9 @@ void Launcher::draw_play_board(LauncherChoice& choice, bool& done) {
     save_lines[1][0] = "Play starts a new game.";
   } else {
     save_lines[0][0] = save_->name;
-    save_lines[0][1] = "Lv. " + std::to_string(save_->level);
-    save_lines[1][0] = ui::play_time(save_->frames_played) + " played";
-    save_lines[1][1] = std::to_string(save_->coins) + " coins";
+    save_lines[0][1] = i18n::trf("Lv. {0}", {std::to_string(save_->level)});
+    save_lines[1][0] = i18n::trf("{0} played", {ui::play_time(save_->frames_played)});
+    save_lines[1][1] = i18n::trf("{0} coins", {std::to_string(save_->coins)});
   }
   const ImGuiStyle& style = ImGui::GetStyle();
   const float pad = em * 0.6f;
@@ -657,19 +679,20 @@ void Launcher::draw_play_board(LauncherChoice& choice, bool& done) {
   const float heading_height = text_height + gap;
   float y = inside.Min.y;
   const auto heading_text = [&](const char* text) {
-    list->AddText(outlined, em, ImVec2(inside.Min.x, y), light, text);
+    list->AddText(outlined, em, ImVec2(inside.Min.x, y), light, i18n::tr(text));
     y += heading_height;
   };
   const auto line = [&](const std::string& left, const std::string& right, const char* hint) {
     const ImVec2 min(inside.Min.x, y), max(inside.Max.x, y + strip_height);
     skin_.draw_strip(list, app_.renderer, min, max);
     const float text_y = std::floor(y + (strip_height - text_height) / 2);
-    list->AddText(outlined, em, ImVec2(min.x + pad, text_y), light, left.c_str());
+    list->AddText(outlined, em, ImVec2(min.x + pad, text_y), light, i18n::tr(left.c_str()));
     if (!right.empty()) {
-      const float width = outlined->CalcTextSizeA(em, FLT_MAX, 0.0f, right.c_str()).x;
-      list->AddText(outlined, em, ImVec2(std::floor(max.x - pad - width), text_y), light, right.c_str());
+      const char* shown = i18n::tr(right.c_str());
+      const float width = outlined->CalcTextSizeA(em, FLT_MAX, 0.0f, shown).x;
+      list->AddText(outlined, em, ImVec2(std::floor(max.x - pad - width), text_y), light, shown);
     }
-    if (ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(min, max)) hint_ = hint;
+    if (ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(min, max)) hint_ = i18n::tr(hint);
     y += strip_height + gap;
   };
   heading_text("Your save");
@@ -679,7 +702,7 @@ void Launcher::draw_play_board(LauncherChoice& choice, bool& done) {
   line(save_lines[1][0], save_lines[1][1], save_hint);
   y += em * 0.4f;
   heading_text("Your ROM");
-  line(rom_check_.ok || !rom_.empty() ? rom_check_.text : "None chosen yet", "",
+  line(rom_check_.ok || !rom_.empty() ? rom_check_.shown : "None chosen yet", "",
        "The ROM the game is played from; choose another on the Build page.");
 
   // The Play button below them, in the middle; the keys and a controller
@@ -732,8 +755,8 @@ void Launcher::draw_update_popup() {
                   ImGui::GetColorU32(skin::kMessageEdge), 0.0f, 0, edge);
     list->PopClipRect();
   }
-  heading(("Silver Dawn " + latest.tag + " is out").c_str());
-  note(std::string("You have ") + BD_VERSION + ".");
+  heading(i18n::trf("Silver Dawn {0} is out", {latest.tag}).c_str());
+  note(i18n::trf("You have {0}.", {BD_VERSION}));
   ImGui::Spacing();
   const std::string notes = ui::notes_start(latest.notes, 6, 64);
   if (!notes.empty()) {
@@ -846,6 +869,7 @@ void Launcher::begin_paper(const char* id) {
 void Launcher::end_paper() { ImGui::EndChild(); }
 
 void Launcher::heading(const char* text) const {
+  text = i18n::tr(text);
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
   ImGui::PushFont(nullptr, app_.gui.sharp_size(ImGui::GetStyle().FontSizeBase * 1.4f));
   ImGui::TextUnformatted(text);
@@ -855,7 +879,7 @@ void Launcher::heading(const char* text) const {
 
 void Launcher::note(const std::string& text) const {
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-  ImGui::TextWrapped("%s", text.c_str());
+  ImGui::TextWrapped("%s", i18n::tr(text.c_str()));
   ImGui::PopStyleColor();
 }
 
@@ -866,33 +890,34 @@ ImVec4 Launcher::colour(bool good) const {
 
 void Launcher::coloured(bool good, const std::string& text) const {
   ImGui::PushStyleColor(ImGuiCol_Text, colour(good));
-  ImGui::TextWrapped("%s", text.c_str());
+  ImGui::TextWrapped("%s", i18n::tr(text.c_str()));
   ImGui::PopStyleColor();
 }
 
 bool Launcher::button(const char* label, ImVec2 size) const { return menu::action_button(look(), label, size); }
 
 bool Launcher::small_button(const char* label) const {
-  return look() != nullptr ? menu::action_button(look(), label) : ImGui::SmallButton(label);
+  return look() != nullptr ? menu::action_button(look(), label) : ImGui::SmallButton(i18n::tr(label));
 }
 
 void Launcher::explain(const char* text) {
-  if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) hint_ = text;
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) hint_ = i18n::tr(text);
 }
 
 std::string Launcher::standing_hint() const {
   const std::string name = std::string("Silver Dawn ") + BD_VERSION;
-  if (building()) return "The game is being built from your ROM. This takes some minutes.";
+  if (building()) return i18n::tr("The game is being built from your ROM. This takes some minutes.");
   switch (page_) {
     case Page::Play:
-      if (update_found()) return "Silver Dawn " + app_.update.result().latest.tag + " is out: click here.";
-      return "Choose a page on the left; Escape goes to the settings.";
-    case Page::SilverDusk: return "Change the game with Silver Dusk's town builder; its ROM is built and played here.";
-    case Page::Build: return "The game is built from your ROM, and its code then runs natively.";
-    case Page::Settings: return "Point at a setting to see what it does.";
-    case Page::Updates: return name + (update_found() ? ": a newer version is out." : ".");
-    case Page::Log: return "Attach the log when you report a problem.";
-    case Page::Debug: return "Point at a switch to see what it does.";
+      if (update_found()) return i18n::trf("Silver Dawn {0} is out: click here.", {app_.update.result().latest.tag});
+      return i18n::tr("Choose a page on the left; Escape goes to the settings.");
+    case Page::SilverDusk:
+      return i18n::tr("Change the game with Silver Dusk's town builder; its ROM is built and played here.");
+    case Page::Build: return i18n::tr("The game is built from your ROM, and its code then runs natively.");
+    case Page::Settings: return i18n::tr("Point at a setting to see what it does.");
+    case Page::Updates: return name + (update_found() ? i18n::tr(": a newer version is out.") : ".");
+    case Page::Log: return i18n::tr("Attach the log when you report a problem.");
+    case Page::Debug: return i18n::tr("Point at a switch to see what it does.");
   }
   return name;
 }
@@ -902,7 +927,7 @@ void Launcher::draw_rom_chooser() {
   note("Your own copy of Golden Sun: Dark Dawn, a .nds file. Drop it on this window, or a patch (.xdelta) for it "
        "after it: the patched game is made, built and played.");
   if (!patch_result_.empty()) coloured(!patch_failed_, patch_result_);
-  if (!save_result_.empty()) coloured(save_result_.find("could not") == std::string::npos, save_result_);
+  if (!save_result_.empty()) coloured(!save_failed_, save_result_);
   // A game with no save yet can take over the one of the game played before
   // (a mod changed again, a newer version of a mod).
   {
@@ -911,7 +936,7 @@ void Launcher::draw_rom_chooser() {
     const std::filesystem::path theirs = previous_code_ ? save_path(*previous_code_) : std::filesystem::path();
     if (rom_check_.ok && !mine.empty() && !theirs.empty() && mine != theirs &&
         !std::filesystem::exists(mine, ec) && std::filesystem::is_regular_file(theirs, ec)) {
-      if (button(("Take over the save of " + previous_name_).c_str()))
+      if (button(i18n::trf("Take over the save of {0}", {previous_name_}).c_str()))
         take_over_save(*previous_code_, previous_name_);
       explain("This game has no save yet: go on with the save of the game chosen before. That game keeps its own.");
     }
@@ -926,7 +951,7 @@ void Launcher::draw_rom_chooser() {
   char buffer[2048];
   std::snprintf(buffer, sizeof buffer, "%s", rom_typed_.c_str());
   ImGui::SetNextItemWidth(-em * 13);
-  if (ImGui::InputTextWithHint("##path", "the path of your ROM", buffer, sizeof buffer,
+  if (ImGui::InputTextWithHint("##path", i18n::tr("the path of your ROM"), buffer, sizeof buffer,
                                ImGuiInputTextFlags_EnterReturnsTrue)) {
     rom_typed_ = buffer;
     rom_asked_ = from_utf8(rom_typed_);
@@ -965,7 +990,7 @@ void Launcher::draw_rom_chooser() {
         holder, app_.window, filters, 2, folder.empty() ? nullptr : folder.c_str(), false);
   }
   ImGui::EndDisabled();
-  if (!rom_.empty()) coloured(rom_check_.ok, rom_check_.text);
+  if (!rom_.empty()) coloured(rom_check_.ok, rom_check_.shown);
 }
 
 bool Launcher::play_button(LauncherChoice& choice, bool& done, ImVec2 size) {
@@ -1013,11 +1038,11 @@ void Launcher::draw_build() {
   heading("Build the game");
   note("The builder compiles the game's code from your ROM for this computer, so that the game runs natively.");
   ImGui::Spacing();
-  ImGui::TextUnformatted("What it needs:");
+  ImGui::TextUnformatted(i18n::tr("What it needs:"));
   const auto requirement = [this](bool ok, const std::string& what, const std::string& detail) {
     ImGui::Bullet();
     ImGui::PushStyleColor(ImGuiCol_Text, colour(ok));
-    ImGui::TextUnformatted(what.c_str());
+    ImGui::TextUnformatted(i18n::tr(what.c_str()));
     ImGui::PopStyleColor();
     if (!detail.empty()) {
       ImGui::Indent();
@@ -1033,17 +1058,17 @@ void Launcher::draw_build() {
   if (python_.found) {
     requirement(true, "Python " + python_.version, "");
   } else if (python) {
-    requirement(true, "Python: " + python->what + " is fetched for the build, and removed after it",
-                python_.problem + " on this computer.");
+    requirement(true, i18n::trf("Python: {0} is fetched for the build, and removed after it", {python->what}),
+                i18n::trf("{0} on this computer.", {python_.problem}));
   } else {
     requirement(false, python_.problem,
                 "Install Python 3.10 or later, then check again.");
   }
   ImGui::Bullet();
   if (const std::string compiler = app_.settings.value(ui::key::kBuildCompiler); compiler.empty())
-    ImGui::TextWrapped("The compiler: Zig, about 95 MB, fetched for the build and removed after it.");
+    ImGui::TextWrapped("%s", i18n::tr("The compiler: Zig, about 95 MB, fetched for the build and removed after it."));
   else
-    ImGui::TextWrapped("The compiler: %s, as chosen in Settings, Builder.", compiler.c_str());
+    ImGui::TextWrapped(i18n::tr("The compiler: %s, as chosen in Settings, Builder."), compiler.c_str());
   const bool running = building();
   ImGui::BeginDisabled(running);
   if (button("Check again")) check_tools();
@@ -1051,15 +1076,15 @@ void Launcher::draw_build() {
   explain("Look again for what the build needs.");
 
   ImGui::Spacing();
-  ImGui::TextUnformatted("The built game:");
+  ImGui::TextUnformatted(i18n::tr("The built game:"));
   ImGui::SameLine();
   ImGui::TextWrapped("%s", library_.empty() ? "(no user data folder)" : utf8(library_).c_str());
   if (!library_.empty()) {
     if (small_button("Open the folder")) open_folder(library_.parent_path());
     explain("Open the folder the built game is in.");
   }
-  if (built_state_ == BuiltState::Ready) coloured(true, "Built, and ready: " + built_detail_);
-  else if (built_state_ != BuiltState::None) coloured(false, "Built, but it cannot be used: " + built_detail_);
+  if (built_state_ == BuiltState::Ready) coloured(true, i18n::trf("Built, and ready: {0}", {built_detail_}));
+  else if (built_state_ != BuiltState::None) coloured(false, i18n::trf("Built, but it cannot be used: {0}", {built_detail_}));
 
   ImGui::Spacing();
   draw_build_controls();
@@ -1093,9 +1118,9 @@ void Launcher::draw_music_pack() {
     char label[96];
     const double megabytes = static_cast<double>(music_.received()) / (1024.0 * 1024.0);
     if (music_.state() == MusicDownload::State::Downloading)
-      std::snprintf(label, sizeof label, "Downloading: %.1f MB", megabytes);
+      std::snprintf(label, sizeof label, i18n::tr("Downloading: %.1f MB"), megabytes);
     else
-      std::snprintf(label, sizeof label, "Unpacking");
+      std::snprintf(label, sizeof label, "%s", i18n::tr("Unpacking"));
     // How large the pack is, the download does not say: the bar only moves.
     ImGui::ProgressBar(-0.3f * static_cast<float>(ImGui::GetTime()), ImVec2(-1, 0), label);
   } else {
@@ -1110,7 +1135,7 @@ void Launcher::draw_music_pack() {
   }
   if (music_.state() == MusicDownload::State::Done) coloured(true, music_.result());
   if (music_.state() == MusicDownload::State::Failed)
-    coloured(false, "The music pack could not be downloaded: " + music_.error() + ".");
+    coloured(false, i18n::trf("The music pack could not be downloaded: {0}.", {music_.error()}));
   if (!music.empty()) {
     // Counted again once a second, and as soon as a download is done.
     const std::uint64_t now = SDL_GetTicks();
@@ -1120,8 +1145,8 @@ void Launcher::draw_music_pack() {
       music_counted_state_ = music_.state();
     }
     const std::size_t pieces = music_count_;
-    ImGui::TextWrapped("In the music folder now: %s", pieces == 0 ? "no music"
-                                                     : (std::to_string(pieces) + (pieces == 1 ? " piece" : " pieces"))
+    ImGui::TextWrapped(i18n::tr("In the music folder now: %s"), pieces == 0 ? i18n::tr("no music")
+                                                     : i18n::trf(pieces == 1 ? "{0} piece" : "{0} pieces", {std::to_string(pieces)})
                                                            .c_str());
     ImGui::SameLine();
     if (small_button("Open the folder##music")) open_folder(music);
@@ -1191,8 +1216,8 @@ void Launcher::draw_town_builder() {
   explain("Open this ROM in Silver Dusk's town builder. The ROM it writes is taken here and built for this "
           "computer, and then it is played.");
   if (town_rom_)
-    ImGui::TextWrapped("The town builder wrote %s: it is the chosen ROM now%s.", utf8(town_rom_->filename()).c_str(),
-                       building() ? ", and its game is being built" : "");
+    ImGui::TextWrapped(i18n::tr("The town builder wrote %s: it is the chosen ROM now%s."), utf8(town_rom_->filename()).c_str(),
+                       building() ? i18n::tr(", and its game is being built") : "");
 }
 
 void Launcher::draw_silver_dusk() {
@@ -1203,8 +1228,12 @@ void Launcher::draw_silver_dusk() {
        "this computer here, so that it runs natively too, and then played. A patched game keeps a save of its own.");
   ImGui::Spacing();
   if (!town_builder_) {
-    coloured(false, "Silver Dusk's town builder was not found: put SilverDusk.exe next to the program" +
-                        (program_.empty() ? std::string(".") : " (" + utf8(program_.parent_path()) + ")."));
+    if (program_.empty()) {
+      coloured(false, "Silver Dusk's town builder was not found: put SilverDusk.exe next to the program.");
+    } else {
+      coloured(false, i18n::trf("Silver Dusk's town builder was not found: put SilverDusk.exe next to the program ({0}).",
+                                {utf8(program_.parent_path())}));
+    }
     return;
   }
   draw_town_builder();
@@ -1215,6 +1244,19 @@ void Launcher::draw_silver_dusk() {
     draw_build_controls();
   }
 }
+
+namespace {
+
+// A step of the build as the builder names it, in the player's language.
+std::string step_shown(const std::string& name) {
+  constexpr std::string_view kCompiling = "Compiling it (", kFiles = " files)";
+  if (name.size() > kCompiling.size() + kFiles.size() && name.starts_with(kCompiling) && name.ends_with(kFiles))
+    return i18n::trf("Compiling it ({0} files)",
+                     {std::string_view(name).substr(kCompiling.size(), name.size() - kCompiling.size() - kFiles.size())});
+  return i18n::tr(name);
+}
+
+}  // namespace
 
 void Launcher::draw_build_controls() {
   const bool running = building();
@@ -1231,7 +1273,8 @@ void Launcher::draw_build_controls() {
     if (rom_check_.ok && !can) {
       if (!builder_) coloured(false, "The builder's files were not found: they come with Silver Dawn, in the folder "
                                      "\"builder\" next to the program.");
-      else if (!python_.found && !python_download()) coloured(false, python_.problem + ": install Python 3.10 or later.");
+      else if (!python_.found && !python_download())
+        coloured(false, i18n::trf("{0}: install Python 3.10 or later.", {python_.problem}));
       else coloured(false, "There is no folder for the built game on this computer.");
     }
   } else {
@@ -1242,12 +1285,14 @@ void Launcher::draw_build_controls() {
     explain("Stop the build. It starts from the beginning the next time.");
     char label[160];
     if (fetch_ != nullptr && build_ == nullptr)
-      std::snprintf(label, sizeof label, "Getting Python for the build");
+      std::snprintf(label, sizeof label, "%s", i18n::tr("Getting Python for the build"));
     else if (progress_.steps() == 0)
-      std::snprintf(label, sizeof label, "Starting");
+      std::snprintf(label, sizeof label, "%s", i18n::tr("Starting"));
     else
-      std::snprintf(label, sizeof label, "Step %d of %d: %s", progress_.step(), progress_.steps(),
-                    progress_.step_name().c_str());
+      std::snprintf(label, sizeof label, "%s",
+                    i18n::trf("Step {0} of {1}: {2}", {std::to_string(progress_.step()), std::to_string(progress_.steps()),
+                                                       step_shown(progress_.step_name())})
+                        .c_str());
     ImGui::ProgressBar(static_cast<float>(progress_.fraction()), ImVec2(-1, 0), label);
     const std::uint64_t seconds = (SDL_GetTicks() - build_started_at_) / 1000;
     ImGui::TextDisabled("%" PRIu64 " min %02" PRIu64 " s", seconds / 60, seconds % 60);
@@ -1255,7 +1300,7 @@ void Launcher::draw_build_controls() {
   if (!build_result_.empty()) {
     coloured(!build_failed_, build_result_);
     if (!library_.empty())
-      note("Everything the build printed is in " + utf8(library_.parent_path() / "build.log") + ".");
+      note(i18n::trf("Everything the build printed is in {0}.", {utf8(library_.parent_path() / "build.log")}));
   }
 }
 
@@ -1268,7 +1313,7 @@ void Launcher::draw_build_output() {
     const float least = ImGui::GetTextLineHeightWithSpacing() * (setup_ ? 6 : 12);
     const float height = std::max(ImGui::GetContentRegionAvail().y, least);
     ImGui::BeginChild("output", ImVec2(0, height), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
-    if (output_.empty()) ImGui::TextDisabled("What the builder does is shown here.");
+    if (output_.empty()) ImGui::TextDisabled("%s", i18n::tr("What the builder does is shown here."));
     ImGuiListClipper clipper;
     clipper.Begin(static_cast<int>(output_.size()));
     while (clipper.Step())
@@ -1290,7 +1335,7 @@ void Launcher::draw_log() {
     coloured(false, "This run has no log file.");
     return;
   }
-  ImGui::TextWrapped("This run's log: %s", utf8(file).c_str());
+  ImGui::TextWrapped(i18n::tr("This run's log: %s"), utf8(file).c_str());
   if (button("Open the log folder")) open_folder(file.parent_path());
   explain("Open the folder the logs are in. The newest log is this run's.");
   if (button("Report a problem")) {
@@ -1309,20 +1354,20 @@ bool Launcher::update_found() const {
 
 void Launcher::draw_updates() {
   heading("Updates");
-  ImGui::TextWrapped("This version: %s", BD_VERSION);
+  ImGui::TextWrapped(i18n::tr("This version: %s"), BD_VERSION);
   const ui::UpdateResult& result = app_.update.result();
   switch (app_.update.state()) {
     case UpdateCheck::State::Idle: note("Not checked yet."); break;
     case UpdateCheck::State::Checking: note("Asking GitHub..."); break;
-    case UpdateCheck::State::Failed: coloured(false, "The check failed: " + app_.update.error() + "."); break;
+    case UpdateCheck::State::Failed: coloured(false, i18n::trf("The check failed: {0}.", {app_.update.error()})); break;
     case UpdateCheck::State::Done:
       switch (result.kind) {
         case ui::UpdateResult::Newer:
-          coloured(true, "Silver Dawn " + result.latest.tag + " is out.");
+          coloured(true, i18n::trf("Silver Dawn {0} is out.", {result.latest.tag}));
           break;
         case ui::UpdateResult::UpToDate: coloured(true, "This is the newest version."); break;
         case ui::UpdateResult::NotRelease:
-          note("This is a build from the source tree, not a release. The newest release is " + result.latest.tag + ".");
+          note(i18n::trf("This is a build from the source tree, not a release. The newest release is {0}.", {result.latest.tag}));
           break;
         case ui::UpdateResult::NoRelease: note("No release is out yet."); break;
         case ui::UpdateResult::Unreadable: break;
@@ -1460,7 +1505,7 @@ void Launcher::draw_debug() {
   draw_choice(ui::key::kDumpAssets, all);
   const std::filesystem::path dumps = debug::dump_folder(app_.user_data);
   if (!dumps.empty()) {
-    ImGui::TextWrapped("The dumps: %s", utf8(dumps).c_str());
+    ImGui::TextWrapped(i18n::tr("The dumps: %s"), utf8(dumps).c_str());
     if (button("Open the dump folder")) {
       std::error_code made;
       std::filesystem::create_directories(dumps, made);
@@ -1471,13 +1516,13 @@ void Launcher::draw_debug() {
   }
   ImGui::Spacing();
   const std::filesystem::path file = frame_log_path();
-  ImGui::TextWrapped("The frame log: %s", utf8(file).c_str());
+  ImGui::TextWrapped(i18n::tr("The frame log: %s"), utf8(file).c_str());
   std::error_code ec;
   if (!std::filesystem::exists(file, ec)) note("There is none yet.");
   if (button("Open the frame log's folder")) open_folder(file.parent_path());
   explain("Open the folder the frame log is in, next to the program. Send bright-dawn-frames.csv with a report "
           "on how the game runs.");
-  ImGui::TextWrapped("The performance report: %s", utf8(perf_report_path()).c_str());
+  ImGui::TextWrapped(i18n::tr("The performance report: %s"), utf8(perf_report_path()).c_str());
   explain("Written when the game ends, with the performance report on. Paste it to Claude or attach it to an issue: "
           "it holds no ROM data, pictures, game text, names or paths.");
   if (const std::filesystem::path log_file = log::file_path(); !log_file.empty()) {

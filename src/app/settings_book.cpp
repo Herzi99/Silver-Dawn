@@ -6,6 +6,7 @@
 
 #include "app/app.h"
 #include "app/build_tools.h"
+#include "core/i18n.h"
 #include "imgui.h"
 #include "ui/game_settings.h"
 
@@ -40,7 +41,7 @@ std::vector<std::string> SettingsBook::draw(platform::Settings& settings) {
   if (ImGui::GetContentRegionAvail().x >= ImGui::GetFontSize() * 36) {
     ImGui::BeginChild("chapters", ImVec2(index_width, 0), ImGuiChildFlags_Borders);
     for (std::size_t i = 0; i < chapters.size(); ++i) {
-      if (ImGui::Selectable(chapters[i].c_str(), i == chapter_)) {
+      if (ImGui::Selectable(i18n::tr(chapters[i].c_str()), i == chapter_)) {
         chapter_ = i;
         chapter_changed_ = true;
       }
@@ -51,7 +52,7 @@ std::vector<std::string> SettingsBook::draw(platform::Settings& settings) {
     for (std::size_t i = 0; i < chapters.size(); ++i) {
       // Selected only when asked, so that the tab bar follows chapter_.
       const ImGuiTabItemFlags flags = i == chapter_ && chapter_changed_ ? ImGuiTabItemFlags_SetSelected : 0;
-      if (ImGui::BeginTabItem(chapters[i].c_str(), nullptr, flags)) {
+      if (ImGui::BeginTabItem(i18n::tr(chapters[i].c_str()), nullptr, flags)) {
         if (!chapter_changed_) chapter_ = i;
         ImGui::EndTabItem();
       }
@@ -63,7 +64,7 @@ std::vector<std::string> SettingsBook::draw(platform::Settings& settings) {
   ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_Borders);
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
   ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.4f);
-  ImGui::TextUnformatted(chapters[chapter_].c_str());
+  ImGui::TextUnformatted(i18n::tr(chapters[chapter_].c_str()));
   ImGui::PopFont();
   ImGui::PopStyleColor();
   ImGui::Separator();
@@ -85,11 +86,11 @@ void SettingsBook::draw_setting(platform::Settings& settings, const SettingDef& 
   switch (def.kind) {
     case SettingKind::Toggle: {
       bool on = settings.toggle(def.key);
-      if (ImGui::Checkbox(def.label.c_str(), &on)) set(on ? "on" : "off");
+      if (ImGui::Checkbox(i18n::tr(def.label.c_str()), &on)) set(on ? "on" : "off");
       break;
     }
     case SettingKind::Number: {
-      ImGui::TextUnformatted(def.label.c_str());
+      ImGui::TextUnformatted(i18n::tr(def.label.c_str()));
       const auto editing = numbers_.find(def.key);
       int value = editing != numbers_.end() ? editing->second : static_cast<int>(settings.number(def.key));
       ImGui::SetNextItemWidth(ImGui::GetFontSize() * 16);
@@ -104,18 +105,18 @@ void SettingsBook::draw_setting(platform::Settings& settings, const SettingDef& 
       break;
     }
     case SettingKind::Choice: {
-      ImGui::TextUnformatted(def.label.c_str());
+      ImGui::TextUnformatted(i18n::tr(def.label.c_str()));
       const std::string& current = settings.choice(def.key);
       for (const platform::SettingChoice& choice : def.choices) {
         ImGui::Indent();
-        if (ImGui::RadioButton(choice.label.c_str(), current == choice.value) && current != choice.value)
+        if (ImGui::RadioButton(i18n::tr(choice.label.c_str()), current == choice.value) && current != choice.value)
           set(choice.value);
         ImGui::Unindent();
       }
       break;
     }
     case SettingKind::Text: {
-      ImGui::TextUnformatted(def.label.c_str());
+      ImGui::TextUnformatted(i18n::tr(def.label.c_str()));
       auto editing = texts_.find(def.key);
       if (editing == texts_.end()) editing = texts_.emplace(def.key, settings.value(def.key)).first;
       char buffer[1024];
@@ -133,14 +134,14 @@ void SettingsBook::draw_setting(platform::Settings& settings, const SettingDef& 
   }
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
   ImGui::Indent();
-  ImGui::TextWrapped("%s", def.help.c_str());
+  ImGui::TextWrapped("%s", i18n::tr(def.help.c_str()));
   if (settings.overridden(def.key))
-    ImGui::TextWrapped("For this run, the command line set it to %s.", settings.value(def.key).c_str());
+    ImGui::TextWrapped(i18n::tr("For this run, the command line set it to %s."), settings.value(def.key).c_str());
   ImGui::Unindent();
   ImGui::PopStyleColor();
   if (!settings.is_default(def.key)) {
     ImGui::Indent();
-    if (ImGui::SmallButton("Back to the default")) {
+    if (ImGui::SmallButton(i18n::tr("Back to the default"))) {
       settings.reset(def.key);
       changed.push_back(def.key);
     }
@@ -163,7 +164,7 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
     const ImVec2 size(beside ? -1.0f : 0.0f, 0.0f);
     if (!beside && i != 0) {
       // Side by side while there is room.
-      const float width = ImGui::CalcTextSize(chapters[i].c_str()).x + ImGui::GetStyle().FramePadding.x * 2;
+      const float width = ImGui::CalcTextSize(i18n::tr(chapters[i].c_str())).x + ImGui::GetStyle().FramePadding.x * 2;
       ImGui::SameLine();
       if (ImGui::GetContentRegionAvail().x < width) ImGui::NewLine();
     }
@@ -187,9 +188,9 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
 namespace {
 
 std::string music_folder_help(const std::filesystem::path& folder) {
-  return "Opens the folder the replacement music is read from: Ogg Vorbis files named after the game's music "
-         "(SEQ_MAP1.ogg), and music.ini. The music pack goes there too. It is " +
-         utf8(folder) + ".";
+  return i18n::trf("Opens the folder the replacement music is read from: Ogg Vorbis files named after the game's "
+                   "music (SEQ_MAP1.ogg), and music.ini. The music pack goes there too. It is {0}.",
+                   {utf8(folder)});
 }
 
 }  // namespace
@@ -198,8 +199,8 @@ void SettingsBook::draw_music_folder() {
   if (music_folder_.empty()) return;
   ImGui::PushID("music_folder");
   ImGui::Spacing();
-  ImGui::TextUnformatted("Music folder");
-  if (ImGui::Button("Open the music folder")) open_folder(music_folder_);
+  ImGui::TextUnformatted(i18n::tr("Music folder"));
+  if (ImGui::Button(i18n::tr("Open the music folder"))) open_folder(music_folder_);
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
   ImGui::Indent();
   ImGui::TextWrapped("%s", music_folder_help(music_folder_).c_str());
@@ -258,12 +259,12 @@ void SettingsBook::draw_setting_in_look(platform::Settings& settings, const Sett
     const float label_width = std::min(room * 0.42f, em * 13);
     ImGui::AlignTextToFramePadding();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + label_width - em * 0.5f);
-    menu::label(look_, def.label.c_str());
+    menu::label(look_, i18n::tr(def.label.c_str()));
     ImGui::PopTextWrapPos();
     ImGui::SameLine(label_width);
     ImGui::BeginGroup();
   } else {
-    menu::label(look_, def.label.c_str());
+    menu::label(look_, i18n::tr(def.label.c_str()));
   }
   switch (def.kind) {
     case SettingKind::Toggle: {
@@ -289,7 +290,7 @@ void SettingsBook::draw_setting_in_look(platform::Settings& settings, const Sett
     case SettingKind::Choice: {
       const std::string& current = settings.choice(def.key);
       for (const platform::SettingChoice& choice : def.choices)
-        if (button(choice.label.c_str(), current == choice.value) && current != choice.value) set(choice.value);
+        if (button(i18n::tr(choice.label.c_str()), current == choice.value) && current != choice.value) set(choice.value);
       break;
     }
     case SettingKind::Text: {
@@ -309,7 +310,7 @@ void SettingsBook::draw_setting_in_look(platform::Settings& settings, const Sett
     }
   }
   if (!settings.is_default(def.key)) {
-    const char* text = "Back to the default";
+    const char* text = i18n::tr("Back to the default");
     const float width = ImGui::CalcTextSize(text).x + ImGui::GetStyle().FramePadding.x * 2;
     if (def.kind != SettingKind::Text) {
       ImGui::SameLine();
@@ -322,9 +323,9 @@ void SettingsBook::draw_setting_in_look(platform::Settings& settings, const Sett
   }
   if (beside) ImGui::EndGroup();
   if (menu::end_strip(look_)) {
-    hovered_help_ = def.help;
+    hovered_help_ = i18n::tr(def.help);
     if (settings.overridden(def.key))
-      hovered_help_ += " For this run, the command line set it to " + settings.value(def.key) + ".";
+      hovered_help_ += i18n::trf(" For this run, the command line set it to {0}.", {settings.value(def.key)});
   }
   ImGui::PopID();
 }

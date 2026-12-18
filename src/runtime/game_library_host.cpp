@@ -52,8 +52,8 @@ std::string check_game_library(const BdGameLibrary* library, const std::string& 
   if (library->table == nullptr) return "it has no table of translated functions";
   const std::string built_for = library->built_for != nullptr ? library->built_for : "";
   if (!version.empty() && built_for != version)
-    return "it was built for Silver Dawn " + (built_for.empty() ? std::string("(unknown)") : built_for) +
-           ", not " + version;
+    return "it was built for " + (built_for.empty() ? std::string("(unknown)") : built_for) + ", not " + version +
+           " (build the game again)";
   return "";
 }
 

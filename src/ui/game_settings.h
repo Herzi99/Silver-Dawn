@@ -14,6 +14,7 @@
 #include "nds/hardware_scene.h"
 #include "nds/user_settings.h"
 #include "nds/wide_aspect.h"
+#include "core/i18n.h"
 #include "platform/settings.h"
 
 namespace bd::ui {
@@ -52,8 +53,10 @@ inline constexpr std::string_view kReplaceMusic = "sound.music_pack";
 inline constexpr std::string_view kMusicVolume = "sound.music_volume";
 inline constexpr std::string_view kPlayBuilt = "game.play_built";
 inline constexpr std::string_view kLanguage = "game.language";
+inline constexpr std::string_view kProgramLanguage = "game.program_language";
 inline constexpr std::string_view kRom = "game.rom";
 inline constexpr std::string_view kSkipOpening = "quality_of_life.skip_opening";
+inline constexpr std::string_view kPartyFollow = "quality_of_life.party_follow";
 inline constexpr std::string_view kAnalogWalking = "controls.analog_walking";
 inline constexpr std::string_view kBuildJobs = "builder.jobs";
 inline constexpr std::string_view kBuildCompiler = "builder.compiler";
@@ -130,6 +133,8 @@ std::vector<std::string> bound_twice(const platform::Settings& settings, bool ke
 void reset_controls(platform::Settings& settings);
 
 // The screens' arrangement the settings ask for.
+// The language of the program's own texts (launcher, settings, menus).
+i18n::Language program_language(const platform::Settings& settings);
 gfx::LayoutOptions layout_options(const platform::Settings& settings);
 // How the screens are scaled to the window.
 gfx::ScreenFilter screen_filter(const platform::Settings& settings);

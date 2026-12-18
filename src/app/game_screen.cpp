@@ -11,6 +11,7 @@
 #include <string>
 #include <system_error>
 
+#include "core/i18n.h"
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/frame_log.h"
@@ -52,6 +53,11 @@ GameScreen::GameScreen(App& app, nds::Console& console, bool can_go_back)
     : app_(app), console_(&console), can_go_back_(can_go_back) {
   book_.set_music_folder(music_folder(app_.user_data));
   connect_texture_pack();
+  connect_party_follow();
+}
+
+void GameScreen::connect_party_follow() {
+  console_->machine().set_call_hook(game::PartyFollow::kHookAddress, &party_follow_);
 }
 
 GameScreen::~GameScreen() {
@@ -80,6 +86,7 @@ void GameScreen::detach() {
     console_->sound_driver().sequences().on_prepare = nullptr;
     console_->sound_driver().sequences().on_wave = nullptr;
     console_->polygon_renderer().on_new_texture = nullptr;
+    console_->machine().set_call_hook(0, nullptr);
   }
   if (music_) music_->stop_all();
   if (dump_) dump_->finish_recordings();
@@ -173,6 +180,7 @@ void GameScreen::connect_texture_pack() {
 void GameScreen::attach(nds::Console& console) {
   detach();
   console_ = &console;
+  connect_party_follow();
   connect_sound();
   connect_texture_pack();
   // What was kept of the console before: its captures are numbered anew.
@@ -1223,6 +1231,8 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.hud_touch = wide_hud_ && layout_.wide_screen == 1;
   c.analog_walking = app_.settings.toggle(key::kAnalogWalking);
   c.skip_opening = app_.settings.toggle(key::kSkipOpening);
+  const std::string follow = app_.settings.choice(key::kPartyFollow);
+  c.party_follow = follow == "1" ? 1 : follow == "2" ? 2 : follow == "3" ? 3 : 0;
   return c;
 }
 
@@ -1329,6 +1339,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     if (stick_mode_ == game::StickWalk::Mode::Pad) log::debug("input", "the left stick is the d-pad");
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
+  party_follow_.set_count(config.party_follow);
   if (opening_skip_.skipping() && !was_skipping_) log::info("game", "the opening is skipped (Start), up to the title");
   was_skipping_ = opening_skip_.skipping();
   if (held != console_->keypad().held()) console_->keypad().set_held(held);
@@ -2184,17 +2195,17 @@ void GameScreen::draw_menu() {
     ImGui::Begin("Paused", nullptr, flags | ImGuiWindowFlags_AlwaysAutoResize);
     const ImVec2 button(-1, 0);
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-    if (ImGui::Button("Continue", button)) menu_open_ = false;
-    if (ImGui::Button("Settings", button)) menu_page_ = MenuPage::Settings;
-    if (ImGui::Button("Report a problem", button)) report_problem(app_);
+    if (ImGui::Button(i18n::tr("Continue"), button)) menu_open_ = false;
+    if (ImGui::Button(i18n::tr("Settings"), button)) menu_page_ = MenuPage::Settings;
+    if (ImGui::Button(i18n::tr("Report a problem"), button)) report_problem(app_);
     if (ImGui::IsItemHovered())
-      ImGui::SetTooltip("Opens the form for a problem report on GitHub, and the log folder.\n"
-                        "Attach the log; never the ROM, saves or other game files.");
-    if (can_go_back_ && ImGui::Button("Back to the launcher", button)) {
+      ImGui::SetTooltip("%s", i18n::tr("Opens the form for a problem report on GitHub, and the log folder.\n"
+                        "Attach the log; never the ROM, saves or other game files."));
+    if (can_go_back_ && ImGui::Button(i18n::tr("Back to the launcher"), button)) {
       log::info("game", "back to the launcher");
       end_ = GameEnd::ToLauncher;
     }
-    if (ImGui::Button("Quit", button)) {
+    if (ImGui::Button(i18n::tr("Quit"), button)) {
       log::info("game", "quit from the menu");
       end_ = GameEnd::Quit;
     }
@@ -2204,10 +2215,10 @@ void GameScreen::draw_menu() {
   ImGui::SetNextWindowPos(ImVec2(view->Pos.x + view->Size.x * 0.05f, view->Pos.y + view->Size.y * 0.05f));
   ImGui::SetNextWindowSize(ImVec2(view->Size.x * 0.9f, view->Size.y * 0.9f));
   ImGui::Begin("Settings", nullptr, flags);
-  if (ImGui::Button("Back")) menu_page_ = MenuPage::Main;
+  if (ImGui::Button(i18n::tr("Back"))) menu_page_ = MenuPage::Main;
   ImGui::SameLine();
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-  ImGui::TextWrapped("Changes take effect at once and are kept.");
+  ImGui::TextWrapped("%s", i18n::tr("Changes take effect at once and are kept."));
   ImGui::PopStyleColor();
   app_.settings_changed(book_.draw(app_.settings));
   ImGui::End();

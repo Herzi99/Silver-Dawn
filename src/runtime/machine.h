@@ -21,6 +21,8 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <initializer_list>
 #include <map>
 #include <string>
 #include <vector>
@@ -147,6 +149,8 @@ std::string not_native_report(const std::vector<Gap>& gaps);
 class Machine {
  public:
   static constexpr std::uint32_t kDeepestNesting = 1024;
+  // Where a guest function called by call_guest returns to: no code is there.
+  static constexpr std::uint32_t kGuestCallReturn = 0xFFFF0F00;
 
   // `table` ends with an entry whose function is null. All three arguments
   // must outlive the machine.
@@ -273,6 +277,51 @@ class Machine {
   }
   Bus& bus() { return bus_; }
   System& system() { return system_; }
+
+  // A function of the program's that runs when guest code calls the guest
+  // function at an address, before and after it (when it returns to its
+  // caller), on the processor that runs the guest. Only calls that go through
+  // the runtime are seen: calls through a register, to overlays, from the
+  // interpreter; a translated function calling another directly is not. There
+  // is one hook; setting it again replaces it, a null `hook` removes it.
+  struct CallHook {
+    virtual ~CallHook() = default;
+    virtual void before(Machine& machine) = 0;
+    virtual void after(Machine& machine) = 0;
+  };
+  void set_call_hook(std::uint32_t address, CallHook* hook) {
+    hook_address_ = hook != nullptr ? address : 0;
+    hook_ = hook;
+  }
+
+  // From a CallHook: calls the guest function at `address` (bit 0 set =
+  // Thumb) with up to four arguments, on a stack `stack_room` bytes below the
+  // current one (where the hook may have put data for it), and returns its
+  // result (r0). Interrupts are masked during the call, and it runs as the
+  // outermost run (see run_from): call sites nested too deep inside it are
+  // let go of down to it, never the hooked code's. Every register is as
+  // before afterwards.
+  std::uint32_t call_guest(std::uint32_t address, std::initializer_list<std::uint32_t> arguments,
+                           std::uint32_t stack_room = 0);
+  // From CallHook::before: the hooked call becomes calls of the guest
+  // functions asked for (address, bit 0 set = Thumb; up to four arguments),
+  // one after the other; when each returns, its `then` (may be empty) runs
+  // with its result (r0) as a hook does (it may use call_guest), and after
+  // the last the hooked function is called as it was, with its own arguments
+  // and return address. Unlike call_guest, they run as the game's own code:
+  // they may wait for an interrupt (the cartridge's, for a file they read)
+  // or for another thread, and let other threads run meanwhile; control
+  // comes back whenever that thread goes on. Returns false when called
+  // outside before, while earlier ones still run, or past kMostFirst.
+  using AfterGuest = std::function<void(Machine&, std::uint32_t result)>;
+  bool call_guest_first(std::uint32_t address, std::initializer_list<std::uint32_t> arguments, AfterGuest then);
+  bool guest_first_waiting() const { return !first_.calls.empty(); }
+  // Forgets those that never came back (the game was started again).
+  void forget_guest_first() { first_ = {}; }
+  static constexpr std::size_t kMostFirst = 8;
+  // Where a guest function called by call_guest_first returns to: no code is there.
+  static constexpr std::uint32_t kGuestFirstReturn = 0xFFFF0F10;
+
   // Guest writes made by translated and interpreted code come through here.
   void watch_write(std::uint32_t address) {
     const std::uint32_t offset = address - watch_start_;
@@ -312,6 +361,28 @@ class Machine {
   int waiting_call_site(std::uint32_t address, std::uint32_t stack_pointer) const;
   void arrive(int call_site);
   void run_from(std::uint32_t address);
+  std::uint32_t hook_address_ = 0;
+  CallHook* hook_ = nullptr;
+  bool in_hook_ = false;
+  // call_guest_first: asked for in before, then running one after the
+  // other until the last returns to kGuestFirstReturn.
+  struct FirstCall {
+    std::uint32_t address = 0;
+    std::uint32_t arguments[4] = {};
+    AfterGuest then;
+  };
+  struct GuestFirst {
+    std::vector<FirstCall> calls;      // The one running first, once running.
+    bool running = false;
+    std::uint32_t hooked = 0;          // The hooked function, called after.
+    std::uint32_t saved[4] = {};       // Its arguments,
+    std::uint32_t saved_return = 0;    // and return address.
+  } first_;
+  // Sets up the first of first_.calls to run, returning to kGuestFirstReturn.
+  void enter_first_call();
+  static void guest_first_returned(ds::Cpu& cpu);
+  void call_hooked(std::uint32_t address);
+  void finish_guest_first();
   bool interrupt_due() const { return interrupt_line_ && (cpu_.cpsr_ctrl & 0x80u) == 0; }
   // When the call sites waiting are nested kDeepestNesting deep above the
   // outermost run: arranges for all of them to give up and for the run the

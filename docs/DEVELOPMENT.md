@@ -89,6 +89,19 @@ as in the game; the European release (BO5P, version 0) only, with
 others the stick is the d-pad. `--stick X,Y@F[-L]` pushes it in a scripted
 run (percent, -100 to 100).
 
+*Party walks behind* (Settings, Quality of life; 3 by default, Off, 1, 2 or
+3): on the field the front row of the party walks behind the leader, as in
+the earlier Golden Sun games (`src/game/party_follow.h`). The DS has neither
+the time nor the memory for it, so it is the program's: the machine runs it
+right after the field's per-frame function returns (`Machine::CallHook`),
+before the frame is drawn, and it calls the game's own functions
+(`Machine::call_guest`) to make each companion into a free townspeople slot,
+then sets its place on the leader's trail, its facing and its animation
+(STAND, WALK, RUN) every frame. A companion the game puts into a scene
+itself is not drawn twice. On the world map too (there is room for their
+textures); on the ship they are hidden, and come out at the leader's place
+ashore. The European release only.
+
 Escape, or a controller's guide button, pauses the game and opens its menu:
 continue, the settings, report a problem, back to the launcher, quit. F11 or Alt+Enter switches
 full screen, Tab puts the screens side by side or one above the other, F9
@@ -1430,8 +1443,11 @@ and its output, with a button to stop it. Nothing needs installing first:
 The build needs about 2 GB of free space while it runs, and a few minutes on
 four cores. Only the library stays, in `game` in the user data folder, with
 `build.log`, everything the build printed, beside it. A library is used only
-by the version of `bright-dawn` it was built for; after an update, build it
-again. Settings, Game, *Play the built game* turns it off; `--interpret-only`
+by a `bright-dawn` with the same game key (`bright-dawn --game-key`): a key
+of the builder's files the library is made from (the translator, the game
+builder and the runtime files under `builder/src/runtime`). An update that
+changes none of them needs no new build; one that changes any of them does,
+and the launcher asks for it. Settings, Game, *Play the built game* turns it off; `--interpret-only`
 does the same for one run.
 
 From a source tree or a package, the same builder runs from the command line:

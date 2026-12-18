@@ -69,7 +69,8 @@ class Launcher {
   enum class Page { Play, SilverDusk, Build, Settings, Updates, Log, Debug };
   struct RomCheck {
     bool ok = false;
-    std::string text;  // What it is, or what is wrong with it.
+    std::string text;   // What it is, or what is wrong with it (in English, for the log).
+    std::string shown;  // The same in the player's language.
   };
   enum class BuiltState { None, Ready, OtherVersion, Broken };
 
@@ -106,7 +107,9 @@ class Launcher {
   void start_build();
   void start_builder(const std::vector<std::string>& python);
   void stop_build();
-  void finish_build(bool ok, const std::string& result);
+  // `result`: what happened, as for i18n::trf (shown in the player's
+  // language, logged in English); nullptr when the game was built.
+  void finish_build(bool ok, const char* result, std::initializer_list<std::string_view> arguments = {});
   void poll_build();
   void play(LauncherChoice& choice);
 
@@ -214,6 +217,7 @@ class Launcher {
   std::string previous_name_;
   std::optional<std::uint32_t> town_source_code_;  // The code of the ROM the town builder opened.
   std::string save_result_;
+  bool save_failed_ = false;
   std::filesystem::path program_;  // This program, which the library is built for.
   std::optional<std::filesystem::path> builder_;
   FoundTool python_;
