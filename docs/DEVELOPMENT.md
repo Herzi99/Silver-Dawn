@@ -98,8 +98,9 @@ before the frame is drawn, and it calls the game's own functions
 (`Machine::call_guest`) to make each companion into a free townspeople slot,
 then sets its place on the leader's trail, its facing and its animation
 (STAND, WALK, RUN) every frame. A companion the game puts into a scene
-itself is not drawn twice. Not yet on the world map or the ship; the
-European release only.
+itself is not drawn twice. On the world map too (there is room for their
+textures); on the ship they are hidden, and come out at the leader's place
+ashore. The European release only.
 
 Escape, or a controller's guide button, pauses the game and opens its menu:
 continue, the settings, report a problem, back to the launcher, quit. F11 or Alt+Enter switches
