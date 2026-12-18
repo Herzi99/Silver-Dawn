@@ -1,5 +1,6 @@
 #include "game/party_follow.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -109,10 +110,13 @@ bool PartyFollow::make(runtime::Machine& machine, std::uint32_t scene, std::uint
   machine.call_guest(kSetHome, {actor, u(at.x), u(at.y), u(at.z)});
   write8(bus, actor + 0x33, 1);
   write8(bus, actor + 0x34, 1);
+  // Not in the way: the leader walks through, and nothing to talk to.
+  write8(bus, actor + kPassOffset, 1);
   machine.call_guest(kSetBehaviour, {actor, 0});
   companion.slot = slot;
   companion.actor = actor;
   companion.place = at;
+  companion.facing = facing;
   companion.animation = -1;
   companion.still_frames = kStandFrames;
   companion.drawn = read8(bus, actor + kDrawnOffset);
@@ -200,7 +204,6 @@ void PartyFollow::after(runtime::Machine& machine) {
     wanted[static_cast<std::size_t>(n++)] = character;
   }
 
-  const double moved = distance(lead, last_leader_);
   last_leader_ = lead;
   if (trail_.empty() || distance(lead, trail_.back()) >= kTrailStep) {
     trail_.push_back(lead);
@@ -244,22 +247,27 @@ void PartyFollow::after(runtime::Machine& machine) {
     const std::int32_t dx = want.x - c.place.x, dz = want.z - c.place.z;
     const double step = std::hypot(static_cast<double>(dx), static_cast<double>(dz));
     const std::uint32_t p = c.actor + kPositionOffset;
-    if (step > 16) {
-      const std::uint16_t facing = facing_for(dx, dz);
-      bus.write32(c.actor + kFacingOffset, facing | (static_cast<std::uint32_t>(facing) << 16));
+    if (step > kStillStep) {
+      // Turns toward the way it goes, a little each frame.
+      const auto turn = static_cast<std::int16_t>(facing_for(dx, dz) - c.facing);
+      c.facing = static_cast<std::uint16_t>(c.facing + std::clamp<int>(turn, -kMostTurn, kMostTurn));
       c.still_frames = 0;
-      play(machine, c, moved > kRunStep ? "RUN" : "WALK");
+      // Runs above kRunStep a frame, walks again below kWalkStep.
+      c.running = c.running ? step > kWalkStep : step > kRunStep;
+      play(machine, c, c.running ? "RUN" : "WALK");
     } else if (++c.still_frames >= kStandFrames) {
+      c.running = false;
       play(machine, c, "STAND");
     }
-    // Where it was a frame ago, then where it is.
-    bus.write32(p + 0xC, static_cast<std::uint32_t>(c.place.x));
-    bus.write32(p + 0x10, static_cast<std::uint32_t>(c.place.y));
-    bus.write32(p + 0x14, static_cast<std::uint32_t>(c.place.z));
+    bus.write32(c.actor + kFacingOffset, c.facing | (static_cast<std::uint32_t>(c.facing) << 16));
+    // Where it is, as the place now and before: the game moves a person from
+    // the one toward the other, and is to move this one not at all.
+    for (const std::uint32_t at : {p, p + 0xC}) {
+      bus.write32(at, static_cast<std::uint32_t>(want.x));
+      bus.write32(at + 4, static_cast<std::uint32_t>(want.y));
+      bus.write32(at + 8, static_cast<std::uint32_t>(want.z));
+    }
     c.place = want;
-    bus.write32(p, static_cast<std::uint32_t>(want.x));
-    bus.write32(p + 4, static_cast<std::uint32_t>(want.y));
-    bus.write32(p + 8, static_cast<std::uint32_t>(want.z));
   }
 }
 

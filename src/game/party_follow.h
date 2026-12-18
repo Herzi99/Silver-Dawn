@@ -17,8 +17,11 @@
 //   is not drawn;
 // - the leader's place is kept as a trail (a point every kTrailStep); each
 //   companion stands on the trail kSpacing further back than the one before,
-//   faces the way it went, and walks (WALK, or RUN when the leader runs) while
-//   it moves and stands (STAND) once it has stopped for kStandFrames.
+//   turns toward the way it goes, and walks (WALK, RUN when it goes fast)
+//   while it moves and stands (STAND) once it has stopped for kStandFrames.
+//   Its place is written as both the place now and the one before, as the
+//   game would otherwise draw it partly back toward the one before; it is
+//   not in the leader's way (kPassOffset), so the leader walks through.
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
 // means it is gone, and it is made again. On the world map too; on the ship
@@ -81,11 +84,15 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kPositionOffset = 0x5C, kFacingOffset = 0x110;
   static constexpr std::uint32_t kAnimationPlayerOffset = 0x164;
   static constexpr std::uint32_t kDrawnOffset = 0x220;  // Drawn while set.
+  static constexpr std::uint32_t kPassOffset = 0x2F;    // Set: not in the way, not talked to.
   static constexpr std::uint32_t kAnimationsOffset = 0x1E8, kAnimationCountOffset = 0x1F8;
 
   static constexpr std::int32_t kTrailStep = 0x600;   // 0.375 units.
   static constexpr std::int32_t kSpacing = 0x1800;    // 1.5 units.
-  static constexpr std::int32_t kRunStep = 0xC0;      // A frame's move above this is a run.
+  // A frame's move: up to kStillStep is standing; a walk turns into a run
+  // above kRunStep, and back below kWalkStep.
+  static constexpr std::int32_t kStillStep = 16, kRunStep = 0x300, kWalkStep = 0x280;
+  static constexpr int kMostTurn = 0x1800;  // A frame's turn, of 65536.
   static constexpr int kStandFrames = 3;
   static constexpr int kMostCompanions = 3;
 
@@ -101,6 +108,8 @@ class PartyFollow : public runtime::Machine::CallHook {
     std::uint32_t slot = 0, actor = 0;
     FieldPoint place;
     int animation = -1;   // Index playing, as set here.
+    std::uint16_t facing = 0;
+    bool running = false;
     int still_frames = 0;
     std::uint32_t drawn = 1;  // Its draw byte as made.
     bool hidden = false;   // Not drawn (show).
