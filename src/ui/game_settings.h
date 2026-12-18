@@ -32,6 +32,7 @@ inline constexpr std::string_view kStretch2D = "display.stretch_2d";
 inline constexpr std::string_view kGap = "display.gap";
 inline constexpr std::string_view kScaling = "display.scaling";
 inline constexpr std::string_view kScreenFilter = "display.filter";
+inline constexpr std::string_view kScreenEffect = "display.effect";
 inline constexpr std::string_view kFullscreen = "display.fullscreen";
 inline constexpr std::string_view kVsync = "display.vsync";
 inline constexpr std::string_view kRenderer = "display.renderer";

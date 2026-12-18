@@ -870,6 +870,17 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "geht beim Beenden verloren."},
       {"Play on",
        "Weiterspielen"},
+      {"Screen effect",
+       "Bildschirmeffekt"},
+      {"Draws over the screens the dark lines of an old television's picture, or the fine grid between the "
+       "pixels of the DS's own screens. Only where the screens are shown at twice the DS's size or more.",
+       "Zeichnet über die Bildschirme die dunklen Zeilen eines alten Fernsehbilds oder das feine Gitter "
+       "zwischen den Pixeln der DS-Bildschirme. Nur, wo die Bildschirme mindestens doppelt so groß wie beim "
+       "DS gezeigt werden."},
+      {"Television lines",
+       "Fernsehzeilen"},
+      {"Pixel grid",
+       "Pixelgitter"},
       {"Keep the last seconds for bug reports",
        "Letzte Sekunden für Fehlerberichte aufheben"},
       {"Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the log, to a "

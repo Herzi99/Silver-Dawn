@@ -390,6 +390,8 @@ void GameScreen::apply_settings(bool first) {
   // enlarged into render targets, which are then scaled bilinear. Both
   // steps are done by the graphics hardware as it draws.
   filter_ = ui::screen_filter(s);
+  const std::string effect = s.choice(key::kScreenEffect);
+  screen_effect_ = effect == "scanlines" ? ScreenEffect::Scanlines : effect == "grid" ? ScreenEffect::Grid : ScreenEffect::None;
   for (SDL_Texture* texture : {top_, bottom_})
     SDL_SetTextureScaleMode(texture, filter_ == gfx::ScreenFilter::Smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
   enlarged_stale_ = {true, true};
@@ -1918,8 +1920,39 @@ void GameScreen::draw() {
     place(0, shown[0], screens_.top, screens_.top_wide);
     place(1, shown[1], screens_.bottom, screens_.bottom_wide);
   }
+  if (screen_effect_ != ScreenEffect::None) {
+    draw_screen_effect(screens_.bottom);
+    draw_screen_effect(screens_.top);
+  }
   if (title_logo_ && title_shown_) draw_title_logo();
   draw_panel();
+}
+
+void GameScreen::draw_screen_effect(const gfx::Rect& r) {
+  const double pixel = screens_.scale;
+  if (r.w <= 0 || r.h <= 0 || pixel < 2) return;
+  const int rows = static_cast<int>(std::lround(r.h / pixel)), columns = static_cast<int>(std::lround(r.w / pixel));
+  effect_rects_.clear();
+  const auto x = static_cast<float>(r.x), y = static_cast<float>(r.y);
+  const auto w = static_cast<float>(r.w), h = static_cast<float>(r.h);
+  const auto step = static_cast<float>(pixel);
+  Uint8 alpha = 0;
+  if (screen_effect_ == ScreenEffect::Scanlines) {
+    // The lower part of each line dark, as a tube's lines are apart.
+    const float dark = std::max(1.0f, std::round(step * 0.4f));
+    for (int k = 0; k < rows; ++k) effect_rects_.push_back({x, std::round(y + (k + 1) * step - dark), w, dark});
+    alpha = 96;
+  } else {
+    // A thin line between each two pixels, down and across.
+    const float line = std::max(1.0f, std::round(step * 0.15f));
+    for (int k = 1; k < rows; ++k) effect_rects_.push_back({x, std::round(y + k * step), w, line});
+    for (int k = 1; k < columns; ++k) effect_rects_.push_back({std::round(x + k * step), y, line, h});
+    alpha = 64;
+  }
+  SDL_SetRenderDrawBlendMode(app_.renderer, SDL_BLENDMODE_BLEND);
+  SDL_SetRenderDrawColor(app_.renderer, 0, 0, 0, alpha);
+  SDL_RenderFillRects(app_.renderer, effect_rects_.data(), static_cast<int>(effect_rects_.size()));
+  SDL_SetRenderDrawBlendMode(app_.renderer, SDL_BLENDMODE_NONE);
 }
 
 const nds::HardwareScene* GameScreen::turned_scene(const nds::Display::ViewChange& change, nds::PolygonRenderer& renderer,

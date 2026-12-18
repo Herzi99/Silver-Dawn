@@ -97,6 +97,11 @@ std::vector<SettingDef> game_setting_definitions() {
                          {"smooth", "Smooth (bilinear)"},
                          {"sharp", "Sharp (nearest)"}},
                         "sharp_smooth_edges"));
+  defs.push_back(choice(key::kScreenEffect, "Display", "Screen effect",
+                        "Draws over the screens the dark lines of an old television's picture, or the fine grid "
+                        "between the pixels of the DS's own screens. Only where the screens are shown at twice "
+                        "the DS's size or more.",
+                        {{"off", "Off"}, {"scanlines", "Television lines"}, {"grid", "Pixel grid"}}, "off"));
   defs.push_back(toggle(key::kFullscreen, "Display", "Full screen", "Starts full screen; F11 switches it.", false));
   defs.push_back(toggle(key::kVsync, "Display", "Wait for the screen's refresh",
                         "Shows each picture when the screen refreshes, without tearing.", true));

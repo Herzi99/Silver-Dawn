@@ -224,6 +224,13 @@ class GameScreen {
   void draw_overlay();
   // SideColumn: the party, below the top screen (Silver Dawn).
   void draw_panel();
+  // Screen effect (Settings, Display): over each screen, the dark lines of
+  // a tube's picture, or the grid between an LCD's pixels; only where a DS
+  // pixel is two window pixels or more.
+  enum class ScreenEffect { None, Scanlines, Grid };
+  ScreenEffect screen_effect_ = ScreenEffect::None;
+  std::vector<SDL_FRect> effect_rects_;
+  void draw_screen_effect(const gfx::Rect& r);
   // Capture this frame: the picture shown now, and its frame-log row (now,
   // or once log_frame() has it).
   void capture_this_frame();
