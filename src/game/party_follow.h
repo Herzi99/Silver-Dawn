@@ -89,6 +89,10 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kDrawnOffset = 0x220;  // Drawn while set.
   static constexpr std::uint32_t kPassOffset = 0x2F;    // Set: not in the way, not talked to.
   static constexpr std::uint32_t kCharacterNumberOffset = 0x158;  // As made by kMakePerson.
+  // The game's heap that kMakePerson takes people from (it makes none with
+  // less than 0x22000 bytes free): its free blocks are a list (0x0203B308).
+  static constexpr std::uint32_t kHeapPointer = 0x02079278, kFreeListOffset = 0x24;
+  static constexpr std::uint32_t kBlockSizeOffset = 0x4, kBlockNextOffset = 0xC;
   static constexpr std::uint32_t kAnimationsOffset = 0x1E8, kAnimationCountOffset = 0x1F8;
   // While not 0, the game picks the animation itself each frame from how the
   // person moves (STAND for one whose place now and before are the same). The

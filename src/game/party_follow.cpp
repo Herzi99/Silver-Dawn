@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <utility>
 
 #include "core/log.h"
 
@@ -48,6 +49,21 @@ FieldPoint place_of(runtime::Bus& bus, std::uint32_t actor) {
 
 double distance(const FieldPoint& a, const FieldPoint& b) {
   return std::hypot(static_cast<double>(a.x) - b.x, static_cast<double>(a.z) - b.z);
+}
+
+// The game's heap's free bytes, and its largest free block, for the log.
+std::pair<std::uint32_t, std::uint32_t> heap_free(runtime::Bus& bus) {
+  const std::uint32_t heap = bus.read32(PartyFollow::kHeapPointer);
+  if (!in_main_memory(heap)) return {0, 0};
+  std::uint32_t total = 0, largest = 0;
+  std::uint32_t block = bus.read32(heap + PartyFollow::kFreeListOffset);
+  for (int i = 0; i < 4096 && in_main_memory(block); ++i) {
+    const std::uint32_t size = bus.read32(block + PartyFollow::kBlockSizeOffset);
+    total += size;
+    largest = std::max(largest, size);
+    block = bus.read32(block + PartyFollow::kBlockNextOffset);
+  }
+  return {total, largest};
 }
 
 }  // namespace
@@ -263,7 +279,10 @@ void PartyFollow::after(runtime::Machine& machine) {
         c = Companion{};
         continue;
       }
-      log::info("party", "companion " + std::to_string(c.character) + " made in slot " + std::to_string(c.slot));
+      const auto [free_bytes, largest] = heap_free(bus);
+      log::info("party", "companion " + std::to_string(c.character) + " made in slot " + std::to_string(c.slot) +
+                             "; the game's heap has " + std::to_string(free_bytes / 1024) + " KB free, the largest block " +
+                             std::to_string(largest / 1024) + " KB");
       // The trail behind the leader starts where the companions stand.
       if (k + 1 == static_cast<std::size_t>(n) || k + 1 == companions_.size()) {
         trail_.clear();
