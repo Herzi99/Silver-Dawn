@@ -342,6 +342,13 @@ void PartyFollow::after(runtime::Machine& machine) {
   }
 
   const FieldPoint lead = place_of(bus, leader);
+  if (battle_ended_.exchange(false) && leader == leader_) {
+    // Back from a battle: the field was made again without them.
+    log::info("party", "back from a battle: the companions are made again");
+    for (Companion& c : companions_) c = Companion{};
+    taken_.fill(false);
+    ask_ = -1;
+  }
   if (leader != leader_) {
     // Another area: the companions went with the old one.
     log::info("party", "another leader's person: " + hex(leader) + ", character " +

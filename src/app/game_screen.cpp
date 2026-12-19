@@ -169,6 +169,7 @@ void GameScreen::watch_battle() {
     log::info("game", "a battle began");
   } else if (in_battle_ && field) {
     in_battle_ = false;
+    party_follow_.battle_ended();
     log::info("game", "back on the field after the battle");
   }
   const unsigned boost = in_battle_ ? battle_speed_ : 1;
