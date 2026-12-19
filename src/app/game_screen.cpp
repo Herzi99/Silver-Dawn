@@ -1,3 +1,4 @@
+#include "assets/screen_picture.h"
 #include "app/game_screen.h"
 #include "app/frame_overlay.h"
 #include "app/system_info.h"
@@ -74,6 +75,8 @@ GameScreen::~GameScreen() {
   detach();
   for (SDL_Gamepad* pad : gamepads_) SDL_CloseGamepad(pad);
   if (side_menu_texture_ != nullptr) SDL_DestroyTexture(side_menu_texture_);
+  for (SDL_Texture* t : djinn_pictures_)
+    if (t != nullptr) SDL_DestroyTexture(t);
   if (top_ != nullptr) SDL_DestroyTexture(top_);
   if (bottom_ != nullptr) SDL_DestroyTexture(bottom_);
   for (SDL_Texture* t : enlarged_)
@@ -1202,10 +1205,17 @@ bool GameScreen::handle_events() {
         // Nearer or further away.
         camera_.back = std::clamp(camera_.back - event.wheel.y * 0.12, -0.6, 3.0);
         break;
-      case SDL_EVENT_MOUSE_BUTTON_DOWN:
+      case SDL_EVENT_MOUSE_BUTTON_DOWN: {
         // The middle button: the game's own camera again.
         if (event.button.button == SDL_BUTTON_MIDDLE) camera_ = {};
+        // The side column's Djinn line: the Djinn page.
+        const SDL_FPoint at{event.button.x, event.button.y};
+        if (event.button.button == SDL_BUTTON_LEFT && djinn_plate_.w > 0 && SDL_PointInRectFloat(&at, &djinn_plate_)) {
+          menu_first_page_ = MenuPage::Djinn;
+          menu_open_ = true;
+        }
         break;
+      }
       case SDL_EVENT_GAMEPAD_ADDED:
         add_gamepad(event.gdevice.which);
         break;
@@ -2035,6 +2045,23 @@ void GameScreen::set_menu_assets(const rom::Rom& rom) {
   std::string why;
   if (side_menu_.load(rom, why)) log::info("game", "the side column's menu is drawn of the game's pieces");
   else log::warning("game", "the side column's menu cannot be drawn: " + why);
+  // A Djinn of each element from the game's Djinn guide (128 by 128, a
+  // palette before the pixels), for the Djinn page.
+  static constexpr const char* kPictures[] = {"data/dic/pic/djinn/venus_flower.bin", "data/dic/pic/djinn/mercury_shell.bin",
+                                              "data/dic/pic/djinn/mars_fever.bin", "data/dic/pic/djinn/jupiter_simoom.bin"};
+  for (std::size_t e = 0; e < djinn_pictures_.size(); ++e) {
+    auto picture = assets::read_indexed_picture(rom, kPictures[e], 128, 128, true);
+    if (!picture) {
+      log::warning("game", std::string("no Djinn picture ") + kPictures[e] + ": " + picture.error().message);
+      continue;
+    }
+    if (djinn_pictures_[e] != nullptr) SDL_DestroyTexture(djinn_pictures_[e]);
+    djinn_pictures_[e] = SDL_CreateTexture(app_.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 128, 128);
+    if (djinn_pictures_[e] == nullptr) continue;
+    SDL_SetTextureBlendMode(djinn_pictures_[e], SDL_BLENDMODE_BLEND);
+    SDL_SetTextureScaleMode(djinn_pictures_[e], SDL_SCALEMODE_LINEAR);
+    SDL_UpdateTexture(djinn_pictures_[e], nullptr, picture.value().rgba.data(), 128 * 4);
+  }
 }
 
 void GameScreen::draw_panel() {
@@ -2054,13 +2081,15 @@ void GameScreen::draw_panel() {
       side_menu_pixels_.clear();
     }
     if (side_menu_texture_ == nullptr) return;
-    if (side_menu_.draw(party, side_menu_pixels_))
+    const int djinn = djinn_known_.load() ? game::DjinnCount::staying(djinn_found()) : -1;
+    if (side_menu_.draw(party, djinn, game::DjinnCount::kInGame, side_menu_pixels_))
       SDL_UpdateTexture(side_menu_texture_, nullptr, side_menu_pixels_.data(), SideMenu::kWidth * 4);
     // At the panel's size, its shape kept.
     const float scale = std::min(static_cast<float>(r.w) / SideMenu::kWidth, static_cast<float>(r.h) / SideMenu::kHeight);
     const float w = SideMenu::kWidth * scale, h = SideMenu::kHeight * scale;
     const SDL_FRect to{static_cast<float>(r.x + (r.w - w) / 2), static_cast<float>(r.y + (r.h - h) / 2), w, h};
     SDL_RenderTexture(app_.renderer, side_menu_texture_, nullptr, &to);
+    djinn_plate_ = djinn >= 0 ? SDL_FRect{to.x, to.y + SideMenu::kDjinnY * scale, to.w, SideMenu::kDjinnH * scale} : SDL_FRect{};
     return;
   }
   draw_side_camera();
@@ -2251,7 +2280,11 @@ void GameScreen::count_rates(bool new_frame, bool shown) {
 
 bool GameScreen::run_menu() {
   log::info("game", "paused: the menu is open");
-  menu_page_ = MenuPage::Main;
+  // Opened on a page of its own (the side column's Djinn line), or on the
+  // first; from a page opened so, Back and Escape close the menu.
+  menu_page_ = menu_first_page_;
+  menu_page_alone_ = menu_first_page_ != MenuPage::Main;
+  menu_first_page_ = MenuPage::Main;
   // Nothing held while the menu is open.
   console_->keypad().set_held(0);
   if (touching_) {
@@ -2270,7 +2303,7 @@ bool GameScreen::run_menu() {
       if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !book_.waiting_for_input()) {
         if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
           // Escape goes back a page, and from the first closes the menu.
-          if (menu_page_ != MenuPage::Main) menu_page_ = MenuPage::Main;
+          if (menu_page_ != MenuPage::Main && !menu_page_alone_) menu_page_ = MenuPage::Main;
           else menu_open_ = false;
         } else if (!ImGui::GetIO().WantTextInput) {
           handle_window_key(event.key);
@@ -2361,16 +2394,23 @@ game::DjinnCount::Found GameScreen::djinn_found() const {
 
 void GameScreen::draw_djinn_page() {
   using Djinn = game::DjinnCount;
-  if (ImGui::Button(i18n::tr("Back"))) menu_page_ = MenuPage::Main;
+  if (ImGui::Button(i18n::tr("Back"))) {
+    if (menu_page_alone_) menu_open_ = false;
+    else menu_page_ = MenuPage::Main;
+  }
   const Djinn::Found found = djinn_found();
   ImGui::SameLine();
   ImGui::TextUnformatted(i18n::trf("Djinn found: {0} of {1}", {std::to_string(Djinn::staying(found)), std::to_string(Djinn::kInGame)}).c_str());
   ImGui::Separator();
   static constexpr const char* kElementNames[] = {"Venus", "Mercury", "Mars", "Jupiter"};
-  static constexpr ImU32 kColours[] = {IM_COL32(196, 150, 60, 255), IM_COL32(60, 140, 210, 255), IM_COL32(210, 70, 50, 255),
-                                       IM_COL32(150, 90, 200, 255)};
-  const float cell_w = ImGui::GetFontSize() * 7, cell_h = ImGui::GetFrameHeight();
-  const int per_row = std::max(1, static_cast<int>((ImGui::GetContentRegionAvail().x + 4) / (cell_w + 4)));
+  static constexpr ImU32 kColours[] = {IM_COL32(214, 168, 72, 255), IM_COL32(84, 160, 226, 255), IM_COL32(226, 92, 64, 255),
+                                       IM_COL32(170, 110, 220, 255)};
+  ImGui::BeginChild("##djinn_grid");
+  // Nine to a row, as the game's own lists of Djinn, each a picture of its
+  // element's Djinn: in colour when found, a shadow with "?" when not.
+  const float avail = ImGui::GetContentRegionAvail().x;
+  const float cell = std::clamp((avail - 8 * 6) / 9, 32.0f, 96.0f);
+  ImDrawList* draw = ImGui::GetWindowDrawList();
   for (int e = 0; e < 4; ++e) {
     const auto element = Djinn::kElements[static_cast<std::size_t>(e)];
     int have = 0;
@@ -2384,25 +2424,36 @@ void GameScreen::draw_djinn_page() {
       const std::size_t name_at = static_cast<std::size_t>(Djinn::kFirstName + bit);
       const std::size_t about_at = static_cast<std::size_t>(Djinn::kFirstAbout + bit);
       const std::string name = name_at < kernel_text_.size() ? kernel_text_[name_at] : std::string();
-      if (n % per_row != 0) ImGui::SameLine(0, 4);
+      if (n % 9 != 0) ImGui::SameLine(0, 6);
       const ImVec2 at = ImGui::GetCursorScreenPos();
-      ImGui::InvisibleButton(("##djinn" + std::to_string(bit)).c_str(), ImVec2(cell_w, cell_h));
-      ImDrawList* draw = ImGui::GetWindowDrawList();
-      const ImVec2 end(at.x + cell_w, at.y + cell_h);
-      draw->AddRectFilled(at, end, has ? kColours[e] : IM_COL32(60, 60, 70, 255), 4);
-      const std::string shown = has ? name : "?";
-      const ImVec2 size = ImGui::CalcTextSize(shown.c_str());
-      draw->AddText(ImVec2(at.x + (cell_w - size.x) / 2, at.y + (cell_h - size.y) / 2),
-                    has ? IM_COL32(255, 255, 255, 255) : IM_COL32(170, 170, 180, 255), shown.c_str());
-      if (ImGui::IsItemHovered()) {
-        if (has && about_at < kernel_text_.size())
-          ImGui::SetTooltip("%s\n%s", name.c_str(), kernel_text_[about_at].c_str());
-        else if (!has)
+      ImGui::InvisibleButton(("##djinn" + std::to_string(bit)).c_str(), ImVec2(cell, cell));
+      const bool hovered = ImGui::IsItemHovered();
+      const ImVec2 end(at.x + cell, at.y + cell);
+      // A frame in the element's colour; darker when not found.
+      draw->AddRectFilled(at, end, has ? IM_COL32(28, 34, 46, 255) : IM_COL32(20, 22, 28, 255), 6);
+      draw->AddRect(at, end, hovered ? IM_COL32(255, 240, 180, 255) : (has ? kColours[e] : IM_COL32(70, 74, 86, 255)), 6, 0,
+                    hovered ? 2.5f : 1.5f);
+      if (SDL_Texture* picture = djinn_pictures_[static_cast<std::size_t>(e)]) {
+        const ImTextureRef tex(static_cast<ImTextureID>(reinterpret_cast<std::intptr_t>(picture)));
+        const float inset = cell * 0.08f;
+        draw->AddImage(tex, ImVec2(at.x + inset, at.y + inset), ImVec2(end.x - inset, end.y - inset), ImVec2(0, 0), ImVec2(1, 1),
+                       has ? IM_COL32_WHITE : IM_COL32(0, 0, 0, 170));
+      }
+      if (!has) {
+        const char* mark = "?";
+        const ImVec2 size = ImGui::CalcTextSize(mark);
+        draw->AddText(ImVec2(at.x + (cell - size.x) / 2, at.y + (cell - size.y) / 2), IM_COL32(220, 220, 230, 255), mark);
+      }
+      if (hovered) {
+        if (has)
+          ImGui::SetTooltip("%s\n\n%s", name.c_str(), about_at < kernel_text_.size() ? kernel_text_[about_at].c_str() : "");
+        else
           ImGui::SetTooltip("%s", i18n::tr("Not found yet"));
       }
     }
     ImGui::Spacing();
   }
+  ImGui::EndChild();
 }
 
 bool GameScreen::debug_hotkey(SDL_Scancode code, SDL_GamepadButton button) {

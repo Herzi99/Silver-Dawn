@@ -250,6 +250,12 @@ class GameScreen {
   std::vector<std::string> kernel_text_;
   game::DjinnCount::Found djinn_found() const;
   void draw_djinn_page();
+  SDL_FRect djinn_plate_{};  // Where the side column's Djinn line is in the window.
+  MenuPage menu_first_page_ = MenuPage::Main;  // The page the menu opens on, once.
+  bool menu_page_alone_ = false;  // The menu was opened on its page: Back closes it.
+  // A picture of a Djinn of each element (Venus, Mercury, Mars, Jupiter),
+  // from the game's Djinn guide in the ROM.
+  std::array<SDL_Texture*, 4> djinn_pictures_{};
 
  public:
   void set_kernel_text(std::vector<std::string> text) { kernel_text_ = std::move(text); }
