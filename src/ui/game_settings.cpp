@@ -137,9 +137,9 @@ std::vector<SettingDef> game_setting_definitions() {
                         "models can look puffed up.",
                         {{"0", "Off"}, {"1", "A little"}, {"2", "More"}}, "0"));
   defs.push_back(choice(key::kEdgeMarking, "Graphics", "Outlines",
-                        "Sets the outlines the game draws around 3D models (edge marking): as wide as a DS pixel at "
-                        "any resolution, one pixel wide, or none.",
-                        {{"original", "Original thickness"}, {"pixel", "1 pixel"}, {"off", "Off"}}, "original"));
+                        "Sets the outlines the game draws around 3D models (edge marking): none, as wide as a DS "
+                        "pixel at any resolution, or one pixel wide.",
+                        {{"off", "Off"}, {"original", "Original thickness"}, {"pixel", "1 pixel"}}, "off"));
   defs.push_back(choice(key::kAntiAliasing, "Graphics", "Anti-aliasing",
                         "Smooths the edges of 3D models drawn by the graphics hardware above 1x and in "
                         "widescreen, where the DS's own smoothing is not drawn. MSAA draws each edge pixel from "

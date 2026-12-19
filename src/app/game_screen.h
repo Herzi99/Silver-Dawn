@@ -124,6 +124,10 @@ class GameScreen {
     std::uint32_t bit;
   };
   enum class MenuPage { Main, Settings, Djinn, Treasure };
+  // The mouse wheel in the menu: whether it scrolls what is under it, and
+  // going a page on (or back).
+  bool menu_wheel_scrolls() const;
+  void turn_menu_page(int step);
 
   void apply_settings(bool first);
   bool handle_events();

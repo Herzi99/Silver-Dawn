@@ -702,10 +702,10 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "N64 (3 Punkte)"},
       {"Outlines",
        "Umrisse"},
-      {"Sets the outlines the game draws around 3D models (edge marking): as wide as a DS pixel at any "
-       "resolution, one pixel wide, or none.",
-       "Legt die Umrisse fest, die das Spiel um 3D-Modelle zeichnet (Kantenmarkierung): so breit wie ein "
-       "DS-Pixel bei jeder Auflösung, ein Pixel breit oder keine."},
+      {"Sets the outlines the game draws around 3D models (edge marking): none, as wide as a DS pixel at "
+       "any resolution, or one pixel wide.",
+       "Legt die Umrisse fest, die das Spiel um 3D-Modelle zeichnet (Kantenmarkierung): keine, so breit "
+       "wie ein DS-Pixel bei jeder Auflösung, oder ein Pixel breit."},
       {"Original thickness",
        "Originale Stärke"},
       {"1 pixel",

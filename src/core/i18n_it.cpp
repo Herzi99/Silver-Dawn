@@ -688,10 +688,10 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "N64 (3 punti)"},
       {"Outlines",
        "Contorni"},
-      {"Sets the outlines the game draws around 3D models (edge marking): as wide as a DS pixel at any "
-       "resolution, one pixel wide, or none.",
-       "Imposta i contorni che il gioco disegna attorno ai modelli 3D (edge marking): larghi come un pixel "
-       "del DS a ogni risoluzione, larghi un pixel, o nessuno."},
+      {"Sets the outlines the game draws around 3D models (edge marking): none, as wide as a DS pixel at "
+       "any resolution, or one pixel wide.",
+       "Imposta i contorni che il gioco disegna attorno ai modelli 3D (edge marking): nessuno, larghi come "
+       "un pixel del DS a ogni risoluzione, o larghi un pixel."},
       {"Original thickness",
        "Spessore originale"},
       {"1 pixel",
