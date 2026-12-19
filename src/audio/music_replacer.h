@@ -105,12 +105,19 @@ class MusicReplacer {
   const SequenceCatalog& catalog() const { return catalog_; }
   // What is playing for a player: the sequence's name, or empty.
   const std::string& playing(unsigned player) const { return current_[player].name; }
+  // The name of the sequence last prepared on a player, the game's own music
+  // too (empty when not known), and how many have been prepared on it: a new
+  // one, even of the same name, counts up.
+  const std::string& heard(unsigned player) const { return heard_[player]; }
+  std::uint32_t begun(unsigned player) const { return begun_[player]; }
   // Where the file for a player is, in its frames (0: none), for tests.
   std::uint64_t position(unsigned player) const {
     return current_[player].voice ? current_[player].voice->position() : 0;
   }
 
  private:
+  std::array<std::string, kPlayers> heard_{};
+  std::array<std::uint32_t, kPlayers> begun_{};
   struct Slot {
     std::uint32_t starts = 0;
     std::string name;

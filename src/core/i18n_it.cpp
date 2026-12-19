@@ -155,8 +155,8 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Scegli..."},
       {"Choose your own copy of Golden Sun: Dark Dawn: a .nds file.",
        "Scegli la tua copia di Golden Sun: Oscura Alba: un file .nds."},
-      {"Choose your own, unpatched ROM first: the patch {0} is applied to it.",
-       "Prima scegli la tua ROM non modificata: la patch {0} verrà applicata a essa."},
+      {"Choose the ROM first: the patch {0} is applied to it.",
+       "Prima scegli la ROM: la patch {0} verrà applicata a essa."},
       {"The patch {0} was not applied: {1}.",
        "La patch {0} non è stata applicata: {1}."},
       {"The patch {0} could not be applied: {1}.",
@@ -831,6 +831,11 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Sul campo, il capo cammina e corre tante volte più veloce della corsa del gioco, con la croce "
        "direzionale e la levetta allo stesso modo; il resto del gioco resta com'è. Arrampicarsi non è più "
        "veloce."},
+      {"Enemy HP bars",
+       "Barre dei PV dei nemici"},
+      {"In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle screen.",
+       "In battaglia, mostra i PV di ogni nemico, come numero e barra, a destra dello schermo della "
+       "battaglia."},
       {"Random battles",
        "Battaglie casuali"},
       {"How often battles come while walking: as the game has them, half as often, twice as often or never. "
@@ -866,14 +871,6 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Righe televisive"},
       {"Pixel grid",
        "Griglia di pixel"},
-      {"Keep the last seconds for bug reports",
-       "Conserva gli ultimi secondi per le segnalazioni"},
-      {"Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the log, to a "
-       "folder of their own in the captures folder of the user data folder.",
-       "Conserva cinque immagini al secondo degli ultimi dieci secondi della finestra; F12 le scrive, con "
-       "il registro, in una propria cartella nella cartella captures dei dati utente."},
-      {"Bug report: the last seconds",
-       "Segnalazione: gli ultimi secondi"},
       {"Parallel jobs",
        "Lavori in parallelo"},
       {"Sets how many files the builder compiles at once; 0 for one for each processor.",

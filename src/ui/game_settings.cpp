@@ -234,6 +234,10 @@ std::vector<SettingDef> game_setting_definitions() {
                         "On the field, the leader walks and runs this many times as fast as the game's run, with the "
                         "d-pad and the stick alike; the rest of the game stays as it is. Climbing is not faster.",
                         {{"off", "Off"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}, "off"));
+  defs.push_back(toggle(key::kEnemyHp, "Quality of life", "Enemy HP bars",
+                        "In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle "
+                        "screen.",
+                        false));
   defs.push_back(choice(key::kEncounterRate, "Quality of life", "Random battles",
                         "How often battles come while walking: as the game has them, half as often, twice as often "
                         "or never. Battles of the story, and those you start yourself, stay as they are.",
@@ -242,10 +246,6 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(toggle(key::kUnsavedWarning, "Quality of life", "Ask before quitting unsaved",
                         "Quitting, or going back to the launcher, asks first when the game was not saved in the "
                         "last two minutes of play.",
-                        true));
-  defs.push_back(toggle(key::kBugClip, "Quality of life", "Keep the last seconds for bug reports",
-                        "Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the "
-                        "log, to a folder of their own in the captures folder of the user data folder.",
                         true));
   SettingDef rom;
   rom.key = std::string(key::kRom);
@@ -329,7 +329,6 @@ std::vector<SettingDef> game_setting_definitions() {
       case Hotkey::SpeedNormal: return std::string(keyboard ? "1" : "");
       case Hotkey::SpeedTwice: return std::string(keyboard ? "2" : "");
       case Hotkey::SpeedThrice: return std::string(keyboard ? "3" : "");
-      case Hotkey::BugClip: return std::string(keyboard ? "F12" : "");
       case Hotkey::PauseFrame: return std::string(keyboard ? "F5" : "");
       case Hotkey::StepFrame: return std::string(keyboard ? "F6" : "");
       case Hotkey::ResumeFrame: return std::string(keyboard ? "F7" : "");
@@ -376,8 +375,6 @@ const std::vector<Control>& controls() {
                     input::DsButton::A, Hotkey::SpeedTwice});
     list.push_back({"Speed: three times as fast", "controls.keyboard.speed_thrice", "controls.controller.speed_thrice",
                     input::DsButton::A, Hotkey::SpeedThrice});
-    list.push_back({"Bug report: the last seconds", "controls.keyboard.bug_clip", "controls.controller.bug_clip",
-                    input::DsButton::A, Hotkey::BugClip});
     // Debug (launcher, Debug page).
     list.push_back({"Debug: pause", "controls.keyboard.debug_pause", "controls.controller.debug_pause",
                     input::DsButton::A, Hotkey::PauseFrame});

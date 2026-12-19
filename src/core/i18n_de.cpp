@@ -160,8 +160,8 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Auswählen..."},
       {"Choose your own copy of Golden Sun: Dark Dawn: a .nds file.",
        "Wähle deine eigene Kopie von Golden Sun: Dark Dawn: eine .nds-Datei."},
-      {"Choose your own, unpatched ROM first: the patch {0} is applied to it.",
-       "Wähle zuerst deine eigene, ungepatchte ROM: der Patch {0} wird darauf angewendet."},
+      {"Choose the ROM first: the patch {0} is applied to it.",
+       "Wähle zuerst die ROM: Der Patch {0} wird auf sie angewendet."},
       {"The patch {0} was not applied: {1}.",
        "Der Patch {0} wurde nicht angewendet: {1}."},
       {"The patch {0} could not be applied: {1}.",
@@ -846,6 +846,10 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "and the stick alike; the rest of the game stays as it is. Climbing is not faster.",
        "Auf dem Feld geht und rennt die Spitze so viel schneller als das Rennen des Spiels, mit Steuerkreuz "
        "und Stick gleichermaßen; der Rest des Spiels bleibt, wie er ist. Klettern wird nicht schneller."},
+      {"Enemy HP bars",
+       "Lebensbalken der Gegner"},
+      {"In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle screen.",
+       "Zeigt im Kampf die KP jedes Gegners als Zahl und Balken rechts im Kampfbild."},
       {"Random battles",
        "Zufallskämpfe"},
       {"How often battles come while walking: as the game has them, half as often, twice as often or never. "
@@ -881,14 +885,6 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Fernsehzeilen"},
       {"Pixel grid",
        "Pixelgitter"},
-      {"Keep the last seconds for bug reports",
-       "Letzte Sekunden für Fehlerberichte aufheben"},
-      {"Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the log, to a "
-       "folder of their own in the captures folder of the user data folder.",
-       "Hebt fünf Bilder je Sekunde von den letzten zehn Sekunden des Fensters auf; F12 schreibt sie mit "
-       "dem Protokoll in einen eigenen Ordner im Ordner captures der Nutzerdaten."},
-      {"Bug report: the last seconds",
-       "Fehlerbericht: die letzten Sekunden"},
       {"Parallel jobs",
        "Gleichzeitige Aufträge"},
       {"Sets how many files the builder compiles at once; 0 for one for each processor.",

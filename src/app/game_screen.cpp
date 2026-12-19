@@ -146,17 +146,25 @@ void GameScreen::watch_battle() {
   if (console_ == nullptr) return;
   // A battle begins with its music (the game's battle themes are SEQ_SEN...)
   // and ends when the field is the scene again.
-  bool battle_music = false;
+  // The game's own music counts too: the names of what was prepared.
+  bool battle_music = false, battle_began = false;
   if (music_)
-    for (unsigned p = 0; p < audio::MusicReplacer::kPlayers; ++p)
-      if (music_->playing(p).starts_with("SEQ_SEN")) battle_music = true;
+    for (unsigned p = 0; p < audio::MusicReplacer::kPlayers; ++p) {
+      const bool sen = music_->heard(p).starts_with("SEQ_SEN");
+      battle_music = battle_music || sen;
+      if (sen && music_->begun(p) != battle_begun_[p]) battle_began = true;
+      battle_begun_[p] = music_->begun(p);
+    }
   const std::uint32_t scene = console_->bus().main_read(game::PartyFollow::kScenePointer, 4);
   const bool field = scene >= 0x02000000u && scene < 0x02400000u &&
                      console_->bus().main_read(scene, 4) == game::PartyFollow::kFieldControlTable;
-  // Begun: its music starts now (not one still named from before).
-  const bool music_began = battle_music && !battle_music_;
+  // Begun: its music started (not one still named from before), and the
+  // field is gone; the music starts while the field is still shown.
+  if (battle_began) battle_coming_ = true;
+  if (!battle_music) battle_coming_ = false;
   battle_music_ = battle_music;
-  if (!in_battle_ && music_began && !field) {
+  if (!in_battle_ && battle_coming_ && !field) {
+    battle_coming_ = false;
     in_battle_ = true;
     log::info("game", "a battle began");
   } else if (in_battle_ && field) {
@@ -352,14 +360,8 @@ void GameScreen::apply_settings(bool first) {
   overlay_allowed_ = s.toggle(key::kFrameOverlay);
   if (first || !overlay_allowed_) overlay_shown_ = overlay_allowed_;
   capture_hotkey_ = s.toggle(key::kCaptureHotkey);
-  clip_on_ = s.toggle(key::kBugClip);
-  if (!clip_on_) {
-    clip_.clear();
-    clip_next_ = 0;
-  }
   debug_keys_.clear();
-  for (const ui::Hotkey h : {ui::Hotkey::SpeedNormal, ui::Hotkey::SpeedTwice, ui::Hotkey::SpeedThrice, ui::Hotkey::BugClip}) {
-    if (h == ui::Hotkey::BugClip && !clip_on_) continue;
+  for (const ui::Hotkey h : {ui::Hotkey::SpeedNormal, ui::Hotkey::SpeedTwice, ui::Hotkey::SpeedThrice}) {
     const std::string k = ui::hotkey_binding(s, h, true), b = ui::hotkey_binding(s, h, false);
     debug_keys_.push_back({h, k.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(k.c_str()),
                            b.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(b.c_str())});
@@ -658,7 +660,6 @@ bool GameScreen::present_frame(bool capture_now, bool capture_last, bool rate_on
     }
     if ((first || (rate != 0 && app_.options.unthrottled)) && capture_now) capture(capture_last);
     if (first && capture_asked_) capture_this_frame();
-    if (first) keep_clip();
     if (overlay_shown_) {
       frame_log::Scope frame_log_scope(frame_log::kFilter);
       draw_overlay();
@@ -912,7 +913,6 @@ void GameScreen::show_packet(FramePacket& packet, bool unthrottled) {
     draw();
   }
   if (capture_asked_) capture_this_frame();
-  keep_clip();
   if (overlay_shown_) draw_overlay();
   draw_speed();
   wait_for_swapchain();
@@ -1284,6 +1284,7 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.battle_speed = battle == "4" ? 4 : battle == "2" ? 2 : 1;
   const std::string walk = app_.settings.choice(key::kWalkSpeed);
   c.walk_speed = walk == "1.5" ? 1.5 : walk == "2" ? 2 : walk == "3" ? 3 : 1;
+  c.enemy_hp = app_.settings.toggle(key::kEnemyHp);
   const std::string battles = app_.settings.choice(key::kEncounterRate);
   using Rate = game::EncounterRate::Rate;
   c.encounter_rate = battles == "half" ? Rate::Half : battles == "double" ? Rate::Double : battles == "off" ? Rate::Off : Rate::Normal;
@@ -1411,6 +1412,11 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
   encounter_rate_.frame(memory, config.encounter_rate);
+  if (config.enemy_hp) {
+    std::vector<game::BattleEnemy> enemies = game::BattleEnemies::read(memory);
+    const std::lock_guard<std::mutex> lock(enemies_mutex_);
+    enemies_ = std::move(enemies);
+  }
   count_unsaved();
   party_follow_.set_count(config.party_follow);
   battle_speed_ = config.battle_speed;
@@ -1924,6 +1930,7 @@ void GameScreen::draw() {
     draw_screen_effect(screens_.bottom);
     draw_screen_effect(screens_.top);
   }
+  draw_enemy_hp();
   if (title_logo_ && title_shown_) draw_title_logo();
   draw_panel();
 }
@@ -2359,9 +2366,6 @@ bool GameScreen::debug_hotkey(SDL_Scancode code, SDL_GamepadButton button) {
       case ui::Hotkey::CaptureFrame:
         capture_asked_ = true;
         break;
-      case ui::Hotkey::BugClip:
-        write_clip();
-        break;
       default:
         break;
     }
@@ -2407,6 +2411,73 @@ void GameScreen::draw_speed() {
   const unsigned speed = speed_now();
   if (speed <= 1 || overlay_shown_) return;
   draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
+}
+
+void GameScreen::draw_enemy_hp() {
+  if (!in_battle_ || !app_.settings.toggle(key::kEnemyHp)) return;
+  std::vector<game::BattleEnemy> enemies;
+  {
+    const std::lock_guard<std::mutex> lock(enemies_mutex_);
+    enemies = enemies_;
+  }
+  if (enemies.empty()) return;
+  const gfx::Rect& r = screens_.bottom.w * screens_.bottom.h >= screens_.top.w * screens_.top.h ? screens_.bottom : screens_.top;
+  if (r.w <= 0 || r.h <= 0) return;
+  SDL_Renderer* renderer = app_.renderer;
+  float scale_x = 1, scale_y = 1;
+  SDL_GetRenderScale(renderer, &scale_x, &scale_y);
+  SDL_BlendMode blend = SDL_BLENDMODE_NONE;
+  SDL_GetRenderDrawBlendMode(renderer, &blend);
+  // The glyphs (8 by 8) a whole number of times larger with the screen.
+  const float k = std::max(1.0f, std::floor(static_cast<float>(r.h) / 384.0f));
+  constexpr float kGlyph = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE, kPad = 3, kLine = kGlyph + 7, kBar = 64;
+  std::size_t widest = 0;
+  std::vector<std::string> names, numbers;
+  for (const game::BattleEnemy& e : enemies) {
+    // The debug font has ASCII only.
+    std::string name;
+    for (std::size_t i = 0; i < e.name.size(); ++i) {
+      const unsigned char c = static_cast<unsigned char>(e.name[i]);
+      if (c < 0x80) { name += static_cast<char>(c); continue; }
+      const std::string_view rest(e.name.data() + i, e.name.size() - i);
+      const char* swap = rest.rfind("\xC3\xA4", 0) == 0 ? "ae" : rest.rfind("\xC3\xB6", 0) == 0 ? "oe"
+                       : rest.rfind("\xC3\xBC", 0) == 0 ? "ue" : rest.rfind("\xC3\x9F", 0) == 0 ? "ss"
+                       : rest.rfind("\xC3\x84", 0) == 0 ? "Ae" : rest.rfind("\xC3\x96", 0) == 0 ? "Oe"
+                       : rest.rfind("\xC3\x9C", 0) == 0 ? "Ue" : "?";
+      name += swap;
+      while (i + 1 < e.name.size() && (static_cast<unsigned char>(e.name[i + 1]) & 0xC0) == 0x80) ++i;
+    }
+    names.push_back(name);
+    numbers.push_back(std::to_string(e.hp) + "/" + std::to_string(e.most_hp));
+    widest = std::max(widest, name.size() + 1 + numbers.back().size());
+  }
+  const float w = kPad * 3 + kGlyph * static_cast<float>(widest) + kBar;
+  const float h = kPad * 2 + kLine * static_cast<float>(names.size());
+  const float x = (static_cast<float>(r.x + r.w) - 6 * k) / k - w, y = (static_cast<float>(r.y) + static_cast<float>(r.h) * 0.16f) / k;
+  SDL_SetRenderScale(renderer, k, k);
+  SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+  SDL_SetRenderDrawColor(renderer, 0, 0, 0, 160);
+  const SDL_FRect box{x, y, w, h};
+  SDL_RenderFillRect(renderer, &box);
+  for (std::size_t i = 0; i < names.size(); ++i) {
+    const float ly = y + kPad + kLine * static_cast<float>(i);
+    const game::BattleEnemy& e = enemies[i];
+    const bool down = e.hp <= 0;
+    SDL_SetRenderDrawColor(renderer, down ? 140 : 255, down ? 140 : 255, down ? 140 : 255, 255);
+    SDL_RenderDebugText(renderer, x + kPad, ly, (names[i] + " " + numbers[i]).c_str());
+    const float bx = x + w - kPad - kBar, by = ly + 1, bh = kGlyph - 2;
+    const SDL_FRect back{bx, by, kBar, bh};
+    SDL_SetRenderDrawColor(renderer, 60, 20, 20, 255);
+    SDL_RenderFillRect(renderer, &back);
+    const float part = e.most_hp > 0 ? static_cast<float>(std::clamp(e.hp, 0, e.most_hp)) / static_cast<float>(e.most_hp) : 0;
+    const SDL_FRect fill{bx, by, std::round(kBar * part), bh};
+    if (part > 0.5f) SDL_SetRenderDrawColor(renderer, 70, 200, 90, 255);
+    else if (part > 0.25f) SDL_SetRenderDrawColor(renderer, 230, 190, 60, 255);
+    else SDL_SetRenderDrawColor(renderer, 220, 60, 50, 255);
+    SDL_RenderFillRect(renderer, &fill);
+  }
+  SDL_SetRenderScale(renderer, scale_x, scale_y);
+  SDL_SetRenderDrawBlendMode(renderer, blend);
 }
 
 void GameScreen::set_speed(unsigned speed) {
@@ -2492,70 +2563,6 @@ bool GameScreen::leave_anyway(bool to_launcher) {
   if (!SDL_ShowMessageBox(&box, &chosen)) return true;  // No box: as without the setting.
   log::info("game", chosen == 1 ? "left with unsaved play" : "played on, not to lose unsaved play");
   return chosen == 1;
-}
-
-void GameScreen::keep_clip() {
-  if (!clip_on_) return;
-  const std::uint64_t now = SDL_GetTicksNS();
-  if (now < clip_due_ns_) return;
-  clip_due_ns_ = now + kClipEveryNs;
-  SDL_Surface* read = SDL_RenderReadPixels(app_.renderer, nullptr);
-  if (read == nullptr) return;
-  // At most 640 wide: ten seconds of them stay small.
-  int w = read->w, h = read->h;
-  if (w > 640) {
-    h = std::max(1, h * 640 / w);
-    w = 640;
-  }
-  SDL_Surface* small = (w == read->w && h == read->h) ? read : SDL_ScaleSurface(read, w, h, SDL_SCALEMODE_LINEAR);
-  SDL_Surface* rgba = small == nullptr ? nullptr : SDL_ConvertSurface(small, SDL_PIXELFORMAT_ABGR8888);
-  if (rgba != nullptr) {
-    if (clip_.size() < kClipShots) clip_.emplace_back();
-    ClipShot& shot = clip_[clip_next_];
-    clip_next_ = (clip_next_ + 1) % kClipShots;
-    shot.width = rgba->w;
-    shot.height = rgba->h;
-    shot.frame = frames_run_;
-    shot.rgba.resize(static_cast<std::size_t>(rgba->w) * static_cast<std::size_t>(rgba->h));
-    for (int y = 0; y < rgba->h; ++y)
-      std::memcpy(shot.rgba.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba->w),
-                  static_cast<const std::uint8_t*>(rgba->pixels) + static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba->pitch),
-                  static_cast<std::size_t>(rgba->w) * 4);
-    SDL_DestroySurface(rgba);
-  }
-  if (small != nullptr && small != read) SDL_DestroySurface(small);
-  SDL_DestroySurface(read);
-}
-
-void GameScreen::write_clip() {
-  if (clip_.empty()) return;
-  if (app_.user_data.empty()) {
-    log::warning("window", "bug report clip: there is no user data folder to write it to");
-    return;
-  }
-  char stamp[32];
-  const std::time_t t = std::time(nullptr);
-  std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", std::localtime(&t));
-  const std::filesystem::path folder = app_.user_data / "captures" / (std::string("clip-") + stamp + "-" + std::to_string(frames_run_));
-  std::error_code error;
-  std::filesystem::create_directories(folder, error);
-  if (error) {
-    log::warning("window", "bug report clip: cannot make " + utf8(folder));
-    return;
-  }
-  // Oldest first; written on a thread of its own, so the game runs on.
-  std::vector<ClipShot> shots;
-  shots.reserve(clip_.size());
-  for (std::size_t i = 0; i < clip_.size(); ++i) shots.push_back(clip_[(clip_next_ + i) % clip_.size()]);
-  log::info("window", "bug report clip: the last " + std::to_string(shots.size()) + " pictures and the log go to " + utf8(folder));
-  std::filesystem::copy_file(log::file_path(), folder / "log.txt", std::filesystem::copy_options::overwrite_existing, error);
-  std::thread([shots = std::move(shots), folder] {
-    for (std::size_t i = 0; i < shots.size(); ++i) {
-      char name[64];
-      std::snprintf(name, sizeof name, "%02zu-frame-%" PRIu64 ".png", i + 1, shots[i].frame);
-      (void)gfx::write_png(folder / name, shots[i].width, shots[i].height, shots[i].rgba.data());
-    }
-  }).detach();
 }
 
 void GameScreen::write_capture_row(const std::filesystem::path& file) {
