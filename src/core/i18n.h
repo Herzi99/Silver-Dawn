@@ -19,7 +19,7 @@
 
 namespace bd::i18n {
 
-enum class Language { English, German };
+enum class Language { English, German, Italian };
 
 // The language the texts are shown in, from now on. Any thread.
 void set_language(Language language);
@@ -43,5 +43,7 @@ std::string fill(const char* english, std::initializer_list<std::string_view> ar
 // The German table: every English text and its German one, in the order
 // written (for tests).
 const std::vector<std::pair<const char*, const char*>>& german_table();
+// The Italian table, the same way (i18n_it.cpp).
+const std::vector<std::pair<const char*, const char*>>& italian_table();
 
 }  // namespace bd::i18n

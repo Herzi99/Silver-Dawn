@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ["src/app/launcher.cpp", "src/app/settings_book.cpp", "src/app/controls_page.cpp",
            "src/app/game_screen.cpp"]
 TABLE = ROOT / "src/core/i18n_de.cpp"
+TABLE_IT = ROOT / "src/core/i18n_it.cpp"
 
 # Call name -> the arguments (from 0) whose literals are shown translated.
 CALLS = {
@@ -118,8 +119,8 @@ def shown_texts():
     return {t: n for t, n in found.items() if re.search(r"[A-Za-z]{2}", t) and "##" != t[:2]}
 
 
-def table():
-    src = strip_comments(TABLE.read_text(encoding="utf-8"))
+def table(path=TABLE):
+    src = strip_comments(path.read_text(encoding="utf-8"))
     entries = {}
     for m in re.finditer(r'\{\s*((?:"(?:[^"\\]|\\.)*"\s*)+),\s*((?:"(?:[^"\\]|\\.)*"\s*)+)\}', src):
         english = "".join(unescape(t) for t in LITERAL.findall(m.group(1)))
@@ -140,11 +141,14 @@ def main():
         for t in missing: print(t)
         return 0
     problems = [f"no German for: {t!r}" for t in missing]
-    for english, translated in german.items():
-        if marks(english) != marks(translated):
-            problems.append(f"{english!r}: the German has other places for arguments")
+    italian = table(TABLE_IT)
+    problems += [f"no Italian for: {t!r}" for t in sorted({label(t) for t in texts if label(t) not in italian and label(t).strip()})]
+    for name, entries in (("German", german), ("Italian", italian)):
+        for english, translated in entries.items():
+            if marks(english) != marks(translated):
+                problems.append(f"{english!r}: the {name} has other places for arguments")
     for p in problems: print(p)
-    print(f"{len(texts)} texts, {len(german)} in the German table, {len(problems)} problems")
+    print(f"{len(texts)} texts, {len(german)} in the German table, {len(italian)} in the Italian, {len(problems)} problems")
     return 1 if problems else 0
 
 

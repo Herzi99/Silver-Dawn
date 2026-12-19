@@ -200,7 +200,8 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(music_volume);
   defs.push_back(choice(key::kProgramLanguage, "Game", "Program language",
                         "The language of the launcher, the settings and the menus. Automatic: as the computer is set.",
-                        {{"auto", "Automatic"}, {"german", "German (Deutsch)"}, {"english", "English"}}, "auto"));
+                        {{"auto", "Automatic"}, {"german", "German (Deutsch)"}, {"english", "English"}, {"italian", "Italian (Italiano)"}},
+                        "auto"));
   defs.push_back(toggle(key::kPlayBuilt, "Game", "Play the built game",
                         "Plays the game built from your ROM, when there is one.",
                         true));
@@ -500,6 +501,7 @@ i18n::Language program_language(const platform::Settings& settings) {
   const std::string& chosen = settings.choice(key::kProgramLanguage);
   if (chosen == "german") return i18n::Language::German;
   if (chosen == "english") return i18n::Language::English;
+  if (chosen == "italian") return i18n::Language::Italian;
   return i18n::system_language();
 }
 
