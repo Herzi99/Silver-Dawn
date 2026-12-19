@@ -92,15 +92,15 @@ inline constexpr std::uint32_t kReleaseRomCrc = 0xc92c3e10u;
 inline constexpr std::uint64_t kReleaseRomSize = 268435456u;
 
 // Why a ROM of this game code and code cannot take a patch, or empty when it
-// can: Silver Dusk makes a patch against the unchanged European or American
-// ROM, so the Japanese one (whose code lies at other addresses) or a European
-// ROM already patched would give a broken game. That an American ROM is the
-// one the patch was made from, the patch checks itself.
+// can: Silver Dusk makes a patch from a European or American ROM, unchanged
+// or itself changed before (a mod on a mod), so the Japanese one (whose code
+// lies at other addresses) takes none. That the ROM is the very one the
+// patch was made from, the patch checks itself (its checksum).
 std::string patch_base_problem(std::string_view game_code, std::uint32_t code_id);
 
-// For a patch that failed: what is wrong with its base, when the file is not
-// the European release ROM (trimmed, say), or what an American one must be;
-// or empty.
+// For a patch that failed: that it fits only the ROM it was built from, with
+// this ROM's CRC-32; empty for the unchanged European ROM (the patch itself
+// is at fault then).
 std::string patch_base_hint(std::string_view game_code, std::uint64_t size, std::uint32_t file_crc);
 
 // A patch (.xdelta) applied to a ROM: the patched ROM is written next to the

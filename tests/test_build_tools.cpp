@@ -119,15 +119,16 @@ TEST(build_tools_finds_the_rom_the_town_builder_wrote_once_written_whole) {
   CHECK(later && *later == dir.path / "Newer.NDS");
 }
 
-TEST(build_tools_takes_patches_on_the_unchanged_european_and_on_the_american_rom) {
+TEST(build_tools_takes_patches_on_european_and_american_roms_changed_or_not) {
   using bd::app::patch_base_problem;
   CHECK(patch_base_problem("BO5P", bd::app::kReleaseCode).empty());
   CHECK(patch_base_problem("BO5E", bd::app::kAmericanReleaseCode).empty());
-  CHECK(patch_base_problem("BO5E", 0x12345678u).find("already patched") != std::string::npos);
+  CHECK(patch_base_problem("BO5E", 0x12345678u).empty());  // A mod on a mod.
   CHECK(patch_base_problem("BO5J", bd::app::kReleaseCode).find("Japanese") != std::string::npos);
-  CHECK(patch_base_problem("BO5P", 0xfecd612bu).find("already patched") != std::string::npos);
+  CHECK(patch_base_problem("BO5P", 0xfecd612bu).empty());
+  CHECK(!patch_base_problem("ABCD", bd::app::kReleaseCode).empty());
   CHECK(bd::app::patch_base_hint("BO5P", bd::app::kReleaseRomSize, bd::app::kReleaseRomCrc).empty());
-  CHECK(bd::app::patch_base_hint("BO5E", bd::app::kReleaseRomSize, 0x12345678u).find("American") != std::string::npos);
+  CHECK(bd::app::patch_base_hint("BO5E", bd::app::kReleaseRomSize, 0x12345678u).find("built from") != std::string::npos);
   const std::string trimmed = bd::app::patch_base_hint("BO5P", 200u << 20, 0x12345678u);
   CHECK(trimmed.find("12345678") != std::string::npos && trimmed.find("trimmed") != std::string::npos);
 }

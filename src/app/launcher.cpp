@@ -175,7 +175,7 @@ void Launcher::build_if_needed() {
 void Launcher::apply_patch(const std::filesystem::path& patch) {
   patch_failed_ = true;
   if (!rom_check_.ok) {
-    constexpr const char* kText = "Choose your own, unpatched ROM first: the patch {0} is applied to it.";
+    constexpr const char* kText = "Choose the ROM first: the patch {0} is applied to it.";
     patch_result_ = i18n::trf(kText, {utf8(patch.filename())});
     log::warning("launcher", i18n::fill(kText, {utf8(patch.filename())}));
     return;

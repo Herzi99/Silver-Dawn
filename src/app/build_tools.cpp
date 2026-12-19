@@ -150,28 +150,21 @@ std::string patch_base_problem(std::string_view game_code, std::uint32_t code_id
   if (game_code == "BO5J")
     return "this is the Japanese version of the game; Silver Dusk makes patches for the European (BO5P) and the "
            "American (BO5E) one, whose code lies at other addresses";
-  // The American ROM: Silver Dusk builds for it too. Whether the patch was
-  // made from this very ROM the patch itself checks.
-  if (game_code == "BO5E")
-    return code_id == kAmericanReleaseCode
-               ? std::string()
-               : "this ROM is already patched (its code is changed); a patch is applied to the unchanged ROM";
-  if (game_code != "BO5P") return "this is not Golden Sun: Dark Dawn";
-  if (!is_release_code(code_id))
-    return "this ROM is already patched (its code is changed); a patch is applied to the unchanged European ROM";
+  // A European or American ROM, unchanged or already changed (a mod built
+  // on another mod): whether the patch was made from this very ROM, the
+  // patch itself checks.
+  (void)code_id;
+  if (game_code != "BO5P" && game_code != "BO5E") return "this is not Golden Sun: Dark Dawn";
   return {};
 }
 
 std::string patch_base_hint(std::string_view game_code, std::uint64_t size, std::uint32_t file_crc) {
-  if (game_code == "BO5E")
-    return "a patch fits only the ROM it was built from: build it in Silver Dusk from this American ROM, unchanged "
-           "and untrimmed";
-  if (size == kReleaseRomSize && file_crc == kReleaseRomCrc) return {};
-  char text[64];
+  if (game_code == "BO5P" && size == kReleaseRomSize && file_crc == kReleaseRomCrc) return {};
+  char text[16];
   std::snprintf(text, sizeof text, "%08x", static_cast<unsigned>(file_crc));
-  return std::string("your ROM is not the European ROM as Nintendo made it (CRC-32 ") + text +
-         ", expected c92c3e10" + (size < kReleaseRomSize ? ", and it is trimmed" : "") +
-         "): use an unchanged, untrimmed dump";
+  return std::string("a patch fits only the ROM it was built from, and this ROM (CRC-32 ") + text +
+         (size < kReleaseRomSize ? ", trimmed" : "") +
+         ") is another: choose the ROM the patch was built from, unchanged or changed as it was then";
 }
 
 bool write_patched_rom(const std::filesystem::path& rom, const std::filesystem::path& patch,
