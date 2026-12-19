@@ -81,7 +81,7 @@ TEST(build_tools_writes_a_patched_rom_next_to_the_rom) {
   // A patch for another ROM is refused and writes nothing.
   write(dir.path / "other.nds", "Golden Sun: Dark Dawn, the town of Patchpitch, built again and again.");
   CHECK(!bd::app::write_patched_rom(dir.path / "other.nds", dir.path / "Mod.xdelta", written, error));
-  CHECK(error.rfind("this patch is for another ROM; your ROM is not the European ROM", 0) == 0);
+  CHECK(error.rfind("this patch is for another ROM; a patch fits only the ROM it was built from", 0) == 0);
 }
 
 TEST(build_tools_takes_over_a_save_only_where_there_is_none) {
