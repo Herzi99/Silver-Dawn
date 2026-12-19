@@ -68,6 +68,7 @@
 
 #include "core/workers.h"
 #include "nds/arm9_io.h"
+#include "nds/figure_pack.h"
 #include "nds/geometry_engine.h"
 #include "nds/hardware_scene.h"
 #include "nds/polygon_outline.h"
@@ -193,6 +194,9 @@ class PolygonRenderer {
     std::shared_ptr<const std::vector<std::uint32_t>> pixels;
   };
   std::function<Replacement(std::uint64_t hash, int width, int height)> find_replacement;
+  // Silver Dawn: a model pack (nds/figure_pack.h); its figures are drawn in
+  // place of the game's where the frame has them (with figure capture on).
+  std::shared_ptr<const FigurePack> figure_pack;
   // Silver Dawn, an experiment: the scenes' models drawn rounder, each
   // triangle cut this many times (0 to 2; nds/smooth_models.h).
   std::atomic<int> smooth_levels{0};

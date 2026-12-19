@@ -327,6 +327,7 @@ class GameScreen {
                                          const nds::GeometryEngine::Matrix* view = nullptr);
   nds::GeometryEngine::Matrix turned_view_{};
   CharacterLayer figures_;
+  std::shared_ptr<const nds::FigurePack> figure_pack_;  // Beside the ROM (add_rom_textures).
   nds::HardwareScene figure_scene_;
   // Silver Dawn: the player's texture pack (app/texture_pack.h).
   TexturePack texture_pack_;

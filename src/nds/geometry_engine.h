@@ -62,6 +62,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <unordered_set>
 #include <vector>
 
 #include "nds/arm9_io.h"
@@ -146,6 +147,33 @@ class GeometryEngine {
     // its cut version, if there is one; that one is `has_beyond`.
     bool beyond = false;
     bool has_beyond = false;
+    // Silver Dawn, with set_figure_capture: the run of figures it was drawn
+    // in (1 on, as Frame::figure_runs), 0 for none.
+    std::uint32_t run = 0;
+    std::uint64_t key = 0;  // Its first corner's FigureVertex::key, with set_figure_capture.
+    std::uint32_t figure_at = 0;  // Where its corners are in Frame::figure_vertices.
+  };
+
+  // Silver Dawn: what a model pack needs to put a figure of its own where
+  // the game draws one (app/model_pack.h). Each corner of a textured
+  // polygon the game sends, before any is left out for facing away or cut:
+  // which of its model's vertices it is (`key`: its place and its texture
+  // coordinates as sent, hashed: the same in every frame; with its texture,
+  // as `texture` and `palette` name it, it is one of a model's) and where it is after the position matrix (the
+  // camera's space, in units of 1/4096 of the model's: as sent, so 1.0 is
+  // 4096). Polygons are taken into runs: a run ends where a polygon comes
+  // again that it already has, as when the same figure is drawn twice.
+  struct FigureVertex {
+    std::uint64_t key = 0;
+    float x = 0, y = 0, z = 0;
+    std::uint32_t run = 0;
+    std::uint32_t texture = 0, palette = 0;
+    // The position matrix it went through (Frame::figure_matrices).
+    std::uint32_t matrix = 0;
+  };
+  struct FigureRun {
+    Matrix projection{};  // In force when its first polygon was sent.
+    std::array<std::uint16_t, 4> viewport{};  // Left, top, width, height.
   };
 
   struct Frame {
@@ -155,7 +183,13 @@ class GeometryEngine {
     // Whether depth is to be w rather than z. That is bit 1 of the "swap
     // buffers" before the frame: it counts for the polygons sent after it.
     bool depth_is_w = false;
+    // With set_figure_capture (the wide frame has the same).
+    std::vector<FigureVertex> figure_vertices;
+    std::vector<FigureRun> figure_runs;
+    std::vector<Matrix> figure_matrices;
   };
+  void set_figure_capture(bool on) { figure_capture_ = on; }
+  bool figure_capture() const { return figure_capture_; }
 
   // Kinds of vertex list: the parameter of "begin a vertex list".
   enum ListKind : unsigned { kTriangles = 0, kQuads = 1, kTriangleStrip = 2, kQuadStrip = 3 };
@@ -497,6 +531,18 @@ class GeometryEngine {
   // Recording (set_recording()). The matrices' version: one more each time
   // the clip matrix goes stale; a group starts where it, the texture or the
   // attributes are not the group's.
+  // Figure capture (set_figure_capture): the corners of the vertex list so
+  // far, as FigureVertex (run not yet known), and the polygons of the run
+  // under way, by their corners' keys.
+  bool figure_capture_ = false;
+  std::vector<FigureVertex> list_figure_;
+  std::uint64_t figure_matrix_version_ = ~std::uint64_t{0};  // Of the last in figure_matrices.
+  std::uint32_t figure_run_ = 0;
+  std::uint64_t polygon_key_ = 0;  // Of the polygon being added,
+  std::uint32_t polygon_figure_at_ = 0;  // and where its corners went.
+  std::unordered_set<std::uint64_t> run_polygons_;
+  void capture_figure_polygon(std::size_t corners);
+
   bool recording_on_ = false;
   std::uint32_t source_ = 0;            // Of the commands that come next,
   std::uint32_t executing_source_ = 0;  // and of the one carried out.

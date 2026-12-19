@@ -226,6 +226,28 @@ void GameScreen::add_rom_textures(const std::filesystem::path& rom) {
   folder.replace_extension(".textures");
   texture_pack_.scan(folder, true);
   use_texture_pack();
+  // A model pack beside it (nds/figure_pack.h), named as it with ".models".
+  std::filesystem::path models = rom;
+  models.replace_extension(".models");
+  auto pack = std::make_shared<nds::FigurePack>();
+  std::string error;
+  const auto read = [](const std::filesystem::path& file, int& width, int& height, std::vector<std::uint32_t>& rgba) {
+    auto picture = gfx::read_png(file);
+    if (!picture) return false;
+    width = picture.value().width;
+    height = picture.value().height;
+    rgba = std::move(picture.value().rgba);
+    return true;
+  };
+  if (pack->load(models, read, error)) {
+    log::info("figures", std::to_string(pack->size()) + " figure(s) of the model pack " + models.filename().string());
+    figure_pack_ = std::move(pack);
+  } else {
+    if (!error.empty()) log::warning("figures", error);
+    figure_pack_ = nullptr;
+  }
+  for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
+    r->figure_pack = figure_pack_;
 }
 
 void GameScreen::use_texture_pack() {
@@ -1486,6 +1508,8 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
   // A fourth texture slot: once on, the video memory keeps it until the next
   // start, since the game may have textures in it.
+  // A model pack's figures need the geometry engine to capture theirs.
+  console_->geometry().set_figure_capture(figure_pack_ != nullptr);
   if (config.more_texture_memory && in_field && frames_run_ % 120 == 60) {
     console_->bus().video_memory().set_extra_texture_slot(true);
     if (game::TextureSlotExtension::extend(memory) == game::TextureSlotExtension::Result::Added)

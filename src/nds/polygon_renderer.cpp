@@ -391,8 +391,19 @@ const HardwareScene& PolygonRenderer::build_into(HardwareScene& scene, const Geo
   // A run of shadow masks starts with no pixel marked, as on the DS.
   using Kind = HardwareScene::Kind;
   bool after_mask = false;
+  // Silver Dawn: the model pack's figures found in the frame, whose
+  // polygons are left out (and their number and fog kept for theirs).
+  const FigurePack* pack = figure_pack.get();
+  const std::vector<FigurePack::Placed> placed = pack != nullptr ? pack->place(frame) : std::vector<FigurePack::Placed>{};
+  std::uint8_t figure_number = 0;
+  bool figure_fog = false;
   const auto add = [&](bool translucent_pass) {
     for (const Shape& shape : shapes_) {
+      if (!placed.empty() && pack->leaves_out(placed, *shape.polygon)) {
+        figure_number = static_cast<std::uint8_t>(shape.number);
+        figure_fog = shape.fog;
+        continue;
+      }
       const bool translucent = shape.alpha < 0x3F || shape.format == 1 || shape.format == 6;
       if (translucent != translucent_pass) continue;
       const bool shadow = shape.mode == 3;
@@ -564,6 +575,7 @@ const HardwareScene& PolygonRenderer::build_into(HardwareScene& scene, const Geo
     }
   };
   add(false);
+  if (!placed.empty()) pack->draw(placed, scene, figure_number, figure_fog);
   add(true);
 
   // Textures not used for a second are forgotten once many are kept.
