@@ -435,6 +435,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
   std::error_code ec;
   Result<nds::Program> loaded = Error{ErrorCode::Io, "not loaded"};
   Result<rom::Rom> rom = Error{ErrorCode::Io, "no ROM"};
+  std::string game_code = "BO5P";  // A directory of the program: as the European game.
   log::info("game", "loading " + app::utf8(source));
   if (std::filesystem::is_directory(source, ec)) {
     loaded = nds::program_from_directory(source);
@@ -453,6 +454,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
     const rom::KnownTitle* title = rom::identify_title(rom.value().header());
     log::writef(log::Level::Info, "game", "Golden Sun: Dark Dawn, %s, %.*s, %zu bytes", rom::to_string(title->region),
                 static_cast<int>(title->game_code.size()), title->game_code.data(), rom.value().bytes().size());
+    game_code = std::string(title->game_code);
     loaded = nds::program_from_rom(rom.value());
   }
   if (!loaded) {
@@ -476,7 +478,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
     if (a.translated_build) {
       translation = a.translation;
     } else if (a.settings.toggle(ui::key::kPlayBuilt) && !a.user_data.empty()) {
-      const std::filesystem::path path = app::game_library_path(a.user_data, code_id);
+      const std::filesystem::path path = app::game_library_path(a.user_data, code_id, game_code);
       if (std::filesystem::is_regular_file(path, ec)) {
         if (library.open(path, BD_GAME_KEY)) {
           translation = library.table();

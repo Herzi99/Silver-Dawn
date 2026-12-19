@@ -57,6 +57,9 @@ std::uint32_t program_code_id(const nds::Program& program);
 
 // program_code_id of the European release (BO5P), as Nintendo made it.
 inline constexpr std::uint32_t kReleaseCode = 0xa7765a6au;
+// The same for the American release (BO5E, version 0). Its game library and
+// save stay those of a changed code (BO5E-9bcb2552.sav), as they always were.
+inline constexpr std::uint32_t kAmericanReleaseCode = 0x9bcb2552u;
 
 // The code of the European release, as Nintendo made it.
 bool is_release_code(std::uint32_t code_id);
@@ -67,10 +70,13 @@ bool is_release_code(std::uint32_t code_id);
 std::string code_variant(std::uint32_t code_id);
 
 // The game library for this code: game/<id>/bright-dawn-game.dll when the
-// code is changed and that file is there, else the usual one (whose
-// translations the runtime checks against the code in memory, so it is still
-// right, only less of it is native).
-std::filesystem::path game_library_path(const std::filesystem::path& user_data, std::uint32_t code_id);
+// code is changed and that file is there, else, for the European game, the
+// usual one (whose overlays' translations the runtime checks against the code
+// in memory, so it is still right, only less of it is native). The usual one
+// is the European release's: another region's game (its main code wholly
+// other) has none until its own is built (an empty path).
+std::filesystem::path game_library_path(const std::filesystem::path& user_data, std::uint32_t code_id,
+                                        std::string_view game_code = "BO5P");
 
 // Where the builder puts the game library for this code: game/<id>/ for
 // changed code, the usual place for the release.
@@ -86,14 +92,16 @@ inline constexpr std::uint32_t kReleaseRomCrc = 0xc92c3e10u;
 inline constexpr std::uint64_t kReleaseRomSize = 268435456u;
 
 // Why a ROM of this game code and code cannot take a patch, or empty when it
-// can: a patch is made against the unchanged European ROM, so another region
-// (whose code lies at other addresses) or a ROM already patched would give a
-// broken game.
+// can: Silver Dusk makes a patch against the unchanged European or American
+// ROM, so the Japanese one (whose code lies at other addresses) or a European
+// ROM already patched would give a broken game. That an American ROM is the
+// one the patch was made from, the patch checks itself.
 std::string patch_base_problem(std::string_view game_code, std::uint32_t code_id);
 
 // For a patch that failed: what is wrong with its base, when the file is not
-// the release ROM (trimmed, say), or empty.
-std::string patch_base_hint(std::uint64_t size, std::uint32_t file_crc);
+// the European release ROM (trimmed, say), or what an American one must be;
+// or empty.
+std::string patch_base_hint(std::string_view game_code, std::uint64_t size, std::uint32_t file_crc);
 
 // A patch (.xdelta) applied to a ROM: the patched ROM is written next to the
 // ROM, named after the patch, never over another file of that name with

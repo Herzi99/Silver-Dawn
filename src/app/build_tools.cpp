@@ -147,17 +147,25 @@ bool read_file(const std::filesystem::path& p, std::vector<std::uint8_t>& out) {
 }  // namespace
 
 std::string patch_base_problem(std::string_view game_code, std::uint32_t code_id) {
-  if (game_code == "BO5E" || game_code == "BO5J")
-    return std::string("this is the ") + (game_code == "BO5E" ? "American" : "Japanese") +
-           " version of the game; Silver Dusk patches are made for the European one (BO5P), whose code lies at "
-           "other addresses";
+  if (game_code == "BO5J")
+    return "this is the Japanese version of the game; Silver Dusk makes patches for the European (BO5P) and the "
+           "American (BO5E) one, whose code lies at other addresses";
+  // The American ROM: Silver Dusk builds for it too. Whether the patch was
+  // made from this very ROM the patch itself checks.
+  if (game_code == "BO5E")
+    return code_id == kAmericanReleaseCode
+               ? std::string()
+               : "this ROM is already patched (its code is changed); a patch is applied to the unchanged ROM";
   if (game_code != "BO5P") return "this is not Golden Sun: Dark Dawn";
   if (!is_release_code(code_id))
     return "this ROM is already patched (its code is changed); a patch is applied to the unchanged European ROM";
   return {};
 }
 
-std::string patch_base_hint(std::uint64_t size, std::uint32_t file_crc) {
+std::string patch_base_hint(std::string_view game_code, std::uint64_t size, std::uint32_t file_crc) {
+  if (game_code == "BO5E")
+    return "a patch fits only the ROM it was built from: build it in Silver Dusk from this American ROM, unchanged "
+           "and untrimmed";
   if (size == kReleaseRomSize && file_crc == kReleaseRomCrc) return {};
   char text[64];
   std::snprintf(text, sizeof text, "%08x", static_cast<unsigned>(file_crc));
@@ -174,7 +182,8 @@ bool write_patched_rom(const std::filesystem::path& rom, const std::filesystem::
     return false;
   }
   if (!apply_vcdiff(source, delta, patched, error)) {
-    const std::string hint = patch_base_hint(source.size(), crc32(ByteSpan(source.data(), source.size())));
+    const std::string game_code = source.size() >= 0x10 ? std::string(reinterpret_cast<const char*>(source.data()) + 0x0C, 4) : std::string();
+    const std::string hint = patch_base_hint(game_code, source.size(), crc32(ByteSpan(source.data(), source.size())));
     if (!hint.empty()) error += "; " + hint;
     return false;
   }
@@ -242,13 +251,15 @@ std::optional<std::filesystem::path> newest_rom_written(const std::vector<std::f
   return newest;
 }
 
-std::filesystem::path game_library_path(const std::filesystem::path& user_data, std::uint32_t code_id) {
+std::filesystem::path game_library_path(const std::filesystem::path& user_data, std::uint32_t code_id,
+                                        std::string_view game_code) {
   const std::string variant = code_variant(code_id);
   if (!variant.empty()) {
     std::error_code ec;
     const std::filesystem::path own = user_data / "game" / variant / runtime::GameLibrary::file_name();
     if (std::filesystem::is_regular_file(own, ec)) return own;
   }
+  if (game_code != "BO5P") return {};
   return game_library_path(user_data);
 }
 
