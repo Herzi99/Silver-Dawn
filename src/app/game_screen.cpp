@@ -1425,17 +1425,6 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     const std::lock_guard<std::mutex> lock(enemies_mutex_);
     enemies_ = std::move(enemies);
   }
-  if (const char* at = std::getenv("BD_DUMPAT")) {
-    for (const char* q = at; *q;) {
-      const long f = std::strtol(q, const_cast<char**>(&q), 10);
-      if (static_cast<std::uint64_t>(f) == frames_run_) {
-        auto& bus = console_->bus();
-        std::ofstream ram("/tmp/dumps/" + std::to_string(f) + ".bin", std::ios::binary);
-        for (std::uint32_t a = 0x02000000; a < 0x02400000; a += 4) { const std::uint32_t v = bus.main_read(a, 4); ram.write(reinterpret_cast<const char*>(&v), 4); }
-      }
-      if (*q == ',') ++q; else break;
-    }
-  }
   count_unsaved();
   party_follow_.set_count(config.party_follow);
   battle_speed_ = config.battle_speed;
