@@ -248,6 +248,11 @@ std::vector<SettingDef> game_setting_definitions() {
                         "walking behind, crowded places). The game uses it only when its own memory is full. "
                         "Switched off, it takes effect at the next start.",
                         true));
+  defs.push_back(toggle(key::kMoreTextureMemory, "Game", "More texture memory",
+                        "Gives the game's textures a fourth block of 128 KB besides the DS's three, for places with "
+                        "many different textures (towns, many figures). The game uses it only when its three blocks "
+                        "are full. Switched off, it takes effect at the next start.",
+                        true));
   defs.push_back(toggle(key::kEnemyHp, "Quality of life", "Enemy HP bars",
                         "In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle "
                         "screen.",

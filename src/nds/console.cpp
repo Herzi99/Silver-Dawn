@@ -206,6 +206,7 @@ std::uint64_t Console::state_hash() {
     const std::uint8_t control = video.control(static_cast<VideoMemory::Bank>(bank));
     h = hash_bytes(h, &control, 1);
   }
+  if (video.extra_texture_slot()) h = hash_bytes(h, video.extra_slot().data(), video.extra_slot().size());
   h = hash_bytes(h, bus_.palette_memory(), 0x800);
   h = hash_bytes(h, bus_.sprite_memory(), 0x800);
   const ds::Cpu& cpu = machine_.cpu();

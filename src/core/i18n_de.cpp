@@ -1047,6 +1047,14 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Gibt dem Spiel 6 MB mehr Speicher, als der DS hat, für Momente, in denen viel auf einmal gezeigt "
        "wird (die Gruppe hinter dir, volle Orte). Das Spiel nutzt ihn erst, wenn sein eigener Speicher voll "
        "ist. Ausschalten wirkt beim nächsten Start."},
+      {"More texture memory",
+       "Mehr Texturspeicher"},
+      {"Gives the game's textures a fourth block of 128 KB besides the DS's three, for places with many "
+       "different textures (towns, many figures). The game uses it only when its three blocks are full. "
+       "Switched off, it takes effect at the next start.",
+       "Gibt den Texturen des Spiels einen vierten Block von 128 KB zu den drei des DS, für Orte mit vielen "
+       "verschiedenen Texturen (Städte, viele Figuren). Das Spiel nutzt ihn erst, wenn seine drei Blöcke "
+       "voll sind. Ausschalten wirkt beim nächsten Start."},
       // Polygone
       {"Polygons in a picture",
        "Polygone pro Bild"},

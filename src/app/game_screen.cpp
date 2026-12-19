@@ -1322,6 +1322,7 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.walk_speed = walk == "1.5" ? 1.5 : walk == "2" ? 2 : walk == "3" ? 3 : 1;
   c.enemy_hp = app_.settings.toggle(key::kEnemyHp);
   c.more_memory = app_.settings.toggle(key::kMoreMemory);
+  c.more_texture_memory = app_.settings.toggle(key::kMoreTextureMemory);
   const std::string room = app_.settings.choice(key::kPolygonRoom);
   c.polygon_room = room == "1" ? 1 : room == "2" ? 2 : 4;
   const std::string battles = app_.settings.choice(key::kEncounterRate);
@@ -1482,6 +1483,13 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
       heap_complained_ = true;
       log::warning("game", "the game's heap could not be given more memory: its lists are not as expected");
     }
+  }
+  // A fourth texture slot: once on, the video memory keeps it until the next
+  // start, since the game may have textures in it.
+  if (config.more_texture_memory && in_field && frames_run_ % 120 == 60) {
+    console_->bus().video_memory().set_extra_texture_slot(true);
+    if (game::TextureSlotExtension::extend(memory) == game::TextureSlotExtension::Result::Added)
+      log::info("game", "the game's textures have a fourth slot of 128 KB");
   }
   if (const std::optional<game::Treasure::Opened> opened = game::Treasure::read(memory)) {
     for (std::size_t w = 0; w < treasure_words_.size(); ++w) {

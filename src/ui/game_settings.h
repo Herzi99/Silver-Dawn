@@ -66,6 +66,7 @@ inline constexpr std::string_view kEncounterRate = "quality_of_life.encounter_ra
 inline constexpr std::string_view kUnsavedWarning = "quality_of_life.unsaved_warning";
 inline constexpr std::string_view kEnemyHp = "quality_of_life.enemy_hp";
 inline constexpr std::string_view kMoreMemory = "game.more_memory";
+inline constexpr std::string_view kMoreTextureMemory = "game.more_texture_memory";
 inline constexpr std::string_view kAnalogWalking = "controls.analog_walking";
 inline constexpr std::string_view kBuildJobs = "builder.jobs";
 inline constexpr std::string_view kBuildCompiler = "builder.compiler";

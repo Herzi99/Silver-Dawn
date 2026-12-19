@@ -1034,6 +1034,14 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Dà al gioco 6 MB di memoria in più di quella del DS, per quando si mostra molto insieme (la squadra "
        "che ti segue, luoghi affollati). Il gioco la usa solo quando la sua memoria è piena. Se "
        "disattivata, l'effetto si ha al prossimo avvio."},
+      {"More texture memory",
+       "Più memoria per le texture"},
+      {"Gives the game's textures a fourth block of 128 KB besides the DS's three, for places with many "
+       "different textures (towns, many figures). The game uses it only when its three blocks are full. "
+       "Switched off, it takes effect at the next start.",
+       "Dà alle texture del gioco un quarto blocco di 128 KB oltre ai tre del DS, per luoghi con molte "
+       "texture diverse (città, molte figure). Il gioco lo usa solo quando i suoi tre blocchi sono pieni. "
+       "Se disattivata, l'effetto si ha al prossimo avvio."},
       // Polygone
       {"Polygons in a picture",
        "Poligoni per immagine"},

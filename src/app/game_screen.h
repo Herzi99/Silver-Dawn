@@ -48,6 +48,7 @@
 #include "game/djinn_places.h"
 #include "game/treasure.h"
 #include "game/heap_extension.h"
+#include "game/texture_slot_extension.h"
 #include "game/encounter_rate.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
@@ -152,6 +153,7 @@ class GameScreen {
     game::EncounterRate::Rate encounter_rate = game::EncounterRate::Rate::Normal;  // Random battles (the same).
     bool enemy_hp = false;  // The enemies' HP bars in battle (the same).
     bool more_memory = true;
+    bool more_texture_memory = true;  // A fourth texture slot (game/texture_slot_extension.h).
     int polygon_room = 4;  // Times the DS's polygons in a 3D picture (nds::GeometryEngine::set_room).  // The game's heap given the extra memory (game/heap_extension.h).
     bool hud_touch = false;  // The widescreen HUD's moves apply to the touch screen.
   };

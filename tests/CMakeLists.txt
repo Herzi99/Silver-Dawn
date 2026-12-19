@@ -60,6 +60,7 @@ add_executable(bd_tests
   test_djinn_places.cpp
   test_treasure.cpp
   test_heap_extension.cpp
+  test_texture_slot_extension.cpp
   test_game_text.cpp
   test_party_follow.cpp
   test_i18n.cpp
