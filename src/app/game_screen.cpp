@@ -1237,10 +1237,14 @@ bool GameScreen::handle_events() {
         break;
       case SDL_EVENT_MOUSE_MOTION:
         // The right button held: the field's camera turned (across) and
-        // tilted (up and down).
+        // tilted (up and down). Only what the game drew for its own view
+        // can be shown: tilted to look more from above, the floor under
+        // the party is missing and everything seems to fall through it;
+        // turned far, the place is gone. So only a little each way, and
+        // lower, never higher.
         if ((event.motion.state & SDL_BUTTON_RMASK) != 0) {
-          camera_.turn = std::clamp(camera_.turn + event.motion.xrel * 0.006, -3.1416, 3.1416);
-          camera_.tilt = std::clamp(camera_.tilt + event.motion.yrel * 0.006, -0.35, 1.2);
+          camera_.turn = std::clamp(camera_.turn + event.motion.xrel * 0.006, -0.7, 0.7);
+          camera_.tilt = std::clamp(camera_.tilt + event.motion.yrel * 0.006, -0.3, 0.0);
         }
         break;
       case SDL_EVENT_MOUSE_WHEEL:
