@@ -25,15 +25,21 @@ namespace bd::app {
 
 class SideMenu {
  public:
-  static constexpr int kWidth = 204, kHeight = 230;
+  static constexpr int kWidth = 204, kHeight = 278;
+  // Below the party: the Djinn and treasure trackers' lines, plates to click.
+  static constexpr int kDjinnY = 228, kDjinnH = 20;
+  static constexpr int kTreasureY = 252, kTreasureH = 20;
 
   // Reads the pieces from the ROM; false (and why) when one is missing.
   bool load(const rom::Rom& rom, std::string& why);
   bool loaded() const { return loaded_; }
 
-  // Draws the party into `rgba` (kWidth by kHeight, four bytes a pixel).
-  // True when it changed since the last call.
-  bool draw(const std::vector<ui::PartyMember>& party, std::vector<std::uint8_t>& rgba);
+  // Draws the party into `rgba` (kWidth by kHeight, four bytes a pixel),
+  // and below it the Djinn found of `djinn_most` and the chests opened of
+  // `chests_most`, named `chests_name` (none for -1). True when it changed
+  // since the last call.
+  bool draw(const std::vector<ui::PartyMember>& party, int djinn, int djinn_most, int chests, int chests_most,
+            const std::string& chests_name, std::vector<std::uint8_t>& rgba);
 
   // The face for each of the eight playable characters, by their number.
   static constexpr int kCharacters = 8;

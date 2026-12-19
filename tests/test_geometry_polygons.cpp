@@ -924,3 +924,29 @@ TEST(polygons_a_flat_picture_across_the_screen_goes_on_only_where_its_texture_do
   span(3, least, most);
   CHECK(least == 0 && most == 256);
 }
+
+TEST(geometry_room_for_more_polygons_than_the_ds_counts_as_full) {
+  Fixture f;
+  f.begin(GeometryEngine::kTriangles, kFront);
+  const auto fill = [&](std::size_t polygons) {
+    for (std::size_t i = 0; i < polygons; ++i) {
+      f.v(-0x400, -0x400);
+      f.v(0x400, -0x400);
+      f.v(0, 0x400);
+    }
+  };
+  // The DS's room: the 2049th triangle does not fit.
+  fill(GeometryEngine::kMostPolygons + 1);
+  CHECK(f.g.building().polygons.size() == GeometryEngine::kMostPolygons);
+  f.swap();
+  // With four times the room all fit; the program is told the DS's most.
+  f.g.set_room(4);
+  f.begin(GeometryEngine::kTriangles, kFront);
+  fill(GeometryEngine::kMostPolygons + 100);
+  CHECK(f.g.building().polygons.size() == GeometryEngine::kMostPolygons + 100);
+  CHECK((f.g.counts() & 0xFFFF) == GeometryEngine::kMostPolygons);
+  CHECK((f.g.counts() >> 16) == GeometryEngine::kMostVertices);
+  CHECK(f.g.most_polygons() == 4 * GeometryEngine::kMostPolygons);
+  f.g.set_room(3);  // Not a choice: the next lower one.
+  CHECK(f.g.most_polygons() == 2 * GeometryEngine::kMostPolygons);
+}

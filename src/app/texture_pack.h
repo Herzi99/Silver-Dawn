@@ -25,7 +25,8 @@ namespace bd::app {
 class TexturePack {
  public:
   // Finds the pictures in `folder` (and below); none when there is none.
-  void scan(const std::filesystem::path& folder);
+  // With `more`, they are added to those found before.
+  void scan(const std::filesystem::path& folder, bool more = false);
   std::size_t size() const { return files_.size(); }
 
   // The picture for a texture, read on first use; nothing when there is

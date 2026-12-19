@@ -393,7 +393,9 @@ const Matrix& GeometryEngine::clip() {
 }
 
 std::uint32_t GeometryEngine::counts() const {
-  return static_cast<u32>(building_.vertices.size()) << 16 | static_cast<u32>(building_.polygons.size());
+  // No more than the DS can hold, also with more room (set_room).
+  return static_cast<u32>(std::min(building_.vertices.size(), kMostVertices)) << 16 |
+         static_cast<u32>(std::min(building_.polygons.size(), kMostPolygons));
 }
 
 std::size_t GeometryEngine::queued() const { return queue_.size() > 4 ? queue_.size() - 4 : 0; }
@@ -1064,7 +1066,7 @@ GeometryEngine::Replayed GeometryEngine::replay(const Recording& recording,
 void GeometryEngine::add_vertex() {
   std::vector<Vertex>& vertices = building_.vertices;
   ++statistics_.vertices;
-  if (vertices.size() >= kMostVertices) {
+  if (vertices.size() >= most_vertices_) {
     ++statistics_.vertices_without_room;
     if (on_no_room) on_no_room();
     return;
@@ -1111,7 +1113,7 @@ void GeometryEngine::add_vertex() {
 
 void GeometryEngine::add_polygon() {
   std::vector<Vertex>& vertices = building_.vertices;
-  if (building_.polygons.size() >= kMostPolygons) {
+  if (building_.polygons.size() >= most_polygons_) {
     ++statistics_.polygons_without_room;
     if (on_no_room) on_no_room();
     return;
@@ -1185,7 +1187,7 @@ void GeometryEngine::add_polygon() {
           vertices[count - 2] = vertices[count - 1];
           vertices.pop_back();
           --list_vertices_;
-        } else if (count < kMostVertices) {
+        } else if (count < most_vertices_) {
           // The strip is broken: a new one starts with the last two
           // vertices, the first of which the triangle before still uses.
           vertices.push_back(vertices[count - 1]);
@@ -1213,7 +1215,7 @@ void GeometryEngine::add_polygon() {
     // is broken by it: the polygon before keeps the vertices it shares, and
     // a new strip starts with copies of the last two.
     const auto append = [&](const Vertex& v) {
-      if (vertices.size() >= kMostVertices) {
+      if (vertices.size() >= most_vertices_) {
         ++statistics_.vertices_without_room;
         if (on_no_room) on_no_room();
         return false;
@@ -1282,8 +1284,8 @@ void GeometryEngine::add_wide_polygon(const Polygon& polygon, const Vertex* corn
     if (beyond_size == size && std::equal(beyond, beyond + size, corner)) beyond_size = 0;
   }
   const auto add = [&](const Vertex* v, std::size_t n, bool is_beyond, bool has_beyond) {
-    if (n == 0 || wide_building_.polygons.size() >= kMostWidePolygons ||
-        wide_building_.vertices.size() + n > kMostWideVertices)
+    if (n == 0 || wide_building_.polygons.size() >= 2 * most_polygons_ ||
+        wide_building_.vertices.size() + n > 2 * most_vertices_)
       return;
     Polygon wide = polygon;
     wide.first = static_cast<std::uint16_t>(wide_building_.vertices.size());

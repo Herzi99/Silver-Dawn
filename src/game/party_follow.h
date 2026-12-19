@@ -117,6 +117,11 @@ class PartyFollow : public runtime::Machine::CallHook {
   // Up to how many walk behind the leader, 0 for none. Any thread.
   void set_count(int count) { count_.store(count); }
 
+  // A battle ended: the game makes the field again around the same leader,
+  // without the companions, which are made again then (not taken for the
+  // rest of the area, as a scene of the story takes them). Any thread.
+  void battle_ended() { battle_ended_.store(true); }
+
   void before(runtime::Machine& machine) override;
   void after(runtime::Machine& machine) override;
 
@@ -164,6 +169,7 @@ class PartyFollow : public runtime::Machine::CallHook {
   std::array<Companion, kMostCompanions> companions_{};
   // By character: the game took the companion's slot in this area.
   std::array<bool, 8> taken_{};
+  std::atomic<bool> battle_ended_{false};
   std::deque<FieldPoint> trail_;  // Oldest first.
   std::uint32_t leader_ = 0;      // The leader's actor the trail is of.
   std::uint32_t area_ = 0;        // Counts the areas: one made for an earlier one is not placed.

@@ -356,3 +356,35 @@ TEST(video_memory_locates_an_address_in_its_bank) {
   vm.set_control(VideoMemory::kC, kOn | offset(2) | 1);
   CHECK(!vm.locate(0x06048000, bank, at));
 }
+
+TEST(video_memory_fourth_texture_slot_takes_the_writes_made_while_textures_load) {
+  VideoMemory video;
+  CHECK(video.texture(VideoMemory::kExtraSlotStart) == -1);
+  video.set_extra_texture_slot(true);
+  CHECK(video.texture(VideoMemory::kExtraSlotStart) == 0);
+  // Banks A to C plain memory, as while textures load; D plain as well.
+  for (Bank b : {Bank::kA, Bank::kB, Bank::kC, Bank::kD}) video.set_control(b, VideoMemory::kEnable);
+  video.write(0x06860010, 4, 0x44332211);
+  // Bank D too, as it was.
+  CHECK(video.read(0x06860010, 4) == 0x44332211);
+  // The textures back with the 3D engine: slot 3 is the extra slot.
+  for (Bank b : {Bank::kA, Bank::kB, Bank::kC}) video.set_control(b, VideoMemory::kEnable | 3 | (b << 3));
+  CHECK(video.texture(VideoMemory::kExtraSlotStart + 0x10) == 0x11);
+  CHECK(video.texture(VideoMemory::kExtraSlotStart + 0x13) == 0x44);
+  // A write to bank D now (the capture's memory) does not reach it.
+  video.write(0x06860010, 1, 0x99);
+  CHECK(video.texture(VideoMemory::kExtraSlotStart + 0x10) == 0x11);
+  // Nor what the display capture writes, whenever.
+  for (Bank b : {Bank::kA, Bank::kB, Bank::kC}) video.set_control(b, VideoMemory::kEnable);
+  video.poke(0x06860010, 1, 0x77);
+  for (Bank b : {Bank::kA, Bank::kB, Bank::kC}) video.set_control(b, VideoMemory::kEnable | 3 | (b << 3));
+  CHECK(video.texture(VideoMemory::kExtraSlotStart + 0x10) == 0x11);
+  // A bank placed at slot 3 is read there instead.
+  video.set_control(Bank::kD, VideoMemory::kEnable | 3 | (3 << 3));
+  CHECK(video.texture(VideoMemory::kExtraSlotStart + 0x10) == 0x77);
+  VideoMemory copy;
+  copy.copy_from(video);
+  video.set_control(Bank::kD, VideoMemory::kEnable);
+  copy.set_control(Bank::kD, VideoMemory::kEnable);
+  CHECK(copy.texture(VideoMemory::kExtraSlotStart + 0x10) == 0x11);
+}

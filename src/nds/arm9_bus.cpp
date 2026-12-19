@@ -48,12 +48,12 @@ bool Arm9Bus::load(u32 address, const std::uint8_t* data, std::size_t size) {
 
 u32 Arm9Bus::main_read(u32 address, unsigned size) const {
   u32 value = 0;
-  std::memcpy(&value, main_ram_.data() + (address & (kMainRamSize - 1)), size);
+  std::memcpy(&value, main_at(address), size);
   return value;
 }
 
 void Arm9Bus::main_write(u32 address, unsigned size, u32 value) {
-  std::memcpy(main_ram_.data() + (address & (kMainRamSize - 1)), &value, size);
+  std::memcpy(main_at(address), &value, size);
 }
 
 std::uint8_t* Arm9Bus::locate(u32 address, bool write) {
@@ -62,7 +62,7 @@ std::uint8_t* Arm9Bus::locate(u32 address, bool write) {
   // Every region below is a multiple of four bytes long and wide accesses are
   // aligned, so an access never runs off the end of one.
   switch (address >> 24) {
-    case 0x02: return main_ram_.data() + (address & (kMainRamSize - 1));
+    case 0x02: return main_at(address);
     case 0x03: return shared_ram_.data() + (address & (kSharedRamSize - 1));
     case 0x05: return palette_.data() + (address & (kPaletteSize - 1));
     case 0x07: return sprites_.data() + (address & (kSpriteSize - 1));

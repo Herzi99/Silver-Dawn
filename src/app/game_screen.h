@@ -44,6 +44,11 @@
 #include "debug/gpu_info.h"
 #include "debug/perf_report.h"
 #include "game/battle_enemies.h"
+#include "game/djinn_count.h"
+#include "game/djinn_places.h"
+#include "game/treasure.h"
+#include "game/heap_extension.h"
+#include "game/texture_slot_extension.h"
 #include "game/encounter_rate.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
@@ -118,7 +123,7 @@ class GameScreen {
     SDL_GamepadButton button;
     std::uint32_t bit;
   };
-  enum class MenuPage { Main, Settings };
+  enum class MenuPage { Main, Settings, Djinn, Treasure };
 
   void apply_settings(bool first);
   bool handle_events();
@@ -147,6 +152,9 @@ class GameScreen {
     double walk_speed = 1;      // Walking on the field this many times as fast (the same).
     game::EncounterRate::Rate encounter_rate = game::EncounterRate::Rate::Normal;  // Random battles (the same).
     bool enemy_hp = false;  // The enemies' HP bars in battle (the same).
+    bool more_memory = true;
+    bool more_texture_memory = true;  // A fourth texture slot (game/texture_slot_extension.h).
+    int polygon_room = 4;  // Times the DS's polygons in a 3D picture (nds::GeometryEngine::set_room).  // The game's heap given the extra memory (game/heap_extension.h).
     bool hud_touch = false;  // The widescreen HUD's moves apply to the touch screen.
   };
   LiveInput sample_input(const nds::HudPlan& plan);
@@ -238,6 +246,44 @@ class GameScreen {
   std::mutex enemies_mutex_;
   std::vector<game::BattleEnemy> enemies_;
   void draw_enemy_hp();
+  // The Djinn found (game/djinn_count.h), read on the thread that runs the
+  // game, shown in the in-game menu: bits 0-63 and 64-82; none to show while
+  // djinn_known_ is false.
+  std::atomic<std::uint64_t> djinn_low_{0};
+  std::atomic<std::uint32_t> djinn_high_{0};
+  std::atomic<bool> djinn_known_{false};
+  // From the ROM, in the game's language: the kernel text (the Djinn's names
+  // and the Djinn guide's words about them).
+  std::vector<std::string> kernel_text_;
+  game::DjinnCount::Found djinn_found() const;
+  void draw_djinn_page();
+  // The treasure tracker: the ROM's chests, and which of their flags are
+  // set (written by the game thread, read by the menu).
+  std::vector<game::Chest> chests_;
+  std::vector<std::string> place_names_;  // The game's place names (msg_scenename), in its language.
+  std::array<std::atomic<std::uint32_t>, game::Treasure::kCount / 32> treasure_words_{};
+  std::atomic<bool> treasure_known_{false};
+  bool heap_complained_ = false;
+  game::Treasure::Opened treasure_opened() const;
+  int treasure_found() const;
+  void draw_treasure_page();
+  static constexpr int kFirstItemName = 181;  // In the kernel text: item n is kFirstItemName + n.
+  SDL_FRect treasure_plate_{};  // And its treasure line.
+  SDL_FRect djinn_plate_{};  // Where the side column's Djinn line is in the window.
+  MenuPage menu_first_page_ = MenuPage::Main;  // The page the menu opens on, once.
+  bool menu_page_alone_ = false;  // The menu was opened on its page: Back closes it.
+  // A picture of a Djinn of each element (Venus, Mercury, Mars, Jupiter),
+  // from the game's Djinn guide in the ROM.
+  std::array<SDL_Texture*, 4> djinn_pictures_{};
+
+ public:
+  void set_kernel_text(std::vector<std::string> text) { kernel_text_ = std::move(text); }
+  void set_chests(std::vector<game::Chest> chests) { chests_ = std::move(chests); }
+  void set_place_names(std::vector<std::string> names) { place_names_ = std::move(names); }
+  // The texture pack beside a ROM (<ROM>.textures), added to the player's.
+  void add_rom_textures(const std::filesystem::path& rom);
+
+ private:
   // Capture this frame: the picture shown now, and its frame-log row (now,
   // or once log_frame() has it).
   void capture_this_frame();
@@ -284,6 +330,7 @@ class GameScreen {
   nds::HardwareScene figure_scene_;
   // Silver Dawn: the player's texture pack (app/texture_pack.h).
   TexturePack texture_pack_;
+  void use_texture_pack();
   void connect_texture_pack();
   // The panel's menu, of the game's own pieces (app/side_menu.h).
   SideMenu side_menu_;

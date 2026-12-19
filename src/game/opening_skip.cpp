@@ -5,7 +5,8 @@ namespace bd::game {
 namespace {
 
 bool in_main_memory(std::uint32_t address) {
-  return address >= OpeningSkip::kMainMemory && address < OpeningSkip::kMainMemory + OpeningSkip::kMainMemorySize;
+  return (address >= OpeningSkip::kMainMemory && address < OpeningSkip::kMainMemory + OpeningSkip::kMainMemorySize) ||
+         (address >= 0x02800000u && address < 0x02E00000u);  // The extra memory (nds::Arm9Bus).
 }
 
 }  // namespace
