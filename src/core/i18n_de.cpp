@@ -1060,6 +1060,19 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Doppelt so viele"},
       {"Four times as many",
        "Viermal so viele"},
+      // Stadt neu bauen
+      {"Your town is being built again with the newer town builder, with its fixes. This takes about half a "
+       "minute.",
+       "Deine Stadt wird gerade mit dem neueren Städtebauer und seinen Korrekturen neu gebaut. Das dauert "
+       "etwa eine halbe Minute."},
+      {"Your town was built again with the newer town builder; your save goes on with it.",
+       "Deine Stadt wurde mit dem neueren Städtebauer neu gebaut; dein Spielstand geht damit weiter."},
+      {"Your town could not be built again with the newer town builder: the ROM it was built from was not "
+       "found. Open that ROM once in Silver Dusk.",
+       "Deine Stadt konnte nicht mit dem neueren Städtebauer neu gebaut werden: Die ROM, aus der sie gebaut "
+       "wurde, wurde nicht gefunden. Öffne diese ROM einmal in Silver Dusk."},
+      {"Your town could not be built again with the newer town builder; see the log.",
+       "Deine Stadt konnte nicht mit dem neueren Städtebauer neu gebaut werden; siehe das Protokoll."},
   };
   return table;
 }

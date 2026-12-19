@@ -1047,6 +1047,21 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Il doppio"},
       {"Four times as many",
        "Il quadruplo"},
+      // Stadt neu bauen
+      {"Your town is being built again with the newer town builder, with its fixes. This takes about half a "
+       "minute.",
+       "La tua città viene ricostruita con il costruttore di città più recente e le sue correzioni. Ci "
+       "vuole circa mezzo minuto."},
+      {"Your town was built again with the newer town builder; your save goes on with it.",
+       "La tua città è stata ricostruita con il costruttore di città più recente; il tuo salvataggio "
+       "continua con essa."},
+      {"Your town could not be built again with the newer town builder: the ROM it was built from was not "
+       "found. Open that ROM once in Silver Dusk.",
+       "Non è stato possibile ricostruire la tua città con il costruttore di città più recente: la ROM da "
+       "cui è stata costruita non è stata trovata. Apri quella ROM una volta in Silver Dusk."},
+      {"Your town could not be built again with the newer town builder; see the log.",
+       "Non è stato possibile ricostruire la tua città con il costruttore di città più recente; vedi il "
+       "registro."},
   };
   return table;
 }
