@@ -1199,6 +1199,9 @@ void Launcher::check_town_rom() {
   in.seekg(size - 32);
   in.read(foot, sizeof foot);
   if (std::string_view(foot, sizeof foot) != "SDFOOT01") return;
+  // Closed before the town builder runs: on Windows, a file open here
+  // cannot be replaced by the ROM it builds.
+  in.close();
   rebuild_checked_.insert(rom_);
   rebuild_process_ = std::make_unique<ChildProcess>();
   std::string error;
