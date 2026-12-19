@@ -92,6 +92,17 @@ class GeometryEngine {
   static constexpr std::size_t kMostPolygons = 2048;
   static constexpr std::size_t kMostWideVertices = 2 * kMostVertices;  // In a wide frame (set_wide).
   static constexpr std::size_t kMostWidePolygons = 2 * kMostPolygons;
+  // Silver Dawn: room for `times` as many vertices and polygons as the DS has
+  // (1, 2 or 4), so that full scenes are drawn whole. The program is still
+  // told counts no higher than the DS's. At most 4: a polygon's first vertex
+  // is a 16-bit number, and a wide frame holds twice as many.
+  void set_room(int times) {
+    times = times >= 4 ? 4 : times >= 2 ? 2 : 1;
+    most_vertices_ = kMostVertices * static_cast<std::size_t>(times);
+    most_polygons_ = kMostPolygons * static_cast<std::size_t>(times);
+  }
+  std::size_t most_vertices() const { return most_vertices_; }
+  std::size_t most_polygons() const { return most_polygons_; }
 
   // A vertex of the frame. Until its vertex list is finished, x, y, z and w
   // are its place after the matrices ("clip space": it is in view when each
@@ -468,6 +479,7 @@ class GeometryEngine {
   std::array<std::uint16_t, 4> viewport_now_ = {0, 0, 256, 192}, viewport_next_ = {0, 0, 256, 192};
   Frame building_, finished_;
   WideAspect aspect_ = kNotWide;
+  std::size_t most_vertices_ = kMostVertices, most_polygons_ = kMostPolygons;  // set_room
   bool wide_ = false;  // aspect_.wide()
   bool wide_hud_ = false;
   Frame wide_building_, wide_finished_;  // See set_wide().

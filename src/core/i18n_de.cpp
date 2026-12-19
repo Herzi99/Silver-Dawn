@@ -1047,6 +1047,19 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Gibt dem Spiel 6 MB mehr Speicher, als der DS hat, für Momente, in denen viel auf einmal gezeigt "
        "wird (die Gruppe hinter dir, volle Orte). Das Spiel nutzt ihn erst, wenn sein eigener Speicher voll "
        "ist. Ausschalten wirkt beim nächsten Start."},
+      // Polygone
+      {"Polygons in a picture",
+       "Polygone pro Bild"},
+      {"How many polygons a 3D picture may have: the DS's 2048, or two or four times as many, so that full "
+       "places and large built towns are drawn whole instead of losing parts.",
+       "Wie viele Polygone ein 3D-Bild haben darf: die 2048 des DS oder doppelt bzw. viermal so viele, "
+       "damit volle Orte und große gebaute Städte ganz gezeichnet werden, statt Teile zu verlieren."},
+      {"As on the DS",
+       "Wie auf dem DS"},
+      {"Twice as many",
+       "Doppelt so viele"},
+      {"Four times as many",
+       "Viermal so viele"},
   };
   return table;
 }

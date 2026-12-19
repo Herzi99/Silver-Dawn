@@ -127,6 +127,10 @@ std::vector<SettingDef> game_setting_definitions() {
                         "auto"));
   defs.push_back(toggle(key::kFineCoordinates, "Graphics", "High-resolution coordinates",
                         "Above 1x, places 3D models between the DS's pixels, so that they move smoothly.", true));
+  defs.push_back(choice(key::kPolygonRoom, "Graphics", "Polygons in a picture",
+                        "How many polygons a 3D picture may have: the DS's 2048, or two or four times as many, so that "
+                        "full places and large built towns are drawn whole instead of losing parts.",
+                        {{"1", "As on the DS"}, {"2", "Twice as many"}, {"4", "Four times as many"}}, "4"));
   defs.push_back(choice(key::kEdgeMarking, "Graphics", "Outlines",
                         "Sets the outlines the game draws around 3D models (edge marking): as wide as a DS pixel at "
                         "any resolution, one pixel wide, or none.",

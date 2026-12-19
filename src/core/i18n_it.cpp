@@ -1034,6 +1034,19 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Dà al gioco 6 MB di memoria in più di quella del DS, per quando si mostra molto insieme (la squadra "
        "che ti segue, luoghi affollati). Il gioco la usa solo quando la sua memoria è piena. Se "
        "disattivata, l'effetto si ha al prossimo avvio."},
+      // Polygone
+      {"Polygons in a picture",
+       "Poligoni per immagine"},
+      {"How many polygons a 3D picture may have: the DS's 2048, or two or four times as many, so that full "
+       "places and large built towns are drawn whole instead of losing parts.",
+       "Quanti poligoni può avere un'immagine 3D: i 2048 del DS, o il doppio o il quadruplo, così che i "
+       "luoghi pieni e le grandi città costruite siano disegnati per intero invece di perdere parti."},
+      {"As on the DS",
+       "Come sul DS"},
+      {"Twice as many",
+       "Il doppio"},
+      {"Four times as many",
+       "Il quadruplo"},
   };
   return table;
 }

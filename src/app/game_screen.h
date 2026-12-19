@@ -151,7 +151,8 @@ class GameScreen {
     double walk_speed = 1;      // Walking on the field this many times as fast (the same).
     game::EncounterRate::Rate encounter_rate = game::EncounterRate::Rate::Normal;  // Random battles (the same).
     bool enemy_hp = false;  // The enemies' HP bars in battle (the same).
-    bool more_memory = true;  // The game's heap given the extra memory (game/heap_extension.h).
+    bool more_memory = true;
+    int polygon_room = 4;  // Times the DS's polygons in a 3D picture (nds::GeometryEngine::set_room).  // The game's heap given the extra memory (game/heap_extension.h).
     bool hud_touch = false;  // The widescreen HUD's moves apply to the touch screen.
   };
   LiveInput sample_input(const nds::HudPlan& plan);

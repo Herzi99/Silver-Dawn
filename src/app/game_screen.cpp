@@ -1302,6 +1302,8 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.walk_speed = walk == "1.5" ? 1.5 : walk == "2" ? 2 : walk == "3" ? 3 : 1;
   c.enemy_hp = app_.settings.toggle(key::kEnemyHp);
   c.more_memory = app_.settings.toggle(key::kMoreMemory);
+  const std::string room = app_.settings.choice(key::kPolygonRoom);
+  c.polygon_room = room == "1" ? 1 : room == "2" ? 2 : 4;
   const std::string battles = app_.settings.choice(key::kEncounterRate);
   using Rate = game::EncounterRate::Rate;
   c.encounter_rate = battles == "half" ? Rate::Half : battles == "double" ? Rate::Double : battles == "off" ? Rate::Off : Rate::Normal;
@@ -1443,6 +1445,9 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
   // More memory for the game's heap: looked at every two seconds (a reset
   // makes the heap anew). Switched off, it stays as long as the game runs.
+  // Room for more polygons, set where the game's 3D is built (this thread).
+  if (console_->geometry().most_polygons() != nds::GeometryEngine::kMostPolygons * static_cast<std::size_t>(config.polygon_room))
+    console_->geometry().set_room(config.polygon_room);
   // Only in the field: not during the title, the loading of a save or the
   // opening, whose memory the game lays out in its own ways.
   const std::uint32_t scene_now = memory.read32(game::PartyFollow::kScenePointer);
