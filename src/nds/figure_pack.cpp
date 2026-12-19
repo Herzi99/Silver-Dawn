@@ -336,165 +336,188 @@ FigurePack::Move as_move(const Matrix43& t) {
 std::vector<FigurePack::Placed> FigurePack::place(const GeometryEngine::Frame& frame) const {
   std::vector<Placed> placed;
   if (entries_.empty() || frame.figure_runs.empty()) return placed;
-  // For each run, the vertices with a key of a pack's figure.
+  // The vertices with a key of a pack's figure, in the order sent. A
+  // figure's own come one after another, though not always in one run (a
+  // model can send a polygon twice).
   struct Hit {
     std::uint32_t at;
     std::uint64_t key;
   };
-  std::vector<std::vector<Hit>> hits_in(frame.figure_runs.size() + 1);
+  std::vector<Hit> hits;
   for (std::size_t i = 0; i < frame.figure_vertices.size(); ++i) {
     const GeometryEngine::FigureVertex& v = frame.figure_vertices[i];
     if (v.run == 0 || v.run > frame.figure_runs.size()) continue;
     if (by_key_.find(v.key) == by_key_.end()) continue;
-    hits_in[v.run].push_back({static_cast<std::uint32_t>(i), v.key});
+    hits.push_back({static_cast<std::uint32_t>(i), v.key});
   }
-  for (std::size_t run = 1; run < hits_in.size(); ++run) {
-    const std::vector<Hit>& hits = hits_in[run];
-    if (hits.empty()) continue;
-    std::unordered_set<std::uint32_t> candidates;
+  if (hits.empty()) return placed;
+  std::unordered_set<std::uint32_t> candidates;
+  for (const Hit& h : hits)
+    for (std::uint32_t e : by_key_.at(h.key)) candidates.insert(e);
+  // For each figure of the pack, its stretches: no longer than its
+  // polygons' corners can be, each with most of its keys.
+  struct Found {
+    std::uint32_t entry;
+    std::size_t count;
+    std::uint32_t first, last;
+    std::vector<const Hit*> mine;
+    std::size_t from;
+  };
+  std::vector<Found> found;
+  for (std::uint32_t e : candidates) {
+    const Entry& entry = entries_[e];
+    const std::size_t span = entry.corners != 0 ? entry.corners + entry.corners / 8 + 16 : entry.keys.size() * 8 + 64;
+    std::vector<const Hit*> mine;
     for (const Hit& h : hits)
-      for (std::uint32_t e : by_key_.at(h.key)) candidates.insert(e);
-    for (std::uint32_t e : candidates) {
-      const Entry& entry = entries_[e];
-      // The figure's own vertices come one after another: the stretch, no
-      // longer than its polygons' corners can be, that has most of its keys.
-      // (Another figure drawn next to it can have vertices with the same
-      // keys: the same boots, say.)
-      const std::size_t span = entry.corners != 0 ? entry.corners + entry.corners / 8 + 16 : entry.keys.size() * 8 + 64;
-      std::vector<const Hit*> mine;
-      for (const Hit& h : hits)
-        if (entry.keys.count(h.key) != 0) mine.push_back(&h);
-      std::size_t best_from = 0, best_count = 0;
-      {
-        std::unordered_map<std::uint64_t, int> in_window;
-        std::size_t from = 0;
-        for (std::size_t to = 0; to < mine.size(); ++to) {
-          ++in_window[mine[to]->key];
-          while (mine[to]->at - mine[from]->at > span) {
-            if (--in_window[mine[from]->key] == 0) in_window.erase(mine[from]->key);
-            ++from;
-          }
-          if (in_window.size() > best_count) {
-            best_count = in_window.size();
-            best_from = from;
-          }
+      if (entry.keys.count(h.key) != 0) mine.push_back(&h);
+    std::size_t start = 0;
+    while (start < mine.size()) {
+      std::size_t best_from = start, best_count = 0;
+      std::unordered_map<std::uint64_t, int> in_window;
+      std::size_t from = start;
+      for (std::size_t to = start; to < mine.size(); ++to) {
+        ++in_window[mine[to]->key];
+        while (mine[to]->at - mine[from]->at > span) {
+          if (--in_window[mine[from]->key] == 0) in_window.erase(mine[from]->key);
+          ++from;
+        }
+        if (in_window.size() > best_count) {
+          best_count = in_window.size();
+          best_from = from;
         }
       }
-      if (best_count * 10 < entry.keys.size() * 6) continue;
-      // The matrix each make went through now (points as rows; the
-      // model's scale taken out: the game sends it after the bone's). The
-      // model's space to the camera's, in its units of 1/4096 (as the
-      // projection takes it).
-      const std::uint32_t first = mine[best_from]->at;
-      std::uint32_t last = first;
-      std::vector<std::optional<Matrix43>> made(entry.makes.size());
-      for (std::size_t i = best_from; i < mine.size() && mine[i]->at - first <= span; ++i) {
-        const GeometryEngine::FigureVertex& v = frame.figure_vertices[mine[i]->at];
-        last = mine[i]->at;
-        const std::uint32_t make = entry.keys.at(v.key);
-        if (made[make] || v.matrix >= frame.figure_matrices.size()) continue;
-        const GeometryEngine::Matrix& x = frame.figure_matrices[v.matrix];
-        Matrix43 m{};
-        for (int r = 0; r < 3; ++r)
-          for (int c = 0; c < 3; ++c) m[r * 3 + c] = x[r * 4 + c] / entry.scale;
-        for (int c = 0; c < 3; ++c) m[9 + c] = x[12 + c];
-        made[make] = m;
-      }
-      // Each bone's move from the model's space at rest to the camera's:
-      // its own make's matrix after `back`; from a mix, what is left when
-      // the other bones' known moves are taken out of it.
-      const std::size_t bone_count = entry.back.size();
-      std::vector<std::optional<Matrix43>> bone_now(bone_count);
+      if (best_count * 10 < entry.keys.size() * 6) break;
+      Found f{e, best_count, mine[best_from]->at, mine[best_from]->at, mine, best_from};
+      std::size_t end = best_from;
+      while (end < mine.size() && mine[end]->at - f.first <= span) f.last = mine[end++]->at;
+      found.push_back(std::move(f));
+      start = end;
+    }
+  }
+  // The best first; one that overlaps a better one is the same figure.
+  std::sort(found.begin(), found.end(), [](const Found& a, const Found& b) { return a.count > b.count; });
+  std::vector<std::pair<std::uint32_t, std::uint32_t>> taken;
+  for (const Found& f : found) {
+    bool overlaps = false;
+    for (const auto& [lo, hi] : taken) overlaps = overlaps || !(f.last < lo || f.first > hi);
+    if (overlaps) continue;
+    taken.emplace_back(f.first, f.last);
+    const std::uint32_t e = f.entry;
+    const Entry& entry = entries_[e];
+    const std::vector<const Hit*>& mine = f.mine;
+    const std::size_t best_from = f.from;
+    const std::size_t run = frame.figure_vertices[f.first].run;
+    // The matrix each make went through now (points as rows; the
+    // model's scale taken out: the game sends it after the bone's). The
+    // model's space to the camera's, in its units of 1/4096 (as the
+    // projection takes it).
+    const std::uint32_t first = f.first, last = f.last;
+    std::vector<std::optional<Matrix43>> made(entry.makes.size());
+    for (std::size_t i = best_from; i < mine.size() && mine[i]->at <= last; ++i) {
+      const GeometryEngine::FigureVertex& v = frame.figure_vertices[mine[i]->at];
+      const std::uint32_t make = entry.keys.at(v.key);
+      if (made[make] || v.matrix >= frame.figure_matrices.size()) continue;
+      const GeometryEngine::Matrix& x = frame.figure_matrices[v.matrix];
+      Matrix43 m{};
+      for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 3; ++c) m[r * 3 + c] = x[r * 4 + c] / entry.scale;
+      for (int c = 0; c < 3; ++c) m[9 + c] = x[12 + c];
+      made[make] = m;
+    }
+    // Each bone's move from the model's space at rest to the camera's:
+    // its own make's matrix after `back`; from a mix, what is left when
+    // the other bones' known moves are taken out of it.
+    const std::size_t bone_count = entry.back.size();
+    std::vector<std::optional<Matrix43>> bone_now(bone_count);
+    for (std::size_t m = 0; m < entry.makes.size(); ++m) {
+      const Make& make = entry.makes[m];
+      if (!made[m] || make.bones.size() != 1) continue;
+      const std::uint32_t b = make.bones[0].first;
+      if (entry.known[b] && !bone_now[b]) bone_now[b] = times(entry.back[b], *made[m]);
+    }
+    for (bool more = true; more;) {
+      more = false;
       for (std::size_t m = 0; m < entry.makes.size(); ++m) {
         const Make& make = entry.makes[m];
-        if (!made[m] || make.bones.size() != 1) continue;
-        const std::uint32_t b = make.bones[0].first;
-        if (entry.known[b] && !bone_now[b]) bone_now[b] = times(entry.back[b], *made[m]);
-      }
-      for (bool more = true; more;) {
-        more = false;
-        for (std::size_t m = 0; m < entry.makes.size(); ++m) {
-          const Make& make = entry.makes[m];
-          if (!made[m] || make.bones.size() < 2) continue;
-          int unknown = -1, unknowns = 0;
-          double unknown_weight = 0;
-          Matrix43 left = *made[m];
-          for (const auto& [b, w] : make.bones) {
-            if (bone_now[b]) {
-              for (int c = 0; c < 12; ++c) left[c] -= w * (*bone_now[b])[c];
-            } else {
-              unknown = static_cast<int>(b);
-              unknown_weight += w;
-              ++unknowns;
-            }
+        if (!made[m] || make.bones.size() < 2) continue;
+        int unknown = -1, unknowns = 0;
+        double unknown_weight = 0;
+        Matrix43 left = *made[m];
+        for (const auto& [b, w] : make.bones) {
+          if (bone_now[b]) {
+            for (int c = 0; c < 12; ++c) left[c] -= w * (*bone_now[b])[c];
+          } else {
+            unknown = static_cast<int>(b);
+            unknown_weight += w;
+            ++unknowns;
           }
-          if (unknowns != 1 || unknown_weight < 0.05) continue;
-          for (double& c : left) c /= unknown_weight;
-          bone_now[static_cast<std::size_t>(unknown)] = left;
-          more = true;
         }
+        if (unknowns != 1 || unknown_weight < 0.05) continue;
+        for (double& c : left) c /= unknown_weight;
+        bone_now[static_cast<std::size_t>(unknown)] = left;
+        more = true;
       }
-      Placed p;
-      p.entry = e;
-      p.run = static_cast<std::uint32_t>(run);
-      p.first = first;
-      p.last = last;
-      p.projection = frame.figure_runs[run - 1].projection;
-      p.viewport = frame.figure_runs[run - 1].viewport;
-      std::vector<std::optional<Move>> moves(bone_count);
-      std::vector<double> sizes;
-      for (std::size_t b = 0; b < bone_count; ++b)
-        if (bone_now[b]) {
-          moves[b] = as_move(*bone_now[b]);
-          sizes.push_back(moves[b]->scale);
-        }
-      if (sizes.empty()) continue;
-      std::nth_element(sizes.begin(), sizes.begin() + static_cast<std::ptrdiff_t>(sizes.size() / 2), sizes.end());
-      const double size = sizes[sizes.size() / 2];
-      // The joints: each turned as its bone, at its own distance from its
-      // parent; the root where its bone takes it.
-      const std::size_t joints = entry.parents.size();
-      const Move* any = nullptr;
-      for (const auto& m : moves)
-        if (m) {
-          any = &*m;
-          break;
-        }
-      p.joints.assign(joints, *any);
-      std::vector<Vec> at_now(joints);
-      std::vector<bool> placed_joint(joints, false);
-      for (std::size_t j : entry.order) {
-        const int parent = entry.parents[j];
-        const Move* own = nullptr;
-        if (entry.follows[j] >= 0 && static_cast<std::size_t>(entry.follows[j]) < bone_count &&
-            moves[static_cast<std::size_t>(entry.follows[j])])
-          own = &*moves[static_cast<std::size_t>(entry.follows[j])];
-        Move m = own != nullptr ? *own : parent >= 0 ? p.joints[static_cast<std::size_t>(parent)] : *any;
-        m.scale = size;
-        Vec place;
-        if (parent < 0 || j == entry.root) {
-          const Move& by = own != nullptr ? *own : *any;
-          for (int r = 0; r < 3; ++r)
-            place[r] = by.scale * (by.rotation[r * 3] * entry.rest[j][0] + by.rotation[r * 3 + 1] * entry.rest[j][1] +
-                                   by.rotation[r * 3 + 2] * entry.rest[j][2]) +
-                       by.shift[r];
-        } else {
-          const std::size_t pj = static_cast<std::size_t>(parent);
-          const Move& pm = p.joints[pj];
-          const Vec d = sub(entry.rest[j], entry.rest[pj]);
-          for (int r = 0; r < 3; ++r)
-            place[r] = at_now[pj][r] + pm.scale * (pm.rotation[r * 3] * d[0] + pm.rotation[r * 3 + 1] * d[1] +
-                                                   pm.rotation[r * 3 + 2] * d[2]);
-        }
-        at_now[j] = place;
-        // Skinning by it: v -> place + size * rotation * (v - rest).
-        for (int r = 0; r < 3; ++r)
-          m.shift[r] = place[r] - m.scale * (m.rotation[r * 3] * entry.rest[j][0] + m.rotation[r * 3 + 1] * entry.rest[j][1] +
-                                             m.rotation[r * 3 + 2] * entry.rest[j][2]);
-        p.joints[j] = m;
-      }
-      placed.push_back(std::move(p));
     }
+    Placed p;
+    p.entry = e;
+    p.run = static_cast<std::uint32_t>(run);
+    p.first = first;
+    p.last = last;
+    p.projection = frame.figure_runs[run - 1].projection;
+    p.viewport = frame.figure_runs[run - 1].viewport;
+    std::vector<std::optional<Move>> moves(bone_count);
+    std::vector<double> sizes;
+    for (std::size_t b = 0; b < bone_count; ++b)
+      if (bone_now[b]) {
+        moves[b] = as_move(*bone_now[b]);
+        sizes.push_back(moves[b]->scale);
+      }
+    if (sizes.empty()) continue;
+    std::nth_element(sizes.begin(), sizes.begin() + static_cast<std::ptrdiff_t>(sizes.size() / 2), sizes.end());
+    const double size = sizes[sizes.size() / 2];
+    // The joints: each turned as its bone, at its own distance from its
+    // parent; the root where its bone takes it.
+    const std::size_t joints = entry.parents.size();
+    const Move* any = nullptr;
+    for (const auto& m : moves)
+      if (m) {
+        any = &*m;
+        break;
+      }
+    p.joints.assign(joints, *any);
+    std::vector<Vec> at_now(joints);
+    std::vector<bool> placed_joint(joints, false);
+    for (std::size_t j : entry.order) {
+      const int parent = entry.parents[j];
+      const Move* own = nullptr;
+      if (entry.follows[j] >= 0 && static_cast<std::size_t>(entry.follows[j]) < bone_count &&
+          moves[static_cast<std::size_t>(entry.follows[j])])
+        own = &*moves[static_cast<std::size_t>(entry.follows[j])];
+      Move m = own != nullptr ? *own : parent >= 0 ? p.joints[static_cast<std::size_t>(parent)] : *any;
+      m.scale = size;
+      Vec place;
+      if (parent < 0 || j == entry.root) {
+        const Move& by = own != nullptr ? *own : *any;
+        for (int r = 0; r < 3; ++r)
+          place[r] = by.scale * (by.rotation[r * 3] * entry.rest[j][0] + by.rotation[r * 3 + 1] * entry.rest[j][1] +
+                                 by.rotation[r * 3 + 2] * entry.rest[j][2]) +
+                     by.shift[r];
+      } else {
+        const std::size_t pj = static_cast<std::size_t>(parent);
+        const Move& pm = p.joints[pj];
+        const Vec d = sub(entry.rest[j], entry.rest[pj]);
+        for (int r = 0; r < 3; ++r)
+          place[r] = at_now[pj][r] + pm.scale * (pm.rotation[r * 3] * d[0] + pm.rotation[r * 3 + 1] * d[1] +
+                                                 pm.rotation[r * 3 + 2] * d[2]);
+      }
+      at_now[j] = place;
+      // Skinning by it: v -> place + size * rotation * (v - rest).
+      for (int r = 0; r < 3; ++r)
+        m.shift[r] = place[r] - m.scale * (m.rotation[r * 3] * entry.rest[j][0] + m.rotation[r * 3 + 1] * entry.rest[j][1] +
+                                           m.rotation[r * 3 + 2] * entry.rest[j][2]);
+      p.joints[j] = m;
+    }
+    placed.push_back(std::move(p));
   }
   return placed;
 }
@@ -502,7 +525,7 @@ std::vector<FigurePack::Placed> FigurePack::place(const GeometryEngine::Frame& f
 bool FigurePack::leaves_out(const std::vector<Placed>& placed, const GeometryEngine::Polygon& polygon) const {
   if (polygon.key == 0) return false;
   for (const Placed& p : placed)
-    if (p.run == polygon.run && polygon.figure_at >= p.first && polygon.figure_at <= p.last &&
+    if (polygon.figure_at >= p.first && polygon.figure_at <= p.last &&
         entries_[p.entry].keys.count(polygon.key) != 0)
       return true;
   return false;
