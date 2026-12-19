@@ -360,14 +360,8 @@ void GameScreen::apply_settings(bool first) {
   overlay_allowed_ = s.toggle(key::kFrameOverlay);
   if (first || !overlay_allowed_) overlay_shown_ = overlay_allowed_;
   capture_hotkey_ = s.toggle(key::kCaptureHotkey);
-  clip_on_ = s.toggle(key::kBugClip);
-  if (!clip_on_) {
-    clip_.clear();
-    clip_next_ = 0;
-  }
   debug_keys_.clear();
-  for (const ui::Hotkey h : {ui::Hotkey::SpeedNormal, ui::Hotkey::SpeedTwice, ui::Hotkey::SpeedThrice, ui::Hotkey::BugClip}) {
-    if (h == ui::Hotkey::BugClip && !clip_on_) continue;
+  for (const ui::Hotkey h : {ui::Hotkey::SpeedNormal, ui::Hotkey::SpeedTwice, ui::Hotkey::SpeedThrice}) {
     const std::string k = ui::hotkey_binding(s, h, true), b = ui::hotkey_binding(s, h, false);
     debug_keys_.push_back({h, k.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(k.c_str()),
                            b.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(b.c_str())});
@@ -666,7 +660,6 @@ bool GameScreen::present_frame(bool capture_now, bool capture_last, bool rate_on
     }
     if ((first || (rate != 0 && app_.options.unthrottled)) && capture_now) capture(capture_last);
     if (first && capture_asked_) capture_this_frame();
-    if (first) keep_clip();
     if (overlay_shown_) {
       frame_log::Scope frame_log_scope(frame_log::kFilter);
       draw_overlay();
@@ -920,7 +913,6 @@ void GameScreen::show_packet(FramePacket& packet, bool unthrottled) {
     draw();
   }
   if (capture_asked_) capture_this_frame();
-  keep_clip();
   if (overlay_shown_) draw_overlay();
   draw_speed();
   wait_for_swapchain();
@@ -2374,9 +2366,6 @@ bool GameScreen::debug_hotkey(SDL_Scancode code, SDL_GamepadButton button) {
       case ui::Hotkey::CaptureFrame:
         capture_asked_ = true;
         break;
-      case ui::Hotkey::BugClip:
-        write_clip();
-        break;
       default:
         break;
     }
@@ -2574,73 +2563,6 @@ bool GameScreen::leave_anyway(bool to_launcher) {
   if (!SDL_ShowMessageBox(&box, &chosen)) return true;  // No box: as without the setting.
   log::info("game", chosen == 1 ? "left with unsaved play" : "played on, not to lose unsaved play");
   return chosen == 1;
-}
-
-void GameScreen::keep_clip() {
-  if (!clip_on_) return;
-  const std::uint64_t now = SDL_GetTicksNS();
-  // Not while the graphics are still being set up: reading the window back
-  // then lost the graphics device on a GeForce (VK_ERROR_DEVICE_LOST).
-  if (clip_due_ns_ == 0) clip_due_ns_ = now + kClipStartNs;
-  if (now < clip_due_ns_) return;
-  clip_due_ns_ = now + kClipEveryNs;
-  SDL_Surface* read = SDL_RenderReadPixels(app_.renderer, nullptr);
-  if (read == nullptr) return;
-  // At most 640 wide: ten seconds of them stay small.
-  int w = read->w, h = read->h;
-  if (w > 640) {
-    h = std::max(1, h * 640 / w);
-    w = 640;
-  }
-  SDL_Surface* small = (w == read->w && h == read->h) ? read : SDL_ScaleSurface(read, w, h, SDL_SCALEMODE_LINEAR);
-  SDL_Surface* rgba = small == nullptr ? nullptr : SDL_ConvertSurface(small, SDL_PIXELFORMAT_ABGR8888);
-  if (rgba != nullptr) {
-    if (clip_.size() < kClipShots) clip_.emplace_back();
-    ClipShot& shot = clip_[clip_next_];
-    clip_next_ = (clip_next_ + 1) % kClipShots;
-    shot.width = rgba->w;
-    shot.height = rgba->h;
-    shot.frame = frames_run_;
-    shot.rgba.resize(static_cast<std::size_t>(rgba->w) * static_cast<std::size_t>(rgba->h));
-    for (int y = 0; y < rgba->h; ++y)
-      std::memcpy(shot.rgba.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba->w),
-                  static_cast<const std::uint8_t*>(rgba->pixels) + static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba->pitch),
-                  static_cast<std::size_t>(rgba->w) * 4);
-    SDL_DestroySurface(rgba);
-  }
-  if (small != nullptr && small != read) SDL_DestroySurface(small);
-  SDL_DestroySurface(read);
-}
-
-void GameScreen::write_clip() {
-  if (clip_.empty()) return;
-  if (app_.user_data.empty()) {
-    log::warning("window", "bug report clip: there is no user data folder to write it to");
-    return;
-  }
-  char stamp[32];
-  const std::time_t t = std::time(nullptr);
-  std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", std::localtime(&t));
-  const std::filesystem::path folder = app_.user_data / "captures" / (std::string("clip-") + stamp + "-" + std::to_string(frames_run_));
-  std::error_code error;
-  std::filesystem::create_directories(folder, error);
-  if (error) {
-    log::warning("window", "bug report clip: cannot make " + utf8(folder));
-    return;
-  }
-  // Oldest first; written on a thread of its own, so the game runs on.
-  std::vector<ClipShot> shots;
-  shots.reserve(clip_.size());
-  for (std::size_t i = 0; i < clip_.size(); ++i) shots.push_back(clip_[(clip_next_ + i) % clip_.size()]);
-  log::info("window", "bug report clip: the last " + std::to_string(shots.size()) + " pictures and the log go to " + utf8(folder));
-  std::filesystem::copy_file(log::file_path(), folder / "log.txt", std::filesystem::copy_options::overwrite_existing, error);
-  std::thread([shots = std::move(shots), folder] {
-    for (std::size_t i = 0; i < shots.size(); ++i) {
-      char name[64];
-      std::snprintf(name, sizeof name, "%02zu-frame-%" PRIu64 ".png", i + 1, shots[i].frame);
-      (void)gfx::write_png(folder / name, shots[i].width, shots[i].height, shots[i].rgba.data());
-    }
-  }).detach();
 }
 
 void GameScreen::write_capture_row(const std::filesystem::path& file) {

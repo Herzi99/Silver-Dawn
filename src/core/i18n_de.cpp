@@ -885,14 +885,6 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Fernsehzeilen"},
       {"Pixel grid",
        "Pixelgitter"},
-      {"Keep the last seconds for bug reports",
-       "Letzte Sekunden für Fehlerberichte aufheben"},
-      {"Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the log, to a "
-       "folder of their own in the captures folder of the user data folder.",
-       "Hebt fünf Bilder je Sekunde von den letzten zehn Sekunden des Fensters auf; F12 schreibt sie mit "
-       "dem Protokoll in einen eigenen Ordner im Ordner captures der Nutzerdaten."},
-      {"Bug report: the last seconds",
-       "Fehlerbericht: die letzten Sekunden"},
       {"Parallel jobs",
        "Gleichzeitige Aufträge"},
       {"Sets how many files the builder compiles at once; 0 for one for each processor.",

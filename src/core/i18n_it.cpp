@@ -871,14 +871,6 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Righe televisive"},
       {"Pixel grid",
        "Griglia di pixel"},
-      {"Keep the last seconds for bug reports",
-       "Conserva gli ultimi secondi per le segnalazioni"},
-      {"Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the log, to a "
-       "folder of their own in the captures folder of the user data folder.",
-       "Conserva cinque immagini al secondo degli ultimi dieci secondi della finestra; F12 le scrive, con "
-       "il registro, in una propria cartella nella cartella captures dei dati utente."},
-      {"Bug report: the last seconds",
-       "Segnalazione: gli ultimi secondi"},
       {"Parallel jobs",
        "Lavori in parallelo"},
       {"Sets how many files the builder compiles at once; 0 for one for each processor.",
