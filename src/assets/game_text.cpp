@@ -43,7 +43,7 @@ std::vector<int> numbers_of(nds::UserSettings::Language language) {
 
 }  // namespace
 
-Result<std::vector<std::string>> parse_game_text(ByteSpan file) {
+Result<std::vector<std::string>> parse_game_text(ByteSpan file, const std::vector<std::string>* places) {
   std::vector<std::uint8_t> unpacked;
   ByteSpan d = file;
   if (!file.empty() && file[0] == 0x40) {
@@ -68,6 +68,12 @@ Result<std::vector<std::string>> parse_game_text(ByteSpan file) {
       for (std::size_t at = o; at + 1 < d.size(); at += 2) {
         const std::uint32_t c = static_cast<std::uint32_t>(d[at]) | (static_cast<std::uint32_t>(d[at + 1]) << 8);
         if (c == 0) break;
+        if (c == kPlaceControl && at + 3 < d.size()) {
+          const std::size_t n = static_cast<std::size_t>(d[at + 2]) | (static_cast<std::size_t>(d[at + 3]) << 8);
+          if (places != nullptr && kFirstPlace + n < places->size()) text += (*places)[kFirstPlace + n];
+          at += 2;
+          continue;
+        }
         if ((c >= 0xF000 && c <= 0xF1FF) || (c >= 0xD800 && c <= 0xDFFF)) continue;
         append_utf8(text, c);
       }
@@ -78,7 +84,10 @@ Result<std::vector<std::string>> parse_game_text(ByteSpan file) {
 }
 
 Result<std::vector<std::string>> read_game_text(const rom::Rom& rom, std::string_view name,
-                                                nds::UserSettings::Language language) {
+                                                nds::UserSettings::Language language, bool fill_places) {
+  std::vector<std::string> places;
+  if (fill_places)
+    if (auto field = read_game_text(rom, "field", language)) places = std::move(field.value());
   std::vector<int> numbers = numbers_of(language);
   for (const int n : numbers_of(nds::UserSettings::Language::English)) numbers.push_back(n);
   for (const int n : numbers) {
@@ -87,7 +96,7 @@ Result<std::vector<std::string>> read_game_text(const rom::Rom& rom, std::string
     if (named == nullptr) continue;
     auto file = rom.file(named->file_id);
     if (!file) continue;
-    auto texts = parse_game_text(file.value());
+    auto texts = parse_game_text(file.value(), fill_places ? &places : nullptr);
     // A language the release does not have is a file of one empty text.
     if (texts && texts.value().size() > 1) return texts;
   }

@@ -20,11 +20,15 @@
 namespace bd::assets {
 
 // The texts of one file, as UTF-8; a text the file has no entry for is empty.
-Result<std::vector<std::string>> parse_game_text(ByteSpan file);
+// A place name in a text is the control 0xF01C and a number n: with
+// `places` (msg_field's texts), it is filled in from text kFirstPlace + n.
+Result<std::vector<std::string>> parse_game_text(ByteSpan file, const std::vector<std::string>* places = nullptr);
+inline constexpr std::uint32_t kPlaceControl = 0xF01C;
+inline constexpr std::size_t kFirstPlace = 0x2AC;
 
 // The texts of msg_<name> in `language`, or in English where the ROM does
-// not have that language.
+// not have that language; with `fill_places`, place names filled in.
 Result<std::vector<std::string>> read_game_text(const rom::Rom& rom, std::string_view name,
-                                                nds::UserSettings::Language language);
+                                                nds::UserSettings::Language language, bool fill_places = false);
 
 }  // namespace bd::assets

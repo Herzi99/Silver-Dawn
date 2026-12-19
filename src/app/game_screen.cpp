@@ -2446,15 +2446,14 @@ void GameScreen::draw_treasure_page() {
   ImGui::TextUnformatted(
       i18n::trf("Treasure found: {0} of {1}", {std::to_string(treasure_found()), std::to_string(chests_.size())}).c_str());
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-  ImGui::TextWrapped("%s", i18n::tr("Every chest of the game, in about the order of the story. Point at one to see what was in it."));
+  ImGui::TextWrapped("%s", i18n::tr("Every chest of the game, by place, in the order of the story. Point at one to see what was in it."));
   ImGui::PopStyleColor();
   ImGui::Separator();
   ImGui::BeginChild("##treasure_grid");
   const game::Treasure::Opened opened = treasure_opened();
-  constexpr int kPerRow = 14;
-  const float avail = ImGui::GetContentRegionAvail().x;
-  const float cell = std::clamp((avail - (kPerRow - 1) * 5) / kPerRow, 22.0f, 64.0f);
-  ImDrawList* draw = ImGui::GetWindowDrawList();
+  const auto is_open = [&](const game::Chest& chest) {
+    return opened.test(static_cast<std::size_t>(chest.flag - game::Treasure::kFirstFlag));
+  };
   // The name of what is in a chest, from the game's kernel text.
   const auto content = [&](const game::Chest& chest) -> std::string {
     if (chest.coins()) return i18n::tr("Coins");
@@ -2464,34 +2463,79 @@ void GameScreen::draw_treasure_page() {
     if (name[0] >= 'a' && name[0] <= 'z') name[0] = static_cast<char>(name[0] - 'a' + 'A');
     return name;
   };
-  for (std::size_t i = 0; i < chests_.size(); ++i) {
-    const game::Chest& chest = chests_[i];
-    const bool has = opened.test(static_cast<std::size_t>(chest.flag - game::Treasure::kFirstFlag));
-    if (i % kPerRow != 0) ImGui::SameLine(0, 5);
-    const ImVec2 at = ImGui::GetCursorScreenPos();
-    ImGui::InvisibleButton(("##chest" + std::to_string(chest.flag)).c_str(), ImVec2(cell, cell));
-    const bool hovered = ImGui::IsItemHovered();
-    const ImVec2 end(at.x + cell, at.y + cell);
-    // A small chest: a lid over a box, gold when opened.
-    const ImU32 wood = has ? IM_COL32(150, 92, 40, 255) : IM_COL32(48, 50, 60, 255);
-    const ImU32 band = has ? IM_COL32(236, 196, 84, 255) : IM_COL32(84, 88, 100, 255);
-    const float pad = cell * 0.12f, lid = at.y + cell * 0.42f;
-    draw->AddRectFilled(ImVec2(at.x + pad, at.y + pad * 1.6f), ImVec2(end.x - pad, lid), wood, cell * 0.18f,
-                        ImDrawFlags_RoundCornersTop);
-    draw->AddRectFilled(ImVec2(at.x + pad, lid + 1), ImVec2(end.x - pad, end.y - pad), wood);
-    draw->AddRect(ImVec2(at.x + pad, at.y + pad * 1.6f), ImVec2(end.x - pad, end.y - pad), band, cell * 0.1f, 0, 1.5f);
-    draw->AddLine(ImVec2(at.x + pad, lid), ImVec2(end.x - pad, lid), band, 1.5f);
-    draw->AddRectFilled(ImVec2(at.x + cell * 0.44f, lid - cell * 0.06f), ImVec2(at.x + cell * 0.56f, lid + cell * 0.1f), band);
-    if (!has) {
-      const char* mark = "?";
-      const ImVec2 size = ImGui::CalcTextSize(mark);
-      draw->AddText(ImVec2(at.x + (cell - size.x) / 2, end.y - pad - size.y - 1), IM_COL32(220, 220, 230, 255), mark);
+  // The places in the order of the story (the game's place names are in
+  // that order), the chests without a known place last.
+  std::vector<int> places;
+  for (const game::Chest& chest : chests_)
+    if (std::find(places.begin(), places.end(), chest.place) == places.end()) places.push_back(chest.place);
+  std::sort(places.begin(), places.end(), [](int a, int b) {
+    const auto key = [](int p) {
+      if (p == game::Treasure::kIslandNearTonfon) return 65.5;  // After Tonfon.
+      return p < 0 ? 1e9 : static_cast<double>(p);
+    };
+    return key(a) < key(b);
+  });
+  const auto place_name = [&](int place) -> std::string {
+    if (place == game::Treasure::kIslandNearTonfon) return i18n::tr("An island near Tonfon");
+    if (place >= 0 && static_cast<std::size_t>(place) < place_names_.size() && !place_names_[static_cast<std::size_t>(place)].empty())
+      return place_names_[static_cast<std::size_t>(place)];
+    return i18n::tr("Other places");
+  };
+  const float cell = ImGui::GetFrameHeight() * 1.25f;
+  const float name_width = std::min(ImGui::GetContentRegionAvail().x * 0.38f, ImGui::GetFontSize() * 15);
+  ImDrawList* draw = ImGui::GetWindowDrawList();
+  for (const int place : places) {
+    int have = 0, all = 0;
+    for (const game::Chest& chest : chests_)
+      if (chest.place == place) {
+        ++all;
+        have += is_open(chest) ? 1 : 0;
+      }
+    // A line for each place, as in a tracker: its name and count, its chests.
+    const ImVec2 line = ImGui::GetCursorScreenPos();
+    const bool done = have == all;
+    ImGui::PushStyleColor(ImGuiCol_Text, done ? ImVec4(0.93f, 0.78f, 0.33f, 1) : ImGui::GetStyleColorVec4(ImGuiCol_Text));
+    ImGui::TextUnformatted(place_name(place).c_str());
+    ImGui::PopStyleColor();
+    ImGui::SameLine(name_width - ImGui::CalcTextSize("00/00").x);
+    ImGui::TextDisabled("%d/%d", have, all);
+    ImGui::SetCursorScreenPos(ImVec2(line.x + name_width + 8, line.y - (cell - ImGui::GetTextLineHeight()) / 2));
+    const float right = line.x + ImGui::GetContentRegionAvail().x;
+    bool first = true;
+    for (const game::Chest& chest : chests_) {
+      if (chest.place != place) continue;
+      if (!first) {
+        ImGui::SameLine(0, 4);
+        if (ImGui::GetCursorScreenPos().x + cell > right) ImGui::SetCursorScreenPos(ImVec2(line.x + name_width + 8, ImGui::GetCursorScreenPos().y + cell + 4));
+      }
+      first = false;
+      const bool has = is_open(chest);
+      const ImVec2 at = ImGui::GetCursorScreenPos();
+      ImGui::InvisibleButton(("##chest" + std::to_string(chest.flag)).c_str(), ImVec2(cell, cell));
+      const bool hovered = ImGui::IsItemHovered();
+      const ImVec2 end(at.x + cell, at.y + cell);
+      // A small chest: a lid over a box, gold when opened.
+      const ImU32 wood = has ? IM_COL32(150, 92, 40, 255) : IM_COL32(48, 50, 60, 255);
+      const ImU32 band = has ? IM_COL32(236, 196, 84, 255) : IM_COL32(84, 88, 100, 255);
+      const float pad = cell * 0.12f, lid = at.y + cell * 0.42f;
+      draw->AddRectFilled(ImVec2(at.x + pad, at.y + pad * 1.6f), ImVec2(end.x - pad, lid), wood, cell * 0.18f,
+                          ImDrawFlags_RoundCornersTop);
+      draw->AddRectFilled(ImVec2(at.x + pad, lid + 1), ImVec2(end.x - pad, end.y - pad), wood);
+      draw->AddRect(ImVec2(at.x + pad, at.y + pad * 1.6f), ImVec2(end.x - pad, end.y - pad), band, cell * 0.1f, 0, 1.5f);
+      draw->AddLine(ImVec2(at.x + pad, lid), ImVec2(end.x - pad, lid), band, 1.5f);
+      draw->AddRectFilled(ImVec2(at.x + cell * 0.44f, lid - cell * 0.06f), ImVec2(at.x + cell * 0.56f, lid + cell * 0.1f), band);
+      if (!has) {
+        const char* mark = "?";
+        const ImVec2 size = ImGui::CalcTextSize(mark);
+        draw->AddText(ImVec2(at.x + (cell - size.x) / 2, end.y - pad - size.y), IM_COL32(220, 220, 230, 255), mark);
+      }
+      if (hovered) {
+        draw->AddRect(at, end, IM_COL32(255, 240, 180, 255), 4.0f, 0, 2.0f);
+        if (has) ImGui::SetTooltip("%s", content(chest).c_str());
+        else ImGui::SetTooltip("%s", i18n::tr("Not opened yet"));
+      }
     }
-    if (hovered) {
-      draw->AddRect(at, end, IM_COL32(255, 240, 180, 255), 4.0f, 0, 2.0f);
-      if (has) ImGui::SetTooltip("%s", content(chest).c_str());
-      else ImGui::SetTooltip("%s", i18n::tr("Not opened yet"));
-    }
+    ImGui::Separator();
   }
   ImGui::EndChild();
 }

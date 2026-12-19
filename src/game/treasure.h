@@ -19,6 +19,7 @@
 #include <bitset>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "core/bytes.h"
@@ -30,6 +31,8 @@ namespace bd::game {
 struct Chest {
   std::uint16_t flag = 0;
   std::uint16_t item = 0;  // 0xFF0 and up: coins.
+  std::uint32_t overlay = 0;  // The area code it was found in.
+  int place = -1;  // Its place: a number of the game's place names (msg_scenename), or -1.
   bool coins() const { return item >= 0xFF0; }
 };
 
@@ -43,8 +46,16 @@ class Treasure {
   // The chest rows in one overlay's contents, in the order they are found.
   static std::vector<Chest> scan(ByteSpan overlay);
   // Every chest of the ROM's area overlays, one for each flag, by flag (which
-  // is near enough the order of the story).
+  // is near enough the order of the story), with its place where known.
   static std::vector<Chest> find(const rom::Rom& rom);
+
+  // The place of an area by its map folder's name (as m "ccho_cas_1f1"):
+  // its first one or two parts name the place in the game's own files. The
+  // number is one of the game's place names (msg_scenename), which it shows
+  // over its map; -1 for one not known. kIslandNearTonfon: a place the game
+  // has no name for.
+  static constexpr int kIslandNearTonfon = 1000;
+  static int place_of_folder(std::string_view folder);
 
   // The chest flags that are set, or nothing where there is no game yet or
   // it is another release.

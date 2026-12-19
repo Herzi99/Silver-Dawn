@@ -1023,9 +1023,6 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       // Truhen
       {"Treasure found: {0} of {1}",
        "Truhen geöffnet: {0} von {1}"},
-      {"Every chest of the game, in about the order of the story. Point at one to see what was in it.",
-       "Alle Truhen des Spiels, ungefähr in der Reihenfolge der Geschichte. Zeig auf eine, um zu sehen, was "
-       "darin war."},
       {"Not opened yet",
        "Noch nicht geöffnet"},
       {"Coins",
@@ -1034,6 +1031,13 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Schatz"},
       {"Chests",
        "Truhen"},
+      {"Every chest of the game, by place, in the order of the story. Point at one to see what was in it.",
+       "Alle Truhen des Spiels, nach Orten in der Reihenfolge der Geschichte. Zeig auf eine, um zu sehen, "
+       "was darin war."},
+      {"An island near Tonfon",
+       "Eine Insel bei Tonfan"},
+      {"Other places",
+       "Andere Orte"},
   };
   return table;
 }

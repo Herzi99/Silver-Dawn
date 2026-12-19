@@ -255,6 +255,7 @@ class GameScreen {
   // The treasure tracker: the ROM's chests, and which of their flags are
   // set (written by the game thread, read by the menu).
   std::vector<game::Chest> chests_;
+  std::vector<std::string> place_names_;  // The game's place names (msg_scenename), in its language.
   std::array<std::atomic<std::uint32_t>, game::Treasure::kCount / 32> treasure_words_{};
   std::atomic<bool> treasure_known_{false};
   game::Treasure::Opened treasure_opened() const;
@@ -272,6 +273,7 @@ class GameScreen {
  public:
   void set_kernel_text(std::vector<std::string> text) { kernel_text_ = std::move(text); }
   void set_chests(std::vector<game::Chest> chests) { chests_ = std::move(chests); }
+  void set_place_names(std::vector<std::string> names) { place_names_ = std::move(names); }
 
  private:
   // Capture this frame: the picture shown now, and its frame-log row (now,
