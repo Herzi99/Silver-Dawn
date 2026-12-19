@@ -1062,6 +1062,19 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
       {"Your town could not be built again with the newer town builder; see the log.",
        "Non è stato possibile ricostruire la tua città con il costruttore di città più recente; vedi il "
        "registro."},
+      // Rundere Modelle
+      {"Rounder models (experiment)",
+       "Modelli più rotondi (esperimento)"},
+      {"Draws the game's 3D models rounder: each triangle is cut into smaller ones that follow the model's "
+       "curves. Sharp edges, such as the corners of houses, stay sharp. An experiment: some models can look "
+       "puffed up.",
+       "Disegna i modelli 3D del gioco più rotondi: ogni triangolo viene diviso in triangoli più piccoli "
+       "che seguono le curve del modello. Gli spigoli vivi, come gli angoli delle case, restano vivi. Un "
+       "esperimento: alcuni modelli possono sembrare gonfi."},
+      {"A little",
+       "Un po'"},
+      {"More",
+       "Di più"},
   };
   return table;
 }

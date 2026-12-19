@@ -1,4 +1,5 @@
 #include "nds/polygon_renderer.h"
+#include "nds/smooth_models.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -576,6 +577,7 @@ const HardwareScene& PolygonRenderer::build_into(HardwareScene& scene, const Geo
       }
     }
   }
+  if (const int levels = smooth_levels.load(); levels > 0) smooth_models(scene, levels);
   if (own) {
     frame_log::state().counts.scene_textures = scene.textures.size();
     frame_log::state().counts.gpu_vertices = scene.vertices.size();

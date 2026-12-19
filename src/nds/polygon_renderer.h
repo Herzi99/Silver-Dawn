@@ -56,6 +56,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -192,6 +193,9 @@ class PolygonRenderer {
     std::shared_ptr<const std::vector<std::uint32_t>> pixels;
   };
   std::function<Replacement(std::uint64_t hash, int width, int height)> find_replacement;
+  // Silver Dawn, an experiment: the scenes' models drawn rounder, each
+  // triangle cut this many times (0 to 2; nds/smooth_models.h).
+  std::atomic<int> smooth_levels{0};
   // The name a texture has in the asset dump and in a texture pack: FNV-1a
   // of its size and its pixels (as debug/asset_dump.h).
   static std::uint64_t texture_pack_hash(int width, int height, const std::vector<std::uint32_t>& rgba) {

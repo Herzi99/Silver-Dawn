@@ -350,6 +350,13 @@ void GameScreen::apply_settings(bool first) {
   settings_seen_ = s.revision();
   // Worker threads: the processor's 3D lines split between them (the game
   // on a thread of its own is chosen as it starts, in open()).
+  {
+    // Rounder models (an experiment), in each renderer that makes scenes.
+    const std::string smooth = s.choice(ui::key::kSmoothModels);
+    const int levels = smooth == "2" ? 2 : smooth == "1" ? 1 : 0;
+    for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
+      r->smooth_levels.store(levels);
+  }
   console_->polygon_renderer().set_threads(
       ui::worker_threads(s, static_cast<unsigned>(std::max(SDL_GetNumLogicalCPUCores(), 1))));
   // The bindings (Settings, Controls), named as SDL names keys and

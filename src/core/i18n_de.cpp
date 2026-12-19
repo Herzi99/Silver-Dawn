@@ -1073,6 +1073,19 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "wurde, wurde nicht gefunden. Öffne diese ROM einmal in Silver Dusk."},
       {"Your town could not be built again with the newer town builder; see the log.",
        "Deine Stadt konnte nicht mit dem neueren Städtebauer neu gebaut werden; siehe das Protokoll."},
+      // Rundere Modelle
+      {"Rounder models (experiment)",
+       "Rundere Modelle (Versuch)"},
+      {"Draws the game's 3D models rounder: each triangle is cut into smaller ones that follow the model's "
+       "curves. Sharp edges, such as the corners of houses, stay sharp. An experiment: some models can look "
+       "puffed up.",
+       "Zeichnet die 3D-Modelle des Spiels runder: Jedes Dreieck wird in kleinere geteilt, die den "
+       "Rundungen des Modells folgen. Scharfe Kanten wie Hausecken bleiben scharf. Ein Versuch: Manche "
+       "Modelle können aufgeblasen aussehen."},
+      {"A little",
+       "Etwas"},
+      {"More",
+       "Mehr"},
   };
   return table;
 }

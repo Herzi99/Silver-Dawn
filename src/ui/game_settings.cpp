@@ -131,6 +131,11 @@ std::vector<SettingDef> game_setting_definitions() {
                         "How many polygons a 3D picture may have: the DS's 2048, or two or four times as many, so that "
                         "full places and large built towns are drawn whole instead of losing parts.",
                         {{"1", "As on the DS"}, {"2", "Twice as many"}, {"4", "Four times as many"}}, "4"));
+  defs.push_back(choice(key::kSmoothModels, "Graphics", "Rounder models (experiment)",
+                        "Draws the game's 3D models rounder: each triangle is cut into smaller ones that follow the "
+                        "model's curves. Sharp edges, such as the corners of houses, stay sharp. An experiment: some "
+                        "models can look puffed up.",
+                        {{"0", "Off"}, {"1", "A little"}, {"2", "More"}}, "0"));
   defs.push_back(choice(key::kEdgeMarking, "Graphics", "Outlines",
                         "Sets the outlines the game draws around 3D models (edge marking): as wide as a DS pixel at "
                         "any resolution, one pixel wide, or none.",
