@@ -32,6 +32,7 @@ inline constexpr std::string_view kStretch2D = "display.stretch_2d";
 inline constexpr std::string_view kGap = "display.gap";
 inline constexpr std::string_view kScaling = "display.scaling";
 inline constexpr std::string_view kScreenFilter = "display.filter";
+inline constexpr std::string_view kScreenEffect = "display.effect";
 inline constexpr std::string_view kFullscreen = "display.fullscreen";
 inline constexpr std::string_view kVsync = "display.vsync";
 inline constexpr std::string_view kRenderer = "display.renderer";
@@ -57,6 +58,11 @@ inline constexpr std::string_view kProgramLanguage = "game.program_language";
 inline constexpr std::string_view kRom = "game.rom";
 inline constexpr std::string_view kSkipOpening = "quality_of_life.skip_opening";
 inline constexpr std::string_view kPartyFollow = "quality_of_life.party_follow";
+inline constexpr std::string_view kBattleSpeed = "quality_of_life.battle_speed";
+inline constexpr std::string_view kWalkSpeed = "quality_of_life.walk_speed";
+inline constexpr std::string_view kEncounterRate = "quality_of_life.encounter_rate";
+inline constexpr std::string_view kUnsavedWarning = "quality_of_life.unsaved_warning";
+inline constexpr std::string_view kBugClip = "quality_of_life.bug_clip";
 inline constexpr std::string_view kAnalogWalking = "controls.analog_walking";
 inline constexpr std::string_view kBuildJobs = "builder.jobs";
 inline constexpr std::string_view kBuildCompiler = "builder.compiler";
@@ -97,6 +103,9 @@ enum class Hotkey {
   SpeedNormal,
   SpeedTwice,
   SpeedThrice,
+  // Bug report: the last seconds of the window, with the log (while its
+  // setting is on).
+  BugClip,
   // Debug (launcher, Debug page), each only while its setting is on.
   PauseFrame,    // Pause and step: hold the game after the current frame.
   StepFrame,     // While held: run exactly one frame.

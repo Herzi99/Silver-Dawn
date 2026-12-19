@@ -1,5 +1,5 @@
-// The program's texts in two languages: the German table, and that every
-// setting and control the settings book shows has a German text.
+// The program's texts in three languages: the German and Italian tables, and
+// that every setting and control the settings book shows has a text in both.
 #include <cstdio>
 #include <set>
 #include <regex>
@@ -20,10 +20,12 @@ struct EnglishAfter {
 bool has_german(const std::string& english) {
   // A text with no word (a number, 2x, 16:9) is the same in every language.
   if (!std::regex_search(english, std::regex("[A-Za-z]{2}"))) return true;
-  for (const auto& [e, g] : bd::i18n::german_table())
-    if (english == e) return true;
-  std::printf("  no German for: \"%s\"\n", english.c_str());
-  return false;
+  bool german = false, italian = false;
+  for (const auto& [e, g] : bd::i18n::german_table()) german = german || english == e;
+  for (const auto& [e, i] : bd::i18n::italian_table()) italian = italian || english == e;
+  if (!german) std::printf("  no German for: \"%s\"\n", english.c_str());
+  if (!italian) std::printf("  no Italian for: \"%s\"\n", english.c_str());
+  return german && italian;
 }
 
 }  // namespace
@@ -46,9 +48,21 @@ TEST(i18n_german_is_looked_up_and_keeps_an_id) {
   CHECK(bd::i18n::fill("You have {0}.", {"0.9"}) == "You have 0.9.");
 }
 
+TEST(i18n_italian_is_looked_up_and_keeps_an_id) {
+  EnglishAfter after;
+  bd::i18n::set_language(Language::Italian);
+  CHECK(std::string(bd::i18n::tr("Play")) == "Gioca");
+  CHECK(std::string(bd::i18n::tr("Stop##music")) == "Interrompi##music");
+  CHECK(bd::i18n::trf("You have {0}.", {"0.9"}) == "Hai 0.9.");
+  // German and Italian do not mix.
+  bd::i18n::set_language(Language::German);
+  CHECK(std::string(bd::i18n::tr("Stop##music")) == "Stopp##music");
+}
+
 TEST(i18n_every_german_text_has_the_places_of_its_english) {
   const std::regex mark(R"(\{\d\}|%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z]+)");
-  for (const auto& [english, german] : bd::i18n::german_table()) {
+  for (const auto& table : {&bd::i18n::german_table(), &bd::i18n::italian_table()})
+  for (const auto& [english, german] : *table) {
     std::multiset<std::string> a, b;
     const std::string e(english), g(german);
     for (auto it = std::sregex_iterator(e.begin(), e.end(), mark); it != std::sregex_iterator(); ++it) a.insert(it->str());

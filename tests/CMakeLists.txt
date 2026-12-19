@@ -54,6 +54,7 @@ add_executable(bd_tests
   test_texture_pack.cpp
   test_opening_skip.cpp
   test_stick_walk.cpp
+  test_encounter_rate.cpp
   test_party_follow.cpp
   test_i18n.cpp
   test_settings.cpp

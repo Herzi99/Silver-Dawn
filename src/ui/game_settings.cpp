@@ -97,6 +97,11 @@ std::vector<SettingDef> game_setting_definitions() {
                          {"smooth", "Smooth (bilinear)"},
                          {"sharp", "Sharp (nearest)"}},
                         "sharp_smooth_edges"));
+  defs.push_back(choice(key::kScreenEffect, "Display", "Screen effect",
+                        "Draws over the screens the dark lines of an old television's picture, or the fine grid "
+                        "between the pixels of the DS's own screens. Only where the screens are shown at twice "
+                        "the DS's size or more.",
+                        {{"off", "Off"}, {"scanlines", "Television lines"}, {"grid", "Pixel grid"}}, "off"));
   defs.push_back(toggle(key::kFullscreen, "Display", "Full screen", "Starts full screen; F11 switches it.", false));
   defs.push_back(toggle(key::kVsync, "Display", "Wait for the screen's refresh",
                         "Shows each picture when the screen refreshes, without tearing.", true));
@@ -195,7 +200,8 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(music_volume);
   defs.push_back(choice(key::kProgramLanguage, "Game", "Program language",
                         "The language of the launcher, the settings and the menus. Automatic: as the computer is set.",
-                        {{"auto", "Automatic"}, {"german", "German (Deutsch)"}, {"english", "English"}}, "auto"));
+                        {{"auto", "Automatic"}, {"german", "German (Deutsch)"}, {"english", "English"}, {"italian", "Italian (Italiano)"}},
+                        "auto"));
   defs.push_back(toggle(key::kPlayBuilt, "Game", "Play the built game",
                         "Plays the game built from your ROM, when there is one.",
                         true));
@@ -220,6 +226,27 @@ std::vector<SettingDef> game_setting_definitions() {
                         "Golden Sun games: up to this many. They follow the leader's way, walk and stand, and "
                         "are made again in each area, the world map too; on the ship they are hidden.",
                         {{"off", "Off"}, {"1", "1"}, {"2", "2"}, {"3", "3"}}, "3"));
+  defs.push_back(choice(key::kBattleSpeed, "Quality of life", "Battle speed",
+                        "Runs battles this many times as fast, from the battle's music until the field is back; then "
+                        "the speed chosen with 1, 2 and 3 again. The game itself stays as it is.",
+                        {{"off", "Off"}, {"2", "2x"}, {"4", "4x"}}, "off"));
+  defs.push_back(choice(key::kWalkSpeed, "Quality of life", "Walking speed",
+                        "On the field, the leader walks and runs this many times as fast as the game's run, with the "
+                        "d-pad and the stick alike; the rest of the game stays as it is. Climbing is not faster.",
+                        {{"off", "Off"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}, "off"));
+  defs.push_back(choice(key::kEncounterRate, "Quality of life", "Random battles",
+                        "How often battles come while walking: as the game has them, half as often, twice as often "
+                        "or never. Battles of the story, and those you start yourself, stay as they are.",
+                        {{"normal", "Normal"}, {"half", "Half as often"}, {"double", "Twice as often"}, {"off", "Off"}},
+                        "normal"));
+  defs.push_back(toggle(key::kUnsavedWarning, "Quality of life", "Ask before quitting unsaved",
+                        "Quitting, or going back to the launcher, asks first when the game was not saved in the "
+                        "last two minutes of play.",
+                        true));
+  defs.push_back(toggle(key::kBugClip, "Quality of life", "Keep the last seconds for bug reports",
+                        "Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the "
+                        "log, to a folder of their own in the captures folder of the user data folder.",
+                        true));
   SettingDef rom;
   rom.key = std::string(key::kRom);
   rom.label = "ROM";
@@ -302,6 +329,7 @@ std::vector<SettingDef> game_setting_definitions() {
       case Hotkey::SpeedNormal: return std::string(keyboard ? "1" : "");
       case Hotkey::SpeedTwice: return std::string(keyboard ? "2" : "");
       case Hotkey::SpeedThrice: return std::string(keyboard ? "3" : "");
+      case Hotkey::BugClip: return std::string(keyboard ? "F12" : "");
       case Hotkey::PauseFrame: return std::string(keyboard ? "F5" : "");
       case Hotkey::StepFrame: return std::string(keyboard ? "F6" : "");
       case Hotkey::ResumeFrame: return std::string(keyboard ? "F7" : "");
@@ -348,6 +376,8 @@ const std::vector<Control>& controls() {
                     input::DsButton::A, Hotkey::SpeedTwice});
     list.push_back({"Speed: three times as fast", "controls.keyboard.speed_thrice", "controls.controller.speed_thrice",
                     input::DsButton::A, Hotkey::SpeedThrice});
+    list.push_back({"Bug report: the last seconds", "controls.keyboard.bug_clip", "controls.controller.bug_clip",
+                    input::DsButton::A, Hotkey::BugClip});
     // Debug (launcher, Debug page).
     list.push_back({"Debug: pause", "controls.keyboard.debug_pause", "controls.controller.debug_pause",
                     input::DsButton::A, Hotkey::PauseFrame});
@@ -471,6 +501,7 @@ i18n::Language program_language(const platform::Settings& settings) {
   const std::string& chosen = settings.choice(key::kProgramLanguage);
   if (chosen == "german") return i18n::Language::German;
   if (chosen == "english") return i18n::Language::English;
+  if (chosen == "italian") return i18n::Language::Italian;
   return i18n::system_language();
 }
 

@@ -16,6 +16,7 @@
 // settings too, so they are kept.
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <SDL3/SDL.h>
 
@@ -42,6 +43,7 @@
 #include "debug/frame_stepper.h"
 #include "debug/gpu_info.h"
 #include "debug/perf_report.h"
+#include "game/encounter_rate.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
 #include "game/stick_walk.h"
@@ -140,6 +142,9 @@ class GameScreen {
     int hud_shift = 0;
     bool analog_walking = false, skip_opening = false;
     int party_follow = 0;  // Companions behind the leader (game/party_follow.h).
+    unsigned battle_speed = 1;  // Battles this many times as fast (Settings, Quality of life).
+    double walk_speed = 1;      // Walking on the field this many times as fast (the same).
+    game::EncounterRate::Rate encounter_rate = game::EncounterRate::Rate::Normal;  // Random battles (the same).
     bool hud_touch = false;  // The widescreen HUD's moves apply to the touch screen.
   };
   LiveInput sample_input(const nds::HudPlan& plan);
@@ -219,6 +224,13 @@ class GameScreen {
   void draw_overlay();
   // SideColumn: the party, below the top screen (Silver Dawn).
   void draw_panel();
+  // Screen effect (Settings, Display): over each screen, the dark lines of
+  // a tube's picture, or the grid between an LCD's pixels; only where a DS
+  // pixel is two window pixels or more.
+  enum class ScreenEffect { None, Scanlines, Grid };
+  ScreenEffect screen_effect_ = ScreenEffect::None;
+  std::vector<SDL_FRect> effect_rects_;
+  void draw_screen_effect(const gfx::Rect& r);
   // Capture this frame: the picture shown now, and its frame-log row (now,
   // or once log_frame() has it).
   void capture_this_frame();
@@ -401,6 +413,7 @@ class GameScreen {
   // Start skips the story at the start of a new game, up to the title
   // (Settings, Quality of life).
   game::OpeningSkip opening_skip_;
+  game::EncounterRate encounter_rate_;
   bool was_skipping_ = false;
   game::StickWalk stick_walk_;
   // The party behind the leader (game/party_follow.h; Settings, Quality of
@@ -430,8 +443,40 @@ class GameScreen {
   // Fast forward (keys 1, 2, 3): how many times as fast as the console the
   // game runs, until another speed is chosen. Read by the emulation thread.
   std::atomic<unsigned> speed_{1};
+  // In a battle (its music played, the field not back yet), with Battle
+  // speed on: battles run this fast, or at speed_ if that is faster.
+  std::atomic<unsigned> battle_boost_{1};
+  bool in_battle_ = false;
+  bool battle_music_ = false;  // A battle theme played at the last frame's end.
+  unsigned battle_speed_ = 1;  // The setting, as the emulation thread has it.
+  void watch_battle();         // At each frame's end, on the emulation thread.
+  unsigned speed_now() const { return std::max(speed_.load(), battle_boost_.load()); }
   void set_speed(unsigned speed);
   void draw_speed();  // ">> 2x" in the corner while faster.
+  // Bug report clip (Settings, Quality of life): five pictures a second of
+  // the window's last ten seconds, written with the log on F12.
+  struct ClipShot {
+    int width = 0, height = 0;
+    std::uint64_t frame = 0;
+    std::vector<std::uint32_t> rgba;  // Red in the lowest byte, as gfx::write_png.
+  };
+  static constexpr std::size_t kClipShots = 50;
+  static constexpr std::uint64_t kClipEveryNs = 200'000'000;
+  bool clip_on_ = false;
+  std::vector<ClipShot> clip_;  // A ring of up to kClipShots.
+  std::size_t clip_next_ = 0;
+  std::uint64_t clip_due_ns_ = 0;
+  void keep_clip();   // Before the picture is presented: a shot when one is due.
+  // Unsaved play (Settings, Quality of life): the frames run since the game
+  // last wrote its save (the chip's writes and erases), counted on the
+  // thread that runs the game; a quit or a way back to the launcher after
+  // kUnsavedFrames of them asks first.
+  static constexpr std::uint64_t kUnsavedFrames = 2 * 60 * 60;
+  std::uint64_t save_edits_ = 0, saved_at_frame_ = 0;
+  std::atomic<std::uint64_t> unsaved_frames_{0};
+  void count_unsaved();
+  bool leave_anyway(bool to_launcher);  // On the main thread; false: play on.
+  void write_clip();  // F12: the shots, oldest first, and the log.
   // A frame's sound played: at a higher speed, every speed-th sample of it,
   // so that its queue does not grow (it sounds higher).
   void play_sound();

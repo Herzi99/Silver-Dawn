@@ -7,14 +7,18 @@
 #include <cinttypes>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <ctime>
 #include <fstream>
 #include <string>
 #include <system_error>
+#include <thread>
 
 #include "core/i18n.h"
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/frame_log.h"
+#include "gfx/png_file.h"
 #include "gfx/screen_image.h"
 #include "imgui.h"
 #include "nds/scene_blend.h"
@@ -138,7 +142,36 @@ void GameScreen::connect_dump() {
 
 void GameScreen::set_music(std::unique_ptr<audio::MusicReplacer> music) { music_ = std::move(music); }
 
+void GameScreen::watch_battle() {
+  if (console_ == nullptr) return;
+  // A battle begins with its music (the game's battle themes are SEQ_SEN...)
+  // and ends when the field is the scene again.
+  bool battle_music = false;
+  if (music_)
+    for (unsigned p = 0; p < audio::MusicReplacer::kPlayers; ++p)
+      if (music_->playing(p).starts_with("SEQ_SEN")) battle_music = true;
+  const std::uint32_t scene = console_->bus().main_read(game::PartyFollow::kScenePointer, 4);
+  const bool field = scene >= 0x02000000u && scene < 0x02400000u &&
+                     console_->bus().main_read(scene, 4) == game::PartyFollow::kFieldControlTable;
+  // Begun: its music starts now (not one still named from before).
+  const bool music_began = battle_music && !battle_music_;
+  battle_music_ = battle_music;
+  if (!in_battle_ && music_began && !field) {
+    in_battle_ = true;
+    log::info("game", "a battle began");
+  } else if (in_battle_ && field) {
+    in_battle_ = false;
+    log::info("game", "back on the field after the battle");
+  }
+  const unsigned boost = in_battle_ ? battle_speed_ : 1;
+  if (boost != battle_boost_.load()) {
+    battle_boost_.store(boost);
+    if (!pipe_) clock_.set_speed(speed_now());
+  }
+}
+
 void GameScreen::update_music() {
+  watch_battle();
   if (dump_ && console_ != nullptr) {
     std::uint32_t busy = 0;
     for (unsigned p = 0; p < nds::SequencePlayer::kPlayers; ++p) {
@@ -180,6 +213,9 @@ void GameScreen::connect_texture_pack() {
 void GameScreen::attach(nds::Console& console) {
   detach();
   console_ = &console;
+  save_edits_ = console.save_memory().statistics().bytes_written + console.save_memory().statistics().sectors_erased;
+  saved_at_frame_ = frames_run_;
+  unsaved_frames_.store(0);
   connect_party_follow();
   connect_sound();
   connect_texture_pack();
@@ -316,8 +352,14 @@ void GameScreen::apply_settings(bool first) {
   overlay_allowed_ = s.toggle(key::kFrameOverlay);
   if (first || !overlay_allowed_) overlay_shown_ = overlay_allowed_;
   capture_hotkey_ = s.toggle(key::kCaptureHotkey);
+  clip_on_ = s.toggle(key::kBugClip);
+  if (!clip_on_) {
+    clip_.clear();
+    clip_next_ = 0;
+  }
   debug_keys_.clear();
-  for (const ui::Hotkey h : {ui::Hotkey::SpeedNormal, ui::Hotkey::SpeedTwice, ui::Hotkey::SpeedThrice}) {
+  for (const ui::Hotkey h : {ui::Hotkey::SpeedNormal, ui::Hotkey::SpeedTwice, ui::Hotkey::SpeedThrice, ui::Hotkey::BugClip}) {
+    if (h == ui::Hotkey::BugClip && !clip_on_) continue;
     const std::string k = ui::hotkey_binding(s, h, true), b = ui::hotkey_binding(s, h, false);
     debug_keys_.push_back({h, k.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(k.c_str()),
                            b.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(b.c_str())});
@@ -348,6 +390,8 @@ void GameScreen::apply_settings(bool first) {
   // enlarged into render targets, which are then scaled bilinear. Both
   // steps are done by the graphics hardware as it draws.
   filter_ = ui::screen_filter(s);
+  const std::string effect = s.choice(key::kScreenEffect);
+  screen_effect_ = effect == "scanlines" ? ScreenEffect::Scanlines : effect == "grid" ? ScreenEffect::Grid : ScreenEffect::None;
   for (SDL_Texture* texture : {top_, bottom_})
     SDL_SetTextureScaleMode(texture, filter_ == gfx::ScreenFilter::Smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
   enlarged_stale_ = {true, true};
@@ -537,7 +581,7 @@ bool GameScreen::frame() {
   // between (a frame left unshown, or time dropped), they are left out for
   // a while, longer each time, and the screen is drawn as with Original,
   // so that they never slow the game.
-  bool rate_on = frame_rate_ != 0 && speed_.load() == 1;
+  bool rate_on = frame_rate_ != 0 && speed_now() == 1;
   if (rate_on && !app_.options.unthrottled) {
     if (!show || clock_.drops() != rate_drops_seen_) {
       rate_drops_seen_ = clock_.drops();
@@ -614,6 +658,7 @@ bool GameScreen::present_frame(bool capture_now, bool capture_last, bool rate_on
     }
     if ((first || (rate != 0 && app_.options.unthrottled)) && capture_now) capture(capture_last);
     if (first && capture_asked_) capture_this_frame();
+    if (first) keep_clip();
     if (overlay_shown_) {
       frame_log::Scope frame_log_scope(frame_log::kFilter);
       draw_overlay();
@@ -673,7 +718,7 @@ bool GameScreen::emulation_frame() {
   }
   // The time held (the menu, a setting changed) is no frame's.
   if (held) emulation_clock_.restart(SDL_GetTicksNS());
-  emulation_clock_.set_speed(speed_.load());
+  emulation_clock_.set_speed(speed_now());
   ++frames_run_;
   update_music();
   play_sound();
@@ -867,6 +912,7 @@ void GameScreen::show_packet(FramePacket& packet, bool unthrottled) {
     draw();
   }
   if (capture_asked_) capture_this_frame();
+  keep_clip();
   if (overlay_shown_) draw_overlay();
   draw_speed();
   wait_for_swapchain();
@@ -1125,6 +1171,7 @@ bool GameScreen::handle_events() {
   while (SDL_PollEvent(&event)) {
     switch (event.type) {
       case SDL_EVENT_QUIT:
+        if (!leave_anyway(false)) break;
         log::info("window", "closed");
         end_ = GameEnd::Quit;
         return false;
@@ -1233,6 +1280,13 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.skip_opening = app_.settings.toggle(key::kSkipOpening);
   const std::string follow = app_.settings.choice(key::kPartyFollow);
   c.party_follow = follow == "1" ? 1 : follow == "2" ? 2 : follow == "3" ? 3 : 0;
+  const std::string battle = app_.settings.choice(key::kBattleSpeed);
+  c.battle_speed = battle == "4" ? 4 : battle == "2" ? 2 : 1;
+  const std::string walk = app_.settings.choice(key::kWalkSpeed);
+  c.walk_speed = walk == "1.5" ? 1.5 : walk == "2" ? 2 : walk == "3" ? 3 : 1;
+  const std::string battles = app_.settings.choice(key::kEncounterRate);
+  using Rate = game::EncounterRate::Rate;
+  c.encounter_rate = battles == "half" ? Rate::Half : battles == "double" ? Rate::Double : battles == "off" ? Rate::Off : Rate::Normal;
   return c;
 }
 
@@ -1332,6 +1386,23 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   walk.stick_directions = input::directions_from_stick(stick_x, stick_y);
   walk.touching = touching;
   walk.enabled = config.analog_walking;
+  walk.speed = config.walk_speed;
+  if (config.walk_speed > 1) {
+    // Faster than the game walks: the d-pad walks as the stick does, as a
+    // walk to a point (game/stick_walk.h), at a pace of its own. Without
+    // the analog walk the stick is the d-pad here too.
+    if (!config.analog_walking) {
+      walk.held |= walk.stick_directions;
+      walk.stick_x = walk.stick_y = 0;
+    }
+    const std::uint32_t pad = walk.held & game::StickWalk::kDirections;
+    if (pad != 0 && !touching) {
+      game::StickWalk::pad_as_stick(pad, walk.stick_x, walk.stick_y);
+      walk.stick_directions = pad;
+      walk.held &= ~game::StickWalk::kDirections;
+    }
+    walk.enabled = true;
+  }
   held = stick_walk_.frame(memory, walk);
   if (stick_walk_.mode() != stick_mode_) {
     stick_mode_ = stick_walk_.mode();
@@ -1339,7 +1410,10 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     if (stick_mode_ == game::StickWalk::Mode::Pad) log::debug("input", "the left stick is the d-pad");
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
+  encounter_rate_.frame(memory, config.encounter_rate);
+  count_unsaved();
   party_follow_.set_count(config.party_follow);
+  battle_speed_ = config.battle_speed;
   if (opening_skip_.skipping() && !was_skipping_) log::info("game", "the opening is skipped (Start), up to the title");
   was_skipping_ = opening_skip_.skipping();
   if (held != console_->keypad().held()) console_->keypad().set_held(held);
@@ -1846,8 +1920,39 @@ void GameScreen::draw() {
     place(0, shown[0], screens_.top, screens_.top_wide);
     place(1, shown[1], screens_.bottom, screens_.bottom_wide);
   }
+  if (screen_effect_ != ScreenEffect::None) {
+    draw_screen_effect(screens_.bottom);
+    draw_screen_effect(screens_.top);
+  }
   if (title_logo_ && title_shown_) draw_title_logo();
   draw_panel();
+}
+
+void GameScreen::draw_screen_effect(const gfx::Rect& r) {
+  const double pixel = screens_.scale;
+  if (r.w <= 0 || r.h <= 0 || pixel < 2) return;
+  const int rows = static_cast<int>(std::lround(r.h / pixel)), columns = static_cast<int>(std::lround(r.w / pixel));
+  effect_rects_.clear();
+  const auto x = static_cast<float>(r.x), y = static_cast<float>(r.y);
+  const auto w = static_cast<float>(r.w), h = static_cast<float>(r.h);
+  const auto step = static_cast<float>(pixel);
+  Uint8 alpha = 0;
+  if (screen_effect_ == ScreenEffect::Scanlines) {
+    // The lower part of each line dark, as a tube's lines are apart.
+    const float dark = std::max(1.0f, std::round(step * 0.4f));
+    for (int k = 0; k < rows; ++k) effect_rects_.push_back({x, std::round(y + (k + 1) * step - dark), w, dark});
+    alpha = 96;
+  } else {
+    // A thin line between each two pixels, down and across.
+    const float line = std::max(1.0f, std::round(step * 0.15f));
+    for (int k = 1; k < rows; ++k) effect_rects_.push_back({x, std::round(y + k * step), w, line});
+    for (int k = 1; k < columns; ++k) effect_rects_.push_back({std::round(x + k * step), y, line, h});
+    alpha = 64;
+  }
+  SDL_SetRenderDrawBlendMode(app_.renderer, SDL_BLENDMODE_BLEND);
+  SDL_SetRenderDrawColor(app_.renderer, 0, 0, 0, alpha);
+  SDL_RenderFillRects(app_.renderer, effect_rects_.data(), static_cast<int>(effect_rects_.size()));
+  SDL_SetRenderDrawBlendMode(app_.renderer, SDL_BLENDMODE_NONE);
 }
 
 const nds::HardwareScene* GameScreen::turned_scene(const nds::Display::ViewChange& change, nds::PolygonRenderer& renderer,
@@ -2142,7 +2247,7 @@ bool GameScreen::run_menu() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
       app_.gui.process_event(event);
-      if (event.type == SDL_EVENT_QUIT) {
+      if (event.type == SDL_EVENT_QUIT && leave_anyway(false)) {
         log::info("window", "closed");
         end_ = GameEnd::Quit;
         return false;
@@ -2201,11 +2306,11 @@ void GameScreen::draw_menu() {
     if (ImGui::IsItemHovered())
       ImGui::SetTooltip("%s", i18n::tr("Opens the form for a problem report on GitHub, and the log folder.\n"
                         "Attach the log; never the ROM, saves or other game files."));
-    if (can_go_back_ && ImGui::Button(i18n::tr("Back to the launcher"), button)) {
+    if (can_go_back_ && ImGui::Button(i18n::tr("Back to the launcher"), button) && leave_anyway(true)) {
       log::info("game", "back to the launcher");
       end_ = GameEnd::ToLauncher;
     }
-    if (ImGui::Button(i18n::tr("Quit"), button)) {
+    if (ImGui::Button(i18n::tr("Quit"), button) && leave_anyway(false)) {
       log::info("game", "quit from the menu");
       end_ = GameEnd::Quit;
     }
@@ -2254,6 +2359,9 @@ bool GameScreen::debug_hotkey(SDL_Scancode code, SDL_GamepadButton button) {
       case ui::Hotkey::CaptureFrame:
         capture_asked_ = true;
         break;
+      case ui::Hotkey::BugClip:
+        write_clip();
+        break;
       default:
         break;
     }
@@ -2296,7 +2404,7 @@ void GameScreen::draw_overlay() {
 }
 
 void GameScreen::draw_speed() {
-  const unsigned speed = speed_.load();
+  const unsigned speed = speed_now();
   if (speed <= 1 || overlay_shown_) return;
   draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
 }
@@ -2304,13 +2412,13 @@ void GameScreen::draw_speed() {
 void GameScreen::set_speed(unsigned speed) {
   if (speed == speed_.load()) return;
   speed_.store(speed);
-  clock_.set_speed(speed);
+  clock_.set_speed(speed_now());
   log::writef(log::Level::Info, "game", "speed: %ux", speed);
 }
 
 void GameScreen::play_sound() {
   const std::vector<float>& mix = mixer_.mix();
-  const unsigned speed = speed_.load();
+  const unsigned speed = speed_now();
   if (speed <= 1) {
     audio_.play(mix);
     return;
@@ -2353,6 +2461,101 @@ void GameScreen::capture_this_frame() {
   const std::filesystem::path row = folder / (name + ".csv");
   if (!row_values_.empty() && static_cast<std::uint64_t>(row_values_[0]) == view_.frame) write_capture_row(row);
   else capture_row_pending_ = row;
+}
+
+void GameScreen::count_unsaved() {
+  if (console_ == nullptr) return;
+  const auto& saved = console_->save_memory().statistics();
+  const std::uint64_t edits = saved.bytes_written + saved.sectors_erased;
+  if (edits != save_edits_) {
+    save_edits_ = edits;
+    saved_at_frame_ = frames_run_;
+  }
+  unsaved_frames_.store(frames_run_ - saved_at_frame_);
+}
+
+bool GameScreen::leave_anyway(bool to_launcher) {
+  if (!app_.settings.toggle(key::kUnsavedWarning)) return true;
+  const std::uint64_t frames = unsaved_frames_.load();
+  if (frames < kUnsavedFrames) return true;
+  const std::uint64_t minutes = frames / (60 * 60);
+  const std::string message = i18n::trf(
+      "The game was not saved in the last {0} minutes of play. What was done since is lost when the game ends.",
+      {std::to_string(minutes)});
+  const SDL_MessageBoxButtonData buttons[] = {
+      {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, i18n::tr("Play on")},
+      {0, 1, to_launcher ? i18n::tr("Back to the launcher") : i18n::tr("Quit")},
+  };
+  const SDL_MessageBoxData box{SDL_MESSAGEBOX_WARNING, app_.window, "Silver Dawn", message.c_str(),
+                               static_cast<int>(std::size(buttons)), buttons, nullptr};
+  int chosen = 0;
+  if (!SDL_ShowMessageBox(&box, &chosen)) return true;  // No box: as without the setting.
+  log::info("game", chosen == 1 ? "left with unsaved play" : "played on, not to lose unsaved play");
+  return chosen == 1;
+}
+
+void GameScreen::keep_clip() {
+  if (!clip_on_) return;
+  const std::uint64_t now = SDL_GetTicksNS();
+  if (now < clip_due_ns_) return;
+  clip_due_ns_ = now + kClipEveryNs;
+  SDL_Surface* read = SDL_RenderReadPixels(app_.renderer, nullptr);
+  if (read == nullptr) return;
+  // At most 640 wide: ten seconds of them stay small.
+  int w = read->w, h = read->h;
+  if (w > 640) {
+    h = std::max(1, h * 640 / w);
+    w = 640;
+  }
+  SDL_Surface* small = (w == read->w && h == read->h) ? read : SDL_ScaleSurface(read, w, h, SDL_SCALEMODE_LINEAR);
+  SDL_Surface* rgba = small == nullptr ? nullptr : SDL_ConvertSurface(small, SDL_PIXELFORMAT_ABGR8888);
+  if (rgba != nullptr) {
+    if (clip_.size() < kClipShots) clip_.emplace_back();
+    ClipShot& shot = clip_[clip_next_];
+    clip_next_ = (clip_next_ + 1) % kClipShots;
+    shot.width = rgba->w;
+    shot.height = rgba->h;
+    shot.frame = frames_run_;
+    shot.rgba.resize(static_cast<std::size_t>(rgba->w) * static_cast<std::size_t>(rgba->h));
+    for (int y = 0; y < rgba->h; ++y)
+      std::memcpy(shot.rgba.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba->w),
+                  static_cast<const std::uint8_t*>(rgba->pixels) + static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba->pitch),
+                  static_cast<std::size_t>(rgba->w) * 4);
+    SDL_DestroySurface(rgba);
+  }
+  if (small != nullptr && small != read) SDL_DestroySurface(small);
+  SDL_DestroySurface(read);
+}
+
+void GameScreen::write_clip() {
+  if (clip_.empty()) return;
+  if (app_.user_data.empty()) {
+    log::warning("window", "bug report clip: there is no user data folder to write it to");
+    return;
+  }
+  char stamp[32];
+  const std::time_t t = std::time(nullptr);
+  std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", std::localtime(&t));
+  const std::filesystem::path folder = app_.user_data / "captures" / (std::string("clip-") + stamp + "-" + std::to_string(frames_run_));
+  std::error_code error;
+  std::filesystem::create_directories(folder, error);
+  if (error) {
+    log::warning("window", "bug report clip: cannot make " + utf8(folder));
+    return;
+  }
+  // Oldest first; written on a thread of its own, so the game runs on.
+  std::vector<ClipShot> shots;
+  shots.reserve(clip_.size());
+  for (std::size_t i = 0; i < clip_.size(); ++i) shots.push_back(clip_[(clip_next_ + i) % clip_.size()]);
+  log::info("window", "bug report clip: the last " + std::to_string(shots.size()) + " pictures and the log go to " + utf8(folder));
+  std::filesystem::copy_file(log::file_path(), folder / "log.txt", std::filesystem::copy_options::overwrite_existing, error);
+  std::thread([shots = std::move(shots), folder] {
+    for (std::size_t i = 0; i < shots.size(); ++i) {
+      char name[64];
+      std::snprintf(name, sizeof name, "%02zu-frame-%" PRIu64 ".png", i + 1, shots[i].frame);
+      (void)gfx::write_png(folder / name, shots[i].width, shots[i].height, shots[i].rgba.data());
+    }
+  }).detach();
 }
 
 void GameScreen::write_capture_row(const std::filesystem::path& file) {

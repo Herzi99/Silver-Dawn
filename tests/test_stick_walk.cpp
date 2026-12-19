@@ -1,6 +1,7 @@
 // The left stick's walk on the field (game/stick_walk.h): the push, the
 // pace, the direction on the field, and the choice between the stick, the
 // d-pad and the stylus, on a main memory laid out as the game has it.
+#include <cstdlib>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -105,6 +106,31 @@ TEST(stick_pace_goes_from_the_walk_to_the_run) {
     CHECK(p >= last);
     last = p;
   }
+}
+
+TEST(faster_pace_moves_the_character_that_many_times_as_fast) {
+  // The game: the larger of pace * 384 / 20 + 128 and 256.
+  const auto moves = [](int pace) { return std::max(pace * 384 / 20 + 128, 256); };
+  CHECK(StickWalk::faster_pace(StickWalk::kRunPace, 1) == StickWalk::kRunPace);
+  CHECK(StickWalk::faster_pace(StickWalk::kRunPace, 0.5) == StickWalk::kRunPace);  // Never slower.
+  for (const double speed : {1.5, 2.0, 3.0}) {
+    const int pace = StickWalk::faster_pace(StickWalk::kRunPace, speed);
+    CHECK(pace > StickWalk::kRunPace);
+    CHECK(std::abs(moves(pace) - moves(StickWalk::kRunPace) * speed) <= 20);
+  }
+  CHECK(std::abs(moves(StickWalk::faster_pace(StickWalk::kWalkPace, 2)) - 2 * moves(StickWalk::kWalkPace)) <= 20);
+}
+
+TEST(d_pad_as_a_stick_is_pushed_all_the_way_in_every_direction) {
+  using bd::game::stick_push;
+  int x = 0, y = 0;
+  StickWalk::pad_as_stick(0x10, x, y);  // Right.
+  CHECK(x == 32767 && y == 0);
+  StickWalk::pad_as_stick(StickWalk::kUp | 0x20, x, y);  // Up and left.
+  CHECK(x < 0 && y < 0 && x == y);
+  CHECK(stick_push(x, y).amount == 1);
+  StickWalk::pad_as_stick(StickWalk::kUp | StickWalk::kDown, x, y);  // Both: none.
+  CHECK(x == 0 && y == 0 && !stick_push(x, y).pushed);
 }
 
 TEST(stick_step_is_turned_by_the_camera_as_the_d_pad_is) {

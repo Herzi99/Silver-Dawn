@@ -55,6 +55,9 @@ TEST(build_tools_names_a_changed_game_apart) {
   CHECK(bd::app::game_library_build_path(user, 0xfecd612bu).parent_path() == user / "game" / "fecd612b");
   // Not built yet: the release's library, whose translations are checked.
   CHECK(bd::app::game_library_path(user, 0xfecd612bu) == bd::app::game_library_path(user));
+  // Another region's game: not the European release's library, whose main
+  // code is not checked.
+  CHECK(bd::app::game_library_path(user, 0x9bcb2552u, "BO5E").empty());
 }
 
 TEST(build_tools_writes_a_patched_rom_next_to_the_rom) {
@@ -116,13 +119,15 @@ TEST(build_tools_finds_the_rom_the_town_builder_wrote_once_written_whole) {
   CHECK(later && *later == dir.path / "Newer.NDS");
 }
 
-TEST(build_tools_takes_patches_only_on_the_unchanged_european_rom) {
+TEST(build_tools_takes_patches_on_the_unchanged_european_and_on_the_american_rom) {
   using bd::app::patch_base_problem;
   CHECK(patch_base_problem("BO5P", bd::app::kReleaseCode).empty());
-  CHECK(patch_base_problem("BO5E", bd::app::kReleaseCode).find("American") != std::string::npos);
+  CHECK(patch_base_problem("BO5E", bd::app::kAmericanReleaseCode).empty());
+  CHECK(patch_base_problem("BO5E", 0x12345678u).find("already patched") != std::string::npos);
   CHECK(patch_base_problem("BO5J", bd::app::kReleaseCode).find("Japanese") != std::string::npos);
   CHECK(patch_base_problem("BO5P", 0xfecd612bu).find("already patched") != std::string::npos);
-  CHECK(bd::app::patch_base_hint(bd::app::kReleaseRomSize, bd::app::kReleaseRomCrc).empty());
-  const std::string trimmed = bd::app::patch_base_hint(200u << 20, 0x12345678u);
+  CHECK(bd::app::patch_base_hint("BO5P", bd::app::kReleaseRomSize, bd::app::kReleaseRomCrc).empty());
+  CHECK(bd::app::patch_base_hint("BO5E", bd::app::kReleaseRomSize, 0x12345678u).find("American") != std::string::npos);
+  const std::string trimmed = bd::app::patch_base_hint("BO5P", 200u << 20, 0x12345678u);
   CHECK(trimmed.find("12345678") != std::string::npos && trimmed.find("trimmed") != std::string::npos);
 }

@@ -124,11 +124,12 @@ void Launcher::choose_rom(const std::filesystem::path& path) {
     game_code_ = title->game_code;
     read_save(title->game_code);
     const std::string region = rom::to_string(title->region), code(title->game_code);
-    const bool europe = title->region == rom::Region::Europe;
+    const bool moddable = title->region == rom::Region::Europe || title->game_code == "BO5E";
     const auto text = [&](auto&& say) {
       return say("Golden Sun: Dark Dawn ({0}, {1})", {say(region.c_str(), {}), code}) +
-             (variant.empty() ? std::string() : say(", patched: its code is changed ({0})", {variant})) +
-             (europe ? std::string() : say(". It runs, but Silver Dusk mods need the European ROM", {}));
+             (variant.empty() || code_id_ == kAmericanReleaseCode ? std::string()
+                                                                  : say(", patched: its code is changed ({0})", {variant})) +
+             (moddable ? std::string() : say(". It runs, but Silver Dusk mods need the European or American ROM", {}));
     };
     // In the log in English, on the screen in the player's language.
     rom_check_.text = text([](const char* t, std::initializer_list<std::string_view> a) { return i18n::fill(t, a); });
