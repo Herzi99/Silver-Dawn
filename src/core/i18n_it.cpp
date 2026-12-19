@@ -1025,6 +1025,15 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Un'isola vicino a Tonfan"},
       {"Other places",
        "Altri luoghi"},
+      // Speicher
+      {"More memory for the game",
+       "Più memoria per il gioco"},
+      {"Gives the game 6 MB more memory than the DS has, for when much is shown at once (the party walking "
+       "behind, crowded places). The game uses it only when its own memory is full. Switched off, it takes "
+       "effect at the next start.",
+       "Dà al gioco 6 MB di memoria in più di quella del DS, per quando si mostra molto insieme (la squadra "
+       "che ti segue, luoghi affollati). Il gioco la usa solo quando la sua memoria è piena. Se "
+       "disattivata, l'effetto si ha al prossimo avvio."},
   };
   return table;
 }

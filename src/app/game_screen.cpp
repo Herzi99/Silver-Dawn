@@ -159,7 +159,7 @@ void GameScreen::watch_battle() {
       battle_begun_[p] = music_->begun(p);
     }
   const std::uint32_t scene = console_->bus().main_read(game::PartyFollow::kScenePointer, 4);
-  const bool field = scene >= 0x02000000u && scene < 0x02400000u &&
+  const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
                      console_->bus().main_read(scene, 4) == game::PartyFollow::kFieldControlTable;
   // Begun: its music started (not one still named from before), and the
   // field is gone; the music starts while the field is still shown.
@@ -1301,6 +1301,7 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   const std::string walk = app_.settings.choice(key::kWalkSpeed);
   c.walk_speed = walk == "1.5" ? 1.5 : walk == "2" ? 2 : walk == "3" ? 3 : 1;
   c.enemy_hp = app_.settings.toggle(key::kEnemyHp);
+  c.more_memory = app_.settings.toggle(key::kMoreMemory);
   const std::string battles = app_.settings.choice(key::kEncounterRate);
   using Rate = game::EncounterRate::Rate;
   c.encounter_rate = battles == "half" ? Rate::Half : battles == "double" ? Rate::Double : battles == "off" ? Rate::Off : Rate::Normal;
@@ -1439,6 +1440,23 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     djinn_known_.store(true);
   } else {
     djinn_known_.store(false);
+  }
+  // More memory for the game's heap: looked at every two seconds (a reset
+  // makes the heap anew). Switched off, it stays as long as the game runs.
+  // Only in the field: not during the title, the loading of a save or the
+  // opening, whose memory the game lays out in its own ways.
+  const std::uint32_t scene_now = memory.read32(game::PartyFollow::kScenePointer);
+  const bool in_field = scene_now >= 0x02000000u && scene_now < 0x02400000u &&
+                        memory.read32(scene_now) == game::PartyFollow::kFieldControlTable;
+  if (config.more_memory && in_field && frames_run_ % 120 == 0) {
+    console_->bus().enable_extra_ram();
+    const game::HeapExtension::Result r = game::HeapExtension::extend(memory);
+    if (r == game::HeapExtension::Result::Added)
+      log::info("game", "the game's heap has 6 MB more memory (at 0x02800000)");
+    else if (r == game::HeapExtension::Result::ListsTooLong && !heap_complained_) {
+      heap_complained_ = true;
+      log::warning("game", "the game's heap could not be given more memory: its lists are not as expected");
+    }
   }
   if (const std::optional<game::Treasure::Opened> opened = game::Treasure::read(memory)) {
     for (std::size_t w = 0; w < treasure_words_.size(); ++w) {

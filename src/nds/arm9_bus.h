@@ -35,6 +35,16 @@ struct BusStatistics {
 class Arm9Bus : public runtime::Bus {
  public:
   static constexpr std::uint32_t kMainRamSize = 4 * 1024 * 1024;
+  // More memory than the DS has, for the game's heap (game/heap_extension.h):
+  // once switched on, 0x02800000 to 0x02DFFFFF is memory of its own instead
+  // of repeating the 4 MiB. The game reaches the repeat below it (0x027FFxxx)
+  // and above it (its system areas at 0x02FFxxxx), which stay as they are.
+  static constexpr std::uint32_t kExtraRamBase = 0x02800000, kExtraRamSize = 6 * 1024 * 1024;
+  void enable_extra_ram() {
+    if (extra_ram_.empty()) extra_ram_.assign(kExtraRamSize, 0);
+  }
+  bool extra_ram_enabled() const { return !extra_ram_.empty(); }
+  const std::uint8_t* extra_memory() const { return extra_ram_.empty() ? nullptr : extra_ram_.data(); }
   static constexpr std::uint32_t kItcmSize = 32 * 1024;
   static constexpr std::uint32_t kDtcmSize = 16 * 1024;
 
@@ -107,6 +117,13 @@ class Arm9Bus : public runtime::Bus {
 
   Io& io_;
   std::vector<std::uint8_t> main_ram_, itcm_, dtcm_, shared_ram_, palette_, sprites_, bios_;
+  std::vector<std::uint8_t> extra_ram_;  // Empty until switched on.
+  // Where a main memory address is: the 4 MiB, or the extra memory.
+  std::uint8_t* main_at(std::uint32_t address) {
+    if (!extra_ram_.empty() && address - kExtraRamBase < kExtraRamSize) return extra_ram_.data() + (address - kExtraRamBase);
+    return main_ram_.data() + (address & (kMainRamSize - 1));
+  }
+  const std::uint8_t* main_at(std::uint32_t address) const { return const_cast<Arm9Bus*>(this)->main_at(address); }
   VideoMemory video_;
   FastMemory itcm_map_, dtcm_map_;
   BusStatistics statistics_;

@@ -234,6 +234,11 @@ std::vector<SettingDef> game_setting_definitions() {
                         "On the field, the leader walks and runs this many times as fast as the game's run, with the "
                         "d-pad and the stick alike; the rest of the game stays as it is. Climbing is not faster.",
                         {{"off", "Off"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}, "off"));
+  defs.push_back(toggle(key::kMoreMemory, "Game", "More memory for the game",
+                        "Gives the game 6 MB more memory than the DS has, for when much is shown at once (the party "
+                        "walking behind, crowded places). The game uses it only when its own memory is full. "
+                        "Switched off, it takes effect at the next start.",
+                        true));
   defs.push_back(toggle(key::kEnemyHp, "Quality of life", "Enemy HP bars",
                         "In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle "
                         "screen.",

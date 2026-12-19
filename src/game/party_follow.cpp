@@ -22,8 +22,11 @@ std::string hex(std::uint32_t value) {
 constexpr double kPi = 3.14159265358979323846;
 constexpr std::uint32_t kMainMemory = 0x02000000, kMainMemorySize = 0x00400000;
 
+// The DS's 4 MiB, or the extra memory the game's heap may be given
+// (nds::Arm9Bus::kExtraRamBase, 6 MiB).
 bool in_main_memory(std::uint32_t address) {
-  return address >= kMainMemory && address < kMainMemory + kMainMemorySize && (address & 3) == 0;
+  return ((address >= kMainMemory && address < kMainMemory + kMainMemorySize) ||
+          (address >= 0x02800000u && address < 0x02E00000u)) && (address & 3) == 0;
 }
 
 std::uint32_t read16(runtime::Bus& bus, std::uint32_t address) {

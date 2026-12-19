@@ -47,6 +47,7 @@
 #include "game/djinn_count.h"
 #include "game/djinn_places.h"
 #include "game/treasure.h"
+#include "game/heap_extension.h"
 #include "game/encounter_rate.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
@@ -150,6 +151,7 @@ class GameScreen {
     double walk_speed = 1;      // Walking on the field this many times as fast (the same).
     game::EncounterRate::Rate encounter_rate = game::EncounterRate::Rate::Normal;  // Random battles (the same).
     bool enemy_hp = false;  // The enemies' HP bars in battle (the same).
+    bool more_memory = true;  // The game's heap given the extra memory (game/heap_extension.h).
     bool hud_touch = false;  // The widescreen HUD's moves apply to the touch screen.
   };
   LiveInput sample_input(const nds::HudPlan& plan);
@@ -258,6 +260,7 @@ class GameScreen {
   std::vector<std::string> place_names_;  // The game's place names (msg_scenename), in its language.
   std::array<std::atomic<std::uint32_t>, game::Treasure::kCount / 32> treasure_words_{};
   std::atomic<bool> treasure_known_{false};
+  bool heap_complained_ = false;
   game::Treasure::Opened treasure_opened() const;
   int treasure_found() const;
   void draw_treasure_page();
