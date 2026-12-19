@@ -16,9 +16,10 @@ std::string TexturePack::file_name(std::uint64_t hash, int width, int height) {
   return name;
 }
 
-void TexturePack::scan(const std::filesystem::path& folder) {
+void TexturePack::scan(const std::filesystem::path& folder, bool more) {
   std::lock_guard lock(mutex_);
-  files_.clear();
+  if (!more) files_.clear();
+  const std::size_t before = files_.size();
   std::error_code ec;
   if (!std::filesystem::is_directory(folder, ec)) return;
   for (std::filesystem::recursive_directory_iterator it(folder, ec), end; it != end && !ec; it.increment(ec)) {
@@ -37,8 +38,8 @@ void TexturePack::scan(const std::filesystem::path& folder) {
     entry.height = height;
     files_[hash] = std::move(entry);
   }
-  if (!files_.empty())
-    log::info("3d", "texture pack: " + std::to_string(files_.size()) + " pictures in " + folder.string());
+  if (files_.size() > before)
+    log::info("3d", "texture pack: " + std::to_string(files_.size() - before) + " pictures in " + folder.string());
 }
 
 nds::PolygonRenderer::Replacement TexturePack::find(std::uint64_t hash, int width, int height) {

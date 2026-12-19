@@ -216,6 +216,19 @@ void GameScreen::connect_texture_pack() {
     else if (!error.empty())
       log::warning("figures", error);
   }
+  use_texture_pack();
+}
+
+void GameScreen::add_rom_textures(const std::filesystem::path& rom) {
+  // Silver Dusk's placeholders: the full pictures beside the ROM, in a
+  // folder named as it with ".textures" (Silver Dusk's texpack.go).
+  std::filesystem::path folder = rom;
+  folder.replace_extension(".textures");
+  texture_pack_.scan(folder, true);
+  use_texture_pack();
+}
+
+void GameScreen::use_texture_pack() {
   const auto find = [this](std::uint64_t hash, int width, int height) { return texture_pack_.find(hash, width, height); };
   for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
     r->find_replacement = texture_pack_.size() != 0 ? std::function<nds::PolygonRenderer::Replacement(std::uint64_t, int, int)>(find)

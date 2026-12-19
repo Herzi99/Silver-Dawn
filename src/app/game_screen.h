@@ -278,6 +278,8 @@ class GameScreen {
   void set_kernel_text(std::vector<std::string> text) { kernel_text_ = std::move(text); }
   void set_chests(std::vector<game::Chest> chests) { chests_ = std::move(chests); }
   void set_place_names(std::vector<std::string> names) { place_names_ = std::move(names); }
+  // The texture pack beside a ROM (<ROM>.textures), added to the player's.
+  void add_rom_textures(const std::filesystem::path& rom);
 
  private:
   // Capture this frame: the picture shown now, and its frame-log row (now,
@@ -326,6 +328,7 @@ class GameScreen {
   nds::HardwareScene figure_scene_;
   // Silver Dawn: the player's texture pack (app/texture_pack.h).
   TexturePack texture_pack_;
+  void use_texture_pack();
   void connect_texture_pack();
   // The panel's menu, of the game's own pieces (app/side_menu.h).
   SideMenu side_menu_;
