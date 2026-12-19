@@ -44,6 +44,7 @@
 #include "debug/gpu_info.h"
 #include "debug/perf_report.h"
 #include "game/battle_enemies.h"
+#include "game/djinn_count.h"
 #include "game/encounter_rate.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
@@ -238,6 +239,9 @@ class GameScreen {
   std::mutex enemies_mutex_;
   std::vector<game::BattleEnemy> enemies_;
   void draw_enemy_hp();
+  // The Djinn found (game/djinn_count.h), read on the thread that runs the
+  // game, shown in the in-game menu; -1: none to show.
+  std::atomic<int> djinn_found_{-1};
   // Capture this frame: the picture shown now, and its frame-log row (now,
   // or once log_frame() has it).
   void capture_this_frame();

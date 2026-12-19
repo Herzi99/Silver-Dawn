@@ -836,6 +836,8 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
       {"In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle screen.",
        "In battaglia, mostra i PV di ogni nemico, come numero e barra, a destra dello schermo della "
        "battaglia."},
+      {"Djinn found: {0} of {1}",
+       "Djinn trovati: {0} su {1}"},
       {"Random battles",
        "Battaglie casuali"},
       {"How often battles come while walking: as the game has them, half as often, twice as often or never. "

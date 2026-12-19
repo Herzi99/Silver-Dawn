@@ -1417,6 +1417,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     const std::lock_guard<std::mutex> lock(enemies_mutex_);
     enemies_ = std::move(enemies);
   }
+  djinn_found_.store(game::DjinnCount::found(memory));
   count_unsaved();
   party_follow_.set_count(config.party_follow);
   battle_speed_ = config.battle_speed;
@@ -2306,6 +2307,10 @@ void GameScreen::draw_menu() {
     ImGui::SetNextWindowSize(ImVec2(width, 0));
     ImGui::Begin("Paused", nullptr, flags | ImGuiWindowFlags_AlwaysAutoResize);
     const ImVec2 button(-1, 0);
+    if (const int djinn = djinn_found_.load(); djinn >= 0) {
+      ImGui::TextUnformatted(i18n::trf("Djinn found: {0} of {1}", {std::to_string(std::min(djinn, game::DjinnCount::kInGame)), std::to_string(game::DjinnCount::kInGame)}).c_str());
+      ImGui::Separator();
+    }
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     if (ImGui::Button(i18n::tr("Continue"), button)) menu_open_ = false;
     if (ImGui::Button(i18n::tr("Settings"), button)) menu_page_ = MenuPage::Settings;
