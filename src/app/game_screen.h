@@ -43,6 +43,7 @@
 #include "debug/frame_stepper.h"
 #include "debug/gpu_info.h"
 #include "debug/perf_report.h"
+#include "game/battle_enemies.h"
 #include "game/encounter_rate.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
@@ -145,6 +146,7 @@ class GameScreen {
     unsigned battle_speed = 1;  // Battles this many times as fast (Settings, Quality of life).
     double walk_speed = 1;      // Walking on the field this many times as fast (the same).
     game::EncounterRate::Rate encounter_rate = game::EncounterRate::Rate::Normal;  // Random battles (the same).
+    bool enemy_hp = false;  // The enemies' HP bars in battle (the same).
     bool hud_touch = false;  // The widescreen HUD's moves apply to the touch screen.
   };
   LiveInput sample_input(const nds::HudPlan& plan);
@@ -231,6 +233,11 @@ class GameScreen {
   ScreenEffect screen_effect_ = ScreenEffect::None;
   std::vector<SDL_FRect> effect_rects_;
   void draw_screen_effect(const gfx::Rect& r);
+  // Enemy HP bars (Settings, Quality of life): the enemies' records, read on
+  // the thread that runs the game, drawn in a battle on the battle screen.
+  std::mutex enemies_mutex_;
+  std::vector<game::BattleEnemy> enemies_;
+  void draw_enemy_hp();
   // Capture this frame: the picture shown now, and its frame-log row (now,
   // or once log_frame() has it).
   void capture_this_frame();
@@ -447,6 +454,8 @@ class GameScreen {
   // speed on: battles run this fast, or at speed_ if that is faster.
   std::atomic<unsigned> battle_boost_{1};
   bool in_battle_ = false;
+  bool battle_coming_ = false;  // A battle theme began; the field is not gone yet.
+  std::array<std::uint32_t, audio::MusicReplacer::kPlayers> battle_begun_{};  // Sequences prepared, per player.
   bool battle_music_ = false;  // A battle theme played at the last frame's end.
   unsigned battle_speed_ = 1;  // The setting, as the emulation thread has it.
   void watch_battle();         // At each frame's end, on the emulation thread.

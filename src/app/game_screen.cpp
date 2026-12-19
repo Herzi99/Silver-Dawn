@@ -146,17 +146,25 @@ void GameScreen::watch_battle() {
   if (console_ == nullptr) return;
   // A battle begins with its music (the game's battle themes are SEQ_SEN...)
   // and ends when the field is the scene again.
-  bool battle_music = false;
+  // The game's own music counts too: the names of what was prepared.
+  bool battle_music = false, battle_began = false;
   if (music_)
-    for (unsigned p = 0; p < audio::MusicReplacer::kPlayers; ++p)
-      if (music_->playing(p).starts_with("SEQ_SEN")) battle_music = true;
+    for (unsigned p = 0; p < audio::MusicReplacer::kPlayers; ++p) {
+      const bool sen = music_->heard(p).starts_with("SEQ_SEN");
+      battle_music = battle_music || sen;
+      if (sen && music_->begun(p) != battle_begun_[p]) battle_began = true;
+      battle_begun_[p] = music_->begun(p);
+    }
   const std::uint32_t scene = console_->bus().main_read(game::PartyFollow::kScenePointer, 4);
   const bool field = scene >= 0x02000000u && scene < 0x02400000u &&
                      console_->bus().main_read(scene, 4) == game::PartyFollow::kFieldControlTable;
-  // Begun: its music starts now (not one still named from before).
-  const bool music_began = battle_music && !battle_music_;
+  // Begun: its music started (not one still named from before), and the
+  // field is gone; the music starts while the field is still shown.
+  if (battle_began) battle_coming_ = true;
+  if (!battle_music) battle_coming_ = false;
   battle_music_ = battle_music;
-  if (!in_battle_ && music_began && !field) {
+  if (!in_battle_ && battle_coming_ && !field) {
+    battle_coming_ = false;
     in_battle_ = true;
     log::info("game", "a battle began");
   } else if (in_battle_ && field) {
@@ -1284,6 +1292,7 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.battle_speed = battle == "4" ? 4 : battle == "2" ? 2 : 1;
   const std::string walk = app_.settings.choice(key::kWalkSpeed);
   c.walk_speed = walk == "1.5" ? 1.5 : walk == "2" ? 2 : walk == "3" ? 3 : 1;
+  c.enemy_hp = app_.settings.toggle(key::kEnemyHp);
   const std::string battles = app_.settings.choice(key::kEncounterRate);
   using Rate = game::EncounterRate::Rate;
   c.encounter_rate = battles == "half" ? Rate::Half : battles == "double" ? Rate::Double : battles == "off" ? Rate::Off : Rate::Normal;
@@ -1411,6 +1420,22 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
   encounter_rate_.frame(memory, config.encounter_rate);
+  if (config.enemy_hp) {
+    std::vector<game::BattleEnemy> enemies = game::BattleEnemies::read(memory);
+    const std::lock_guard<std::mutex> lock(enemies_mutex_);
+    enemies_ = std::move(enemies);
+  }
+  if (const char* at = std::getenv("BD_DUMPAT")) {
+    for (const char* q = at; *q;) {
+      const long f = std::strtol(q, const_cast<char**>(&q), 10);
+      if (static_cast<std::uint64_t>(f) == frames_run_) {
+        auto& bus = console_->bus();
+        std::ofstream ram("/tmp/dumps/" + std::to_string(f) + ".bin", std::ios::binary);
+        for (std::uint32_t a = 0x02000000; a < 0x02400000; a += 4) { const std::uint32_t v = bus.main_read(a, 4); ram.write(reinterpret_cast<const char*>(&v), 4); }
+      }
+      if (*q == ',') ++q; else break;
+    }
+  }
   count_unsaved();
   party_follow_.set_count(config.party_follow);
   battle_speed_ = config.battle_speed;
@@ -1924,6 +1949,7 @@ void GameScreen::draw() {
     draw_screen_effect(screens_.bottom);
     draw_screen_effect(screens_.top);
   }
+  draw_enemy_hp();
   if (title_logo_ && title_shown_) draw_title_logo();
   draw_panel();
 }
@@ -2407,6 +2433,73 @@ void GameScreen::draw_speed() {
   const unsigned speed = speed_now();
   if (speed <= 1 || overlay_shown_) return;
   draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
+}
+
+void GameScreen::draw_enemy_hp() {
+  if (!in_battle_ || !app_.settings.toggle(key::kEnemyHp)) return;
+  std::vector<game::BattleEnemy> enemies;
+  {
+    const std::lock_guard<std::mutex> lock(enemies_mutex_);
+    enemies = enemies_;
+  }
+  if (enemies.empty()) return;
+  const gfx::Rect& r = screens_.bottom.w * screens_.bottom.h >= screens_.top.w * screens_.top.h ? screens_.bottom : screens_.top;
+  if (r.w <= 0 || r.h <= 0) return;
+  SDL_Renderer* renderer = app_.renderer;
+  float scale_x = 1, scale_y = 1;
+  SDL_GetRenderScale(renderer, &scale_x, &scale_y);
+  SDL_BlendMode blend = SDL_BLENDMODE_NONE;
+  SDL_GetRenderDrawBlendMode(renderer, &blend);
+  // The glyphs (8 by 8) a whole number of times larger with the screen.
+  const float k = std::max(1.0f, std::floor(static_cast<float>(r.h) / 384.0f));
+  constexpr float kGlyph = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE, kPad = 3, kLine = kGlyph + 7, kBar = 64;
+  std::size_t widest = 0;
+  std::vector<std::string> names, numbers;
+  for (const game::BattleEnemy& e : enemies) {
+    // The debug font has ASCII only.
+    std::string name;
+    for (std::size_t i = 0; i < e.name.size(); ++i) {
+      const unsigned char c = static_cast<unsigned char>(e.name[i]);
+      if (c < 0x80) { name += static_cast<char>(c); continue; }
+      const std::string_view rest(e.name.data() + i, e.name.size() - i);
+      const char* swap = rest.rfind("\xC3\xA4", 0) == 0 ? "ae" : rest.rfind("\xC3\xB6", 0) == 0 ? "oe"
+                       : rest.rfind("\xC3\xBC", 0) == 0 ? "ue" : rest.rfind("\xC3\x9F", 0) == 0 ? "ss"
+                       : rest.rfind("\xC3\x84", 0) == 0 ? "Ae" : rest.rfind("\xC3\x96", 0) == 0 ? "Oe"
+                       : rest.rfind("\xC3\x9C", 0) == 0 ? "Ue" : "?";
+      name += swap;
+      while (i + 1 < e.name.size() && (static_cast<unsigned char>(e.name[i + 1]) & 0xC0) == 0x80) ++i;
+    }
+    names.push_back(name);
+    numbers.push_back(std::to_string(e.hp) + "/" + std::to_string(e.most_hp));
+    widest = std::max(widest, name.size() + 1 + numbers.back().size());
+  }
+  const float w = kPad * 3 + kGlyph * static_cast<float>(widest) + kBar;
+  const float h = kPad * 2 + kLine * static_cast<float>(names.size());
+  const float x = (static_cast<float>(r.x + r.w) - 6 * k) / k - w, y = (static_cast<float>(r.y) + static_cast<float>(r.h) * 0.16f) / k;
+  SDL_SetRenderScale(renderer, k, k);
+  SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+  SDL_SetRenderDrawColor(renderer, 0, 0, 0, 160);
+  const SDL_FRect box{x, y, w, h};
+  SDL_RenderFillRect(renderer, &box);
+  for (std::size_t i = 0; i < names.size(); ++i) {
+    const float ly = y + kPad + kLine * static_cast<float>(i);
+    const game::BattleEnemy& e = enemies[i];
+    const bool down = e.hp <= 0;
+    SDL_SetRenderDrawColor(renderer, down ? 140 : 255, down ? 140 : 255, down ? 140 : 255, 255);
+    SDL_RenderDebugText(renderer, x + kPad, ly, (names[i] + " " + numbers[i]).c_str());
+    const float bx = x + w - kPad - kBar, by = ly + 1, bh = kGlyph - 2;
+    const SDL_FRect back{bx, by, kBar, bh};
+    SDL_SetRenderDrawColor(renderer, 60, 20, 20, 255);
+    SDL_RenderFillRect(renderer, &back);
+    const float part = e.most_hp > 0 ? static_cast<float>(std::clamp(e.hp, 0, e.most_hp)) / static_cast<float>(e.most_hp) : 0;
+    const SDL_FRect fill{bx, by, std::round(kBar * part), bh};
+    if (part > 0.5f) SDL_SetRenderDrawColor(renderer, 70, 200, 90, 255);
+    else if (part > 0.25f) SDL_SetRenderDrawColor(renderer, 230, 190, 60, 255);
+    else SDL_SetRenderDrawColor(renderer, 220, 60, 50, 255);
+    SDL_RenderFillRect(renderer, &fill);
+  }
+  SDL_SetRenderScale(renderer, scale_x, scale_y);
+  SDL_SetRenderDrawBlendMode(renderer, blend);
 }
 
 void GameScreen::set_speed(unsigned speed) {

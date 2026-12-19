@@ -307,7 +307,7 @@ add_library(bd_input STATIC src/input/bindings.cpp)
 target_link_libraries(bd_input PUBLIC bd_core)
 # What Bright Dawn knows of the game itself: the skip of the opening,
 # walking with the stick and the party walking behind the leader.
-add_library(bd_game STATIC src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp src/game/encounter_rate.cpp)
+add_library(bd_game STATIC src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp src/game/encounter_rate.cpp src/game/battle_enemies.cpp)
 target_link_libraries(bd_game PUBLIC bd_core bd_runtime)
 # What the window program's own screens show and keep, without the screens:
 # the settings and their descriptions, and following the game builder.

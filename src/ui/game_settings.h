@@ -62,6 +62,7 @@ inline constexpr std::string_view kBattleSpeed = "quality_of_life.battle_speed";
 inline constexpr std::string_view kWalkSpeed = "quality_of_life.walk_speed";
 inline constexpr std::string_view kEncounterRate = "quality_of_life.encounter_rate";
 inline constexpr std::string_view kUnsavedWarning = "quality_of_life.unsaved_warning";
+inline constexpr std::string_view kEnemyHp = "quality_of_life.enemy_hp";
 inline constexpr std::string_view kBugClip = "quality_of_life.bug_clip";
 inline constexpr std::string_view kAnalogWalking = "controls.analog_walking";
 inline constexpr std::string_view kBuildJobs = "builder.jobs";

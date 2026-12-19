@@ -846,6 +846,10 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "and the stick alike; the rest of the game stays as it is. Climbing is not faster.",
        "Auf dem Feld geht und rennt die Spitze so viel schneller als das Rennen des Spiels, mit Steuerkreuz "
        "und Stick gleichermaßen; der Rest des Spiels bleibt, wie er ist. Klettern wird nicht schneller."},
+      {"Enemy HP bars",
+       "Lebensbalken der Gegner"},
+      {"In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle screen.",
+       "Zeigt im Kampf die KP jedes Gegners als Zahl und Balken rechts im Kampfbild."},
       {"Random battles",
        "Zufallskämpfe"},
       {"How often battles come while walking: as the game has them, half as often, twice as often or never. "

@@ -57,6 +57,8 @@ bool MusicReplacer::prepared(unsigned player, std::uint32_t starts, ByteSpan mem
   s.starts = starts;
   s.fresh = true;
   s.name = catalog_.identify(memory, at);
+  heard_[player] = s.name;
+  ++begun_[player];
   s.track = s.name.empty() || !enabled_ ? nullptr : pack_.find(s.name);
   // The names, for whoever makes a pack.
   if (!s.name.empty() && s.track == nullptr) log::info("music", s.name + " (the game's own) on player " + std::to_string(player));

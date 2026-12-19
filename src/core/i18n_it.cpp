@@ -831,6 +831,11 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Sul campo, il capo cammina e corre tante volte più veloce della corsa del gioco, con la croce "
        "direzionale e la levetta allo stesso modo; il resto del gioco resta com'è. Arrampicarsi non è più "
        "veloce."},
+      {"Enemy HP bars",
+       "Barre dei PV dei nemici"},
+      {"In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle screen.",
+       "In battaglia, mostra i PV di ogni nemico, come numero e barra, a destra dello schermo della "
+       "battaglia."},
       {"Random battles",
        "Battaglie casuali"},
       {"How often battles come while walking: as the game has them, half as often, twice as often or never. "
