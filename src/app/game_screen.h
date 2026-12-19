@@ -46,6 +46,7 @@
 #include "game/battle_enemies.h"
 #include "game/djinn_count.h"
 #include "game/djinn_places.h"
+#include "game/treasure.h"
 #include "game/encounter_rate.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
@@ -120,7 +121,7 @@ class GameScreen {
     SDL_GamepadButton button;
     std::uint32_t bit;
   };
-  enum class MenuPage { Main, Settings, Djinn };
+  enum class MenuPage { Main, Settings, Djinn, Treasure };
 
   void apply_settings(bool first);
   bool handle_events();
@@ -251,6 +252,16 @@ class GameScreen {
   std::vector<std::string> kernel_text_;
   game::DjinnCount::Found djinn_found() const;
   void draw_djinn_page();
+  // The treasure tracker: the ROM's chests, and which of their flags are
+  // set (written by the game thread, read by the menu).
+  std::vector<game::Chest> chests_;
+  std::array<std::atomic<std::uint32_t>, game::Treasure::kCount / 32> treasure_words_{};
+  std::atomic<bool> treasure_known_{false};
+  game::Treasure::Opened treasure_opened() const;
+  int treasure_found() const;
+  void draw_treasure_page();
+  static constexpr int kFirstItemName = 181;  // In the kernel text: item n is kFirstItemName + n.
+  SDL_FRect treasure_plate_{};  // And its treasure line.
   SDL_FRect djinn_plate_{};  // Where the side column's Djinn line is in the window.
   MenuPage menu_first_page_ = MenuPage::Main;  // The page the menu opens on, once.
   bool menu_page_alone_ = false;  // The menu was opened on its page: Back closes it.
@@ -260,6 +271,7 @@ class GameScreen {
 
  public:
   void set_kernel_text(std::vector<std::string> text) { kernel_text_ = std::move(text); }
+  void set_chests(std::vector<game::Chest> chests) { chests_ = std::move(chests); }
 
  private:
   // Capture this frame: the picture shown now, and its frame-log row (now,

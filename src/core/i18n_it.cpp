@@ -1007,6 +1007,20 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Condotto di Saha: usa Spostamento e Schianto."},
       {"Yamata: move the northwest pillar, then use Crush.",
        "Yamata: sposta la colonna a nord-ovest, poi usa Schianto."},
+      // Truhen
+      {"Treasure found: {0} of {1}",
+       "Forzieri aperti: {0} su {1}"},
+      {"Every chest of the game, in about the order of the story. Point at one to see what was in it.",
+       "Tutti i forzieri del gioco, più o meno nell'ordine della storia. Punta su uno per vedere cosa "
+       "conteneva."},
+      {"Not opened yet",
+       "Non ancora aperto"},
+      {"Coins",
+       "Monete"},
+      {"Treasure",
+       "Tesoro"},
+      {"Chests",
+       "Forzieri"},
   };
   return table;
 }

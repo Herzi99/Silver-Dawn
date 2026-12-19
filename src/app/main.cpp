@@ -559,6 +559,12 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
         if (auto kernel = assets::read_game_text(rom.value(), "kernel", ui::game_language(a.settings)))
           screen->set_kernel_text(std::move(kernel.value()));
       if (rom) screen->set_menu_assets(rom.value());
+      // The game's chests, for the in-game menu's treasure tracker.
+      if (rom) {
+        std::vector<game::Chest> chests = game::Treasure::find(rom.value());
+        log::info("game", std::to_string(chests.size()) + " treasure chests found in the ROM");
+        screen->set_chests(std::move(chests));
+      }
       log::info("game", "started");
     } else {
       screen->attach(console);

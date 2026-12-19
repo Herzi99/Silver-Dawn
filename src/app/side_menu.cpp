@@ -208,9 +208,10 @@ void SideMenu::draw_text(Canvas& c, const std::string& text, int x, int y, std::
   }
 }
 
-bool SideMenu::draw(const std::vector<ui::PartyMember>& party, int djinn, int djinn_most, std::vector<std::uint8_t>& out) {
+bool SideMenu::draw(const std::vector<ui::PartyMember>& party, int djinn, int djinn_most, int chests, int chests_most,
+                    const std::string& chests_name, std::vector<std::uint8_t>& out) {
   // What is shown, to draw only on a change.
-  std::string now = "djinn " + std::to_string(djinn) + "|";
+  std::string now = "djinn " + std::to_string(djinn) + " chests " + std::to_string(chests) + " " + chests_name + "|";
   for (const ui::PartyMember& m : party) {
     char line[96];
     std::snprintf(line, sizeof line, "%d %s %d %d %d %d %d|", m.who, m.name.c_str(), m.level, m.hp, m.max_hp, m.pp,
@@ -262,6 +263,12 @@ bool SideMenu::draw(const std::vector<ui::PartyMember>& party, int djinn, int dj
     draw_plate(c, pad, kDjinnY, w);
     const std::string text = "Djinn  " + std::to_string(djinn) + "/" + std::to_string(djinn_most);
     draw_text(c, text, pad + (w - text_width(text)) / 2, kDjinnY + 2, kInk, kInkOutline);
+  }
+  if (chests >= 0) {
+    const int w = kWidth - 2 * pad;
+    draw_plate(c, pad, kTreasureY, w);
+    const std::string text = chests_name + "  " + std::to_string(chests) + "/" + std::to_string(chests_most);
+    draw_text(c, text, pad + (w - text_width(text)) / 2, kTreasureY + 2, kInk, kInkOutline);
   }
   return true;
 }

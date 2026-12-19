@@ -1020,6 +1020,20 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Kanalisation von Saha: Verschieber und Zertrümmern anwenden."},
       {"Yamata: move the northwest pillar, then use Crush.",
        "Yamata: die Säule im Nordwesten verschieben, dann Zertrümmern anwenden."},
+      // Truhen
+      {"Treasure found: {0} of {1}",
+       "Truhen geöffnet: {0} von {1}"},
+      {"Every chest of the game, in about the order of the story. Point at one to see what was in it.",
+       "Alle Truhen des Spiels, ungefähr in der Reihenfolge der Geschichte. Zeig auf eine, um zu sehen, was "
+       "darin war."},
+      {"Not opened yet",
+       "Noch nicht geöffnet"},
+      {"Coins",
+       "Münzen"},
+      {"Treasure",
+       "Schatz"},
+      {"Chests",
+       "Truhen"},
   };
   return table;
 }

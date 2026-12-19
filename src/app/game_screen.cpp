@@ -1214,6 +1214,11 @@ bool GameScreen::handle_events() {
           menu_first_page_ = MenuPage::Djinn;
           menu_open_ = true;
         }
+        // And its treasure line: the treasure page.
+        if (event.button.button == SDL_BUTTON_LEFT && treasure_plate_.w > 0 && SDL_PointInRectFloat(&at, &treasure_plate_)) {
+          menu_first_page_ = MenuPage::Treasure;
+          menu_open_ = true;
+        }
         break;
       }
       case SDL_EVENT_GAMEPAD_ADDED:
@@ -1434,6 +1439,17 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     djinn_known_.store(true);
   } else {
     djinn_known_.store(false);
+  }
+  if (const std::optional<game::Treasure::Opened> opened = game::Treasure::read(memory)) {
+    for (std::size_t w = 0; w < treasure_words_.size(); ++w) {
+      std::uint32_t bits = 0;
+      for (int b = 0; b < 32; ++b)
+        if (opened->test(w * 32 + static_cast<std::size_t>(b))) bits |= 1u << b;
+      treasure_words_[w].store(bits);
+    }
+    treasure_known_.store(true);
+  } else {
+    treasure_known_.store(false);
   }
   count_unsaved();
   party_follow_.set_count(config.party_follow);
@@ -2082,7 +2098,9 @@ void GameScreen::draw_panel() {
     }
     if (side_menu_texture_ == nullptr) return;
     const int djinn = djinn_known_.load() ? game::DjinnCount::staying(djinn_found()) : -1;
-    if (side_menu_.draw(party, djinn, game::DjinnCount::kInGame, side_menu_pixels_))
+    const int chests = treasure_known_.load() && !chests_.empty() ? treasure_found() : -1;
+    if (side_menu_.draw(party, djinn, game::DjinnCount::kInGame, chests, static_cast<int>(chests_.size()), i18n::tr("Chests"),
+                        side_menu_pixels_))
       SDL_UpdateTexture(side_menu_texture_, nullptr, side_menu_pixels_.data(), SideMenu::kWidth * 4);
     // At the panel's size, its shape kept.
     const float scale = std::min(static_cast<float>(r.w) / SideMenu::kWidth, static_cast<float>(r.h) / SideMenu::kHeight);
@@ -2090,6 +2108,8 @@ void GameScreen::draw_panel() {
     const SDL_FRect to{static_cast<float>(r.x + (r.w - w) / 2), static_cast<float>(r.y + (r.h - h) / 2), w, h};
     SDL_RenderTexture(app_.renderer, side_menu_texture_, nullptr, &to);
     djinn_plate_ = djinn >= 0 ? SDL_FRect{to.x, to.y + SideMenu::kDjinnY * scale, to.w, SideMenu::kDjinnH * scale} : SDL_FRect{};
+    treasure_plate_ =
+        chests >= 0 ? SDL_FRect{to.x, to.y + SideMenu::kTreasureY * scale, to.w, SideMenu::kTreasureH * scale} : SDL_FRect{};
     return;
   }
   draw_side_camera();
@@ -2354,6 +2374,11 @@ void GameScreen::draw_menu() {
                                                                        std::to_string(game::DjinnCount::kInGame)});
       if (ImGui::Button((label + "##djinn").c_str(), button)) menu_page_ = MenuPage::Djinn;
     }
+    if (treasure_known_.load() && !chests_.empty()) {
+      const std::string label =
+          i18n::trf("Treasure found: {0} of {1}", {std::to_string(treasure_found()), std::to_string(chests_.size())});
+      if (ImGui::Button((label + "##treasure").c_str(), button)) menu_page_ = MenuPage::Treasure;
+    }
     if (ImGui::Button(i18n::tr("Settings"), button)) menu_page_ = MenuPage::Settings;
     if (ImGui::Button(i18n::tr("Report a problem"), button)) report_problem(app_);
     if (ImGui::IsItemHovered())
@@ -2378,6 +2403,12 @@ void GameScreen::draw_menu() {
     ImGui::End();
     return;
   }
+  if (menu_page_ == MenuPage::Treasure) {
+    ImGui::Begin("Treasure", nullptr, flags);
+    draw_treasure_page();
+    ImGui::End();
+    return;
+  }
   ImGui::Begin("Settings", nullptr, flags);
   if (ImGui::Button(i18n::tr("Back"))) menu_page_ = MenuPage::Main;
   ImGui::SameLine();
@@ -2386,6 +2417,83 @@ void GameScreen::draw_menu() {
   ImGui::PopStyleColor();
   app_.settings_changed(book_.draw(app_.settings));
   ImGui::End();
+}
+
+game::Treasure::Opened GameScreen::treasure_opened() const {
+  game::Treasure::Opened opened;
+  for (std::size_t w = 0; w < treasure_words_.size(); ++w) {
+    const std::uint32_t bits = treasure_words_[w].load();
+    for (int b = 0; b < 32; ++b)
+      if ((bits >> b) & 1u) opened.set(w * 32 + static_cast<std::size_t>(b));
+  }
+  return opened;
+}
+
+int GameScreen::treasure_found() const {
+  const game::Treasure::Opened opened = treasure_opened();
+  int count = 0;
+  for (const game::Chest& chest : chests_)
+    count += opened.test(static_cast<std::size_t>(chest.flag - game::Treasure::kFirstFlag)) ? 1 : 0;
+  return count;
+}
+
+void GameScreen::draw_treasure_page() {
+  if (ImGui::Button(i18n::tr("Back"))) {
+    if (menu_page_alone_) menu_open_ = false;
+    else menu_page_ = MenuPage::Main;
+  }
+  ImGui::SameLine();
+  ImGui::TextUnformatted(
+      i18n::trf("Treasure found: {0} of {1}", {std::to_string(treasure_found()), std::to_string(chests_.size())}).c_str());
+  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+  ImGui::TextWrapped("%s", i18n::tr("Every chest of the game, in about the order of the story. Point at one to see what was in it."));
+  ImGui::PopStyleColor();
+  ImGui::Separator();
+  ImGui::BeginChild("##treasure_grid");
+  const game::Treasure::Opened opened = treasure_opened();
+  constexpr int kPerRow = 14;
+  const float avail = ImGui::GetContentRegionAvail().x;
+  const float cell = std::clamp((avail - (kPerRow - 1) * 5) / kPerRow, 22.0f, 64.0f);
+  ImDrawList* draw = ImGui::GetWindowDrawList();
+  // The name of what is in a chest, from the game's kernel text.
+  const auto content = [&](const game::Chest& chest) -> std::string {
+    if (chest.coins()) return i18n::tr("Coins");
+    const std::size_t at = static_cast<std::size_t>(kFirstItemName + chest.item);
+    if (chest.item == 0 || at >= kernel_text_.size() || kernel_text_[at].empty()) return i18n::tr("Treasure");
+    std::string name = kernel_text_[at];
+    if (name[0] >= 'a' && name[0] <= 'z') name[0] = static_cast<char>(name[0] - 'a' + 'A');
+    return name;
+  };
+  for (std::size_t i = 0; i < chests_.size(); ++i) {
+    const game::Chest& chest = chests_[i];
+    const bool has = opened.test(static_cast<std::size_t>(chest.flag - game::Treasure::kFirstFlag));
+    if (i % kPerRow != 0) ImGui::SameLine(0, 5);
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::InvisibleButton(("##chest" + std::to_string(chest.flag)).c_str(), ImVec2(cell, cell));
+    const bool hovered = ImGui::IsItemHovered();
+    const ImVec2 end(at.x + cell, at.y + cell);
+    // A small chest: a lid over a box, gold when opened.
+    const ImU32 wood = has ? IM_COL32(150, 92, 40, 255) : IM_COL32(48, 50, 60, 255);
+    const ImU32 band = has ? IM_COL32(236, 196, 84, 255) : IM_COL32(84, 88, 100, 255);
+    const float pad = cell * 0.12f, lid = at.y + cell * 0.42f;
+    draw->AddRectFilled(ImVec2(at.x + pad, at.y + pad * 1.6f), ImVec2(end.x - pad, lid), wood, cell * 0.18f,
+                        ImDrawFlags_RoundCornersTop);
+    draw->AddRectFilled(ImVec2(at.x + pad, lid + 1), ImVec2(end.x - pad, end.y - pad), wood);
+    draw->AddRect(ImVec2(at.x + pad, at.y + pad * 1.6f), ImVec2(end.x - pad, end.y - pad), band, cell * 0.1f, 0, 1.5f);
+    draw->AddLine(ImVec2(at.x + pad, lid), ImVec2(end.x - pad, lid), band, 1.5f);
+    draw->AddRectFilled(ImVec2(at.x + cell * 0.44f, lid - cell * 0.06f), ImVec2(at.x + cell * 0.56f, lid + cell * 0.1f), band);
+    if (!has) {
+      const char* mark = "?";
+      const ImVec2 size = ImGui::CalcTextSize(mark);
+      draw->AddText(ImVec2(at.x + (cell - size.x) / 2, end.y - pad - size.y - 1), IM_COL32(220, 220, 230, 255), mark);
+    }
+    if (hovered) {
+      draw->AddRect(at, end, IM_COL32(255, 240, 180, 255), 4.0f, 0, 2.0f);
+      if (has) ImGui::SetTooltip("%s", content(chest).c_str());
+      else ImGui::SetTooltip("%s", i18n::tr("Not opened yet"));
+    }
+  }
+  ImGui::EndChild();
 }
 
 game::DjinnCount::Found GameScreen::djinn_found() const {
