@@ -246,7 +246,7 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(toggle(key::kBugClip, "Quality of life", "Keep the last seconds for bug reports",
                         "Keeps five pictures a second of the window's last ten seconds; F12 writes them, with the "
                         "log, to a folder of their own in the captures folder of the user data folder.",
-                        true));
+                        false));
   SettingDef rom;
   rom.key = std::string(key::kRom);
   rom.label = "ROM";

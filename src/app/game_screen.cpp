@@ -2497,6 +2497,9 @@ bool GameScreen::leave_anyway(bool to_launcher) {
 void GameScreen::keep_clip() {
   if (!clip_on_) return;
   const std::uint64_t now = SDL_GetTicksNS();
+  // Not while the graphics are still being set up: reading the window back
+  // then lost the graphics device on a GeForce (VK_ERROR_DEVICE_LOST).
+  if (clip_due_ns_ == 0) clip_due_ns_ = now + kClipStartNs;
   if (now < clip_due_ns_) return;
   clip_due_ns_ = now + kClipEveryNs;
   SDL_Surface* read = SDL_RenderReadPixels(app_.renderer, nullptr);

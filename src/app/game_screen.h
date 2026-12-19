@@ -462,6 +462,7 @@ class GameScreen {
   };
   static constexpr std::size_t kClipShots = 50;
   static constexpr std::uint64_t kClipEveryNs = 200'000'000;
+  static constexpr std::uint64_t kClipStartNs = 10'000'000'000;  // The first after ten seconds.
   bool clip_on_ = false;
   std::vector<ClipShot> clip_;  // A ring of up to kClipShots.
   std::size_t clip_next_ = 0;
