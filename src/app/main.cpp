@@ -29,6 +29,7 @@
 #include <utility>
 #include <vector>
 
+#include "assets/game_text.h"
 #include "app/app.h"
 #include "app/build_tools.h"
 #include "app/game_screen.h"
@@ -552,6 +553,11 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
         return played;
       }
       if (rom) screen->set_music(replacement_music(rom.value(), a.user_data));
+      // The kernel text in the game's language: the Djinn's names for the
+      // in-game menu.
+      if (rom)
+        if (auto kernel = assets::read_game_text(rom.value(), "kernel", ui::game_language(a.settings)))
+          screen->set_kernel_text(std::move(kernel.value()));
       if (rom) screen->set_menu_assets(rom.value());
       log::info("game", "started");
     } else {

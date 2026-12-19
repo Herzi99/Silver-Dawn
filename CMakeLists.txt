@@ -144,7 +144,7 @@ target_link_libraries(bd_rom PUBLIC bd_core)
 
 # Decodes the game's own formats, from the player's ROM, into what the
 # program can show.
-add_library(bd_assets STATIC src/assets/font.cpp src/assets/screen_picture.cpp src/assets/texture_picture.cpp)
+add_library(bd_assets STATIC src/assets/font.cpp src/assets/screen_picture.cpp src/assets/texture_picture.cpp src/assets/game_text.cpp)
 target_link_libraries(bd_assets PUBLIC bd_rom)
 
 # The Ogg Vorbis decoder (third_party/stb), compiled as it comes: without

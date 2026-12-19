@@ -119,7 +119,7 @@ class GameScreen {
     SDL_GamepadButton button;
     std::uint32_t bit;
   };
-  enum class MenuPage { Main, Settings };
+  enum class MenuPage { Main, Settings, Djinn };
 
   void apply_settings(bool first);
   bool handle_events();
@@ -240,8 +240,21 @@ class GameScreen {
   std::vector<game::BattleEnemy> enemies_;
   void draw_enemy_hp();
   // The Djinn found (game/djinn_count.h), read on the thread that runs the
-  // game, shown in the in-game menu; -1: none to show.
-  std::atomic<int> djinn_found_{-1};
+  // game, shown in the in-game menu: bits 0-63 and 64-82; none to show while
+  // djinn_known_ is false.
+  std::atomic<std::uint64_t> djinn_low_{0};
+  std::atomic<std::uint32_t> djinn_high_{0};
+  std::atomic<bool> djinn_known_{false};
+  // From the ROM, in the game's language: the kernel text (the Djinn's names
+  // and the Djinn guide's words about them).
+  std::vector<std::string> kernel_text_;
+  game::DjinnCount::Found djinn_found() const;
+  void draw_djinn_page();
+
+ public:
+  void set_kernel_text(std::vector<std::string> text) { kernel_text_ = std::move(text); }
+
+ private:
   // Capture this frame: the picture shown now, and its frame-log row (now,
   // or once log_frame() has it).
   void capture_this_frame();

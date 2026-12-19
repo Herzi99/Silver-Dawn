@@ -57,6 +57,7 @@ add_executable(bd_tests
   test_encounter_rate.cpp
   test_battle_enemies.cpp
   test_djinn_count.cpp
+  test_game_text.cpp
   test_party_follow.cpp
   test_i18n.cpp
   test_settings.cpp

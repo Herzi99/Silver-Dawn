@@ -1,20 +1,27 @@
 #include "game/djinn_count.h"
 
-#include <bit>
-
 namespace bd::game {
 
-int DjinnCount::found(const GuestMemory& memory) {
-  if (memory.read32(kGameCodeAddress) != kGameCode || ((memory.read32(kVersionWord) >> 16) & 0xFF) != 0) return -1;
-  if ((memory.read32(kFirstName) & 0xFFFF) == 0) return -1;
+std::optional<DjinnCount::Found> DjinnCount::read(const GuestMemory& memory) {
+  if (memory.read32(kGameCodeAddress) != kGameCode || ((memory.read32(kVersionWord) >> 16) & 0xFF) != 0)
+    return std::nullopt;
+  if ((memory.read32(kFirstNameAddress) & 0xFFFF) == 0) return std::nullopt;
+  Found found;
+  for (int i = 0; i < kBits; ++i)
+    if ((memory.read32(kFound + 4u * static_cast<std::uint32_t>(i / 32)) >> (i % 32)) & 1u) found.set(static_cast<std::size_t>(i));
+  return found;
+}
+
+int DjinnCount::staying(const Found& found) {
   int count = 0;
-  for (int word = 0; word * 32 < kBits; ++word) {
-    std::uint32_t bits = memory.read32(kFound + 4u * static_cast<std::uint32_t>(word));
-    const int left = kBits - word * 32;
-    if (left < 32) bits &= (1u << left) - 1;
-    count += std::popcount(bits);
-  }
+  for (const Element e : kElements)
+    for (int n = 0; n < kPerElement; ++n) count += found.test(static_cast<std::size_t>(bit(e, n))) ? 1 : 0;
   return count;
+}
+
+int DjinnCount::found(const GuestMemory& memory) {
+  const std::optional<Found> bits = read(memory);
+  return bits ? staying(*bits) : -1;
 }
 
 }  // namespace bd::game

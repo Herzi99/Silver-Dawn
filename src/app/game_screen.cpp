@@ -1417,7 +1417,13 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     const std::lock_guard<std::mutex> lock(enemies_mutex_);
     enemies_ = std::move(enemies);
   }
-  djinn_found_.store(game::DjinnCount::found(memory));
+  if (const std::optional<game::DjinnCount::Found> djinn = game::DjinnCount::read(memory)) {
+    djinn_low_.store((*djinn & game::DjinnCount::Found(~0ull)).to_ullong());
+    djinn_high_.store(static_cast<std::uint32_t>((*djinn >> 64).to_ulong()));
+    djinn_known_.store(true);
+  } else {
+    djinn_known_.store(false);
+  }
   count_unsaved();
   party_follow_.set_count(config.party_follow);
   battle_speed_ = config.battle_speed;
@@ -2263,7 +2269,7 @@ bool GameScreen::run_menu() {
       if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !book_.waiting_for_input()) {
         if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
           // Escape goes back a page, and from the first closes the menu.
-          if (menu_page_ == MenuPage::Settings) menu_page_ = MenuPage::Main;
+          if (menu_page_ != MenuPage::Main) menu_page_ = MenuPage::Main;
           else menu_open_ = false;
         } else if (!ImGui::GetIO().WantTextInput) {
           handle_window_key(event.key);
@@ -2307,12 +2313,13 @@ void GameScreen::draw_menu() {
     ImGui::SetNextWindowSize(ImVec2(width, 0));
     ImGui::Begin("Paused", nullptr, flags | ImGuiWindowFlags_AlwaysAutoResize);
     const ImVec2 button(-1, 0);
-    if (const int djinn = djinn_found_.load(); djinn >= 0) {
-      ImGui::TextUnformatted(i18n::trf("Djinn found: {0} of {1}", {std::to_string(std::min(djinn, game::DjinnCount::kInGame)), std::to_string(game::DjinnCount::kInGame)}).c_str());
-      ImGui::Separator();
-    }
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     if (ImGui::Button(i18n::tr("Continue"), button)) menu_open_ = false;
+    if (djinn_known_.load()) {
+      const std::string label = i18n::trf("Djinn found: {0} of {1}", {std::to_string(game::DjinnCount::staying(djinn_found())),
+                                                                       std::to_string(game::DjinnCount::kInGame)});
+      if (ImGui::Button((label + "##djinn").c_str(), button)) menu_page_ = MenuPage::Djinn;
+    }
     if (ImGui::Button(i18n::tr("Settings"), button)) menu_page_ = MenuPage::Settings;
     if (ImGui::Button(i18n::tr("Report a problem"), button)) report_problem(app_);
     if (ImGui::IsItemHovered())
@@ -2331,6 +2338,12 @@ void GameScreen::draw_menu() {
   }
   ImGui::SetNextWindowPos(ImVec2(view->Pos.x + view->Size.x * 0.05f, view->Pos.y + view->Size.y * 0.05f));
   ImGui::SetNextWindowSize(ImVec2(view->Size.x * 0.9f, view->Size.y * 0.9f));
+  if (menu_page_ == MenuPage::Djinn) {
+    ImGui::Begin("Djinn", nullptr, flags);
+    draw_djinn_page();
+    ImGui::End();
+    return;
+  }
   ImGui::Begin("Settings", nullptr, flags);
   if (ImGui::Button(i18n::tr("Back"))) menu_page_ = MenuPage::Main;
   ImGui::SameLine();
@@ -2339,6 +2352,56 @@ void GameScreen::draw_menu() {
   ImGui::PopStyleColor();
   app_.settings_changed(book_.draw(app_.settings));
   ImGui::End();
+}
+
+game::DjinnCount::Found GameScreen::djinn_found() const {
+  return game::DjinnCount::Found(djinn_low_.load()) | (game::DjinnCount::Found(djinn_high_.load()) << 64);
+}
+
+void GameScreen::draw_djinn_page() {
+  using Djinn = game::DjinnCount;
+  if (ImGui::Button(i18n::tr("Back"))) menu_page_ = MenuPage::Main;
+  const Djinn::Found found = djinn_found();
+  ImGui::SameLine();
+  ImGui::TextUnformatted(i18n::trf("Djinn found: {0} of {1}", {std::to_string(Djinn::staying(found)), std::to_string(Djinn::kInGame)}).c_str());
+  ImGui::Separator();
+  static constexpr const char* kElementNames[] = {"Venus", "Mercury", "Mars", "Jupiter"};
+  static constexpr ImU32 kColours[] = {IM_COL32(196, 150, 60, 255), IM_COL32(60, 140, 210, 255), IM_COL32(210, 70, 50, 255),
+                                       IM_COL32(150, 90, 200, 255)};
+  const float cell_w = ImGui::GetFontSize() * 7, cell_h = ImGui::GetFrameHeight();
+  const int per_row = std::max(1, static_cast<int>((ImGui::GetContentRegionAvail().x + 4) / (cell_w + 4)));
+  for (int e = 0; e < 4; ++e) {
+    const auto element = Djinn::kElements[static_cast<std::size_t>(e)];
+    int have = 0;
+    for (int n = 0; n < Djinn::kPerElement; ++n) have += found.test(static_cast<std::size_t>(Djinn::bit(element, n))) ? 1 : 0;
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kColours[e]));
+    ImGui::Text("%s  %d/%d", i18n::tr(kElementNames[e]), have, Djinn::kPerElement);
+    ImGui::PopStyleColor();
+    for (int n = 0; n < Djinn::kPerElement; ++n) {
+      const int bit = Djinn::bit(element, n);
+      const bool has = found.test(static_cast<std::size_t>(bit));
+      const std::size_t name_at = static_cast<std::size_t>(Djinn::kFirstName + bit);
+      const std::size_t about_at = static_cast<std::size_t>(Djinn::kFirstAbout + bit);
+      const std::string name = name_at < kernel_text_.size() ? kernel_text_[name_at] : std::string();
+      if (n % per_row != 0) ImGui::SameLine(0, 4);
+      const ImVec2 at = ImGui::GetCursorScreenPos();
+      ImGui::InvisibleButton(("##djinn" + std::to_string(bit)).c_str(), ImVec2(cell_w, cell_h));
+      ImDrawList* draw = ImGui::GetWindowDrawList();
+      const ImVec2 end(at.x + cell_w, at.y + cell_h);
+      draw->AddRectFilled(at, end, has ? kColours[e] : IM_COL32(60, 60, 70, 255), 4);
+      const std::string shown = has ? name : "?";
+      const ImVec2 size = ImGui::CalcTextSize(shown.c_str());
+      draw->AddText(ImVec2(at.x + (cell_w - size.x) / 2, at.y + (cell_h - size.y) / 2),
+                    has ? IM_COL32(255, 255, 255, 255) : IM_COL32(170, 170, 180, 255), shown.c_str());
+      if (ImGui::IsItemHovered()) {
+        if (has && about_at < kernel_text_.size())
+          ImGui::SetTooltip("%s\n%s", name.c_str(), kernel_text_[about_at].c_str());
+        else if (!has)
+          ImGui::SetTooltip("%s", i18n::tr("Not found yet"));
+      }
+    }
+    ImGui::Spacing();
+  }
 }
 
 bool GameScreen::debug_hotkey(SDL_Scancode code, SDL_GamepadButton button) {
