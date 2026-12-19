@@ -2447,6 +2447,8 @@ void GameScreen::draw_djinn_page() {
       if (hovered) {
         if (has)
           ImGui::SetTooltip("%s\n\n%s", name.c_str(), about_at < kernel_text_.size() ? kernel_text_[about_at].c_str() : "");
+        else if (const char* place = game::djinn_place(bit))
+          ImGui::SetTooltip("%s\n%s", i18n::tr("Not found yet"), i18n::tr(place));
         else
           ImGui::SetTooltip("%s", i18n::tr("Not found yet"));
       }

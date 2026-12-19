@@ -45,6 +45,7 @@
 #include "debug/perf_report.h"
 #include "game/battle_enemies.h"
 #include "game/djinn_count.h"
+#include "game/djinn_places.h"
 #include "game/encounter_rate.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
