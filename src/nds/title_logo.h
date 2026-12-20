@@ -18,6 +18,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "nds/hardware_scene.h"
@@ -33,6 +34,11 @@ struct TitleLogo {
   std::vector<std::uint32_t> pixels;
   int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
   bool empty() const { return x1 <= x0 || y1 <= y0; }
+  // What it was put together from: a hash of its polygons (their corners,
+  // how they are drawn and shaded) and their textures, kept so that their
+  // pixels stay as they are. 0 before any.
+  std::uint64_t source = 0;
+  std::vector<std::shared_ptr<const std::vector<std::uint32_t>>> textures;
 };
 
 // Whether `scene` has the title's logo: after a polygon with perspective
@@ -43,6 +49,10 @@ struct TitleLogo {
 // corner of its DS pixel; a later one not drawn where an earlier one keeps
 // its depth (as the DS's depth test, at the same depth); translucent pixels
 // blended over what is there.
+//
+// The title draws the same logo in every frame of the top screen: where
+// `logo` was put together from the same polygons and textures (its
+// source), it is left as it is, not drawn again.
 bool find_title_logo(const HardwareScene& scene, TitleLogo& logo);
 
 // The first line of the screen's own text and buttons in `scene` (the

@@ -104,6 +104,33 @@ TEST(title_logo_is_found_in_the_top_screens_scene) {
   CHECK(at(logo, 220, 140) == 0);
 }
 
+TEST(title_logo_is_put_together_again_only_when_its_scene_changes) {
+  HardwareScene scene = title_top();
+  TitleLogo logo;
+  REQUIRE(bd::nds::find_title_logo(scene, logo));
+  const std::uint64_t source = logo.source;
+  CHECK(source != 0);
+  // The same scene again (as the title draws it in each frame of the top
+  // screen): the logo is not drawn again (the mark stays).
+  logo.pixels[0] = 0x12345678;
+  REQUIRE(bd::nds::find_title_logo(scene, logo));
+  CHECK(logo.source == source && logo.pixels[0] == 0x12345678);
+  // The logo's polygons moved: drawn again.
+  for (HardwareScene::Vertex& v : scene.vertices)
+    if ((v.info[3] & HardwareScene::kNumberMask) == 61) v.texel[1] += 4;
+  REQUIRE(bd::nds::find_title_logo(scene, logo));
+  CHECK(logo.source != source && logo.pixels[0] == 0);
+  // Another texture with the same polygons: drawn again, in its colour.
+  const std::uint64_t moved = logo.source;
+  auto pixels = std::make_shared<std::vector<u32>>(*scene.textures[1].pixels);
+  for (u32& p : *pixels)
+    if (p != 0) p = 0xFF0000FF;
+  scene.textures[1].pixels = pixels;
+  REQUIRE(bd::nds::find_title_logo(scene, logo));
+  CHECK(logo.source != moved);
+  CHECK(at(logo, 100, 80) == 0xFF0000FF);
+}
+
 TEST(title_logo_is_not_found_in_other_scenes) {
   TitleLogo logo;
   // No sky with perspective before it (a menu: flat polygons only).

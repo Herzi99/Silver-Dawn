@@ -413,14 +413,15 @@ class GameScreen {
   nds::WideAspect aspect_ = nds::kNotWide;  // Its aspect (16:9 or 16:10); kNotWide when off.
   bool wide_hud_ = false;  // And its HUD at the wide screen's edges (nds::WideHud).
   // The title (nds/title_logo.h): the frame last looked at; the check; the
-  // logo found in the top screen's scene, the first
+  // logo last put together from a scene (found_logo_, kept to tell when it
+  // is the same) and the one shown, found in the top screen's scene, the first
   // line of the touch screen's own text, and the logo as a texture, with
   // the master brightness it was made with.
   bool title_logo_ = true;  // The setting.
   std::uint64_t title_frame_ = 0;
   nds::TitleCheck title_check_;
   bool title_shown_ = false;
-  nds::TitleLogo logo_;
+  nds::TitleLogo found_logo_, logo_;
   int text_top_ = nds::TitleLogo::kHeight;
   SDL_Texture* logo_texture_ = nullptr;
   bool logo_stale_ = false;

@@ -2287,14 +2287,16 @@ void GameScreen::update_title() {
   const int main = main_screen();
   bool has_logo = false;
   if (title_check_.turning() && view_.scene != nullptr && (title_logo_ || wide_)) {
-    nds::TitleLogo found;
-    has_logo = nds::find_title_logo(*view_.scene, found);
+    // Put together again only where its polygons or textures changed.
+    has_logo = nds::find_title_logo(*view_.scene, found_logo_);
     if (has_logo) {
-      if (found.pixels != logo_.pixels || found.x0 != logo_.x0 || found.y0 != logo_.y0 || found.x1 != logo_.x1 ||
-          found.y1 != logo_.y1) {
-        logo_ = std::move(found);
+      if (found_logo_.source != logo_.source &&
+          (found_logo_.pixels != logo_.pixels || found_logo_.x0 != logo_.x0 || found_logo_.y0 != logo_.y0 ||
+           found_logo_.x1 != logo_.x1 || found_logo_.y1 != logo_.y1)) {
+        logo_ = found_logo_;
         logo_stale_ = true;
       }
+      logo_.source = found_logo_.source;
     } else {
       text_top_ = nds::text_top(*view_.scene);
     }
