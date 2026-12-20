@@ -82,6 +82,9 @@ inline constexpr std::string_view kAutoUpdate = "updates.auto";
 // The version turned down in the launcher's popup ("Skip this version"): a
 // tag, such as "v0.2.0"; empty for none.
 inline constexpr std::string_view kSkippedVersion = "updates.skipped_version";
+// The version the last run was (BD_VERSION): after an update, the launcher
+// shows once what is new since it (ui/whats_new.h).
+inline constexpr std::string_view kSeenVersion = "updates.seen_version";
 // The launcher's Debug page: not in the settings book.
 inline constexpr std::string_view kFrameLog = "debug.frame_log";
 inline constexpr std::string_view kFrameLogSync = "debug.frame_log_sync";

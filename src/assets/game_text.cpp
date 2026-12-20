@@ -28,14 +28,16 @@ void append_utf8(std::string& out, std::uint32_t c) {
   }
 }
 
-// The numbers a language's files may have, most likely first.
+// The numbers a language's files may have, most likely first. The European
+// release has German 2, French 3, Italian 4, English 6 and Spanish 7 (its 5
+// is empty).
 std::vector<int> numbers_of(nds::UserSettings::Language language) {
   using L = nds::UserSettings::Language;
   switch (language) {
     case L::German: return {2};
     case L::French: return {3, 2};
     case L::Italian: return {4};
-    case L::Spanish: return {5};
+    case L::Spanish: return {7, 5};
     case L::Japanese: return {0};
     default: return {6, 1};
   }

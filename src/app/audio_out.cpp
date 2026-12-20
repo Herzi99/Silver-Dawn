@@ -21,6 +21,10 @@ bool AudioOut::open() {
     log::warning("sound", std::string("no sound: the audio system cannot be started: ") + SDL_GetError());
     return false;
   }
+  // A device buffer of about 21 ms, not the 10 ms some systems give
+  // (WASAPI's period), where a late wake-up of the audio thread is heard;
+  // unless the user asked for another (SDL_AUDIO_DEVICE_SAMPLE_FRAMES).
+  SDL_SetHintWithPriority(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "1024", SDL_HINT_DEFAULT);
   const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, Mixer::kRate};
   stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
   if (stream_ == nullptr) {
@@ -37,24 +41,55 @@ bool AudioOut::open() {
 }
 
 void AudioOut::set(bool on, int volume) {
+  const bool was = on_;
   on_ = on && open();
   if (stream_ == nullptr) return;
   SDL_SetAudioStreamGain(stream_, static_cast<float>(volume) / 100.0f);
-  if (on_) {
-    SDL_ResumeAudioStreamDevice(stream_);
-  } else {
-    SDL_PauseAudioStreamDevice(stream_);
-    SDL_ClearAudioStream(stream_);
-  }
+  if (on_ == was) return;  // The volume only.
+  // Started by play() once the queue is full enough.
+  SDL_PauseAudioStreamDevice(stream_);
+  playing_ = false;
+  if (!on_) SDL_ClearAudioStream(stream_);
+  rate_.reset();
+  last_ns_ = 0;
 }
 
 void AudioOut::play(const std::vector<float>& samples) {
   if (!on_ || samples.empty()) return;
   const int queued_bytes = SDL_GetAudioStreamQueued(stream_);
-  const std::size_t queued = queued_bytes > 0 ? static_cast<std::size_t>(queued_bytes) / (2 * sizeof(float)) : 0;
-  if (Mixer::too_far_behind(queued)) SDL_ClearAudioStream(stream_);
-  SDL_SetAudioStreamFrequencyRatio(stream_, static_cast<float>(Mixer::speed(queued)));
+  std::size_t queued = queued_bytes > 0 ? static_cast<std::size_t>(queued_bytes) / (2 * sizeof(float)) : 0;
+  if (Mixer::too_far_behind(queued)) {
+    SDL_ClearAudioStream(stream_);
+    queued = 0;
+    rate_.reset();
+  }
+  const std::size_t added = samples.size() / 2;
+  const std::uint64_t now = SDL_GetTicksNS();
+  const double seconds = last_ns_ != 0 ? static_cast<double>(now - last_ns_) / 1e9 : 0.0;
+  last_ns_ = now;
+  // Run empty: wait for the queue to fill again, rather than play each
+  // frame's sound as it comes with gaps between.
+  if (playing_ && queued == 0) {
+    SDL_PauseAudioStreamDevice(stream_);
+    playing_ = false;
+  }
+  SDL_SetAudioStreamFrequencyRatio(stream_, static_cast<float>(rate_.frame(queued, added, seconds)));
   SDL_PutAudioStreamData(stream_, samples.data(), static_cast<int>(samples.size() * sizeof(float)));
+  if (!playing_ && queued + added >= Mixer::kTargetQueued) {
+    SDL_ResumeAudioStreamDevice(stream_);
+    playing_ = true;
+  }
+  // Told the first times only: a game near the threshold goes in and out.
+  if (rate_.stretching() != told_stretching_ && stretch_notes_ < 6) {
+    told_stretching_ = rate_.stretching();
+    ++stretch_notes_;
+    if (told_stretching_)
+      log::writef(log::Level::Info, "sound",
+                  "the game runs slower than the console: its sound is played at %.0f %% of its speed, stretched",
+                  rate_.supply() * 100);
+    else
+      log::info("sound", "the sound is played at its speed again");
+  }
 }
 
 }  // namespace bd::app

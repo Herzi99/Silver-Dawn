@@ -89,7 +89,13 @@ Launcher::Launcher(App& app) : app_(app) {
             : wanted == "help"     ? Page::Help
             : wanted == "setup"    ? Page::Setup
             : wanted == "debug"    ? Page::Debug
+            : wanted == "news"     ? Page::WhatsNew
                                    : Page::Play;
+    // For looking at it: as after an update, with this version's changes.
+    if (page_ == Page::WhatsNew && !app_.whats_new.plan.show) {
+      app_.whats_new.plan = whats_new_view();
+      app_.whats_new.before.clear();
+    }
   }
   if (setup_) check_tools();
   // After an update the game set up before is of the older version: it is
@@ -104,6 +110,23 @@ Launcher::Launcher(App& app) : app_(app) {
   if (setup_)
     log::info("launcher", built_state_ == BuiltState::None ? "the setup: the game is not built yet"
                                                            : "the setup: the game built before cannot be used");
+  // After an update: what is new, opened by itself the first time the
+  // launcher shows in this run (after the setup, if there is one).
+  if (!setup_) open_whats_new();
+}
+
+void Launcher::open_whats_new() {
+  if (!whats_new_listed() || app_.whats_new.opened || !app_.options.launcher_page.empty()) return;
+  app_.whats_new.opened = true;
+  page_ = Page::WhatsNew;
+  log::info("whats new", "the page is opened by itself");
+}
+
+ui::WhatsNewPlan Launcher::whats_new_view() const {
+  if (app_.whats_new.plan.show) return app_.whats_new.plan;
+  // This version's own changes, as a player of a version of before them
+  // would be shown.
+  return ui::plan_whats_new("", true, BD_VERSION, ui::embedded_release_notes());
 }
 
 bool Launcher::needs_setup() const {
@@ -667,6 +690,7 @@ void Launcher::draw_setup() {
       log::info("launcher", "the setup is done");
       setup_ = false;
       page_ = Page::Play;
+      open_whats_new();
     }
   }
   ImGui::Spacing();
@@ -765,6 +789,13 @@ void Launcher::draw_page_list() {
                {Page::Mods, "Mods", "Play a mod, make one with Silver Dusk, and your games with their saves."},
                {Page::Settings, "Settings", "How the game is shown, sounds and is played."},
                {Page::Help, "Help & Info", "The version and updates, reporting a problem, and the game's setup."}};
+  // What's new, after an update and for that run only: above the others,
+  // until it is clicked away.
+  if (whats_new_listed()) {
+    if (menu::ribbon_button(look(), "What's new", page_ == Page::WhatsNew, ImVec2(-1.0f, std::floor(em * 2.5f)), true))
+      page_ = Page::WhatsNew;
+    explain("What changed since the version you had before. Shown after an update, until you click it away.");
+  }
   for (const auto& p : pages) {
     if (menu::ribbon_button(look(), p.name, listed(page_) == p.page, ImVec2(-1.0f, std::floor(em * 2.5f)), true))
       page_ = p.page;
@@ -816,6 +847,10 @@ void Launcher::draw_page(LauncherChoice& choice, bool& done) {
   }
   // The other pages: their cards on the wood, scrolled where they are
   // longer than the window.
+  if (page_ == Page::WhatsNew) {
+    draw_whats_new();
+    return;
+  }
   if (page_ == Page::Setup || page_ == Page::Debug) {
     begin_paper("page");
     if (page_ == Page::Setup) draw_game_setup();
@@ -1251,7 +1286,26 @@ void Launcher::coloured(bool good, const std::string& text) const {
   ImGui::PopStyleColor();
 }
 
-bool Launcher::button(const char* label, ImVec2 size) const { return menu::action_button(look(), label, size); }
+// The width button() gives `label` by itself.
+float Launcher::button_width(const char* label) const {
+  const float em = ImGui::GetFontSize();
+  if (look() != nullptr) ImGui::PushFont(app_.gui.outlined_font(), 0.0f);
+  const float text = ImGui::CalcTextSize(i18n::tr(label), nullptr, true).x;
+  if (look() != nullptr) ImGui::PopFont();
+  return text + (look() != nullptr ? em * 1.9f : ImGui::GetStyle().FramePadding.x * 2);
+}
+
+bool Launcher::button(const char* label, ImVec2 size) const {
+  // A width given is the least: a longer translation makes it wider.
+  if (size.x > 0.0f) size.x = std::max(size.x, button_width(label));
+  return menu::action_button(look(), label, size);
+}
+
+void Launcher::beside(const char* label) const {
+  const float width = button_width(label);
+  ImGui::SameLine();
+  if (ImGui::GetCursorPosX() + width > ImGui::GetWindowContentRegionMax().x) ImGui::NewLine();
+}
 
 bool Launcher::small_button(const char* label) const {
   return look() != nullptr ? menu::action_button(look(), label) : ImGui::SmallButton(i18n::tr(label));
@@ -1273,6 +1327,7 @@ std::string Launcher::standing_hint() const {
     case Page::Help: return name + (update_found() ? i18n::tr(": a newer version is out.") : ".");
     case Page::Setup: return i18n::tr("The game is set up from your ROM, and its code then runs natively.");
     case Page::Debug: return i18n::tr("Point at a switch to see what it does.");
+    case Page::WhatsNew: return i18n::tr("What changed in this update. Got it takes you on to the game.");
   }
   return name;
 }
@@ -1922,6 +1977,10 @@ void Launcher::draw_help() {
       break;
   }
   note("Updating: the card under the pages, on the left.");
+  if (!whats_new_view().sections.empty()) {
+    if (button("Changes in this version")) page_ = Page::WhatsNew;
+    explain("The list of what changed in this version, as shown after an update.");
+  }
   const bool found = app_.update.state() == UpdateCheck::State::Done && result.kind != ui::UpdateResult::NoRelease &&
                      result.kind != ui::UpdateResult::Unreadable;
   if (found && result.kind != ui::UpdateResult::UpToDate) {
@@ -1930,13 +1989,13 @@ void Launcher::draw_help() {
         log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
     }
     explain("Open the release's page on GitHub, with its notes and its downloads.");
-    ImGui::SameLine();
+    beside("Check now");
   }
   ImGui::BeginDisabled(app_.update.state() == UpdateCheck::State::Checking);
   if (button("Check now")) app_.update.start();
   ImGui::EndDisabled();
   explain("Ask GitHub now whether a newer version is out.");
-  ImGui::SameLine();
+  beside("All releases");
   if (button("All releases")) {
     if (!SDL_OpenURL(std::string(ui::kReleasesPage).c_str()))
       log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
@@ -1958,7 +2017,7 @@ void Launcher::draw_help() {
           "log folder. Attach the log; never the ROM, saves or other game files.");
   const std::filesystem::path file = log::file_path();
   if (!file.empty()) {
-    ImGui::SameLine();
+    beside("Open the log folder");
     if (button("Open the log folder")) open_folder(file.parent_path());
     explain("Open the folder the logs are in. The newest log is this run's.");
     note(i18n::trf("This run's log: {0}", {utf8(file)}));
@@ -1973,11 +2032,86 @@ void Launcher::draw_help() {
   if (!app_.translated_build) {
     if (button("Game setup")) page_ = Page::Setup;
     explain("What setting up the game needs, the game set up, and setting it up again.");
-    ImGui::SameLine();
+    beside("Debug");
   }
   if (button("Debug")) page_ = Page::Debug;
   explain("The frame log, the frame overlay and other tools to find out what is slow or wrong.");
   menu::end_card(look());
+}
+
+void Launcher::draw_whats_new() {
+  const float em = ImGui::GetFontSize();
+  const ui::WhatsNewPlan plan = whats_new_view();
+  const bool listed = whats_new_listed();
+  // The list on a card of parchment, scrolled; below it the button that
+  // clicks the page away (after an update) or goes back to Help & Info.
+  const float button_height = std::floor(em * 2.6f);
+  const float list_height = std::max(em * 6, ImGui::GetContentRegionAvail().y - button_height - em * 0.6f -
+                                                 ImGui::GetStyle().ItemSpacing.y * 2);
+  ImGui::BeginChild("whats new", ImVec2(0, list_height), ImGuiChildFlags_NavFlattened,
+                    ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  begin_paper("changes");
+  menu::title(look(), "What's new");
+  ImGui::PushFont(nullptr, em * 1.3f);
+  menu::label(look(), i18n::trf("Silver Dawn {0}", {ui::shown_version(BD_VERSION)}).c_str());
+  ImGui::PopFont();
+  const std::string& before = app_.whats_new.before;
+  if (app_.whats_new.plan.show && !before.empty() && plan.sections.size() > 1)
+    menu::small_text(look(), i18n::trf("Everything that changed since {0}, the version you had before ({1} versions).",
+                                       {ui::shown_version(before), std::to_string(plan.sections.size())}).c_str());
+  else if (app_.whats_new.plan.show && !before.empty())
+    menu::small_text(look(), i18n::trf("What changed since {0}, the version you had before.",
+                                       {ui::shown_version(before)}).c_str());
+  else
+    menu::small_text(look(), "What changed in this version.");
+  // The notes are written in English: the page says so in the player's language.
+  if (i18n::language() != i18n::Language::English)
+    menu::small_text(look(), "The changes are listed in English, as the release notes are written.");
+  const struct {
+    ui::ChangeKind kind;
+    const char* name;
+  } groups[] = {{ui::ChangeKind::New, "New"}, {ui::ChangeKind::Better, "Better"}, {ui::ChangeKind::Fixed, "Fixed"}};
+  const ImU32 mark = ImGui::GetColorU32(menu::colour::kPaperEdge);
+  for (const auto& group : groups) {
+    const std::vector<ui::Change> changes = plan.changes(group.kind);
+    if (changes.empty()) continue;
+    ImGui::Dummy(ImVec2(0, em * 0.35f));
+    menu::title(look(), group.name);
+    for (const ui::Change& change : changes) {
+      // A ◆ before each, the text wrapped beside it.
+      const ImVec2 at = ImGui::GetCursorScreenPos();
+      menu::diamond(ImGui::GetWindowDrawList(), ImVec2(at.x + em * 0.45f, at.y + em * 0.55f), em * 0.22f, mark);
+      ImGui::SetCursorScreenPos(ImVec2(at.x + em * 1.1f, at.y));
+      ImGui::PushTextWrapPos(0.0f);
+      ImGui::PushStyleColor(ImGuiCol_Text, look() != nullptr ? menu::colour::kInk : ImGui::GetStyleColorVec4(ImGuiCol_Text));
+      ImGui::TextUnformatted(change.text);
+      ImGui::PopStyleColor();
+      ImGui::PopTextWrapPos();
+    }
+  }
+  if (plan.sections.empty()) note("This version has no list of its changes.");
+  end_paper();
+  ImGui::EndChild();
+  ImGui::Dummy(ImVec2(0, em * 0.1f));
+  if (listed) {
+    // Got it: the page is gone for this run, and the game is on the Play page.
+    if (menu::gold_button(look(), "Got it", ImVec2(em * 10, button_height), false)) {
+      log::info("whats new", "clicked away");
+      app_.whats_new.dismissed = true;
+      page_ = Page::Play;
+    }
+    explain("Closes this list and goes on to the Play page; Help & Info shows it again.");
+    ImGui::SameLine();
+  } else {
+    if (button("Back", ImVec2(0, button_height))) page_ = Page::Help;
+    explain("Back to Help & Info.");
+    ImGui::SameLine();
+  }
+  if (button("All releases", ImVec2(0, button_height))) {
+    if (!SDL_OpenURL(std::string(ui::kReleasesPage).c_str()))
+      log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
+  }
+  explain("Open the list of Silver Dawn's releases on GitHub.");
 }
 
 void Launcher::draw_toggle(std::string_view key, std::initializer_list<std::string_view> columns) {
@@ -1998,8 +2132,21 @@ void Launcher::draw_toggle(std::string_view key, std::initializer_list<std::stri
     for (std::string_view k : columns) {
       if (const platform::SettingDef* d = app_.settings.find(k)) widest = std::max(widest, ImGui::CalcTextSize(i18n::tr(d->label.c_str())).x);
     }
+    // On and Off (in the bold font, as chosen) must fit before the card's
+    // edge: with a longer translation the column moves left, and a label
+    // that reaches past it has its buttons on the next line.
+    const float em = ImGui::GetFontSize();
+    const float buttons = ImGui::CalcTextSize(i18n::tr("On")).x + ImGui::CalcTextSize(i18n::tr("Off")).x + em * 3.0f +
+                          ImGui::GetStyle().ItemSpacing.x;
     ImGui::PopFont();
-    ImGui::SameLine(std::max(ImGui::GetFontSize() * 9, ImGui::GetCursorStartPos().x + widest + ImGui::GetStyle().ItemSpacing.x * 2));
+    const float label_end = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + ImGui::GetScrollX();
+    const float column = std::min(std::max(em * 9, ImGui::GetCursorStartPos().x + widest + ImGui::GetStyle().ItemSpacing.x * 2),
+                                  ImGui::GetWindowContentRegionMax().x - buttons);
+    ImGui::SameLine(column);
+    if (const float x = ImGui::GetCursorPosX(); label_end + ImGui::GetStyle().ItemSpacing.x > x) {
+      ImGui::NewLine();
+      ImGui::SetCursorPosX(x);
+    }
     if (menu::choice_button(look(), "On", on) && !on) clicked = true;
     explain(def->help.c_str());
     ImGui::SameLine();
