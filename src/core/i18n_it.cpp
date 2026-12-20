@@ -582,6 +582,14 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Suoni"},
       {"Both",
        "Entrambi"},
+      {"Open the editors",
+       "Apri gli editor"},
+      {"Open this ROM straight in Silver Dusk's editors. The ROM they write is taken here as the mod kit's "
+       "is.",
+       "Apri questa ROM direttamente negli editor di Silver Dusk. La ROM che scrivono viene presa qui come "
+       "quella del kit per mod."},
+      {"Silver Dusk is open",
+       "Silver Dusk è aperto"},
       {"Downloading...",
        "Download in corso..."},
       {"Downloads the new version from GitHub and starts again. Saves stay.",

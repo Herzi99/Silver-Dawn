@@ -594,6 +594,14 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Klänge"},
       {"Both",
        "Beides"},
+      {"Open the editors",
+       "Editoren öffnen"},
+      {"Open this ROM straight in Silver Dusk's editors. The ROM they write is taken here as the mod kit's "
+       "is.",
+       "Diese ROM direkt in den Editoren von Silver Dusk öffnen. Die ROM, die sie schreiben, wird hier "
+       "übernommen wie die des Baukastens."},
+      {"Silver Dusk is open",
+       "Silver Dusk ist offen"},
       {"Downloading...",
        "Wird heruntergeladen ..."},
       {"Downloads the new version from GitHub and starts again. Saves stay.",

@@ -1340,7 +1340,7 @@ bool Launcher::can_build() const {
   return rom_check_.ok && builder_ && (python_.found || python_download()) && !library_.empty() && !program_.empty();
 }
 
-void Launcher::start_town_builder() {
+void Launcher::start_town_builder(bool editors) {
   if (!town_builder_ || !rom_check_.ok || (town_process_ && town_process_->running())) return;
   town_process_ = std::make_unique<ChildProcess>();
   std::string error;
@@ -1353,17 +1353,22 @@ void Launcher::start_town_builder() {
   town_folders_ = {rom_.parent_path(), town_builder_->parent_path()};
   if (const char* downloads = SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS); downloads != nullptr)
     town_folders_.push_back(from_utf8(downloads));
-  // In the program's language (Silver Dusk knows German and English),
-  // after the ROM: a Silver Dusk that does not know --lang yet opens the ROM
-  // all the same (one that is locked takes a first argument with "--" for a
-  // tool of its own).
+  // In the program's language (Silver Dusk knows German and English). For
+  // the mod kit, after the ROM: a Silver Dusk that does not know --lang yet
+  // opens the ROM all the same (one that is locked takes a first argument
+  // with "--" for a tool of its own). The editors are asked for as Silver
+  // Dusk takes them: --editor --lang <de|en> <rom>.
   const char* lang = i18n::language() == i18n::Language::German ? "de" : "en";
-  if (!town_process_->start({utf8(*town_builder_), utf8(rom_), "--lang", lang}, false, error)) {
+  const std::vector<std::string> args =
+      editors ? std::vector<std::string>{utf8(*town_builder_), "--editor", "--lang", lang, utf8(rom_)}
+              : std::vector<std::string>{utf8(*town_builder_), utf8(rom_), "--lang", lang};
+  if (!town_process_->start(args, false, error)) {
     town_process_.reset();
-    log::warning("launcher", "Silver Dusk's mod kit could not be started: " + error);
+    log::warning("launcher", "Silver Dusk could not be started: " + error);
     return;
   }
-  log::info("launcher", "Silver Dusk's mod kit started with " + utf8(rom_) + " (--lang " + lang + ")");
+  log::info("launcher", std::string("Silver Dusk started with ") + utf8(rom_) + (editors ? ", its editors" : ", its mod kit") +
+                            " (--lang " + lang + ")");
 }
 
 void Launcher::check_town_rom() {
@@ -1472,10 +1477,13 @@ void Launcher::draw_mods() {
   } else {
     const bool running = town_process_ && town_process_->running();
     ImGui::BeginDisabled(!rom_check_.ok || running || building() || rebuilding());
-    if (button(running ? "The mod kit is open" : "Open in the mod kit", big)) start_town_builder();
-    ImGui::EndDisabled();
+    if (button(running ? "Silver Dusk is open" : "Open in the mod kit", big)) start_town_builder(false);
     explain("Open this ROM in Silver Dusk's mod kit. The ROM it writes is taken here, set up for this computer, "
             "and then played.");
+    ImGui::SameLine();
+    if (button("Open the editors", big)) start_town_builder(true);
+    explain("Open this ROM straight in Silver Dusk's editors. The ROM they write is taken here as the mod kit's is.");
+    ImGui::EndDisabled();
     if (town_rom_)
       coloured(true, i18n::trf("The mod kit wrote {0}: it is the chosen game now.", {utf8(town_rom_->filename())}));
     note("The mod's ROM is looked for in your downloads, next to the ROM and next to Silver Dusk. One saved anywhere "

@@ -170,7 +170,9 @@ class Launcher {
   bool can_build() const;
   // The build's button (or Stop, and how far it is), and its result.
   void draw_build_controls();
-  void start_town_builder();
+  // Silver Dusk with the chosen ROM: its mod kit, or with `editors`
+  // straight into its editors (--editor).
+  void start_town_builder(bool editors);
   void poll_town_builder();
   // Everything the build printed, in what is left of the page.
   void draw_build_output();
