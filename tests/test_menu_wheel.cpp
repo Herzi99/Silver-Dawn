@@ -124,6 +124,36 @@ TEST(menu_wheel_goes_down_and_up_in_a_page_opened_from_the_bar) {
   CHECK(run(wheel, m, 1, 10) == 0);
 }
 
+TEST(menu_wheel_goes_along_the_rows_of_a_page_opened_from_the_bar) {
+  Memory m;
+  MenuWheel wheel;
+  show(m, MenuWheel::kPageTables[2]);  // Items.
+  CHECK(run(wheel, m, 0, 5) == 0);
+  // Its "whose items" row, a member's items, what to do with one: Right and
+  // Left, as in Psynergy's row and a member's Psynergy.
+  for (const std::uint32_t row : MenuWheel::kRowTables) {
+    show(m, row);
+    CHECK(MenuWheel::next_button(m) == MenuWheel::kRight);
+    CHECK(run(wheel, m, 1, 10) == MenuWheel::kRight);
+    CHECK(run(wheel, m, -1, 10) == MenuWheel::kLeft);
+  }
+  // The Djinn's rows (one for each member), and screens not known: Down, Up.
+  for (const std::uint32_t other : {0x021FE0E0u, 0x021FE100u, 0x021FF860u}) {
+    show(m, other);
+    CHECK(MenuWheel::next_button(m) == MenuWheel::kDown);
+    CHECK(run(wheel, m, 1, 10) == MenuWheel::kDown);
+    CHECK(run(wheel, m, -1, 10) == MenuWheel::kUp);
+  }
+  // Two notches along a row: two presses of Right, never X.
+  show(m, MenuWheel::kRowTables[0]);
+  unsigned pressed = 0;
+  CHECK(run(wheel, m, 2, 30, &pressed) == MenuWheel::kRight);
+  CHECK(pressed == 2 * MenuWheel::kPressFrames);
+  // No scene: Down.
+  m.words[MenuWheel::kScenePointer] = 0;
+  CHECK(MenuWheel::next_button(m) == MenuWheel::kDown);
+}
+
 TEST(menu_wheel_closes_the_menu_when_pressed) {
   Memory m;
   MenuWheel wheel;
