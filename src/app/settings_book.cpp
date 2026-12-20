@@ -222,7 +222,10 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
     if (menu::ribbon_button(look_, chapters[i].c_str(), i == chapter_, ImVec2(0.0f, std::floor(em * 2.1f)))) chapter_ = i;
   }
   ImGui::Dummy(ImVec2(0, em * 0.2f));
-  ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened);
+  // The lines no wider than reads well (as the design has them), at the
+  // left under the chapters, however wide the window.
+  ImGui::BeginChild("page", ImVec2(std::min(ImGui::GetContentRegionAvail().x, std::floor(em * kLineWidth)), 0),
+                    ImGuiChildFlags_NavFlattened);
   const std::string& chapter = chapters[chapter_];
   std::string group;
   for (const SettingDef& def : settings.definitions()) {
@@ -264,7 +267,7 @@ void SettingsBook::begin_line(const char* label, const std::string& note, bool a
   const float em = ImGui::GetFontSize();
   const float room = ImGui::GetContentRegionAvail().x;
   line_beside_ = room >= em * 24;
-  const float label_width = std::min(room * 0.38f, em * 12);
+  const float label_width = std::min(room * 0.38f, em * 15);
   if (line_beside_) {
     ImGui::BeginGroup();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + label_width - em * 0.5f);
@@ -274,6 +277,10 @@ void SettingsBook::begin_line(const char* label, const std::string& note, bool a
     std::string words = note.empty() ? std::string() : i18n::tr(note);
     if (after_restart) words += (words.empty() ? "" : " ") + std::string(i18n::tr(kAfterRestart));
     menu::small_text(look_, words.c_str());
+  } else {
+    // The room of the few words kept, so that every line is as high as
+    // the others.
+    ImGui::Dummy(ImVec2(0.0f, em * 0.86f));
   }
   if (line_beside_) {
     ImGui::PopTextWrapPos();
