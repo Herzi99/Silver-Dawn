@@ -890,6 +890,10 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Spieltext-Sprache"},
       {"Text in the game",
        "Text im Spiel"},
+      {"Sets the language of the game's own text: its story, menus and names. Automatic: as the "
+       "computer is set, if the game has that language (otherwise English).",
+       "Stellt die Sprache der Texte des Spiels ein: Geschichte, Menüs und Namen. Automatisch: wie der "
+       "Computer eingestellt ist, wenn das Spiel diese Sprache hat (sonst Englisch)."},
       {"Sets the language of the game's own text: its story, menus and names.",
        "Stellt die Sprache der Texte des Spiels ein: Geschichte, Menüs und Namen."},
       {"Skip the opening",
