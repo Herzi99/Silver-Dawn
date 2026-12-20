@@ -55,8 +55,9 @@ inline const ImVec4 kBadEdge(0.776f, 0.290f, 0.204f, 1.0f);
 
 // What a card is: one of parchment, the blue one of the game chosen, a line
 // in a list on a card (`ListChosen`: the one chosen, in gold), a line of the
-// settings, or good or bad news in a box of its own.
-enum class Card { Paper, Blue, List, ListChosen, Setting, Good, Bad };
+// settings, or good or bad news in a box of its own. `Inside`: nothing is
+// drawn, what is in it lies on parchment the caller has drawn.
+enum class Card { Paper, Blue, List, ListChosen, Setting, Good, Bad, Inside };
 
 // Labels and texts are shown in the program's language (i18n::tr).
 // A choice: true when clicked.

@@ -173,7 +173,7 @@ bool gold_button(const Look* look, const char* label, ImVec2 size, bool mark, bo
   const float extra = mark ? text_em * 2.6f : refresh ? text_em * 1.4f : 0.0f;
   if (size.x == 0.0f) size.x = text.x + extra + em * 2.0f;
   const bool clicked = pill(refresh ? (std::string("    ") + label).c_str() : label, size, colour::kBrightGold,
-                            colour::kGold, colour::kInk, font, ImVec2(em, em * 0.45f));
+                            colour::kGold, colour::kInk, font, ImVec2(mark ? em : em * 0.6f, em * 0.45f));
   ImGui::PopFont();
   const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
   const ImVec2 centre((min.x + max.x) / 2, (min.y + max.y) / 2);
@@ -271,7 +271,8 @@ void begin_card(const Look* look, Card card) {
   }
   const float em = ImGui::GetFontSize();
   std::vector<OpenCard>& cards = open_cards();
-  const ImVec2 pad = card == Card::Paper || card == Card::Blue  ? ImVec2(em * 1.1f, em * 0.85f)
+  const ImVec2 pad = card == Card::Inside                       ? ImVec2(0.0f, 0.0f)
+                     : card == Card::Paper || card == Card::Blue ? ImVec2(em * 1.1f, em * 0.85f)
                      : card == Card::Setting                     ? ImVec2(em * 0.75f, em * 0.4f)
                                                                  : ImVec2(em * 0.7f, em * 0.45f);
   const float left = ImGui::GetCursorScreenPos().x;
@@ -285,8 +286,8 @@ void begin_card(const Look* look, Card card) {
   open.splitter->Split(ImGui::GetWindowDrawList(), 2);
   open.splitter->SetCurrentChannel(ImGui::GetWindowDrawList(), 1);
   cards.push_back(std::move(open));
-  ImGui::Dummy(ImVec2(0, pad.y - ImGui::GetStyle().ItemSpacing.y));
-  ImGui::Indent(pad.x);
+  if (card != Card::Inside) ImGui::Dummy(ImVec2(0, pad.y - ImGui::GetStyle().ItemSpacing.y));
+  if (pad.x > 0.0f) ImGui::Indent(pad.x);
   ImGui::BeginGroup();
   // Text wraps at the card's edge.
   ImGui::PushTextWrapPos(right - pad.x - ImGui::GetWindowPos().x + ImGui::GetScrollX());
@@ -308,9 +309,9 @@ bool end_card(const Look* look) {
   window->ContentRegionRect.Max.x = open.content_right;
   const ImVec2 group_max = ImGui::GetItemRectMax();
   const ImVec2 group_min = ImGui::GetItemRectMin();
-  ImGui::Unindent(open.pad.x);
+  if (open.pad.x > 0.0f) ImGui::Unindent(open.pad.x);
   const float top = group_min.y - open.pad.y;
-  ImGui::Dummy(ImVec2(0, open.pad.y - ImGui::GetStyle().ItemSpacing.y));
+  if (open.card != Card::Inside) ImGui::Dummy(ImVec2(0, open.pad.y - ImGui::GetStyle().ItemSpacing.y));
   const ImVec2 min(open.left, top), max(std::max(open.right, group_max.x + open.pad.x), group_max.y + open.pad.y);
   ImDrawList* list = ImGui::GetWindowDrawList();
   const bool hovered = ImGui::IsMouseHoveringRect(min, max, true) && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
@@ -338,6 +339,7 @@ bool end_card(const Look* look) {
     case Card::Setting: frame(colour::kPaper, colour::kPaperEdge, em * 0.6f, edge); break;
     case Card::Good: frame(colour::kGoodFill, colour::kGoodEdge, em * 0.5f, edge); break;
     case Card::Bad: frame(colour::kBadFill, colour::kBadEdge, em * 0.5f, edge); break;
+    case Card::Inside: break;
   }
   open.splitter->Merge(list);
   return hovered;

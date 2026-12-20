@@ -1203,9 +1203,13 @@ void Launcher::begin_paper(const char* id) {
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(em * 1.1f, em * 0.9f));
   ImGui::BeginChild(id, size, ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
   ImGui::PopStyleVar();
+  menu::begin_card(look(), menu::Card::Inside);
 }
 
-void Launcher::end_paper() { ImGui::EndChild(); }
+void Launcher::end_paper() {
+  if (look() != nullptr) menu::end_card(look());
+  ImGui::EndChild();
+}
 
 void Launcher::heading(const char* text) const {
   if (look() != nullptr) {
