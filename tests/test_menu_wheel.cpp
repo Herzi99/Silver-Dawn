@@ -103,6 +103,27 @@ TEST(menu_wheel_turns_the_pages_one_press_at_a_time) {
   CHECK(wheel.waiting() == MenuWheel::kMostWaiting - 1);
 }
 
+TEST(menu_wheel_goes_down_and_up_in_a_page_opened_from_the_bar) {
+  Memory m;
+  MenuWheel wheel;
+  // Elsewhere (the title, the save files' screen): nothing.
+  show(m, 0x021FF860);
+  CHECK(run(wheel, m, 2, 30) == 0);
+  // The bar, then a page opened from it: Down, then Up.
+  show(m, MenuWheel::kPageTables[2]);
+  CHECK(run(wheel, m, 0, 5) == 0);
+  show(m, 0x021FF860);
+  CHECK(run(wheel, m, 1, 10) == MenuWheel::kDown);
+  CHECK(run(wheel, m, -1, 10) == MenuWheel::kUp);
+  // A press goes back.
+  CHECK(wheel.frame(m, 0, 0, true, true) == MenuWheel::kB);
+  // Back on the field, that scene is no page again.
+  show(m, MenuWheel::kFieldTables[1]);
+  run(wheel, m, 0, 80);
+  show(m, 0x021FF860);
+  CHECK(run(wheel, m, 1, 10) == 0);
+}
+
 TEST(menu_wheel_closes_the_menu_when_pressed) {
   Memory m;
   MenuWheel wheel;

@@ -2,11 +2,13 @@
 // (Silver Dawn). On the field a turn of the wheel opens the game's menu, as
 // X does; in the menu, a turn down goes to the next page of its bar
 // (Psynergy, Djinn, Items, Status, ...), as Right does, and a turn up to
-// the one before, as Left does. A press of the wheel (the middle button)
-// closes the menu, as B does on the bar. In a battle a turn goes through
-// the battle's commands (down: the next, as Right does; up: as Left), and a
-// press does nothing: that menu is not to be closed. Everywhere else (battles, the title, the
-// save files' screen, the pages opened from the bar) a turn does nothing:
+// the one before, as Left does; in a page opened from the bar (A) a turn
+// goes down or up through it, as Down and Up do. A press of the wheel (the
+// middle button) is B: it closes the menu from its bar, and goes back from
+// a page opened from it. In a battle a turn
+// goes through the battle's commands (down: the next, as Right does; up: as
+// Left), and a press does nothing: that menu is not to be closed.
+// Everywhere else (the title, the save files' screen) a turn does nothing:
 // on the save files' screen X would delete one.
 //
 // The wheel does not reach the game itself: each turn is pressed for the
@@ -18,9 +20,10 @@
 // kScenePointer, by its virtual table: the field's (kFieldTables), one for
 // each page of the menu's bar (kPageTables, in the bar's order), and
 // kTurningTable while the bar goes from one page to the next. A page opened
-// from the bar (A) is a scene of its own, not in these: there the wheel is
-// left alone. These were seen on the European game (BO5P): X on the world
-// map, then Right through the nine pages and back to the first.
+// from the bar (A) is a scene of its own, not in these: it is told by the
+// bar having been shown since the field last was. These were seen on the
+// European game (BO5P): X on the world map, then Right through the nine
+// pages and back to the first.
 #pragma once
 
 #include <array>
@@ -33,7 +36,7 @@ namespace bd::game {
 class MenuWheel {
  public:
   // The buttons, as bits of the DS's button register (input::bit()).
-  static constexpr std::uint32_t kB = 1u << 1, kRight = 1u << 4, kLeft = 1u << 5, kX = 1u << 10;
+  static constexpr std::uint32_t kB = 1u << 1, kRight = 1u << 4, kLeft = 1u << 5, kUp = 1u << 6, kDown = 1u << 7, kX = 1u << 10;
 
   static constexpr std::uint32_t kScenePointer = 0x020792FC;
   // The field's scene: as a save is loaded, and as it is made again when
@@ -78,7 +81,8 @@ class MenuWheel {
  private:
   int waiting_ = 0;
   bool closing_ = false;
-  bool in_battle_ = false;  // The last frame() was in a battle.  // The wheel was pressed while the bar was turning.
+  bool in_battle_ = false;  // The last frame() was in a battle.
+  bool in_menu_ = false;    // The menu's bar was shown since the field last was.  // The wheel was pressed while the bar was turning.
   std::uint32_t pressing_ = 0, began_ = 0;  // The button being pressed, or let go.
   std::uint32_t press_left_ = 0, gap_left_ = 0, opening_left_ = 0;
 };
