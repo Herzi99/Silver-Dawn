@@ -158,6 +158,15 @@ std::vector<KnownGame> read_known_games(const std::filesystem::path& file);
 // kMostKnownGames.
 std::vector<KnownGame> with_known_game(std::vector<KnownGame> games, const KnownGame& game);
 bool write_known_games(const std::filesystem::path& file, const std::vector<KnownGame>& games);
+// The code the list knew `game`'s ROM by, when the ROM has changed since (a
+// mod built again in Silver Dusk, after an update or by the player): its
+// save is that code's. Nothing when it is new or the same.
+std::optional<std::uint32_t> code_before(const std::vector<KnownGame>& games, const KnownGame& game);
+
+// Before an update: a copy of each save (saves/*.sav and their .backup) in
+// saves/before-<version>/, where none is there yet; nothing is overwritten
+// or removed. Returns how many were copied; `error` says what failed.
+std::size_t back_up_saves(const std::filesystem::path& user_data, const std::string& version, std::string& error);
 
 // What the game folder (game/ in the user data folder) holds that is no
 // longer needed: in the folders of changed codes (game/<id>/) not in `keep`,

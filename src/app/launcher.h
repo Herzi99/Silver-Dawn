@@ -105,6 +105,10 @@ class Launcher {
   bool needs_setup() const;
   void check_tools();
   void check_built_game();
+  // For a mod without a game library of its own: the release's code made
+  // from the original ROM among the games known, when it is not kept yet
+  // (app::release_code_path).
+  void keep_release_code();
   bool building() const { return fetch_ != nullptr || build_ != nullptr; }
   void begin_build_output();
   void add_output(std::string_view text);
@@ -264,6 +268,12 @@ class Launcher {
   FoundTool python_;
   bool tools_checked_ = false;
   BuiltState built_state_ = BuiltState::None;
+  // A mod without a game library of its own, when the release's is set up:
+  // it plays with that one (release_ready_), what the mod changed
+  // interpreted, once the release's code is kept (borrowed_); no setup is
+  // needed for it.
+  bool release_ready_ = false;
+  bool borrowed_ = false;
   std::string built_detail_;
 
   std::unique_ptr<Fetch> fetch_;

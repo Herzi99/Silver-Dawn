@@ -1586,6 +1586,14 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "aktuell"},
       {"update available",
        "Update verfügbar"},
+      {"Mod ready · runs with the original's translation",
+       "Mod bereit · läuft mit der Übersetzung des Originals"},
+      {"Sets this mod up for this computer as the original is: some minutes, once. It then runs faster.",
+       "Richtet diese Mod für diesen Computer ein wie das Original: einmalig einige Minuten. Danach läuft sie schneller."},
+      {"Start the original game once; then mods start without a setup.",
+       "Einmal das Originalspiel starten, dann starten Mods ohne Einrichten."},
+      {"Translate the mod fully (faster)",
+       "Mod ganz übersetzen (schneller)"},
   };
   return table;
 }

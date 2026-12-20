@@ -1569,6 +1569,14 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "aggiornato"},
       {"update available",
        "aggiornamento disponibile"},
+      {"Mod ready · runs with the original's translation",
+       "Mod pronta · usa la traduzione dell'originale"},
+      {"Sets this mod up for this computer as the original is: some minutes, once. It then runs faster.",
+       "Prepara questa mod per questo computer come l'originale: qualche minuto, una volta sola. Poi gira più veloce."},
+      {"Start the original game once; then mods start without a setup.",
+       "Avvia una volta il gioco originale; poi le mod partono senza preparazione."},
+      {"Translate the mod fully (faster)",
+       "Traduci tutta la mod (più veloce)"},
   };
   return table;
 }

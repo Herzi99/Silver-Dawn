@@ -341,6 +341,37 @@ std::vector<KnownGame> with_known_game(std::vector<KnownGame> games, const Known
   return games;
 }
 
+std::optional<std::uint32_t> code_before(const std::vector<KnownGame>& games, const KnownGame& game) {
+  for (const KnownGame& g : games)
+    if (g.rom == game.rom) return g.code_id != game.code_id && g.game_code == game.game_code ? std::optional(g.code_id) : std::nullopt;
+  return std::nullopt;
+}
+
+std::size_t back_up_saves(const std::filesystem::path& user_data, const std::string& version, std::string& error) {
+  error.clear();
+  if (user_data.empty()) return 0;
+  const std::filesystem::path saves = user_data / "saves";
+  // The version as a folder's name: what is not a letter, a digit, '.' or
+  // '-' becomes '_'.
+  std::string name = "before-" + version;
+  for (char& c : name)
+    if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '-') c = '_';
+  const std::filesystem::path into = saves / name;
+  std::size_t copied = 0;
+  std::error_code ec;
+  for (std::filesystem::directory_iterator it(saves, ec), end; !ec && it != end; it.increment(ec)) {
+    std::error_code e;
+    const std::string file = utf8(it->path().filename());
+    if (!it->is_regular_file(e) || !(file.ends_with(".sav") || file.ends_with(".sav.backup"))) continue;
+    const std::filesystem::path to = into / it->path().filename();
+    if (std::filesystem::exists(to, e)) continue;
+    std::filesystem::create_directories(into, e);
+    if (std::filesystem::copy_file(it->path(), to, e)) ++copied;
+    else if (error.empty()) error = file + ": " + e.message();
+  }
+  return copied;
+}
+
 bool write_known_games(const std::filesystem::path& file, const std::vector<KnownGame>& games) {
   if (file.empty()) return false;
   std::error_code ec;

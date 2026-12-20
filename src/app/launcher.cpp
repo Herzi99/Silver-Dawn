@@ -91,14 +91,24 @@ Launcher::Launcher(App& app) : app_(app) {
             : wanted == "debug"    ? Page::Debug
                                    : Page::Play;
   }
-  if (setup_) {
+  if (setup_) check_tools();
+  // After an update the game set up before is of the older version: it is
+  // set up again by itself, on the first page with its bar, not on the
+  // setup's page; the saves, settings and mods stay as they were.
+  if (setup_ && built_state_ == BuiltState::OtherVersion && can_build() && app_.options.launcher_page.empty()) {
+    log::info("launcher", "the game set up before is of another version: it is set up again by itself");
+    setup_ = false;
+    page_ = Page::Play;
+    start_build();
+  }
+  if (setup_)
     log::info("launcher", built_state_ == BuiltState::None ? "the setup: the game is not built yet"
                                                            : "the setup: the game built before cannot be used");
-    check_tools();
-  }
 }
 
-bool Launcher::needs_setup() const { return !app_.translated_build && built_state_ != BuiltState::Ready; }
+bool Launcher::needs_setup() const {
+  return !app_.translated_build && built_state_ != BuiltState::Ready && !release_ready_;
+}
 
 Launcher::~Launcher() {
   fetch_.reset();
@@ -174,8 +184,15 @@ void Launcher::remember_game() {
   if (!games_.empty() && games_.front().rom == game.rom && games_.front().code_id == game.code_id &&
       games_.front().mod == game.mod)
     return;
+  // The ROM changed since it was chosen last (a mod built again by Silver
+  // Dusk): its save goes on with it, a copy, the one of before kept.
+  const std::optional<std::uint32_t> before = code_before(games_, game);
   games_ = with_known_game(games_, game);
   games_read_ = false;
+  if (before) {
+    log::info("launcher", utf8(rom_) + " has changed since it was chosen last: its save goes on with it");
+    take_over_save(*before, utf8(rom_.filename()));
+  }
   if (!write_known_games(known_games_file(app_.user_data), games_))
     log::warning("launcher", "the list of games could not be written");
 }
@@ -193,7 +210,9 @@ void Launcher::take_file(const std::filesystem::path& path) {
 }
 
 void Launcher::build_if_needed() {
-  if (app_.translated_build || !rom_check_.ok || built_state_ == BuiltState::Ready || building()) return;
+  // A mod plays with the release's game library: its own is set up only
+  // when asked for (Translate the mod fully).
+  if (app_.translated_build || !rom_check_.ok || built_state_ == BuiltState::Ready || release_ready_ || building()) return;
   if (!tools_checked_) check_tools();
   if (!can_build()) {
     page_ = Page::Setup;  // Where it says what is missing.
@@ -301,6 +320,34 @@ void Launcher::check_built_game() {
   }
   log::info("launcher", "game library " + utf8(library_) + ": " +
                             (built_state_ == BuiltState::Ready ? "ready, " : "not usable: ") + built_detail_);
+  release_ready_ = borrowed_ = false;
+  if (built_state_ == BuiltState::Ready || !rom_check_.ok || code_id_ == kReleaseCode || game_code_ != "BO5P" ||
+      app_.user_data.empty())
+    return;
+  const std::filesystem::path release = game_library_path(app_.user_data);
+  if (!std::filesystem::is_regular_file(release, ec)) return;
+  runtime::GameLibrary release_library;
+  if (!release_library.open(release, BD_GAME_KEY)) return;
+  release_ready_ = true;
+  if (!std::filesystem::is_regular_file(release_code_path(app_.user_data), ec)) keep_release_code();
+  borrowed_ = std::filesystem::is_regular_file(release_code_path(app_.user_data), ec);
+  log::info("launcher", borrowed_ ? "the mod plays with the release's game library, what it changed interpreted"
+                                  : "the mod plays with the release's game library once the original has been played");
+}
+
+void Launcher::keep_release_code() {
+  for (const KnownGame& game : games_) {
+    std::error_code ec;
+    if (game.code_id != kReleaseCode || game.game_code != "BO5P" || !std::filesystem::is_regular_file(game.rom, ec)) continue;
+    Result<rom::Rom> rom = rom::Rom::open(game.rom);
+    if (!rom) continue;
+    Result<nds::Program> program = nds::program_from_rom(rom.value());
+    if (!program || program_code_id(program.value()) != kReleaseCode) continue;
+    if (save_program_code(release_code_path(app_.user_data), program.value())) {
+      log::info("launcher", "the release's code is kept for mods, from " + utf8(game.rom));
+      return;
+    }
+  }
 }
 
 void Launcher::begin_build_output() {
@@ -501,6 +548,10 @@ LauncherChoice Launcher::run() {
     if (app_.self_update.state() == SelfUpdate::State::Ready &&
         (update_asked_ || (page_ == Page::Play && !setup_ && !building() && !rebuilding() && !update_popup_)) &&
         !building() && !(town_process_ && town_process_->running())) {
+      // The saves as they are, kept aside first (saves/before-<version>/).
+      std::string error;
+      const std::size_t copied = back_up_saves(app_.user_data, app_.self_update.tag(), error);
+      log::info("update", std::to_string(copied) + " saves backed up before the update" + (error.empty() ? "" : ": " + error));
       if (app_.self_update.install_and_start()) {
         log::info("launcher", "closed for the new version");
         choice.kind = LauncherChoice::Quit;
@@ -835,6 +886,11 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
   menu::label(look(), rom_check_.ok ? game_name({rom_, game_code_, code_id_, mod_}).c_str() : "None chosen yet");
   ImGui::PopFont();
   if (rom_check_.ok || !rom_.empty()) menu::small_text(look(), rom_check_.shown.c_str());
+  // A mod with the release's game library: ready without a setup of its own.
+  const bool borrowing = rom_check_.ok && release_ready_ && built_state_ != BuiltState::Ready && !building();
+  if (borrowing)
+    menu::label(look(), borrowed_ ? "Mod ready · runs with the original's translation"
+                                  : "Start the original game once; then mods start without a setup.");
   ImGui::Dummy(ImVec2(0, em * 0.2f));
   ImGui::BeginDisabled(dialog_open() || building() || rebuilding());
   if (button(rom_check_.ok ? "Choose another game..." : "Choose your ROM...")) choose_file(false);
@@ -850,6 +906,17 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
   if (button("Add a mod (patch)...")) choose_file(true);
   explain("Choose a mod's patch (.xdelta): the mod is made from your ROM, set up and played.");
   ImGui::EndDisabled();
+  if (borrowing && borrowed_) {
+    const float width = ImGui::CalcTextSize(i18n::tr("Translate the mod fully (faster)")).x + em * 2.2f;
+    ImGui::SameLine();
+    if (ImGui::GetContentRegionAvail().x < width) ImGui::NewLine();
+    if (button("Translate the mod fully (faster)")) {
+      if (!tools_checked_) check_tools();
+      if (can_build()) start_build();
+      else page_ = Page::Setup;
+    }
+    explain("Sets this mod up for this computer as the original is: some minutes, once. It then runs faster.");
+  }
   ImGui::EndDisabled();
   // A game with no save yet can take over the one of the game played before
   // (a mod changed again, a newer version of a mod).
