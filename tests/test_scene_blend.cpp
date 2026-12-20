@@ -358,3 +358,25 @@ TEST(scene_blend_without_recording_the_engine_is_as_before) {
   }
   CHECK(a.g.recorded() == nullptr);
 }
+
+// The bones of one model (the same key, in the same order each scene) lie
+// close together; while the camera moves, one bone's first vertex can come
+// nearer another's place than its own. In the same order, each moved
+// little: each is matched to itself, not to its neighbour.
+TEST(scene_blend_a_models_bones_stay_matched_in_order_while_the_camera_moves) {
+  const Matrix p = perspective_projection();
+  const auto bone = [&](double x, double y) {
+    sb::Group g;
+    g.key = {0x02200000, 5, 9, 12};
+    g.position = make(0, {1, 1, 1}, {x, y, -20});
+    g.projection = p;
+    return g;
+  };
+  // Two fingers 0.05 apart; the camera moves 0.08 to the left between the
+  // scenes: the second finger's new place is nearer the first's old one.
+  const std::vector<sb::Group> before = {bone(0.0, 0), bone(0.05, 0)};
+  const std::vector<sb::Group> now = {bone(-0.08, 0), bone(-0.03, 0)};
+  const std::vector<int> m = sb::match_groups(before, now);
+  REQUIRE(m.size() == 2);
+  CHECK(m[0] == 0 && m[1] == 1);
+}

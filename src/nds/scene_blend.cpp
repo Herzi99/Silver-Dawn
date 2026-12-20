@@ -344,10 +344,11 @@ std::vector<int> match_groups(const std::vector<Group>& before, const std::vecto
       const double f = at_far(i, j);
       return f < kFar && f <= row_least[i] + kSameJump && f <= column_least[j] + kSameJump;
     };
-    // In the same order, each the nearest to the other: as matched.
+    // In the same order, each moved little or the nearest to the other: as
+    // matched.
     if (was.size() == is.size()) {
       bool in_order = true;
-      for (std::size_t n = 0; n < is.size() && in_order; ++n) in_order = nearest(n, n);
+      for (std::size_t n = 0; n < is.size() && in_order; ++n) in_order = at_far(n, n) <= kOrderJump || nearest(n, n);
       if (in_order) continue;
     }
     // Else each with the one it is nearest to, where that one is nearest to

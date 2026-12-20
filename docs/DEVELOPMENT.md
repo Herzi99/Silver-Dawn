@@ -744,7 +744,15 @@ recompilations): the game's matrices are blended, not its pictures.
   nearest on the screen, where that one is nearest to it too; the others
   are new. By order alone, when one of a pair left the view (walking east
   in the cave), the other was blended from the first one's place for a
-  picture: one mushroom where two were, or one in the air. The engine itself
+  picture: one mushroom where two were, or one in the air. In the same
+  order, as many in both scenes, each moved less than `kOrderJump` (13 DS
+  pixels) on the screen, they stay matched in order: a model's bones (a
+  hand, its fingers) have one key and lie close together, and while the
+  camera moved one bone came nearer another's place than its own; matched
+  by place they were blended from each other's, and people's hands and
+  clothes broke up in the pictures between, flickering while the leader
+  walked (in Patcher's Place 52 of 1,266 groups were cuts and only 790
+  blended; now none and 1,264). The engine itself
   tells the groups apart: no hook in the translated code is needed. On the
   cave save about 177 groups make a field scene and 700 a battle scene; 98%
   are matched.
