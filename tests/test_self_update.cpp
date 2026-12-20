@@ -107,3 +107,20 @@ TEST(self_update_puts_everything_back_when_it_fails) {
   bd::app::finish_update(install);
   CHECK(read(install / kProgram) == "old" && read(install / "licenses" / "a.txt") == "old a");
 }
+
+TEST(self_update_refuses_a_package_of_before_the_rename) {
+  bd_test::TempDir dir;
+  const fs::path install = dir.path() / "install", package = dir.path() / "p";
+  write(install / kProgram, "this one");
+  write(install / "Silver Dusk" / "SilverDusk.exe", "the mod kit of now");
+  // An older release's package: the old program's name, an older mod kit.
+  write(package / kOldProgram, "older program");
+  write(package / "SilverDusk.exe", "older mod kit");
+  fs::path program;
+  std::string error;
+  CHECK(!bd::app::install_package(package, install, program, error));
+  CHECK(!error.empty());
+  CHECK(read(install / kProgram) == "this one" && read(install / "Silver Dusk" / "SilverDusk.exe") == "the mod kit of now");
+  CHECK(!fs::exists(install / kOldProgram) && !fs::exists(install / "SilverDusk.exe"));
+  CHECK(!fs::exists(install / "update-old.txt"));
+}

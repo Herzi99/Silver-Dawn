@@ -972,8 +972,12 @@ bool Launcher::update_offered() const {
 }
 
 bool Launcher::can_update() const {
-  return !app_.translated_build && update_offered() && !program_.empty() &&
-         ui::package_for(app_.update.result().latest, kPackageSystem) != nullptr;
+  if (app_.translated_build || !update_offered() || program_.empty()) return false;
+  // Never one older than this program, or of before the rename; for a test
+  // build, only a release made after its commit (ui::may_install).
+  const ui::UpdateResult& result = app_.update.result();
+  const ui::ReleaseAsset* package = ui::package_for(result.latest, kPackageSystem);
+  return package != nullptr && ui::may_install(BD_VERSION, result.latest, package->name, result.standing);
 }
 
 void Launcher::start_update() {
@@ -1004,7 +1008,12 @@ void Launcher::draw_update_card() {
   } else if (update_offered()) {
     const bool newer = result.kind == ui::UpdateResult::Newer;
     menu::title(look(), newer ? "NEW VERSION" : "Test build");
-    if (!newer) menu::small_text(look(), "A test build cannot be compared with the releases. The newest release:");
+    using Standing = ui::UpdateResult::Standing;
+    if (!newer)
+      menu::small_text(look(), result.standing == Standing::ReleaseNewer ? "The newest release is newer than this test build:"
+                               : result.standing == Standing::Unknown
+                                   ? "A test build cannot be compared with the releases. The newest release:"
+                                   : "This test build is newer than the newest release:");
     menu::label(look(), i18n::trf("Silver Dawn {0}", {latest.tag}).c_str());
     if (can_update()) {
       if (menu::gold_button(look(), newer ? "Update now" : "Update to it", ImVec2(-FLT_MIN, std::floor(line * 2.3f)), false, true))
