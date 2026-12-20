@@ -2929,14 +2929,7 @@ void GameScreen::draw_djinn_page() {
   int have[4] = {};
   for (int e = 0; e < 4; ++e)
     for (int n = 0; n < Djinn::kPerElement; ++n) have[e] += has(Djinn::bit(Djinn::kElements[static_cast<std::size_t>(e)], n)) ? 1 : 0;
-  djinn_element_ = std::clamp(djinn_element_, 0, 3);
-  if (djinn_chosen_ < 0) djinn_chosen_ = Djinn::bit(Djinn::kElements[static_cast<std::size_t>(djinn_element_)], 0);
-  // The element of the chosen Djinn.
-  int chosen_element = 0;
-  for (int e = 0; e < 4; ++e) {
-    const int first = Djinn::bit(Djinn::kElements[static_cast<std::size_t>(e)], 0);
-    if (djinn_chosen_ >= first && djinn_chosen_ < first + Djinn::kPerElement) chosen_element = e;
-  }
+  Djinn::agree(djinn_element_, djinn_chosen_);
 
   // Left: the title; the seal, a quarter for each element filled as far as
   // its Djinn are found, around the number found; each element's count.
@@ -2967,8 +2960,14 @@ void GameScreen::draw_djinn_page() {
     const float x = 326 + static_cast<float>(e) * (tab + 6);
     const bool on = e == djinn_element_;
     if (seal::pill(look, ("##element" + std::to_string(e)).c_str(), look.at(x, 38), look.at(x + tab, 74), i18n::tr(kElementNames[e]),
-                   14, seal::kElements[e], on ? seal::kElements[e] : 0, on ? IM_COL32_WHITE : seal::kElements[e]))
+                   14, seal::kElements[e], on ? seal::kElements[e] : 0, on ? IM_COL32_WHITE : seal::kElements[e]) &&
+        e != djinn_element_) {
+      // Another element: its first Djinn is the chosen one.
       djinn_element_ = e;
+      djinn_chosen_ = -1;
+      djinn_hint_ = false;
+      Djinn::agree(djinn_element_, djinn_chosen_);
+    }
   }
   draw->AddRectFilled(look.at(326, 84), look.at(730, 388), seal::kPanel, look.s(10));
   draw->AddRect(look.at(326, 84), look.at(730, 388), seal::kPanelEdge, look.s(10), 0, std::max(1.0f, look.s(1)));
@@ -3005,6 +3004,8 @@ void GameScreen::draw_djinn_page() {
   // Below: the chosen Djinn, and where it is found (for one still to find,
   // only when asked: the hint would give it away).
   draw->AddLine(look.at(326, 400), look.at(730, 400), seal::kDarkGold, std::max(1.0f, look.s(1)));
+  Djinn::agree(djinn_element_, djinn_chosen_);
+  const int chosen_element = djinn_element_;
   const bool got = has(djinn_chosen_);
   const std::string name = got ? name_of(djinn_chosen_) : std::string(i18n::tr("Unknown Djinn"));
   const ImVec2 n = seal::text_size(look, 20, name, true);
