@@ -2,8 +2,13 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <vector>
 
 #include "app/menu_skin.h"
+#include "app/menu_widgets.h"
 #include "backends/imgui_impl_sdl3.h"
 #include "backends/imgui_impl_sdlrenderer3.h"
 #include "imgui.h"
@@ -51,8 +56,48 @@ bool Gui::init(SDL_Window* window, SDL_Renderer* renderer, std::string& error) {
     return false;
   }
   started_ = true;
+  load_look_fonts();
   apply_style();
   return true;
+}
+
+void Gui::load_look_fonts() {
+  struct Pair {
+    std::string regular, bold;
+  };
+  std::vector<Pair> candidates;
+#if defined(_WIN32)
+  const char* windows = std::getenv("WINDIR");
+  const std::string fonts = std::string(windows != nullptr ? windows : "C:\\Windows") + "\\Fonts\\";
+  candidates.push_back({fonts + "segoeui.ttf", fonts + "segoeuib.ttf"});
+  candidates.push_back({fonts + "arial.ttf", fonts + "arialbd.ttf"});
+#else
+  for (const char* folder : {"/usr/share/fonts/truetype/noto/", "/usr/share/fonts/noto/", "/usr/share/fonts/google-noto/"})
+    candidates.push_back({std::string(folder) + "NotoSans-Regular.ttf", std::string(folder) + "NotoSans-Bold.ttf"});
+  for (const char* folder : {"/usr/share/fonts/truetype/dejavu/", "/usr/share/fonts/TTF/", "/usr/share/fonts/dejavu/"})
+    candidates.push_back({std::string(folder) + "DejaVuSans.ttf", std::string(folder) + "DejaVuSans-Bold.ttf"});
+  for (const char* folder : {"/usr/share/fonts/truetype/liberation/", "/usr/share/fonts/liberation/"})
+    candidates.push_back({std::string(folder) + "LiberationSans-Regular.ttf", std::string(folder) + "LiberationSans-Bold.ttf"});
+#endif
+  ImFontAtlas* atlas = ImGui::GetIO().Fonts;
+  for (const Pair& pair : candidates) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(pair.regular, ec) || !std::filesystem::is_regular_file(pair.bold, ec)) continue;
+    const auto add = [&](const std::string& file) {
+      ImFont* font = atlas->AddFontFromFileTTF(file.c_str());
+      if (font == nullptr) return font;
+      // Characters the font lacks: from the program's own.
+      ImFontConfig fallback;
+      fallback.MergeMode = true;
+      fallback.DstFont = font;
+      atlas->AddFontDefaultVector(&fallback);
+      return font;
+    };
+    look_regular_ = add(pair.regular);
+    look_bold_ = look_regular_ != nullptr ? add(pair.bold) : nullptr;
+    if (look_regular_ != nullptr && look_bold_ != nullptr) return;
+    look_regular_ = look_bold_ = nullptr;
+  }
 }
 
 void Gui::set_game_look(bool game_look) {
@@ -94,9 +139,17 @@ void Gui::set_game_font(std::shared_ptr<const assets::Font> font) {
   apply_style();
 }
 
-ImFont* Gui::outlined_font() const { return outlined_ != nullptr ? outlined_ : ImGui::GetIO().Fonts->Fonts[0]; }
+ImFont* Gui::outlined_font() const {
+  if (outlined_ != nullptr) return outlined_;
+  if (game_look_ && look_bold_ != nullptr) return look_bold_;
+  return ImGui::GetIO().Fonts->Fonts[0];
+}
 
-ImFont* Gui::plain_font() const { return plain_ != nullptr ? plain_ : ImGui::GetIO().Fonts->Fonts[0]; }
+ImFont* Gui::plain_font() const {
+  if (plain_ != nullptr) return plain_;
+  if (game_look_ && look_regular_ != nullptr) return look_regular_;
+  return ImGui::GetIO().Fonts->Fonts[0];
+}
 
 float Gui::sharp_size(float wanted) const {
   if (plain_ == nullptr || plain_source_.font == nullptr) return wanted;
@@ -170,49 +223,54 @@ void Gui::apply_style() {
     style.FontScaleDpi = scale;
   }
   ImGui::GetStyle() = style;
-  ImGui::GetIO().FontDefault = plain_;
+  ImGui::GetIO().FontDefault = plain_ != nullptr ? plain_ : game_look_ ? look_regular_ : nullptr;
 }
 
-// The menus' colours (app/menu_skin.h) on parchment and wood: the pages
-// draw nothing of their own, the pictures behind them show.
+// The launcher's look (app/menu_widgets.h): its pages draw their wood and
+// cards themselves; ImGui's own widgets in them take the cards' colours.
 void Gui::apply_game_look(ImGuiStyle& style) {
+  namespace colour = menu::colour;
   ImVec4* c = style.Colors;
   const ImVec4 clear(0, 0, 0, 0);
-  const ImVec4 paper_dark(0.80f, 0.69f, 0.50f, 1.0f), paper_darker(0.72f, 0.60f, 0.42f, 1.0f);
-  const ImVec4 brown(0.56f, 0.38f, 0.16f, 1.0f), brown_light(0.70f, 0.50f, 0.24f, 1.0f);
   c[ImGuiCol_WindowBg] = clear;
   c[ImGuiCol_ChildBg] = clear;
-  c[ImGuiCol_Border] = brown;
-  c[ImGuiCol_PopupBg] = ImVec4(0.93f, 0.86f, 0.70f, 1.0f);
-  c[ImGuiCol_Text] = skin::kInk;
-  c[ImGuiCol_TextDisabled] = ImVec4(0.45f, 0.33f, 0.20f, 1.0f);
-  c[ImGuiCol_FrameBg] = paper_dark;
-  c[ImGuiCol_FrameBgHovered] = paper_darker;
-  c[ImGuiCol_FrameBgActive] = paper_darker;
-  c[ImGuiCol_Button] = skin::kAction;
-  c[ImGuiCol_ButtonHovered] = ImVec4(0.36f, 0.66f, 0.95f, 1.0f);
-  c[ImGuiCol_ButtonActive] = ImVec4(0.16f, 0.42f, 0.72f, 1.0f);
-  c[ImGuiCol_Header] = paper_dark;
-  c[ImGuiCol_HeaderHovered] = paper_darker;
-  c[ImGuiCol_HeaderActive] = brown_light;
-  c[ImGuiCol_CheckMark] = skin::kChosenText;
-  c[ImGuiCol_SliderGrab] = skin::kAction;
-  c[ImGuiCol_SliderGrabActive] = ImVec4(0.16f, 0.42f, 0.72f, 1.0f);
-  c[ImGuiCol_PlotHistogram] = skin::kAction;
-  c[ImGuiCol_Separator] = brown;
-  c[ImGuiCol_NavCursor] = skin::kChosen;
-  c[ImGuiCol_ScrollbarBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.10f);
-  c[ImGuiCol_ScrollbarGrab] = brown;
-  c[ImGuiCol_ScrollbarGrabHovered] = brown_light;
-  c[ImGuiCol_ScrollbarGrabActive] = skin::kChosenText;
-  c[ImGuiCol_Tab] = paper_dark;
-  c[ImGuiCol_TabHovered] = paper_darker;
-  c[ImGuiCol_TabSelected] = skin::kChosen;
-  c[ImGuiCol_TextSelectedBg] = ImVec4(0.22f, 0.53f, 0.85f, 0.35f);
+  c[ImGuiCol_Border] = colour::kPaperEdge;
+  c[ImGuiCol_PopupBg] = colour::kPaper;
+  c[ImGuiCol_Text] = colour::kInk;
+  c[ImGuiCol_TextDisabled] = colour::kInkSoft;
+  c[ImGuiCol_FrameBg] = colour::kPaperLight;
+  c[ImGuiCol_FrameBgHovered] = ImVec4(1.0f, 0.98f, 0.92f, 1.0f);
+  c[ImGuiCol_FrameBgActive] = ImVec4(1.0f, 0.98f, 0.92f, 1.0f);
+  c[ImGuiCol_Button] = colour::kBlue;
+  c[ImGuiCol_ButtonHovered] = ImVec4(0.24f, 0.49f, 0.78f, 1.0f);
+  c[ImGuiCol_ButtonActive] = colour::kNavy;
+  c[ImGuiCol_Header] = colour::kPaperLine;
+  c[ImGuiCol_HeaderHovered] = ImVec4(0.93f, 0.82f, 0.62f, 1.0f);
+  c[ImGuiCol_HeaderActive] = colour::kBrightGold;
+  c[ImGuiCol_CheckMark] = colour::kBlue;
+  c[ImGuiCol_SliderGrab] = colour::kBlue;
+  c[ImGuiCol_SliderGrabActive] = colour::kNavy;
+  c[ImGuiCol_PlotHistogram] = colour::kBlue;
+  c[ImGuiCol_Separator] = colour::kPaperLine;
+  c[ImGuiCol_NavCursor] = colour::kBrightGold;
+  c[ImGuiCol_ScrollbarBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.12f);
+  c[ImGuiCol_ScrollbarGrab] = colour::kPaperEdge;
+  c[ImGuiCol_ScrollbarGrabHovered] = colour::kGold;
+  c[ImGuiCol_ScrollbarGrabActive] = colour::kBrightGold;
+  c[ImGuiCol_Tab] = colour::kNavy;
+  c[ImGuiCol_TabHovered] = colour::kBlue;
+  c[ImGuiCol_TabSelected] = colour::kBlue;
+  c[ImGuiCol_TextSelectedBg] = ImVec4(0.18f, 0.43f, 0.72f, 0.35f);
+  c[ImGuiCol_ModalWindowDimBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.45f);
   style.WindowBorderSize = 0.0f;
   style.ChildBorderSize = 0.0f;
+  style.PopupBorderSize = 0.0f;
   style.FrameBorderSize = 1.0f;
+  style.FrameRounding = 8.0f;
+  style.ScrollbarRounding = 6.0f;
   style.WindowPadding = ImVec2(12, 12);
+  style.ItemSpacing = ImVec2(10, 9);
+  style.DisabledAlpha = 0.55f;
 }
 
 void Gui::process_event(const SDL_Event& event) {

@@ -94,13 +94,9 @@ class Launcher {
   // when it has none yet (a mod changed again in the town builder, say).
   std::filesystem::path save_path(std::uint32_t code_id) const;
   bool take_over_save(std::uint32_t from_code, const std::string& from_name);
-  // The game's menus from the ROM, now open, for the launcher's look.
-  void read_menu_art(const rom::Rom& rom);
-  // In the game's look when its menus could be read from the ROM, and the
-  // setup is done; null for ImGui's own.
-  const menu::Look* look() const {
-    return !setup_ && skin_.ready() && app_.gui.has_game_font() ? &look_ : nullptr;
-  }
+  // In the launcher's look (app/menu_widgets.h) once the setup is done;
+  // null for ImGui's own.
+  const menu::Look* look() const { return !setup_ ? &look_ : nullptr; }
   // What the save of the game in the ROM holds, if there is one.
   void read_save(std::string_view game_code);
   // Whether the setup has to be gone through first: the game is not built
@@ -125,10 +121,12 @@ class Launcher {
   // The setup before the first game: the ROM chosen and the game set up,
   // in the program's own look.
   void draw_setup();
-  // In the game's look, as its settings menu: the title on its ribbon, the
-  // page on the wooden board, and the message bar below it.
+  // In the launcher's look: on wooden planks, the column of pages on the
+  // left, the page beside it, and on all but the first page the message bar
+  // below it.
   void draw_dressed(LauncherChoice& choice, bool& done);
-  // The list of pages, and the version below it.
+  // The column: the name, the list of pages, the card of updates, and the
+  // version at its foot.
   void draw_page_list();
   void draw_page(LauncherChoice& choice, bool& done);
   // The popup about a newer version (ui::UpdateOffer: once a start), and
@@ -149,7 +147,6 @@ class Launcher {
   // The game chosen as the player knows it: "Original (Europe)", or
   // 'Mod "Dennis' Town"'; and a few words about it.
   std::string game_name(const KnownGame& game) const;
-  std::string game_detail(const KnownGame& game) const;
   // The file dialog for a ROM (.nds) or a patch (.xdelta): what is chosen
   // is taken as a file dropped on the window is.
   void choose_file(bool patch);
@@ -190,13 +187,17 @@ class Launcher {
   void draw_help();
   // Whether the check found a newer version.
   bool update_found() const;
+  // A release to update to: a newer one, or, for a test build (which
+  // cannot be compared with the releases), the newest.
+  bool update_offered() const;
   // Whether this program can update itself to it: a release's package for
   // this system, and a program that is not the developers' own build.
   bool can_update() const;
   void start_update();
-  // The newer version and Update now, or how far the update is; `narrow`
-  // in the list of pages.
-  void draw_update_card(bool narrow);
+  // The card of updates, always in the column of pages: the newer version
+  // and Update now, how far the update or the check is, or that this one
+  // is the newest, with Check for updates.
+  void draw_update_card();
   // Tools to find out what is slow or wrong: the frame log.
   void draw_debug();
   // A setting that is on or off, in either look; its buttons lined up with
@@ -223,7 +224,6 @@ class Launcher {
   bool setup_ = false;  // The setup is shown instead of the launcher.
   MenuSkin skin_;
   menu::Look look_;
-  bool skin_changed_ = false;  // The game font is to change before the next frame.
   std::string hint_;           // For the message bar, this frame.
   bool update_popup_ = false;  // The popup about a newer version is open.
   bool play_shown_ = false;    // The first page was shown last frame too.
@@ -235,7 +235,6 @@ class Launcher {
   std::optional<std::filesystem::path> rom_asked_;
   RomCheck rom_check_;
   std::optional<ui::SaveSummary> save_;
-  bool font_dressed_ = false;  // The game's font is the program's now.
   std::string rom_typed_;
   // The file dialog answers from another thread.
   struct DialogAnswer {
