@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <utility>
@@ -75,6 +76,73 @@ std::pair<std::uint32_t, std::uint32_t> heap_free(runtime::Bus& bus) {
   }
   return {total, largest};
 }
+
+
+// Temporary: what the leader does, for finding jumps and rides.
+std::string anim_name(runtime::Bus& bus, std::uint32_t actor, int index) {
+  const std::uint32_t list = bus.read32(actor + PartyFollow::kAnimationsOffset);
+  const std::uint32_t count = bus.read32(actor + PartyFollow::kAnimationCountOffset);
+  if (!in_main_memory(list) || index < 0 || static_cast<std::uint32_t>(index) >= count || count > 256) return "?";
+  const std::uint32_t entry = bus.read32(list + 12 * static_cast<std::uint32_t>(index));
+  if (!in_main_memory(entry)) return "?";
+  const std::uint32_t text = bus.read32(entry + 4);
+  if (!in_main_memory(text)) return "?";
+  std::string out;
+  for (std::uint32_t k = 0; k < 24; ++k) {
+    const std::uint32_t c = read8(bus, text + k);
+    if (c == 0) break;
+    out += static_cast<char>(c);
+  }
+  return out;
+}
+
+struct Tracer {
+  bool on = std::getenv("BD_PARTY_TRACE") != nullptr;
+  std::uint32_t leader = 0, frame = 0;
+  int anim = -999;
+  std::array<std::uint32_t, 0xC0> words{};
+  std::array<std::uint32_t, 0x40> state{};
+  FieldPoint last;
+  void run(runtime::Bus& bus, std::uint32_t actor) {
+    if (!on) return;
+    ++frame;
+    const std::uint32_t count = bus.read32(actor + PartyFollow::kAnimationCountOffset);
+    if (actor != leader) {
+      leader = actor;
+      std::string names;
+      for (std::uint32_t i = 0; i < count && i < 256; ++i)
+        names += " " + std::to_string(i) + ":" + anim_name(bus, actor, static_cast<int>(i));
+      log::info("party", "TRACE leader " + hex(actor) + " animations" + names);
+      for (std::uint32_t i = 0; i < words.size(); ++i) words[i] = bus.read32(actor + 4 * i);
+      for (std::uint32_t i = 0; i < state.size(); ++i) state[i] = bus.read32(PartyFollow::kState + 0x2C00 + 4 * i);
+    }
+    const auto index = static_cast<std::int16_t>(read16(bus, actor + PartyFollow::kAnimationPlayerOffset + PartyFollow::kPlayingOffset));
+    const FieldPoint at = place_of(bus, actor);
+    const bool moved_up = std::abs(at.y - last.y) > 0x40;
+    if (index != anim || moved_up || frame % 60 == 0) {
+      std::string diff;
+      for (std::uint32_t i = 0; i < words.size(); ++i) {
+        const std::uint32_t w = bus.read32(actor + 4 * i);
+        if (w != words[i] && !(i >= 0x17 && i < 0x26)) diff += " +" + hex(4 * i).substr(6) + "=" + hex(w);
+        words[i] = w;
+      }
+      std::string sdiff;
+      for (std::uint32_t i = 0; i < state.size(); ++i) {
+        const std::uint32_t w = bus.read32(PartyFollow::kState + 0x2C00 + 4 * i);
+        if (w != state[i]) sdiff += " s" + hex(0x2C00 + 4 * i).substr(4) + "=" + hex(w);
+        state[i] = w;
+      }
+      log::info("party", "TRACE f" + std::to_string(frame) + " anim " + std::to_string(index) + " " +
+                             anim_name(bus, actor, index) + " at " + std::to_string(at.x) + "," + std::to_string(at.y) +
+                             "," + std::to_string(at.z) + " dy " + std::to_string(at.y - last.y) +
+                             " mode " + std::to_string(read16(bus, PartyFollow::kState + PartyFollow::kModeOffset)) +
+                             " drawn " + std::to_string(read8(bus, actor + PartyFollow::kDrawnOffset)) + " |" + diff + " |" + sdiff);
+      anim = index;
+    }
+    last = at;
+  }
+};
+Tracer tracer;
 
 }  // namespace
 
@@ -361,6 +429,7 @@ void PartyFollow::after(runtime::Machine& machine) {
   }
 
   const FieldPoint lead = place_of(bus, leader);
+  tracer.run(bus, leader);
   if (battle_ended_.exchange(false) && leader == leader_) {
     // Back from a battle: the field was made again without them.
     log::info("party", "back from a battle: the companions are made again");
