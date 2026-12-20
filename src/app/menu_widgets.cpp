@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "core/i18n.h"
@@ -55,7 +56,47 @@ bool pill(const char* label, ImVec2 size, const ImVec4& fill, const ImVec4& bord
   ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFontSize() * 4);
   ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, padding);
   ImGui::PushFont(font, 0.0f);
-  const bool clicked = ImGui::Button(label, size);
+  // Where the width given leaves too little room for the label (a longer
+  // language, a narrow column), it wraps to more lines and the button grows.
+  const char* end = ImGui::FindRenderedTextEnd(label);
+  const ImVec2 measured = ImGui::CalcTextSize(label, end);
+  const float width = ImGui::CalcItemSize(size, measured.x + padding.x * 2, 0.0f).x;
+  bool clicked;
+  if (size.x != 0.0f && measured.x > width - padding.x * 2 && width > padding.x * 2 + ImGui::GetFontSize() * 2) {
+    const float wrap = width - padding.x * 2;
+    // A word longer than a line: the text a little smaller, rather than
+    // the word broken.
+    float longest = 0.0f;
+    for (const char* word = label; word < end;) {
+      const char* stop = word;
+      while (stop < end && *stop != ' ') ++stop;
+      longest = std::max(longest, ImGui::CalcTextSize(word, stop).x);
+      word = stop < end ? stop + 1 : end;
+    }
+    ImGui::PushFont(nullptr, longest > wrap ? ImGui::GetFontSize() * std::max(0.7f, wrap / longest) : 0.0f);
+    const ImVec2 wrapped = ImGui::CalcTextSize(label, end, false, wrap);
+    const float height = std::max(size.y, wrapped.y + padding.y * 2);
+    // Rounded less, as a pill of two lines would look like a lozenge.
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ImGui::GetFontSize() * 0.9f);
+    clicked = ImGui::Button((std::string("##") + label).c_str(), ImVec2(width, height));
+    ImGui::PopStyleVar();
+    const ImVec2 min = ImGui::GetItemRectMin();
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    // Each line in the middle.
+    float y = min.y + (height - wrapped.y) / 2;
+    for (const char* line = label; line < end;) {
+      const char* stop = ImGui::GetFont()->CalcWordWrapPosition(ImGui::GetFontSize(), line, end, wrap);
+      if (stop == line) stop = line + 1;
+      const float w = ImGui::CalcTextSize(line, stop).x;
+      list->AddText(ImVec2(std::floor(min.x + (width - w) / 2), std::floor(y)), ImGui::GetColorU32(ImGuiCol_Text), line, stop);
+      y += ImGui::GetTextLineHeight();
+      line = stop;
+      while (line < end && (*line == ' ' || *line == '\n')) ++line;
+    }
+    ImGui::PopFont();
+  } else {
+    clicked = ImGui::Button(label, size);
+  }
   ImGui::PopFont();
   ImGui::PopStyleVar(3);
   ImGui::PopStyleColor(5);
@@ -122,13 +163,22 @@ bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size
   }
   const float em = ImGui::GetFontSize();
   ImFont* font = look->gui->outlined_font();
-  const float text_size = em * 1.0f;
+  float text_size = em * 1.0f;
   const char* end = ImGui::FindRenderedTextEnd(label);
-  const ImVec2 text = font->CalcTextSizeA(text_size, FLT_MAX, 0.0f, label, end);
+  ImVec2 text = font->CalcTextSizeA(text_size, FLT_MAX, 0.0f, label, end);
   const float mark_room = mark ? em * 1.25f : 0.0f;
   // Below 0: as wide as there is room for, less that (-1: all of it).
   if (size.x < 0.0f) size.x = std::max(1.0f, ImGui::GetContentRegionAvail().x + size.x + 1.0f);
   else if (size.x == 0.0f) size.x = text.x + mark_room + em * 2.0f;
+  // A name longer than its ribbon (a longer language): a little smaller,
+  // rather than cut off.
+  if (detail == nullptr) {
+    const float room = size.x - mark_room - (mark ? em * 1.25f : em * 1.4f);
+    if (text.x > room && room > 0.0f) {
+      text_size *= std::max(0.7f, room / text.x);
+      text = font->CalcTextSizeA(text_size, FLT_MAX, 0.0f, label, end);
+    }
+  }
   if (size.y <= 0.0f) size.y = em * 2.2f;
   const ImVec2 min = ImGui::GetCursorScreenPos();
   const bool clicked = ImGui::InvisibleButton(label, size, ImGuiButtonFlags_EnableNav);
