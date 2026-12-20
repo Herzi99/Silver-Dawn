@@ -182,6 +182,9 @@ constexpr const char* kUsage =
     "                        the ARM9's registers) at each frame's end to FILE, a line a frame\n"
     "  --record-sound FILE   keep the program's sound in FILE (WAV, 16-bit stereo,\n"
     "                        48,000 samples a second)\n"
+    "  --launcher-page PAGE  without a ROM, show this page of the launcher, past the\n"
+    "                        setup (play, mods, settings, help, setup, debug); with\n"
+    "                        --frames and --capture, the launcher's last frame\n"
     "  --music-pack-url URL  the launcher's music pack from URL (a Google Drive link,\n"
     "                        https:// or file://), to try a pack before its link is in\n"
     "  --interpret-only      do not use the translated code (bright-dawn-game only)\n"
@@ -993,6 +996,8 @@ int main(int argc, char** argv) {
     } else if (arg == "--capture-every" && has_value && parse_number(argv[i + 1], 1, 1LL << 40, number)) {
       options.capture_every = static_cast<std::uint64_t>(number);
       ++i;
+    } else if (arg == "--launcher-page" && has_value) {
+      options.launcher_page = argv[++i];
     } else if (arg == "--music-pack-url" && has_value) {
       options.music_pack_url = argv[++i];
     } else if (arg == "--state-hash" && has_value) {
@@ -1057,8 +1062,8 @@ int main(int argc, char** argv) {
     complain(nullptr, "--capture needs --frames: it writes the last of them.");
     return 1;
   }
-  if (options.frames != 0 && !cl.have_source) {
-    complain(nullptr, "--frames needs a ROM: it is for playing one at once.");
+  if (options.frames != 0 && !cl.have_source && options.launcher_page.empty()) {
+    complain(nullptr, "--frames needs a ROM, or --launcher-page: it is for playing one at once.");
     return 1;
   }
   return run(cl, argc, argv);

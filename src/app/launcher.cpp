@@ -85,6 +85,15 @@ Launcher::Launcher(App& app) : app_(app) {
   if (app_.update.state() == UpdateCheck::State::Idle && app_.settings.toggle(ui::key::kCheckUpdates) &&
       ui::parse_release_version(BD_VERSION))
     app_.update.start();
+  if (const std::string& wanted = app_.options.launcher_page; !wanted.empty()) {
+    setup_ = false;
+    page_ = wanted == "mods"       ? Page::Mods
+            : wanted == "settings" ? Page::Settings
+            : wanted == "help"     ? Page::Help
+            : wanted == "setup"    ? Page::Setup
+            : wanted == "debug"    ? Page::Debug
+                                   : Page::Play;
+  }
   if (setup_) {
     log::info("launcher", built_state_ == BuiltState::None ? "the setup: the game is not built yet"
                                                            : "the setup: the game built before cannot be used");
@@ -455,6 +464,7 @@ LauncherChoice Launcher::run() {
   const bool vsync = SDL_SetRenderVSync(app_.renderer, 1);
   log::info("launcher", "shown");
   bool done = false;
+  std::uint64_t frame = 0;
   while (!done) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
@@ -523,6 +533,19 @@ LauncherChoice Launcher::run() {
     app_.gui.begin_frame();
     draw(choice, done);
     app_.gui.end_frame();
+    // --frames, without a ROM: the launcher ends after so many, its last
+    // picture written to --capture.
+    if (app_.options.frames > 0 && ++frame >= app_.options.frames) {
+      if (!app_.options.capture.empty()) {
+        if (SDL_Surface* surface = SDL_RenderReadPixels(app_.renderer, nullptr)) {
+          if (!SDL_SaveBMP(surface, app_.options.capture.c_str()))
+            log::warning("launcher", std::string("cannot write the capture: ") + SDL_GetError());
+          SDL_DestroySurface(surface);
+        }
+      }
+      choice.kind = LauncherChoice::Quit;
+      done = true;
+    }
     SDL_RenderPresent(app_.renderer);
     if (!vsync) SDL_Delay(15);
   }

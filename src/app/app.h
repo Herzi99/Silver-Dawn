@@ -47,7 +47,11 @@ struct Options {
   std::filesystem::path state_hash;  // Keep the game's sound in this WAV file.
   // The launcher downloads the music pack from here instead of from its own
   // link (ui/music_download.h): for trying a pack before its link is in.
-  std::string music_pack_url;  // Also write a frame every so many, named FILE-frame.bmp.
+  std::string music_pack_url;
+  // The launcher's page to show first, past the setup (play, mods,
+  // settings, help, setup or debug): for looking at its pages, with
+  // --frames and --capture.
+  std::string launcher_page;  // Also write a frame every so many, named FILE-frame.bmp.
   std::vector<input::ScriptedPress> script;
   std::vector<input::ScriptedTouch> touches;
   std::vector<input::ScriptedStick> sticks;
