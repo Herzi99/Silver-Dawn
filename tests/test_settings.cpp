@@ -409,7 +409,7 @@ TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
   CHECK(off.set_for_run(key::kWidescreen, "on").ok() && bd::ui::widescreen(off) == bd::nds::kWide16x9);
   CHECK(off.set_for_run(key::kWidescreen, "16:10").ok() && bd::ui::widescreen(off) == bd::nds::kWide16x10);
   // The file says which values it takes: the choices, not the old ones.
-  CHECK(off.to_text().find("# One of off, 16:9, 16:10, 21:9. Default: off.\ngraphics.widescreen = off\n") !=
+  CHECK(off.to_text().find("# One of auto, off, 16:9, 16:10, 21:9. Default: auto.\ngraphics.widescreen = off\n") !=
         std::string::npos);
 }
 

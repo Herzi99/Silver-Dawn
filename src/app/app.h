@@ -52,6 +52,10 @@ struct Options {
   // settings, help, setup or debug): for looking at its pages, with
   // --frames and --capture.
   std::string launcher_page;  // Also write a frame every so many, named FILE-frame.bmp.
+  // The window's size in pixels (--window-size), in place of the one the
+  // settings' scale gives: for trying a display's shape (3440 by 1440)
+  // with the offscreen video driver. 0 by 0: the scale's.
+  int window_width = 0, window_height = 0;
   std::vector<input::ScriptedPress> script;
   std::vector<input::ScriptedTouch> touches;
   std::vector<input::ScriptedStick> sticks;

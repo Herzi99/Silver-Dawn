@@ -108,6 +108,7 @@ constexpr const char* kUsage =
     "  --touch-screen-first  the touch screen above (or left of) the other\n"
     "  --fit                 fill the window instead of scaling by whole numbers\n"
     "  --fullscreen          start full screen\n"
+    "  --window-size WxH     open the window W by H pixels, not at the scale's size\n"
     "  --no-vsync            do not wait for the screen's refresh to show a picture\n"
     "  --screen-filter MODE  scaling the screens: sharp_smooth_edges (sharp pixels,\n"
     "                        smooth edges; the default), smooth (bilinear) or\n"
@@ -835,9 +836,10 @@ int run(CommandLine& cl, int argc, char** argv) {
   }
   int status = 0;
   {
-    const gfx::Point size = cl.have_source ? gfx::window_size(static_cast<int>(a.settings.number(ui::key::kScale)),
-                                                             ui::layout_options(a.settings))
-                                           : gfx::Point{gfx::kScreenWidth * 4, gfx::kScreenHeight * 4};
+    gfx::Point size = cl.have_source ? gfx::window_size(static_cast<int>(a.settings.number(ui::key::kScale)),
+                                                       ui::layout_options(a.settings))
+                                     : gfx::Point{gfx::kScreenWidth * 4, gfx::kScreenHeight * 4};
+    if (cl.options.window_width > 0) size = gfx::Point{cl.options.window_width, cl.options.window_height};
     if (!open_window(a, size, a.settings.choice(ui::key::kRenderer) == "vulkan")) {
       complain(nullptr, std::string("Cannot open a window: ") + SDL_GetError());
       SDL_Quit();
@@ -1071,6 +1073,12 @@ int main(int argc, char** argv) {
       cl.overrides.emplace_back(ui::key::kScaling, "fill");
     } else if (arg == "--fullscreen") {
       cl.overrides.emplace_back(ui::key::kFullscreen, "on");
+    } else if (arg == "--window-size" && has_value) {
+      int w = 0, h = 0;
+      if (std::sscanf(argv[++i], "%dx%d", &w, &h) == 2 && w > 0 && h > 0) {
+        cl.options.window_width = w;
+        cl.options.window_height = h;
+      }
     } else if (arg == "--no-vsync") {
       cl.overrides.emplace_back(ui::key::kVsync, "off");
     } else if (arg == "--no-settings") {

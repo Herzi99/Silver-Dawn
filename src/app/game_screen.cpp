@@ -587,7 +587,8 @@ void GameScreen::apply_settings(bool first) {
   // window is made as for 16:9 (ui::widescreen).
   if (first || scale != scale_applied_ || (aspect_ != was_aspect && !wide_fills_)) {
     scale_applied_ = scale;
-    if ((SDL_GetWindowFlags(app_.window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) == 0) {
+    if ((SDL_GetWindowFlags(app_.window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) == 0 &&
+        (app_.options.window_width == 0 || !first)) {
       gfx::LayoutOptions shape = layout_;
       if (wide_fills_) shape.wide_width = ui::widescreen(s).ds_width();
       const gfx::Point size = gfx::window_size(static_cast<int>(scale), shape);
