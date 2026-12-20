@@ -112,6 +112,7 @@ class StickWalk {
   // The current scene object, and the virtual table of the field's control
   // object.
   static constexpr std::uint32_t kScenePointer = 0x020792FC, kFieldControlTable = 0x021DCFAC;
+  static constexpr std::uint32_t kFieldControlTableAfterMenu = 0x021E0E3C;  // After the game's menu was open.
   // In the field's control object: the count of frames and the point to
   // walk to (16-bit; x, z 8 bytes on, 32-bit), the pace (32-bit) and the
   // camera's angle (16-bit).

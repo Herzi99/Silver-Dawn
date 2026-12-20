@@ -102,14 +102,14 @@ FieldPoint point_back(const FieldPoint& from, const std::deque<FieldPoint>& trai
 
 std::uint32_t PartyFollow::field_scene(runtime::Bus& bus) const {
   const std::uint32_t scene = bus.read32(kScenePointer);
-  if (in_main_memory(scene) && bus.read32(scene) == kFieldControlTable) {
+  if (in_main_memory(scene) && is_field_table(bus.read32(scene))) {
     field_ = scene;
     return scene;
   }
   // After a menu (the game's, or a message: searching a barrel), the scene
   // pointer still points to it, while the field goes on: the field's own,
   // as long as it is there.
-  if (in_main_memory(field_) && bus.read32(field_) == kFieldControlTable) return field_;
+  if (in_main_memory(field_) && is_field_table(bus.read32(field_))) return field_;
   field_ = 0;
   return 0;
 }
