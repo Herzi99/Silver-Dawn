@@ -485,9 +485,9 @@ over a 2D background too. A device without the count asked for gets the
 nearest it has (a software Vulkan device has 4x alone), and the log says
 so. The 2D stays sharp. In battles the 3D reaches the screen through a
 display capture at the DS's resolution, so MSAA changes little there.
-*Widescreen (3D)* (Settings, Graphics: *Off*, the default,
-*16:9* or *16:10*; `--widescreen` for 16:9, `--widescreen 16:10` for
-16:10) shows the touch screen (the bottom screen) with the 3D scene at that
+*Widescreen (3D)* (Settings, Graphics: *Automatic*, the default, *Off*,
+*16:9*, *16:10* or *21:9*; `--widescreen` for 16:9, `--widescreen 16:10`
+for 16:10, `--widescreen auto` for Automatic) shows the touch screen (the bottom screen) with the 3D scene at that
 aspect with the graphics hardware: the scene goes on 43 DS pixels further
 on each side at 16:9 (342 across), 26 at 16:10 (308 across, for screens
 of 16:10 such as the Steam Deck's), the 2D picture stays 256 by 192 in the
@@ -495,6 +495,21 @@ middle, and the top screen always stays 4:3 (also when the game puts its
 3D scene there); the stylus touches the
 middle (and the HUD's moved icons, below). A settings file of an older
 version that has the setting `on` is read as 16:9.
+*Automatic* (Silver Dawn) makes the aspect from the window: the side is
+the width the arrangement leaves the touch screen at the window's height
+(`gfx::fill_side`: all of it alone; beside the top screen or the side
+column, the rest), in whole DS pixels rounded down, from 0 (4:3) to
+21:9's 96 (`nds::kWidestSide`, as far as the sides are drawn), as the
+aspect `nds::wide_aspect_with_side` (256 plus two sides to 192, so that
+`side_columns` gives the side back). `GameScreen::settings_stale` makes
+it anew when the window's size changes (a resize, full screen), as when a
+setting does; the window itself is made as for 16:9. Filling the window,
+the touch screen is stretched by what its whole DS pixels leave of the
+width (`LayoutOptions::fill_width`, under a DS pixel at each side), and
+the side column takes the width the touch screen leaves, down to a
+quarter of the DS's width (`kSideColumnLeast`), so that the screens meet
+the window's edges. Past 21:9 (a 32:9 window with the touch screen alone)
+or narrower than 4:3 there are bars at the sides or above and below.
 Every widened size and test comes from the one aspect value
 (`nds::WideAspect`): a side is a whole number of DS pixels at every scale
 (`side_columns`, the aspect's exact side rounded up: 43 at 16:9, 26 at

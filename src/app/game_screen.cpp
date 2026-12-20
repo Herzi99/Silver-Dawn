@@ -499,8 +499,13 @@ void GameScreen::apply_settings(bool first) {
   if (!hardware) shown_3d_ = {};
   // Widescreen: the main engine's screen wider (16:9 or 16:10), where the
   // graphics hardware draws.
+  // Automatic (Silver Dawn): as wide as the window lets the touch screen
+  // be in the arrangement, made anew as the window changes (settings_stale).
   const nds::WideAspect was_aspect = aspect_;
-  aspect_ = hardware ? ui::widescreen(s) : nds::kNotWide;
+  wide_fills_ = hardware && ui::widescreen_fills(s);
+  aspect_ = wide_fills_ ? fill_aspect() : hardware ? ui::widescreen(s) : nds::kNotWide;
+  if (wide_fills_ && aspect_ != was_aspect)
+    log::writef(log::Level::Info, "game", "widescreen to fill the window: %d DS pixels across", static_cast<int>(aspect_.ds_width()));
   wide_ = aspect_.wide();
   hardware_.set_wide(aspect_);
   hardware_.set_anti_aliasing(ui::msaa_samples(s));
@@ -578,10 +583,15 @@ void GameScreen::apply_settings(bool first) {
     }
   }
   const long long scale = s.number(key::kScale);
-  if (first || scale != scale_applied_ || aspect_ != was_aspect) {
+  // Automatic widescreen follows the window, never the window it: the
+  // window is made as for 16:9 (ui::widescreen).
+  if (first || scale != scale_applied_ || (aspect_ != was_aspect && !wide_fills_)) {
     scale_applied_ = scale;
-    if ((SDL_GetWindowFlags(app_.window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) == 0) {
-      const gfx::Point size = gfx::window_size(static_cast<int>(scale), layout_);
+    if ((SDL_GetWindowFlags(app_.window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) == 0 &&
+        (app_.options.window_width == 0 || !first)) {
+      gfx::LayoutOptions shape = layout_;
+      if (wide_fills_) shape.wide_width = ui::widescreen(s).ds_width();
+      const gfx::Point size = gfx::window_size(static_cast<int>(scale), shape);
       SDL_SetWindowSize(app_.window, size.x, size.y);
     }
   }
@@ -613,7 +623,7 @@ bool GameScreen::frame() {
   keep_capture();
   if (!handle_events()) return false;
   if (menu_open_ && !run_menu()) return false;
-  if (app_.settings.revision() != settings_seen_) apply_settings(false);
+  if (settings_stale()) apply_settings(false);
   read_input();
   const bool capture_last = app_.options.frames != 0 && frames_run_ == app_.options.frames && !app_.options.capture.empty();
   const bool capture_now = capture_last || (app_.options.capture_every != 0 && !app_.options.capture.empty() &&
@@ -857,7 +867,7 @@ void GameScreen::run_pipelined() {
   for (;;) {
     if (!handle_events()) break;
     if (menu_open_ && !hold([&] { return run_menu(); })) break;
-    if (app_.settings.revision() != settings_seen_) hold([&] {
+    if (settings_stale()) hold([&] {
         apply_settings(false);
         return true;
       });
@@ -1861,6 +1871,16 @@ int GameScreen::scale_3d() const {
   return ui::resolution_3d(app_.settings, static_cast<int>(std::max(screens_.top.h, screens_.bottom.h)));
 }
 
+nds::WideAspect GameScreen::fill_aspect() const {
+  int width = 0, height = 0;
+  SDL_GetCurrentRenderOutputSize(app_.renderer, &width, &height);
+  return nds::wide_aspect_with_side(gfx::fill_side(width, height, layout_, nds::kWidestSide));
+}
+
+bool GameScreen::settings_stale() const {
+  return app_.settings.revision() != settings_seen_ || (wide_fills_ && fill_aspect() != aspect_);
+}
+
 void GameScreen::give_up_hardware(const char* why) {
   log::warning("3d", std::string("the graphics hardware failed to ") + why +
                          ", so the processor draws the 3D pictures from now on");
@@ -1875,6 +1895,7 @@ void GameScreen::give_up_hardware(const char* why) {
   side_camera_ = false;
   scenes_recorded_ = false;
   wide_ = false;
+  wide_fills_ = false;
   aspect_ = nds::kNotWide;
   hardware_.set_wide(nds::kNotWide);
   console_->geometry().set_wide(nds::kNotWide);
@@ -2533,7 +2554,7 @@ bool GameScreen::run_menu() {
       if (event.type == SDL_EVENT_GAMEPAD_ADDED) add_gamepad(event.gdevice.which);
       if (event.type == SDL_EVENT_GAMEPAD_REMOVED) remove_gamepad(event.gdevice.which);
     }
-    if (app_.settings.revision() != settings_seen_) apply_settings(false);
+    if (settings_stale()) apply_settings(false);
     draw();
     app_.gui.begin_frame();
     draw_menu();
@@ -3140,7 +3161,7 @@ bool GameScreen::hold_if_paused() {
   for (;;) {
     if (!handle_events()) return false;
     if (menu_open_ && !run_menu()) return false;
-    if (app_.settings.revision() != settings_seen_) apply_settings(false);
+    if (settings_stale()) apply_settings(false);
     draw();
     if (capture_asked_) capture_this_frame();
     if (overlay_shown_) draw_overlay();
@@ -3433,12 +3454,15 @@ void GameScreen::write_perf_report() {
     const char* filter = filter_ == gfx::ScreenFilter::SharpSmoothEdges ? "sharp pixels, smooth edges"
                          : filter_ == gfx::ScreenFilter::Smooth         ? "smooth"
                                                                         : "sharp";
+    // Automatic: "auto 356" (DS pixels across), else the aspect's name.
+    const std::string aspect_name =
+        wide_fills_ ? "auto " + std::to_string(static_cast<int>(aspect_.ds_width())) : std::string(aspect_.name());
     char summary[512];
     std::snprintf(summary, sizeof summary,
                   "scale %lld, 3D %dx (%s), widescreen %s (HUD %s), 3D by %s, 2D top %s / bottom %s, filter %s, "
                   "textures %s, window %d x %d%s, vsync %s",
                   st.number(key::kScale), hardware ? scale_3d() : 1, st.choice(key::k3DResolution).c_str(),
-                  std::string(aspect_.name()).c_str(), st.choice(key::kWidescreenHud).c_str(), hardware ? "gpu" : "processor", path_2d(0),
+                  aspect_name.c_str(), st.choice(key::kWidescreenHud).c_str(), hardware ? "gpu" : "processor", path_2d(0),
                   path_2d(1), filter, st.choice(key::kTextures).c_str(), w, h,
                   fullscreen_applied_ ? " full screen" : "", vsync_mode_.c_str());
     t.text("summary", summary);
@@ -3446,7 +3470,7 @@ void GameScreen::write_perf_report() {
     t.text("resolution_3d_setting", st.choice(key::k3DResolution));
     t.number("resolution_3d", hardware ? scale_3d() : 1);
     t.flag("widescreen", wide_);
-    t.text("widescreen_aspect", std::string(aspect_.name()));
+    t.text("widescreen_aspect", aspect_name);
     t.text("widescreen_hud", st.choice(key::kWidescreenHud));
     t.text("renderer_3d", hardware ? "gpu" : "processor");
     t.text("renderer_2d_top", path_2d(0));

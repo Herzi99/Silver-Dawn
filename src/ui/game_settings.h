@@ -183,9 +183,14 @@ nds::EdgeMarking edge_marking(const platform::Settings& settings);
 // Modern anti-aliasing of the 3D scenes with the graphics hardware (where
 // the DS's own smoothing is not drawn): MSAA's points a pixel, 1 for none.
 int msaa_samples(const platform::Settings& settings);
-// Widescreen's aspect (Off, 16:9 or 16:10): nds::kNotWide for Off. With
-// the graphics hardware only (the caller checks).
+// Widescreen's aspect (Off, 16:9, 16:10 or 21:9): nds::kNotWide for Off.
+// With the graphics hardware only (the caller checks). Automatic (Silver
+// Dawn): 16:9, the shape a window opens at; the game widens the screen to
+// the window it is shown in (widescreen_fills, gfx::fill_side).
 nds::WideAspect widescreen(const platform::Settings& settings);
+// Whether Widescreen is Automatic: as wide as the window lets the main
+// screen be.
+bool widescreen_fills(const platform::Settings& settings);
 // The pictures a second the bottom screen's 3D is drawn at (60 to
 // kMostFrameRate), or 0 for Original: as the game draws it.
 inline constexpr int kMostFrameRate = 240;  // Screen: as many as it refreshes, up to this.

@@ -209,6 +209,12 @@ class GameScreen {
   std::string heavy_settings() const;
   // The processor draws the 3D pictures from the next frame on.
   void give_up_hardware(const char* why);
+  // Silver Dawn, Automatic widescreen: the aspect that fills the window as
+  // it is now (gfx::fill_side).
+  nds::WideAspect fill_aspect() const;
+  // The settings changed since they were applied, or the window did where
+  // the widescreen follows it.
+  bool settings_stale() const;
   // Screen i's picture `source` (the console's or the graphics hardware's),
   // enlarged without smoothing to `factor` times the DS screen's size, made
   // again when the factor changes or the screens do; nothing if it cannot be.
@@ -414,6 +420,9 @@ class GameScreen {
   bool wide_ = false;  // Widescreen, with the graphics hardware (Hardware3D::set_wide).
   nds::WideAspect aspect_ = nds::kNotWide;  // Its aspect (16:9 or 16:10); kNotWide when off.
   bool wide_hud_ = false;  // And its HUD at the wide screen's edges (nds::WideHud).
+  // Silver Dawn: Automatic widescreen, aspect_ as wide as the window lets
+  // the touch screen be (fill_aspect), with the graphics hardware.
+  bool wide_fills_ = false;
   // The title (nds/title_logo.h): the frame last looked at; the check; the
   // logo last put together from a scene (found_logo_, kept to tell when it
   // is the same) and the one shown, found in the top screen's scene, the first
