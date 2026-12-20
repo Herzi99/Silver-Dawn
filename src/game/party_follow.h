@@ -22,6 +22,19 @@
 //   Its place is written as both the place now and the one before, as the
 //   game would otherwise draw it partly back toward the one before; it is
 //   not in the leader's way (kPassOffset), so the leader walks through.
+// - the leader's moves through the air or on the slide (JUMP, LAND, FALL,
+//   DROP, ...: kMoves) are kept on the trail with the place: a companion
+//   plays the same animation where the leader played it, and goes through
+//   the same arc (the trail holds a point each frame of such a move, and a
+//   leg's length counts its height when that is more than the way along, so
+//   that a drop straight down is gone through, not skipped);
+// - the leader carried by something (a gondola across a gorge, a lift, a
+//   cart): it moves, but not in an animation of its own moving (kWalks,
+//   kMoves) for kCarriedFrames; or it moves more than kMostStep in one frame
+//   (put elsewhere). The companions are hidden then, as on a vine, and come
+//   out at the leader's place once it walks again, or has stood still for
+//   kRideEndFrames. Whatever the leader plays while moved, and whatever moves
+//   it, that is a ride: the companions do not run after it.
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
 // means it is gone, and it is made again in the next area. (Within an area,
@@ -37,9 +50,10 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
-#include <string>
 #include <deque>
+#include <string>
 #include <vector>
 
 #include "runtime/machine.h"
@@ -54,9 +68,50 @@ struct FieldPoint {
 // The game's facing (65536 a turn) for a step of `dx`, `dz` (0: toward +z).
 std::uint16_t facing_for(std::int32_t dx, std::int32_t dz);
 
+// A leg's length on the trail: the way along, or its height when that is
+// more (a drop).
+double trail_length(const FieldPoint& a, const FieldPoint& b);
+
 // The point `distance` back along `trail` (newest last) from `from`, or the
-// oldest point if the trail is shorter.
-FieldPoint point_back(const FieldPoint& from, const std::deque<FieldPoint>& trail, std::int64_t distance);
+// oldest point if the trail is shorter. `leg`, if given, is set to the index
+// in `trail` of the leg's older end (the newer end is the next point, or
+// `from`), or to trail.size() when the point is the oldest one.
+FieldPoint point_back(const FieldPoint& from, const std::deque<FieldPoint>& trail, std::int64_t distance,
+                      std::size_t* leg = nullptr);
+
+// The animation of `kMoves` named `name`, or nullptr when it is none of them.
+const char* trail_move(const std::string& name);
+// Whether `move` (of kMoves) is one through the air.
+bool in_air(const char* move);
+// Whether `name` is an animation of the leader moving by itself.
+bool walk_animation(const std::string& name);
+
+// Whether the leader is carried (a ride: a gondola, a lift, a cart), from
+// how far it moved in a frame (trail_length) and whether in an animation of
+// its own moving (walking: kWalks, kMoves). See PartyFollow.
+class RideWatch {
+ public:
+  static constexpr std::int32_t kStillStep = 16;  // A frame's move up to this is standing.
+  // Moved in no walk for this many frames in a row: carried. The game's own
+  // walk may start a frame after the first step.
+  static constexpr int kCarriedFrames = 6;
+  // A ride ends when the leader walks, or has stood still this long.
+  static constexpr int kRideEndFrames = 90;
+  // More in one frame than a run or a jump goes: put elsewhere.
+  static constexpr double kMostStep = 0x2000;
+
+  // True while the companions are to be hidden: carried, or put elsewhere
+  // (that frame only, so that they come out where the leader is then).
+  bool update(double step, bool walking);
+  // Carried (not only put elsewhere).
+  bool riding() const { return riding_; }
+  void reset() { *this = RideWatch{}; }
+
+ private:
+  bool riding_ = false;
+  int moved_frames_ = 0;  // Frames in a row moved in no walk.
+  int still_ = 0;         // Frames stood still while riding.
+};
 
 class PartyFollow : public runtime::Machine::CallHook {
  public:
@@ -103,6 +158,15 @@ class PartyFollow : public runtime::Machine::CallHook {
   // In the animation player: the index playing (16 bits, signed).
   static constexpr std::uint32_t kPlayingOffset = 0xA0;
   static constexpr const char* kClimb = "TSUTA";  // The animation of climbing a vine.
+  // The leader's moves the companions do too, where it did them.
+  static constexpr std::array<const char*, 11> kMoves = {"JUMP",  "LAND",        "FALL", "DROP",     "DROP_W", "DOWNFALL",
+                                                         "SLIDE", "WATER_SLIDE", "SLIP", "SKI_LAND", "SKI"};
+  // Those of kMoves through the air: a companion is not drawn standing in one.
+  static constexpr std::array<const char*, 5> kAirMoves = {"JUMP", "FALL", "DROP", "DROP_W", "DOWNFALL"};
+  // The leader's animations of moving by itself (besides kMoves). Moved in
+  // any other (STAND, CHAIR, TRUCK_JUMP, a scene's), it is carried.
+  static constexpr std::array<const char*, 7> kWalks = {"WALK",       "RUN",          "PUSH",        "TSUTA",
+                                                        "TSUTA_SIDE", "ENG_ACT_PUSH", "ENG_ACT_PULL"};
 
   static constexpr std::int32_t kTrailStep = 0x600;   // 0.375 units.
   static constexpr std::int32_t kSpacing = 0x1800;    // 1.5 units.
@@ -114,6 +178,7 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr int kMostCompanions = 3;
   // Field frames to wait for a companion asked for before asking again.
   static constexpr int kMostWait = 600;
+  static constexpr std::size_t kMostTrail = 256;  // Points kept on the trail.
 
   // Up to how many walk behind the leader, 0 for none. Any thread.
   void set_count(int count) { count_.store(count); }
@@ -162,9 +227,10 @@ class PartyFollow : public runtime::Machine::CallHook {
   bool make(runtime::Machine& machine, std::uint32_t leader, std::uint32_t actor, Companion& companion, int place);
   // The game made companion `k`'s person (call_guest_first in before).
   void made(runtime::Machine& machine, std::size_t k, std::uint32_t area, std::uint32_t actor);
-  void play(runtime::Machine& machine, Companion& companion, const char* name);
-  // Whether `actor` plays the animation `name` now.
-  static bool playing(runtime::Bus& bus, std::uint32_t actor, const char* name);
+  // False when the companion has no animation of that name.
+  bool play(runtime::Machine& machine, Companion& companion, const char* name);
+  // The name of the animation `actor` plays now ("" when there is none).
+  static std::string playing(runtime::Bus& bus, std::uint32_t actor);
 
   std::atomic<int> count_{0};
   std::array<Companion, kMostCompanions> companions_{};
@@ -175,6 +241,11 @@ class PartyFollow : public runtime::Machine::CallHook {
   std::vector<std::uint32_t> left_;
   std::atomic<bool> battle_ended_{false};
   std::deque<FieldPoint> trail_;  // Oldest first.
+  // For each point of trail_, the leader's move (kMoves) as it got there, or
+  // nullptr (walking).
+  std::deque<const char*> moves_;
+  const char* lead_move_ = nullptr;  // The leader's move now.
+  RideWatch ride_;                   // Whether the leader is carried.
   std::uint32_t leader_ = 0;      // The leader's actor the trail is of.
   std::uint32_t area_ = 0;        // Counts the areas: one made for an earlier one is not placed.
   int ask_ = -1;                  // The companion to ask the game to make in before, or -1.

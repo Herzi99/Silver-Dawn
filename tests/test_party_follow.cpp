@@ -1,5 +1,7 @@
 // The party behind the leader (game/party_follow.h): the facing for a step,
-// and the place a companion stands on the leader's trail.
+// the place a companion stands on the leader's trail, the leader's moves
+// the companions copy, and the leader carried (a ride).
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <deque>
@@ -48,4 +50,79 @@ TEST(the_height_follows_the_trail_too) {
   const FieldPoint leader{0x2000, 0x1000, 0};
   const FieldPoint p = point_back(leader, trail, 0x1000);
   CHECK(near(p.x, 0x1000) && near(p.y, 0x800));
+}
+
+TEST(a_drop_straight_down_is_as_long_as_it_is_high) {
+  // The leader jumped down 0x2000 from (0, 0x2000, 0), and walked on 0x800.
+  const std::deque<FieldPoint> trail{{0, 0x2000, 0}, {0, 0, 0}};
+  const FieldPoint leader{0x800, 0, 0};
+  std::size_t leg = 99;
+  // 0x1800 back: halfway down the drop, on the leg from trail[0] to trail[1].
+  const FieldPoint p = point_back(leader, trail, 0x1800, &leg);
+  CHECK(near(p.x, 0) && near(p.y, 0x1000));
+  CHECK(leg == 0);
+  // 0x400 back: on the leg from trail[1] to the leader.
+  point_back(leader, trail, 0x400, &leg);
+  CHECK(leg == 1);
+  // Further than the trail goes: at its start, on no leg.
+  point_back(leader, trail, 0x10000, &leg);
+  CHECK(leg == trail.size());
+}
+
+TEST(a_slope_is_as_long_as_its_way_along) {
+  CHECK(near(static_cast<std::int32_t>(bd::game::trail_length({0, 0, 0}, {0x1000, 0x400, 0})), 0x1000));
+  CHECK(near(static_cast<std::int32_t>(bd::game::trail_length({0, 0, 0}, {0x100, -0x1000, 0})), 0x1000));
+}
+
+TEST(the_leaders_jumps_are_copied_and_its_walks_are_its_own_moving) {
+  CHECK(bd::game::trail_move("JUMP") != nullptr);
+  CHECK(bd::game::trail_move("DROP") != nullptr);
+  CHECK(bd::game::trail_move("WALK") == nullptr);
+  CHECK(bd::game::trail_move("CHAIR") == nullptr);
+  CHECK(bd::game::in_air(bd::game::trail_move("JUMP")));
+  CHECK(!bd::game::in_air(bd::game::trail_move("SLIDE")));
+  CHECK(!bd::game::in_air(nullptr));
+  CHECK(bd::game::walk_animation("RUN"));
+  CHECK(!bd::game::walk_animation("STAND"));
+  CHECK(!bd::game::walk_animation("TRUCK_JUMP"));
+}
+
+TEST(moved_without_walking_is_a_ride_until_the_leader_walks) {
+  bd::game::RideWatch ride;
+  // Walking: no ride.
+  for (int i = 0; i < 20; ++i) CHECK(!ride.update(0x200, true));
+  // Moved while standing (in a gondola): a ride after a few frames.
+  bool hidden = false;
+  for (int i = 0; i < bd::game::RideWatch::kCarriedFrames; ++i) hidden = ride.update(0x100, false);
+  CHECK(hidden && ride.riding());
+  // A stop on the way does not end it at once.
+  for (int i = 0; i < 10; ++i) CHECK(ride.update(0, false));
+  CHECK(ride.update(0x100, false));
+  // It walks off: over.
+  CHECK(!ride.update(0x200, true));
+  CHECK(!ride.riding());
+}
+
+TEST(a_ride_ends_when_the_leader_has_stood_still_long_enough) {
+  bd::game::RideWatch ride;
+  for (int i = 0; i < 10; ++i) ride.update(0x100, false);
+  CHECK(ride.riding());
+  bool hidden = true;
+  for (int i = 0; i < bd::game::RideWatch::kRideEndFrames; ++i) hidden = ride.update(0, false);
+  CHECK(!hidden && !ride.riding());
+}
+
+TEST(a_leader_put_elsewhere_hides_the_companions_for_a_frame) {
+  bd::game::RideWatch ride;
+  CHECK(ride.update(0x10000, true));
+  CHECK(!ride.riding());
+  CHECK(!ride.update(0x200, true));
+}
+
+TEST(a_frame_or_two_standing_while_moving_is_no_ride) {
+  bd::game::RideWatch ride;
+  CHECK(!ride.update(0x200, false));
+  CHECK(!ride.update(0x200, false));
+  CHECK(!ride.update(0x200, true));
+  CHECK(!ride.riding());
 }
