@@ -21,9 +21,9 @@ namespace bd::ui {
 
 // Whether the frame rate is Screen by default (and recommended, and taken
 // once in place of Original at the start of a new version: ui/
-// recommended_settings.h). Off until the 3D drawn between the game's
-// pictures no longer makes figures' textures flicker: the one line to switch.
-inline constexpr bool kScreenFrameRateByDefault = false;
+// recommended_settings.h). On since the in-between pictures keep each
+// model's bones matched in order while the camera moves.
+inline constexpr bool kScreenFrameRateByDefault = true;
 
 // The keys.
 namespace key {
