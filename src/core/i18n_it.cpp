@@ -1577,6 +1577,10 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Avvia una volta il gioco originale; poi le mod partono senza preparazione."},
       {"Translate the mod fully (faster)",
        "Traduci tutta la mod (più veloce)"},
+      {"The newest release is newer than this test build:",
+       "La versione pubblicata più recente è più nuova di questa versione di prova:"},
+      {"This test build is newer than the newest release:",
+       "Questa versione di prova è più nuova dell'ultima versione pubblicata:"},
   };
   return table;
 }

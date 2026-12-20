@@ -87,6 +87,12 @@ bool install_package(const fs::path& root, const fs::path& install, fs::path& pr
     error = "the package could not be read" + (ec ? ": " + ec.message() : std::string());
     return false;
   }
+  // Only a package with the program under its name of now: one of the time
+  // before (bright-dawn) would start an older program beside this one.
+  if (std::find(files.begin(), files.end(), fs::path(kProgramNames[0])) == files.end()) {
+    error = std::string("the package has no ") + kProgramNames[0] + ": it is older than this program";
+    return false;
+  }
   // What was done, to be undone if a later step fails: a file put aside
   // (its .old name), a new file put in place.
   struct Step {

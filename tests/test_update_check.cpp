@@ -226,3 +226,37 @@ TEST(update_check_reads_the_list_of_checksums) {
   CHECK(!bd::ui::sha256_listed(sums, "silver-dawn"));
   CHECK(!bd::ui::sha256_listed("", "a"));
 }
+
+TEST(update_check_installs_only_what_is_newer_than_this_program) {
+  using Standing = bd::ui::UpdateResult::Standing;
+  bd::ui::Release release;
+  release.tag = "v0.1.0-pre.70";
+  const std::string package = "silver-dawn-windows-x86_64.zip";
+  // A release: only a newer one, never the same or an older one.
+  CHECK(bd::ui::may_install("0.1.0-pre.69 (abc1234)", release, package, Standing::Unknown));
+  CHECK(!bd::ui::may_install("0.1.0-pre.70 (abc1234)", release, package, Standing::Unknown));
+  CHECK(!bd::ui::may_install("0.1.0-pre.71 (abc1234)", release, package, Standing::Unknown));
+  // A test build: only a release made after its commit.
+  CHECK(bd::ui::may_install("0.1.0-dev (63e5b9e)", release, package, Standing::ReleaseNewer));
+  CHECK(!bd::ui::may_install("0.1.0-dev (63e5b9e)", release, package, Standing::BuildNewer));
+  CHECK(!bd::ui::may_install("0.1.0-dev (63e5b9e)", release, package, Standing::Same));
+  CHECK(!bd::ui::may_install("0.1.0-dev (63e5b9e)", release, package, Standing::Unknown));
+  // Never a package of the time before the program was called Silver Dawn.
+  CHECK(!bd::ui::may_install("0.1.0-pre.10", release, "bright-dawn-windows-x86_64.zip", Standing::Unknown));
+  CHECK(!bd::ui::may_install("0.1.0-dev (63e5b9e)", release, "bright-dawn-linux-x86_64.tar.gz", Standing::ReleaseNewer));
+}
+
+TEST(update_check_reads_how_a_release_stands_to_a_test_build) {
+  using Standing = bd::ui::UpdateResult::Standing;
+  CHECK(bd::ui::build_commit("0.1.0-dev (63e5b9e)") == std::optional<std::string>("63e5b9e"));
+  CHECK(!bd::ui::build_commit("0.1.0-dev"));
+  CHECK(!bd::ui::build_commit("0.1.0-dev (local)"));
+  CHECK(bd::ui::compare_api("63e5b9e", "v0.1.0-pre.70") ==
+        "https://api.github.com/repos/Herzi99/Silver-Dawn/compare/63e5b9e...v0.1.0-pre.70");
+  CHECK(bd::ui::read_standing(R"({"url": "x", "status": "ahead", "ahead_by": 3, "files": [{"status": "modified"}]})") ==
+        Standing::ReleaseNewer);
+  CHECK(bd::ui::read_standing(R"({"status":"behind","behind_by":12})") == Standing::BuildNewer);
+  CHECK(bd::ui::read_standing(R"({"status": "identical"})") == Standing::Same);
+  CHECK(bd::ui::read_standing(R"({"status": "diverged"})") == Standing::Unknown);
+  CHECK(bd::ui::read_standing("Not Found") == Standing::Unknown);
+}

@@ -1594,6 +1594,10 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Einmal das Originalspiel starten, dann starten Mods ohne Einrichten."},
       {"Translate the mod fully (faster)",
        "Mod ganz übersetzen (schneller)"},
+      {"The newest release is newer than this test build:",
+       "Die neueste Veröffentlichung ist neuer als diese Testversion:"},
+      {"This test build is newer than the newest release:",
+       "Diese Testversion ist neuer als die neueste Veröffentlichung:"},
   };
   return table;
 }
