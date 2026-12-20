@@ -2822,7 +2822,9 @@ void GameScreen::draw_menu() {
   ImGui::EndChild();
   const std::string& help = book_.hovered_help();
   const ImVec2 bar_min(ImGui::GetCursorScreenPos().x, ImGui::GetCursorScreenPos().y + em * 0.6f - ImGui::GetStyle().ItemSpacing.y);
-  const ImRect bar(bar_min, ImVec2(bar_min.x + ImGui::GetContentRegionAvail().x, bar_min.y + bar_height));
+  // As wide as the book's lines.
+  const float bar_width = std::min(ImGui::GetContentRegionAvail().x, std::floor(em * SettingsBook::kLineWidth));
+  const ImRect bar(bar_min, ImVec2(bar_min.x + bar_width, bar_min.y + bar_height));
   menu::message_bar(look, ImGui::GetWindowDrawList(), bar, help.empty() ? std::string(i18n::tr("Changes take effect at once and are kept.")) : help);
   ImGui::End();
 }

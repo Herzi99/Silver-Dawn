@@ -23,6 +23,9 @@ namespace bd::app {
 
 class SettingsBook {
  public:
+  // In the launcher's look, the widest the settings' lines get, in the
+  // font's size: about 1000 pixels at a scale of 1.
+  static constexpr float kLineWidth = 62.0f;
   // Draws the book in the space left in the current ImGui window. Returns
   // the keys the player changed this frame; they are already set.
   // `advanced`: whether the Advanced chapter is shown (the game's menu may
