@@ -2067,7 +2067,11 @@ void Launcher::draw_whats_new() {
   // The notes written for players, in the player's language where there
   // are some; what has none in it is in English, and the page says so.
   const i18n::Language shown = i18n::language();
-  const char* code = shown == i18n::Language::German ? "de" : shown == i18n::Language::Italian ? "it" : "en";
+  const char* code = shown == i18n::Language::German    ? "de"
+                     : shown == i18n::Language::Italian ? "it"
+                     : shown == i18n::Language::French  ? "fr"
+                     : shown == i18n::Language::Spanish ? "es"
+                                                        : "en";
   const std::vector<std::string> languages = ui::notes_languages(
       code, i18n::system_languages(), app_.settings.choice(ui::key::kProgramLanguage) == "auto");
   if (shown != i18n::Language::English && plan.some_in_english(languages))

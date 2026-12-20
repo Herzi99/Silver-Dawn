@@ -72,7 +72,7 @@ struct WhatsNewPlan {
 };
 
 // The languages the notes are wanted in, most wanted first: the program's
-// language ("de", "en", "it"); when that is English as the computer is set,
+// language ("de", "en", "it", "fr", "es"); when that is English as the computer is set,
 // first the computer's own (the notes have French and Spanish too).
 std::vector<std::string> notes_languages(std::string_view program, std::span<const std::string> computer,
                                          bool automatic);
