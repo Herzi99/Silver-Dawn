@@ -34,7 +34,8 @@
 //   (put elsewhere). The companions are hidden then, as on a vine, and come
 //   out at the leader's place once it walks again, or has stood still for
 //   kRideEndFrames. Whatever the leader plays while moved, and whatever moves
-//   it, that is a ride: the companions do not run after it.
+//   it, that is a ride: the companions do not run after it. Nor are they
+//   drawn while the leader is not (kDrawnOffset): it went into something.
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
 // means it is gone, and it is made again in the next area. (Within an area,

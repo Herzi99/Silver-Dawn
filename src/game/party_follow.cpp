@@ -534,9 +534,13 @@ void PartyFollow::after(runtime::Machine& machine) {
   const bool climbing = animation == kClimb;
   const bool ride = ride_.update(trail_length(last_leader_, lead),
                                  walk_animation(animation) || trail_move(animation) != nullptr);
-  if (count <= 0 || read16(bus, kState + kModeOffset) == kOtherMode || climbing || ride) {
+  // Not drawn itself (gone into something the game draws in its place): nor
+  // are they.
+  const bool unseen = read8(bus, leader + kDrawnOffset) == 0;
+  if (count <= 0 || read16(bus, kState + kModeOffset) == kOtherMode || climbing || ride || unseen) {
     note(count <= 0                 ? "switched off"
          : climbing                 ? "hidden while the leader climbs"
+         : unseen                   ? "hidden while the leader is not drawn"
          : ride && !ride_.riding()         ? "hidden: the leader was put elsewhere"
          : ride                     ? "hidden while the leader is carried (" + (animation.empty() ? std::string("no animation") : animation) + ")"
                                     : "on the ship");
