@@ -190,7 +190,15 @@ void HdText::frame(nds::Console& console, bool on) {
           }
         }
         last_ = std::move(best);
+        tell_alike(console, last_, false);
         detected_ = seen_;
+      } else if (read && !last_.runs.empty() && !told_still_) {
+        tell_alike(console, last_, true);  // Still since the last frame.
+        told_still_ = true;
+      }
+      if (read && seen_ != still_seen_) {
+        still_seen_ = seen_;
+        told_still_ = false;
       }
     }
     if (!on || finder_ == nullptr || !read) {
@@ -204,6 +212,69 @@ void HdText::frame(nds::Console& console, bool on) {
   if (hide != hidden_ || engine.hidden_backgrounds() != (hide ? 1u << kLayer : 0u)) {
     engine.set_hidden_backgrounds(hide ? 1u << kLayer : 0u);
     hidden_ = hide;
+  }
+}
+
+namespace {
+
+// The letters drawn alike, by one of them: the others.
+bool alike(char32_t a, char32_t b) {
+  static constexpr std::array<std::u32string_view, 4> kGroups{U"Il\u00A6", U"\"\u201C\u201D", U"'\u2018\u2019", U",\u201A"};
+  if (a == b) return true;
+  for (std::u32string_view g : kGroups)
+    if (g.find(a) != std::u32string_view::npos && g.find(b) != std::u32string_view::npos) return true;
+  return false;
+}
+
+bool has_alike(const std::u32string& text) {
+  for (char32_t c : text)
+    if (c == U'I' || c == U'l' || c == U'"' || c == U'\'' || c == U',' || c == 0x201C || c == 0x201D || c == 0x2018 ||
+        c == 0x2019 || c == 0x201A || c == 0xA6)
+      return true;
+  return false;
+}
+
+}  // namespace
+
+void HdText::tell_alike(nds::Console& console, Found& found, bool still) {
+  constexpr std::uint32_t kFrom = 0x02000000, kTo = 0x02400000, kNear = 0x2000;
+  auto& bus = console.bus();
+  for (gfx::TextRun& run : found.runs) {
+    if (!has_alike(run.text)) continue;
+    if (const auto t = told_.find(run.text); t != told_.end()) {
+      run.text = t->second;
+      continue;
+    }
+    const std::u32string& want = run.text;
+    const auto unit = [&](std::uint32_t at) {
+      const std::uint32_t w = bus.read32(at & ~3u);
+      return static_cast<char32_t>((at & 2) != 0 ? w >> 16 : w & 0xFFFF);
+    };
+    const auto matches = [&](std::uint32_t at) {
+      for (std::size_t i = 0; i < want.size(); ++i)
+        if (!alike(want[i], unit(at + 2 * static_cast<std::uint32_t>(i)))) return false;
+      return true;
+    };
+    std::uint32_t found_at = 0;
+    // Near the last one first (a message goes on where it was), then, once
+    // the layer stands still, all of main memory.
+    const std::uint32_t near_from = told_at_ > kFrom + kNear ? told_at_ - kNear : kFrom;
+    for (std::uint32_t at = near_from; at < std::min(kTo, told_at_ + kNear) && found_at == 0; at += 2)
+      if (told_at_ != 0 && matches(at)) found_at = at;
+    for (std::uint32_t at = kFrom; still && found_at == 0 && at < kTo; at += 4) {
+      const std::uint32_t w = bus.read32(at);
+      for (std::uint32_t half = 0; half < 2 && found_at == 0; ++half) {
+        const char32_t first = static_cast<char32_t>(half != 0 ? w >> 16 : w & 0xFFFF);
+        if (alike(want[0], first) && matches(at + 2 * half)) found_at = at + 2 * half;
+      }
+    }
+    if (found_at == 0) continue;
+    std::u32string read;
+    for (std::size_t i = 0; i < want.size(); ++i) read += unit(found_at + 2 * static_cast<std::uint32_t>(i));
+    told_.emplace(want, read);
+    if (told_.size() > 256) told_.clear();
+    told_at_ = found_at;
+    run.text = read;
   }
 }
 

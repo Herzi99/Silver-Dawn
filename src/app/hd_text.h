@@ -18,6 +18,8 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -71,6 +73,15 @@ class HdText {
   std::uint64_t seen_ = 0, detected_ = 0;  // The layer read now, and the one whose text is in last_.
   bool hidden_ = false;
   Found last_;
+  // Letters the font draws alike (I and l, the quotes) told apart by the
+  // message itself: the run looked for in main memory, where the game keeps
+  // its texts (UTF-16), once the layer has stood still for a frame; near
+  // where the last was found first. What was read so is kept by the run.
+  void tell_alike(nds::Console& console, Found& found, bool still);
+  std::unordered_map<std::u32string, std::u32string> told_;
+  std::uint32_t told_at_ = 0;
+  std::uint64_t still_seen_ = 0;  // The layer as last seen, to tell when it stood still.
+  bool told_still_ = false;
   ImFont* font_ = nullptr;  // M PLUS 1p, added to ImGui's atlas when first drawn.
 };
 
