@@ -1,6 +1,7 @@
 #include "app/hd_text.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cfloat>
 #include <string>
 
@@ -56,13 +57,16 @@ void HdText::load(const rom::Rom& rom) {
     cell_height_ = font.value().cell_height();
     finder_ = std::make_unique<gfx::TextFinder>(font.value());
   }
-  if (font_ == nullptr && ImGui::GetCurrentContext() != nullptr) {
-    ImFontConfig config;
-    config.FontDataOwnedByAtlas = false;
-    std::snprintf(config.Name, sizeof config.Name, "M PLUS 1p Medium");
-    font_ = ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<std::uint8_t*>(kHdTextFont),
-                                                       static_cast<int>(kHdTextFontSize), 32.0f, &config);
-  }
+}
+
+void HdText::prepare() {
+  if (font_ != nullptr || ImGui::GetCurrentContext() == nullptr) return;
+  ImFontConfig config;
+  config.FontDataOwnedByAtlas = false;
+  std::snprintf(config.Name, sizeof config.Name, "M PLUS 1p Medium");
+  font_ = ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<std::uint8_t*>(kHdTextFont),
+                                                     static_cast<int>(kHdTextFontSize), 32.0f, &config);
+  if (font_ == nullptr) log::warning("game", "the HD text's font cannot be read");
 }
 
 bool HdText::read_layer(nds::Console& console, std::vector<std::uint8_t>& indexes, std::array<std::uint16_t, 256>& palette) {

@@ -2474,6 +2474,8 @@ void GameScreen::draw() {
     draw_screen_effect(screens_.bottom);
     draw_screen_effect(screens_.top);
   }
+  // The HD text is part of the game's picture: in what is captured too.
+  draw_hd_text();
   draw_enemy_hp();
   if (title_logo_ && title_shown_) draw_title_logo();
   draw_panel();
@@ -3786,13 +3788,13 @@ void GameScreen::draw_psynergy_wheel() {
 
 void GameScreen::draw_hd_text() {
   if (!app_.settings.toggle(key::kHdText)) return;
+  hd_text_.prepare();
   app_.gui.begin_frame();
   hd_text_.draw(app_.renderer, screens_);
   app_.gui.end_frame();
 }
 
 void GameScreen::draw_speed() {
-  draw_hd_text();
   draw_psynergy_wheel();
   // A note at the foot of the window, in the program's own text (umlauts
   // too): the graphics lowered (count_rates()), or the settings set anew at

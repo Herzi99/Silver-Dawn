@@ -49,6 +49,8 @@ class HdText {
   // Once a frame on the emulation thread: `on` the setting.
   void frame(nds::Console& console, bool on);
 
+  // Adds the font to ImGui's (main thread, outside an ImGui frame).
+  void prepare();
   // Draws the text found (main thread), in the current ImGui frame, over
   // the screens as laid out (in the renderer's pixels).
   void draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens);
