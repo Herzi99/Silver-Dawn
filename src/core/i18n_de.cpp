@@ -596,6 +596,82 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Klänge"},
       {"Both",
        "Beides"},
+      {"Picture",
+       "Bild"},
+      {"Program",
+       "Programm"},
+      {"Advanced",
+       "Erweitert"},
+      {"Setup",
+       "Einrichtung"},
+      {"Debug keys",
+       "Tasten zur Fehlersuche"},
+      {"(after restart)",
+       "(nach Neustart)"},
+      {" It takes effect from the next start.",
+       " Wirkt ab dem nächsten Start."},
+      {"Title logo",
+       "Titellogo"},
+      {"on the touch screen",
+       "auf dem Touchscreen"},
+      {"Gap",
+       "Abstand"},
+      {"between the screens",
+       "zwischen den Bildschirmen"},
+      {"Shows the game on the whole screen; F11 switches it.",
+       "Zeigt das Spiel auf dem ganzen Bildschirm; F11 schaltet um."},
+      {"Game text language",
+       "Spieltext-Sprache"},
+      {"Text in the game",
+       "Text im Spiel"},
+      {"Sets the language of the game's own text: its story, menus and names.",
+       "Stellt die Sprache der Texte des Spiels ein: Geschichte, Menüs und Namen."},
+      {"Skip the opening",
+       "Vorspann überspringen"},
+      {"with Start",
+       "mit Start"},
+      {"Companions on the field",
+       "Begleiter auf dem Feld"},
+      {"Ask before quitting",
+       "Vor dem Beenden fragen"},
+      {"when not saved",
+       "wenn nicht gespeichert"},
+      {"Menus of this program",
+       "Menüs dieses Programms"},
+      {"Sets what draws the window.",
+       "Stellt ein, was das Fenster zeichnet."},
+      {"Runs the game on one thread and draws and shows its pictures on another, and splits the drawing of "
+       "a picture between this many threads in all. The game, its timing and its pictures stay the same; "
+       "with Off, everything runs on one thread. Auto uses as many as this computer has processors, at most "
+       "8 (Off with one).",
+       "Lässt das Spiel auf einem Rechenstrang laufen und seine Bilder auf einem anderen zeichnen und "
+       "zeigen, und teilt das Zeichnen eines Bildes auf insgesamt so viele Rechenstränge auf. Das Spiel, "
+       "sein Takt und seine Bilder bleiben gleich; mit Aus läuft alles auf einem Rechenstrang. Auto nimmt "
+       "so viele, wie dieser Computer Prozessoren hat, höchstens 8 (Aus bei einem)."},
+      {"Gives the game 6 MB more memory than the DS has, for when much is shown at once (the party walking "
+       "behind, crowded places). The game uses it only when its own memory is full.",
+       "Gibt dem Spiel 6 MB mehr Speicher, als der DS hat, für Momente, in denen viel auf einmal gezeigt "
+       "wird (die Gruppe, die hinterherläuft, volle Orte). Das Spiel nutzt ihn nur, wenn sein eigener "
+       "Speicher voll ist."},
+      {"Gives the game's textures a fourth block of 128 KB besides the DS's three, for places with many "
+       "different textures (towns, many figures). The game uses it only when its three blocks are full.",
+       "Gibt den Texturen des Spiels einen vierten Block von 128 KB neben den drei des DS, für Orte mit "
+       "vielen verschiedenen Texturen (Städte, viele Figuren). Das Spiel nutzt ihn nur, wenn seine drei "
+       "Blöcke voll sind."},
+      {"1.5x",
+       "1,5x"},
+      {"Music of higher quality",
+       "Musik in besserer Qualität"},
+      {"Download",
+       "Herunterladen"},
+      {"Not available yet",
+       "Noch nicht verfügbar"},
+      {"In the music folder: {0}.",
+       "Im Musikordner: {0}."},
+      {"Downloads the music pack from Google Drive into the music folder: music of higher quality in place "
+       "of the game's own, from the next start of the game. Replacement music switches it off.",
+       "Lädt das Musikpaket von Google Drive in den Musikordner: Musik in besserer Qualität statt der des "
+       "Spiels, ab dem nächsten Spielstart. Ersatzmusik schaltet sie aus."},
       // Einstellungen: Spiel
       {"Program language",
        "Programmsprache"},

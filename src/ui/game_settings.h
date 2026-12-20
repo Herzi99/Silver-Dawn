@@ -1,4 +1,4 @@
-// Bright Dawn's settings: each one described once, here. The settings book
+// Silver Dawn's settings: each one described once, here. The settings book
 // (the window program's settings screens) is made from these descriptions,
 // and so is the settings file, so a setting added here appears in both.
 #pragma once
@@ -97,8 +97,12 @@ std::vector<platform::SettingDef> game_setting_definitions();
 // bindings, drawn by a page of their own (app/controls_page.h) rather than
 // from the definitions.
 inline constexpr std::string_view kControlsChapter = "Controls";
-// The chapter of the sound's settings, which ends with the music folder.
+// The chapter of the sound's settings, which ends with the music pack and
+// the music folder.
 inline constexpr std::string_view kSoundChapter = "Sound";
+// The chapter of what most players never need to change; it ends with the
+// debug keys. The game's menu may leave it out.
+inline constexpr std::string_view kAdvancedChapter = "Advanced";
 
 // Something the window does, bound like a DS button.
 enum class Hotkey {
@@ -129,6 +133,9 @@ struct Control {
   Hotkey hotkey = Hotkey::None;
 };
 const std::vector<Control>& controls();
+// Whether a hotkey is one of the debug ones (launcher, Debug page), whose
+// bindings are in the Advanced chapter rather than in Controls.
+bool debug_hotkey(Hotkey hotkey);
 // The bindings of DS buttons the settings give: one for each bound.
 std::vector<input::Binding> keyboard_bindings(const platform::Settings& settings);
 std::vector<input::Binding> controller_bindings(const platform::Settings& settings);
@@ -141,8 +148,9 @@ std::vector<std::pair<std::string, std::string>> bottom_screen_switch(const plat
 // The keys of the bindings (keyboard or controller) whose control is also
 // bound to another DS button.
 std::vector<std::string> bound_twice(const platform::Settings& settings, bool keyboard);
-// Every binding back to its default.
-void reset_controls(platform::Settings& settings);
+// Every binding back to its default; of the debug hotkeys only, or of the
+// rest only.
+void reset_controls(platform::Settings& settings, bool debug);
 
 // The screens' arrangement the settings ask for.
 // The language of the program's own texts (launcher, settings, menus).

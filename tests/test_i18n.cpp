@@ -86,6 +86,8 @@ TEST(i18n_every_setting_shown_has_german) {
     CHECK(has_german(def.chapter));
     CHECK(has_german(def.label));
     CHECK(has_german(def.help));
+    if (!def.note.empty()) CHECK(has_german(def.note));
+    if (!def.group.empty()) CHECK(has_german(def.group));
     for (const auto& choice : def.choices) CHECK(has_german(choice.label));
   }
 }

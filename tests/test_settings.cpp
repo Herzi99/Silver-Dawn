@@ -157,7 +157,7 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
     CHECK(!def.label.empty() && !def.help.empty());
   }
   CHECK((s.chapters() ==
-         std::vector<std::string>{"Display", "Graphics", "Sound", "Game", "Controls", "Quality of life", "Builder", "Log"}));
+         std::vector<std::string>{"Picture", "Graphics", "Sound", "Game", "Controls", "Program", "Advanced"}));
   // Sharp pixels with smooth edges, the look of melonDS's display, by
   // default; 3D textures as on the DS.
   CHECK(bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::SharpSmoothEdges &&
@@ -246,8 +246,13 @@ TEST(control_bindings_are_read_and_saved_in_the_settings_file) {
   CHECK(t.set("controls.keyboard.start", "right shift").ok() && bd::ui::bound_twice(t, true).size() == 2);
   CHECK(bd::ui::bound_twice(t, false).empty());
   // Back to the defaults.
-  bd::ui::reset_controls(t);
+  CHECK(t.set("controls.keyboard.debug_pause", "P").ok());
+  bd::ui::reset_controls(t, false);
   CHECK(t.value("controls.keyboard.a") == "X" && t.value("controls.controller.b") == "a");
+  // The debug keys, in the Advanced chapter, are put back on their own.
+  CHECK(t.value("controls.keyboard.debug_pause") == "P");
+  bd::ui::reset_controls(t, true);
+  CHECK(t.value("controls.keyboard.debug_pause") == "F5");
   CHECK(bd::ui::bound_twice(t, true).empty());
 }
 
@@ -341,7 +346,7 @@ TEST(settings_show_the_title_logo_on_the_touch_screen_by_default) {
   const SettingDef* def = s.find(key::kTitleLogo);
   REQUIRE(def != nullptr);
   CHECK(def->kind == SettingKind::Toggle);
-  CHECK(def->chapter == "Display");
+  CHECK(def->chapter == "Picture");
   CHECK(s.toggle(key::kTitleLogo));
   CHECK(s.set(key::kTitleLogo, "false").ok());
   CHECK(!s.toggle(key::kTitleLogo));

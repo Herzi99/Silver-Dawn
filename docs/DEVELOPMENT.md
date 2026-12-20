@@ -89,7 +89,7 @@ as in the game; the European release (BO5P, version 0) only, with
 others the stick is the d-pad. `--stick X,Y@F[-L]` pushes it in a scripted
 run (percent, -100 to 100).
 
-*Party walks behind* (Settings, Quality of life; 3 by default, Off, 1, 2 or
+*Party walks behind* (Settings, Game; 3 by default, Off, 1, 2 or
 3): on the field the front row of the party walks behind the leader, as in
 the earlier Golden Sun games (`src/game/party_follow.h`). The DS has neither
 the time nor the memory for it, so it is the program's: the machine runs it
@@ -110,7 +110,7 @@ switches between whole-number scaling and filling the window. The title bar
 shows the game's frames a second (the console's rate is 59.83) and the
 pictures shown a second.
 
-*Screen filtering* (Settings, Display) says how the screens are scaled to the
+*Screen filtering* (Settings, Picture) says how the screens are scaled to the
 window. By default each DS pixel stays a crisp block, every one the same size,
 with the edges between them softened over one window pixel: the look of
 melonDS's display. The screen is enlarged without smoothing to the next whole
@@ -380,7 +380,7 @@ empty for now.
 
 Bright Dawn draws through Vulkan where the computer has it, and through the
 system's own renderer (Direct3D on Windows, OpenGL elsewhere) where it does
-not: *Drawing* (Settings, Display) or `--renderer system` chooses the latter.
+not: *Drawing* (Settings, Advanced) or `--renderer system` chooses the latter.
 The log says which one is used. With Vulkan, the graphics hardware also draws
 the 3D scenes, at *3D resolution* (Settings, Graphics; `--3d-resolution`)
 times the DS's, by default the least that fills the screen as shown; *3D
@@ -522,7 +522,7 @@ limits: the view-plane test also moves people at the sides as if they were
 on screen, so they can stand in other places than on the DS; at 1x the
 polygon edges are not smoothed.
 
-*Title logo on the touch screen* (Settings, Display; on by default) shows
+*Title logo* on the touch screen (Settings, Picture; on by default) shows
 the title's logo on the touch screen too, above its own text ("Touch the
 Touch Screen" and the copyright), which matters most with *Bottom screen
 only*. On the DS the logo is part of the top screen's 3D scene: two flat
@@ -1433,7 +1433,7 @@ and its output, with a button to stop it. Nothing needs installing first:
 - **The compiler** is Zig 0.16.0 (its Clang), downloaded from the Python
   Package Index for the build, its checksum checked, into a temporary folder
   that is deleted afterwards with everything else the build made. *Compiler*
-  (Settings, Builder) names one of your own instead, such as `clang++` or
+  (Settings, Advanced, Setup) names one of your own instead, such as `clang++` or
   `g++`.
 - **Python**, which runs the builder and the translator: on Windows, if none
   is installed, Python 3.13 is downloaded from NuGet for the build (checked
@@ -1447,7 +1447,7 @@ by a `bright-dawn` with the same game key (`bright-dawn --game-key`): a key
 of the builder's files the library is made from (the translator, the game
 builder and the runtime files under `builder/src/runtime`). An update that
 changes none of them needs no new build; one that changes any of them does,
-and the launcher asks for it. Settings, Game, *Play the built game* turns it off; `--interpret-only`
+and the launcher asks for it. Settings, Advanced, *Play the built game* turns it off; `--interpret-only`
 does the same for one run.
 
 From a source tree or a package, the same builder runs from the command line:
