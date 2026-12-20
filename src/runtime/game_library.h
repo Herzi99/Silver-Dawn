@@ -60,7 +60,7 @@ struct BdGameLibrary {
   std::uint32_t cpu_size;           // sizeof(ds::Cpu)
   std::uint32_t cpu_depth_offset;   // offsetof(ds::Cpu, depth)
   std::uint32_t entry_size;         // sizeof(TranslatedEntry)
-  const char* built_for;            // The Bright Dawn version it was built for.
+  const char* built_for;            // The Silver Dawn version it was built for.
   const TranslatedEntry* table;     // Ends with an entry whose function is null.
 };
 

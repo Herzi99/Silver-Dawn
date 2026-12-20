@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(BrightDawn VERSION 0.1.0 LANGUAGES C CXX)
+project(SilverDawn VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,7 +10,7 @@ option(BD_BUILD_TESTS "Build the unit tests" ON)
 option(BD_SANITIZE "Build with AddressSanitizer and UBSan (GCC/Clang)" OFF)
 option(BD_SANITIZE_THREAD "Build with ThreadSanitizer (GCC/Clang); not with BD_SANITIZE" OFF)
 option(BD_WERROR "Treat compiler warnings as errors" OFF)
-option(BD_BUILD_APP "Build the game window, bright-dawn (needs SDL 3)" ON)
+option(BD_BUILD_APP "Build the game window, silver-dawn (needs SDL 3)" ON)
 option(BD_SYSTEM_SDL "Use an installed SDL 3 instead of building the pinned release" OFF)
 option(BD_STATIC_RUNTIME "Link the C/C++ runtime statically, for release packages" OFF)
 
@@ -63,7 +63,7 @@ string(SUBSTRING "${bd_game_hash}" 0 16 BD_GAME_KEY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${bd_game_inputs})
 configure_file(src/core/version.h.in ${CMAKE_BINARY_DIR}/generated/core/version.h @ONLY)
 
-# Shared compile settings. Every Bright Dawn target links this.
+# Shared compile settings. Every Silver Dawn target links this.
 add_library(bd_build_flags INTERFACE)
 if(MSVC)
   target_compile_options(bd_build_flags INTERFACE /W4 /permissive- /utf-8)
@@ -307,7 +307,7 @@ add_library(bd_gfx STATIC src/gfx/png_file.cpp src/gfx/screen_image.cpp src/gfx/
 target_link_libraries(bd_gfx PUBLIC bd_core PRIVATE bd_stb_image_write)
 add_library(bd_input STATIC src/input/bindings.cpp)
 target_link_libraries(bd_input PUBLIC bd_core)
-# What Bright Dawn knows of the game itself: the skip of the opening,
+# What Silver Dawn knows of the game itself: the skip of the opening,
 # walking with the stick and the party walking behind the leader.
 add_library(bd_game STATIC src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp src/game/encounter_rate.cpp src/game/battle_enemies.cpp src/game/fought_enemies.cpp src/game/practice_battle.cpp src/game/djinn_count.cpp src/game/djinn_places.cpp src/game/treasure.cpp src/game/heap_extension.cpp src/game/texture_slot_extension.cpp)
 target_link_libraries(bd_game PUBLIC bd_core bd_runtime bd_rom)
@@ -362,7 +362,7 @@ if(BD_BUILD_APP)
     target_compile_options(bd_imgui PRIVATE -w)
   endif()
 
-  # The window program, but for main.cpp, which bright-dawn and
+  # The window program, but for main.cpp, which silver-dawn and
   # bright-dawn-game each compile for themselves.
   add_library(bd_app STATIC
     src/app/app.cpp
@@ -414,12 +414,12 @@ if(BD_BUILD_APP)
   # carries the icon too.
   set(BD_PROGRAM_ICON "")
   if(WIN32)
-    set(BD_PROGRAM_ICON src/app/icon/bright-dawn.rc)
+    set(BD_PROGRAM_ICON src/app/icon/silver-dawn.rc)
   endif()
-  add_executable(bright-dawn WIN32 src/app/main.cpp ${BD_PROGRAM_ICON})
-  target_link_libraries(bright-dawn PRIVATE bd_app)
-  set_target_properties(bright-dawn PROPERTIES BD_SYSTEM_LIBC ON)
-  bd_main_stack(bright-dawn)
+  add_executable(silver-dawn WIN32 src/app/main.cpp ${BD_PROGRAM_ICON})
+  target_link_libraries(silver-dawn PRIVATE bd_app)
+  set_target_properties(silver-dawn PROPERTIES BD_SYSTEM_LIBC ON)
+  bd_main_stack(silver-dawn)
 
   # The game with its code translated to C++, from the user's own ROM by
   # tools/gamebuilder/build_game.py. The translation is derived from the
@@ -459,8 +459,8 @@ endif()
 # copies of their code, which the program contains, as must the BSD licences
 # of libogg and libvorbis; SDL's zlib licence does not ask for it, but it is
 # shipped too.
-if(TARGET bright-dawn)
-  install(TARGETS bright-dawn RUNTIME DESTINATION .)
+if(TARGET silver-dawn)
+  install(TARGETS silver-dawn RUNTIME DESTINATION .)
   install(FILES third_party/imgui/LICENSE.txt DESTINATION licenses RENAME DearImGui.txt)
   install(FILES third_party/stb/LICENSE.txt DESTINATION licenses RENAME stb.txt)
   install(FILES ${bd_libogg_SOURCE_DIR}/COPYING DESTINATION licenses RENAME libogg.txt)

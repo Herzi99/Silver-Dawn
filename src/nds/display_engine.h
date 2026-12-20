@@ -229,7 +229,7 @@ class DisplayEngine {
   // the effects; without the processor's 3D picture. As many as the widest
   // aspect's side (21:9: 96 at 1x) and one more; a narrower one (16:9: 43)
   // shows only those nearest the screen.
-  static constexpr int kSideColumns = 97;  // Silver Dawn: 21:9's 96 and one more (44 in Bright Dawn).
+  static constexpr int kSideColumns = 97;  // Silver Dawn: 21:9's 96 and one more (44 in Silver Dawn).
   static_assert(kWide16x9.side_columns(1) < kSideColumns && kWide16x10.side_columns(1) < kSideColumns &&
                     kWide21x9.side_columns(1) < kSideColumns,
                 "the sides drawn reach as far as each aspect's picture");

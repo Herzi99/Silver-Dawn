@@ -15,9 +15,9 @@ and new ways to see the game on a wide screen. It runs on Windows and Linux.
 
 ## Download and start
 
-1. Download `bright-dawn-windows-x86_64.zip` (or the Linux package) from the
+1. Download `silver-dawn-windows-x86_64.zip` (or the Linux package) from the
    [Releases page](https://github.com/Herzi99/Silver-Dawn/releases) and unpack it.
-2. Start **`bright-dawn.exe`** (on Linux `bright-dawn`). Only this one: Silver
+2. Start **`silver-dawn.exe`** (on Linux `silver-dawn`). Only this one: Silver
    Dusk's town builder (`SilverDusk.exe`, next to it) is started from inside.
 3. Drop your own ROM of *Golden Sun: Dark Dawn* (Europe, BO5P) on the window.
    The first time, the game is built from it for your computer (some minutes;
@@ -155,10 +155,10 @@ Es läuft unter Windows und Linux.
 
 ### Herunterladen und starten
 
-1. `bright-dawn-windows-x86_64.zip` (oder das Linux-Paket) von der
+1. `silver-dawn-windows-x86_64.zip` (oder das Linux-Paket) von der
    [Release-Seite](https://github.com/Herzi99/Silver-Dawn/releases) laden und
    entpacken.
-2. **`bright-dawn.exe`** starten (unter Linux `bright-dawn`), nur diese:
+2. **`silver-dawn.exe`** starten (unter Linux `silver-dawn`), nur diese:
    Silver Dusk (`SilverDusk.exe`, liegt daneben) wird von innen geöffnet.
 3. Die eigene ROM von *Golden Sun: Dark Dawn* (Europa, BO5P) ins Fenster
    ziehen. Beim ersten Mal wird das Spiel daraus für deinen PC gebaut (ein paar

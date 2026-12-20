@@ -208,11 +208,11 @@ if(BD_GUEST_IMAGE_OK AND Python3_FOUND)
   # the game's: translated, compiled and linked by build_game.py itself (with
   # this build's compiler, where it takes GCC's options), then loaded and run
   # as above. Needs the window program, which names the version.
-  if(TARGET bright-dawn AND NOT MSVC)
+  if(TARGET silver-dawn AND NOT MSVC)
     set(built ${CMAKE_CURRENT_BINARY_DIR}/built_library)
     add_test(NAME guest_builder_makes_a_library
       COMMAND Python3::Interpreter -B ${PROJECT_SOURCE_DIR}/tools/gamebuilder/build_game.py
-              --code ${ov_code} --program $<TARGET_FILE:bright-dawn> --compiler ${CMAKE_CXX_COMPILER}
+              --code ${ov_code} --program $<TARGET_FILE:silver-dawn> --compiler ${CMAKE_CXX_COMPILER}
               --out ${built}/library --temp ${built}/temp --jobs 2)
     set_tests_properties(guest_builder_makes_a_library PROPERTIES FIXTURES_SETUP built_library
       PASS_REGULAR_EXPRESSION "The game: ")

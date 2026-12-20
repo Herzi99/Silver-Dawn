@@ -1762,7 +1762,7 @@ void Launcher::draw_debug() {
   std::error_code ec;
   if (!std::filesystem::exists(file, ec)) note("There is none yet.");
   if (button("Open the frame log's folder")) open_folder(file.parent_path());
-  explain("Open the folder the frame log is in, next to the program. Send bright-dawn-frames.csv with a report "
+  explain("Open the folder the frame log is in, next to the program. Send silver-dawn-frames.csv with a report "
           "on how the game runs.");
   ImGui::TextWrapped(i18n::tr("The performance report: %s"), utf8(perf_report_path()).c_str());
   explain("Written when the game ends, with the performance report on. Paste it to Claude or attach it to an issue: "

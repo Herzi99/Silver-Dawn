@@ -316,7 +316,7 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(skipped);
   // Shown on the launcher's Debug page, not in a chapter.
   defs.push_back(toggle(key::kFrameLog, "", "Frame log",
-                        "Writes what each frame costs to bright-dawn-frames.csv, next to the program, from the "
+                        "Writes what each frame costs to silver-dawn-frames.csv, next to the program, from the "
                         "next start of the game.",
                         false));
   defs.push_back(toggle(key::kFrameLogSync, "", "Sync mode",
@@ -340,7 +340,7 @@ std::vector<SettingDef> game_setting_definitions() {
                         "folder in the user data folder.",
                         false));
   defs.push_back(toggle(key::kPerfReport, "", "Performance report",
-                        "At the end of each game, writes bright-dawn-performance.json next to the program: the "
+                        "At the end of each game, writes silver-dawn-performance.json next to the program: the "
                         "system, the graphics card and its driver, the settings and what each frame cost. "
                         "No pictures, game text, names or paths.",
                         false));

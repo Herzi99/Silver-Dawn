@@ -1,5 +1,5 @@
 // The look of the game's own menus for the launcher, made of what the
-// player's ROM holds (nothing of the game comes with Bright Dawn): the
+// player's ROM holds (nothing of the game comes with Silver Dawn): the
 // settings menu's background, a wooden board on blue-green with gears; its
 // strips of parchment for each line; the ribbon its title sits on; the
 // travel journal's parchment for pages; and the game's font. Buttons and the

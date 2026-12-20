@@ -8,7 +8,7 @@
 
 namespace bd::platform {
 
-// Directory for user data owned by Bright Dawn:
+// Directory for user data owned by Silver Dawn:
 //   Windows: %LOCALAPPDATA%\SilverDawn
 //   macOS:   ~/Library/Application Support/SilverDawn
 //   other:   $XDG_DATA_HOME/silver-dawn, or ~/.local/share/silver-dawn  (Silver Dawn: apart from Bright Dawn)

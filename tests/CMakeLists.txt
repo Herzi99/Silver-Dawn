@@ -193,12 +193,12 @@ add_subdirectory(guest)
 
 # The window program starts and names its build. (What it shows is checked
 # through the libraries it is made of; opening a window needs a screen.)
-if(TARGET bright-dawn)
-  add_test(NAME app_reports_its_build COMMAND bright-dawn --version)
+if(TARGET silver-dawn)
+  add_test(NAME app_reports_its_build COMMAND silver-dawn --version)
   set_tests_properties(app_reports_its_build PROPERTIES
-    PASS_REGULAR_EXPRESSION "^bright-dawn [0-9]+[.][0-9]+[.][0-9]+-[a-z0-9.]+( [(][0-9a-f]+[)])?\n$")
+    PASS_REGULAR_EXPRESSION "^silver-dawn [0-9]+[.][0-9]+[.][0-9]+-[a-z0-9.]+( [(][0-9a-f]+[)])?\n$")
   # And the key of the files a built game depends on, for the game builder.
-  add_test(NAME app_reports_its_game_key COMMAND bright-dawn --game-key)
+  add_test(NAME app_reports_its_game_key COMMAND silver-dawn --game-key)
   set_tests_properties(app_reports_its_game_key PROPERTIES PASS_REGULAR_EXPRESSION "^bright-dawn-game-key [0-9a-f]+\n$")
 endif()
 
@@ -222,7 +222,7 @@ if(BD_BUILD_APP)
   set_tests_properties(gpu PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
-# A 3D scene dumped from the game (bright-dawn --dump-3d), drawn by the
+# A 3D scene dumped from the game (silver-dawn --dump-3d), drawn by the
 # processor and the graphics hardware and compared. Not a test: it needs a
 # dump, which holds the game's textures and is never in the repository.
 if(BD_BUILD_APP)

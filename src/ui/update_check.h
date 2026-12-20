@@ -1,4 +1,4 @@
-// Whether a newer Bright Dawn is out: the releases on GitHub, as its API
+// Whether a newer Silver Dawn is out: the releases on GitHub, as its API
 // lists them, against this program's version. The launcher fetches the list
 // (app/update_check.h); what is read from it, and how versions compare, is
 // here, so that it can be tested without the network.

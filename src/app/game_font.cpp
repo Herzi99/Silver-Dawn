@@ -29,7 +29,7 @@ bool font_src_contains_glyph(ImFontAtlas*, ImFontConfig* src, ImWchar codepoint)
 // Where a glyph is drawn in its line, and how far the line goes on after
 // it, in the font's pixels. The font's punctuation and symbols are full
 // width, as Japanese text sets them: centred in a cell as wide as the font.
-// In Bright Dawn's Latin text they are set close, as the letters are.
+// In Silver Dawn's Latin text they are set close, as the letters are.
 struct Placement {
   int left = 0;
   int advance = 0;

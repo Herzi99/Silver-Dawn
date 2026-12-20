@@ -407,10 +407,10 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Non ce n'è ancora nessuno."},
       {"Open the frame log's folder",
        "Apri la cartella del registro dei fotogrammi"},
-      {"Open the folder the frame log is in, next to the program. Send bright-dawn-frames.csv with a report "
+      {"Open the folder the frame log is in, next to the program. Send silver-dawn-frames.csv with a report "
        "on how the game runs.",
        "Apre la cartella in cui si trova il registro dei fotogrammi, accanto al programma. Invia "
-       "bright-dawn-frames.csv con una segnalazione su come gira il gioco."},
+       "silver-dawn-frames.csv con una segnalazione su come gira il gioco."},
       {"The performance report: %s",
        "Il rapporto sulle prestazioni: %s"},
       {"Written when the game ends, with the performance report on. Paste it to Claude or attach it to an "
@@ -522,9 +522,9 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "scaricato solo l'elenco delle versioni; nulla su di te o sul tuo gioco viene inviato."},
       {"Frame log",
        "Registro dei fotogrammi"},
-      {"Writes what each frame costs to bright-dawn-frames.csv, next to the program, from the next start of "
+      {"Writes what each frame costs to silver-dawn-frames.csv, next to the program, from the next start of "
        "the game.",
-       "Dal prossimo avvio del gioco scrive quanto costa ogni fotogramma in bright-dawn-frames.csv, accanto "
+       "Dal prossimo avvio del gioco scrive quanto costa ogni fotogramma in silver-dawn-frames.csv, accanto "
        "al programma."},
       {"Sync mode",
        "Modalità sincrona"},
@@ -558,10 +558,10 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "dati utente."},
       {"Performance report",
        "Rapporto sulle prestazioni"},
-      {"At the end of each game, writes bright-dawn-performance.json next to the program: the system, the "
+      {"At the end of each game, writes silver-dawn-performance.json next to the program: the system, the "
        "graphics card and its driver, the settings and what each frame cost. No pictures, game text, names "
        "or paths.",
-       "Alla fine di ogni partita scrive bright-dawn-performance.json accanto al programma: il sistema, la "
+       "Alla fine di ogni partita scrive silver-dawn-performance.json accanto al programma: il sistema, la "
        "scheda grafica e il suo driver, le impostazioni e quanto è costato ogni fotogramma. Niente "
        "immagini, testi del gioco, nomi o percorsi."},
       {"Known GPU issue workarounds",

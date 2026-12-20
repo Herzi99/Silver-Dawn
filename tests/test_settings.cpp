@@ -1,5 +1,5 @@
 // Settings: values checked against their descriptions, the file, one-run
-// overrides; Bright Dawn's own settings; following the game builder.
+// overrides; Silver Dawn's own settings; following the game builder.
 #include <algorithm>
 #include <string>
 
@@ -170,7 +170,7 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
   // that fills the screen as shown; or by the processor.
   CHECK(bd::ui::hardware_3d(s) && bd::ui::resolution_3d(s, 383) == 1 && bd::ui::resolution_3d(s, 384) == 2);
   CHECK(bd::ui::resolution_3d(s, 1080) == 5 && bd::ui::resolution_3d(s, 1440) == 7 && bd::ui::resolution_3d(s, 2160) == 11);
-  CHECK(bd::ui::resolution_3d(s, 4000) == 12);  // Silver Dawn: up to 12x (8x in Bright Dawn)
+  CHECK(bd::ui::resolution_3d(s, 4000) == 12);  // Silver Dawn: up to 12x (8x in Silver Dawn)
   CHECK(bd::ui::resolution_3d(s, 0) == 1);
   CHECK(s.set(bd::ui::key::k3DResolution, "3").ok() && bd::ui::resolution_3d(s, 1440) == 3);
   CHECK(s.set(bd::ui::key::k3DResolution, "12").ok() && bd::ui::resolution_3d(s, 1440) == 12);

@@ -25,7 +25,7 @@ constexpr const char* kAnswer = R"([
     "id": 3,
     "author": {"login": "someone", "id": 7, "site_admin": false, "tag_name": "v9.9.9"},
     "tag_name": "v0.1.0-pre.12",
-    "name": "Bright Dawn \"v0.1.0-pre.12\" é",
+    "name": "Silver Dawn \"v0.1.0-pre.12\" é",
     "draft": false,
     "prerelease": true,
     "assets": [{"name": "a.zip", "size": 1234, "download_count": 0}, {"name": "b.zip"}],

@@ -1,4 +1,4 @@
-// The launcher's check for a newer Bright Dawn: the list of releases asked
+// The launcher's check for a newer Silver Dawn: the list of releases asked
 // of GitHub's API by the system's curl (as app/fetch.h downloads), while
 // the launcher goes on drawing, and read by ui/update_check.h. Nothing is
 // sent but the request itself; nothing is downloaded but the list.

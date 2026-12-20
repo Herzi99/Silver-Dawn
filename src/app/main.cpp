@@ -1,4 +1,4 @@
-// Bright Dawn: the game in a window.
+// Silver Dawn: the game in a window.
 //
 // Started without a ROM, it shows the launcher (app/launcher.h): the ROM is
 // chosen, the game built and the settings changed there, without the
@@ -7,7 +7,7 @@
 // directory, which the command line can change for one run, and every run
 // writes a log there (core/log.h).
 //
-// Built as bright-dawn, every instruction of the game is interpreted. Built
+// Built as silver-dawn, every instruction of the game is interpreted. Built
 // as bright-dawn-game (BD_TRANSLATED_GAME), the game's code translated to C++
 // from the user's own ROM is linked in and runs natively wherever it has
 // been translated, with the interpreter behind it.
@@ -91,7 +91,7 @@ constexpr bool same_button_order() {
 static_assert(same_button_order());
 
 constexpr const char* kUsage =
-    "Usage: bright-dawn [options] [ROM file, or a directory extracted from it]\n"
+    "Usage: silver-dawn [options] [ROM file, or a directory extracted from it]\n"
     "\n"
     "Without a ROM, the launcher is shown: choose the ROM, build the game, change the\n"
     "settings. With one, it is played at once.\n"
@@ -144,7 +144,7 @@ constexpr const char* kUsage =
     "  --renderer WAY        drawing the window: vulkan (the default; the system's own\n"
     "                        where Vulkan cannot be used) or system\n"
     "  --log-level LEVEL     error, warning, info or debug\n"
-    "  --frame-log           write what each frame costs to bright-dawn-frames.csv,\n"
+    "  --frame-log           write what each frame costs to silver-dawn-frames.csv,\n"
     "                        next to the program\n"
     "  --frame-log-sync      the same, waiting for the graphics hardware after each\n"
     "                        pass, so that the log has each pass's real time\n"
@@ -234,10 +234,13 @@ void start_log(const App& a, const CommandLine& cl, int argc, char** argv,
     std::filesystem::create_directories(folder, ec);
     // The music folder is there from the start, to be filled.
     std::filesystem::create_directories(app::music_folder(a.user_data), ec);
-    const std::filesystem::path file = log::new_file_name(folder, "bright-dawn-");
+    const std::filesystem::path file = log::new_file_name(folder, "silver-dawn-");
     if (Status opened = log::open_file(file); !opened) {
       log_problem = opened.error().message;
     } else {
+      log::remove_old_files(folder, "silver-dawn-", static_cast<std::size_t>(a.settings.number(ui::key::kLogsKept)));
+      // The logs of the program before it was called silver-dawn go the
+      // same way, as many kept.
       log::remove_old_files(folder, "bright-dawn-", static_cast<std::size_t>(a.settings.number(ui::key::kLogsKept)));
       log::remove_old_files(folder, "not-native-", static_cast<std::size_t>(a.settings.number(ui::key::kLogsKept)));
       platform::log_crashes();
@@ -356,7 +359,7 @@ std::filesystem::path not_native_path() {
   const std::filesystem::path log_file = log::file_path();
   if (log_file.empty()) return {};
   std::u8string name = log_file.filename().u8string();
-  const std::u8string prefix = u8"bright-dawn-";
+  const std::u8string prefix = u8"silver-dawn-";
   if (name.rfind(prefix, 0) != 0) return {};
   return log_file.parent_path() / (u8"not-native-" + name.substr(prefix.size()));
 }
@@ -883,7 +886,7 @@ int main(int argc, char** argv) {
     long long number = 0;
     const bool has_value = i + 1 < argc;
     if (arg == "--version") {
-      std::printf("bright-dawn %s\n", BD_VERSION);
+      std::printf("silver-dawn %s\n", BD_VERSION);
       return 0;
     } else if (arg == "--game-key") {
       std::printf("bright-dawn-game-key %s\n", BD_GAME_KEY);

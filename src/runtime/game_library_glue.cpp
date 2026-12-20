@@ -3,7 +3,7 @@
 // provided by the platform layer is defined here, each a call through the
 // functions the program hands over.
 //
-// Compiled with BD_GAME_BUILT_FOR defined as the Bright Dawn version the
+// Compiled with BD_GAME_BUILT_FOR defined as the Silver Dawn version the
 // library is for, as a string.
 #include <cstddef>
 

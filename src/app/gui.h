@@ -1,6 +1,6 @@
 // The window program's own screens are drawn with Dear ImGui over SDL's
 // renderer. This sets it up for the window, keeps its size in step with the
-// display's scale, and gives it Bright Dawn's look.
+// display's scale, and gives it Silver Dawn's look.
 #pragma once
 
 #include <SDL3/SDL.h>

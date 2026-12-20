@@ -477,7 +477,7 @@ The program has wrappers for seventeen BIOS calls: numbers 0x00, 0x03 to
   that interrupt 72,000 times in the ten seconds. On a console, where
   commands take time, it would come less often.
 
-In the window (`bright-dawn`), the title screen waits for the touch
+In the window (`silver-dawn`), the title screen waits for the touch
 screen, not for a button: holding Start over frames 600 to 610 leaves frame
 900 exactly as without it, and a touch over the same frames brings up the
 next page, a menu drawn as a book, by frame 900, its rows still empty. With

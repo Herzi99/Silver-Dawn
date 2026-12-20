@@ -415,9 +415,9 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Es gibt noch keins."},
       {"Open the frame log's folder",
        "Ordner des Bildprotokolls öffnen"},
-      {"Open the folder the frame log is in, next to the program. Send bright-dawn-frames.csv with a report "
+      {"Open the folder the frame log is in, next to the program. Send silver-dawn-frames.csv with a report "
        "on how the game runs.",
-       "Den Ordner des Bildprotokolls öffnen, neben dem Programm. Schick bright-dawn-frames.csv mit einer "
+       "Den Ordner des Bildprotokolls öffnen, neben dem Programm. Schick silver-dawn-frames.csv mit einer "
        "Meldung darüber, wie das Spiel läuft."},
       {"The performance report: %s",
        "Der Leistungsbericht: %s"},
@@ -533,9 +533,9 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "die Liste der Versionen wird geholt; nichts über dich oder dein Spiel wird gesendet."},
       {"Frame log",
        "Bildprotokoll"},
-      {"Writes what each frame costs to bright-dawn-frames.csv, next to the program, from the next start of "
+      {"Writes what each frame costs to silver-dawn-frames.csv, next to the program, from the next start of "
        "the game.",
-       "Schreibt ab dem nächsten Spielstart, was jedes Bild kostet, in bright-dawn-frames.csv neben dem "
+       "Schreibt ab dem nächsten Spielstart, was jedes Bild kostet, in silver-dawn-frames.csv neben dem "
        "Programm."},
       {"Sync mode",
        "Synchroner Modus"},
@@ -570,10 +570,10 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "im Benutzerdatenordner."},
       {"Performance report",
        "Leistungsbericht"},
-      {"At the end of each game, writes bright-dawn-performance.json next to the program: the system, the "
+      {"At the end of each game, writes silver-dawn-performance.json next to the program: the system, the "
        "graphics card and its driver, the settings and what each frame cost. No pictures, game text, names "
        "or paths.",
-       "Schreibt am Ende jedes Spiels bright-dawn-performance.json neben das Programm: das System, die "
+       "Schreibt am Ende jedes Spiels silver-dawn-performance.json neben das Programm: das System, die "
        "Grafikkarte und ihren Treiber, die Einstellungen und was jedes Bild gekostet hat. Keine Bilder, "
        "Spieltexte, Namen oder Pfade."},
       {"Known GPU issue workarounds",
