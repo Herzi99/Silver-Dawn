@@ -75,27 +75,19 @@ const int kSide = 97;  // nds::DisplayEngine::kSideColumns
 // MSAA (u_outline.y): how much of each of the scene's pixels opaque
 // polygons cover (alpha).
 layout(set = 2, binding = 7) uniform sampler2D u_coverage;
-// Smooth pixel art: pixel_art.frag's edges of the screen's pixels
-// (smooth_2d()), where u_options.w is above 0. Only in the shader made
-// with SMOOTH_2D (Hardware3D's smooth compose pipeline), so that the other
-// stays as small as before; both have this binding.
-layout(set = 2, binding = 8) uniform sampler2D u_pixel_edges;
 // finish.comp's pixels: six bits each of red, green, blue and alpha, plus
 // 1 << 24 where they are to be taken.
-layout(std430, set = 2, binding = 9) readonly buffer Finished { uint finished[]; };
+layout(std430, set = 2, binding = 8) readonly buffer Finished { uint finished[]; };
 // For each line, where u_put shows (nds::CaptureLines), two each: in 256ths
 // of a pixel, the place at its start (x, y) and the step across (z, w);
 // then the step down within the line (x, y), the bank's row where the
 // bitmap starts (z), and (w) 1 where shown, plus 2 where it repeats, plus
 // its rows times 4.
-layout(std430, set = 2, binding = 10) readonly buffer PutMap { vec4 put_map[]; };
+layout(std430, set = 2, binding = 9) readonly buffer PutMap { vec4 put_map[]; };
 layout(set = 3, binding = 0) uniform Compose {
   vec4 u_brightness;  // x: 1 towards white, 2 towards black, else none; y: how far, 0 to 1.
   // x: 0 a screen, 1 a capture. y: 1 for the modern effects (above 1x or
-  // widescreen; see below), 0 as the DS does them. z, for a screen with
-  // smooth_2d(): 1 where the scene is flat. w, for a screen: with
-  // Smooth pixel art, how many pixels a DS pixel is here (smooth_2d()); 0
-  // for not.
+  // widescreen; see below), 0 as the DS does them.
   vec4 u_options;
   // For a capture: x: the source (0 to 2), plus 4 for the 3D alone; y: the
   // two weights, the second times 256; z: width, and height times 65536;
@@ -512,115 +504,11 @@ vec3 side(vec2 at, vec2 inside, bool lit) {
   return lit ? brightened(c, uint(u_brightness.x + 0.5) + 1u, u_brightness.y) : c;
 }
 
-#ifdef SMOOTH_2D
-// A screen's pixel at `at` (as the screen is drawn: past its sides in
-// widescreen), from the screen's own pixel `c` (its column and line).
-vec3 shown_from(ivec2 c, vec2 at, vec2 inside) {
-  // One place where composed_from() is called, so that the shader stays
-  // small: the pixel and whether it is a side's chosen first.
-  vec4 pixel;
-  bool side_of = false;
-  if ((c.x >= 0 && c.x < 256) || u_wide.x < 0.5) {
-    pixel = texelFetch(u_screen, ivec2(clamp(c.x, 0, 255), clamp(c.y, 0, 191)), 0);
-  } else if (u_put_info.w != 0u && side_pixel((vec2(c) + 0.5) / vec2(256.0, 192.0), pixel)) {
-    const uvec4 bytes = uvec4(pixel * 255.0 + 0.5);
-    // As main() below: the rim light where only the backdrop is.
-    const bool rim_under_3d = (bytes.a & 0x82u) == 0x80u && ((bytes.a >> 2) & 31u) == 31u;
-    vec2 moved = inside;
-    const bool no_scene = !rim_under_3d || !scrolled(moved, at.y) || scene_at(moved).a < 0.5 / 63.0;
-    if (((bytes.a & 0x83u) == 2u || (rim_under_3d && no_scene)) && (bytes.r & 1u) == 0u)
-      return brightened(rim_light(at), uint(u_brightness.x + 0.5) + 1u, u_brightness.y);
-    side_of = true;
-  } else {
-    return side(at, inside, true);
-  }
-  return composed_from(pixel, at, inside, true, side_of);
-}
-
-// Smooth pixel art (Silver Dawn, Screen filtering; gfx/pixel_art_scale.h,
-// which this follows: xBR level 2, by Hyllian, MIT licence). pixel_art.frag
-// found the edges across each corner of each of the screen's pixels
-// (u_pixel_edges: for column c, at c + kSide; red the low byte, green the
-// high); here, the part of the pixel past an edge's line takes the colour
-// of the neighbour beyond it, mixed over one pixel here: the screen at
-// `at` (as for shown_from()), `scale` pixels here to a DS pixel. Pixels
-// that show the scene count as one colour there, so the scene is never
-// smoothed, but the 2D's edges over it are.
-vec3 smooth_2d(vec2 at, float scale) {
-  const vec2 source = at * vec2(256.0, 192.0);
-  const ivec2 e = ivec2(floor(source));
-  const vec2 f = source - floor(source) - 0.5;
-  const ivec2 place = ivec2(clamp(e.x + kSide, 0, 255 + 2 * kSide), clamp(e.y, 0, 191));
-  const uvec2 bytes = uvec2(texelFetch(u_pixel_edges, place, 0).rg * 255.0 + 0.5);
-  const uint all = bytes.x | bytes.y << 8;
-  // Up to three pictures mixed: the pixel's own, and those of the one or
-  // two neighbours past the edges (gfx::pixel_art::scaled()).
-  ivec2 from[3] = ivec2[3](e, e, e);
-  float weight[3] = float[3](1.0, 0.0, 0.0);
-  int count = 1;
-  if (all != 0u) {
-    float best = 0.0;
-    ivec2 past = e, also = e;
-    for (int c = 0; c < 4; ++c) {
-      const uint edges = (all >> (4 * c)) & 15u;
-      if ((edges & 1u) == 0u) continue;  // gfx::pixel_art::kEdge45
-      const ivec2 d = ivec2((c & 1) == 0 ? 1 : -1, c < 2 ? 1 : -1);
-      const vec2 p = f * vec2(d);
-      float past_by = (p.x + p.y - 0.5) / sqrt(2.0);
-      if ((edges & 2u) != 0u) past_by = max(past_by, (p.y + 0.5 * p.x - 0.25) / sqrt(1.25));  // kShallow
-      if ((edges & 4u) != 0u) past_by = max(past_by, (p.x + 0.5 * p.y - 0.25) / sqrt(1.25));  // kSteep
-      // In 256ths, as the processor's.
-      const float share = floor(clamp(0.5 + past_by * scale, 0.0, 1.0) * 256.0 + 0.5) / 256.0;
-      if (share <= 0.0) continue;
-      const ivec2 beyond = (edges & 8u) != 0u ? e + ivec2(d.x, 0) : e + ivec2(0, d.y);  // kTakesSide
-      if (share > best) {
-        best = share;
-        past = also = beyond;
-      } else if (share == best) {
-        also = beyond;  // As far past two corners' edges: half of each.
-      }
-    }
-    if (best > 0.0) {
-      from[1] = past;
-      from[2] = also;
-      weight[0] = 1.0 - best;
-      weight[1] = also != past ? best * 0.5 : best;
-      weight[2] = also != past ? best * 0.5 : 0.0;
-      count = also != past ? 3 : 2;
-    }
-  }
-  // One place that puts the screen together, however many are mixed.
-  vec3 sum = vec3(0.0);
-  // A flat scene (u_options.z: a menu's letters and icons in 3D) is
-  // smoothed as the 2D: each part from the scene at its DS pixel's middle,
-  // the pixel's own too, as the DS shows it (at the higher resolution the
-  // letters are placed between the DS's pixels, which the edges found at
-  // their middles would cut askew).
-  [[dont_unroll]] for (int k = 0; k < count; ++k) {
-    vec2 inside = v_place;
-    if (u_options.z > 0.5) {
-      const vec2 middle = (vec2(from[k]) + 0.5) / vec2(256.0, 192.0);
-      inside = vec2(u_wide.x > 0.5 ? u_wide.y + middle.x * u_wide.z : middle.x, middle.y);
-    }
-    sum += weight[k] * shown_from(from[k], at, inside);
-  }
-  return sum;
-}
-#endif
 
 void main() {
   o_colour = vec4(0.0, 0.0, 0.0, 1.0);
   if (u_capture.x == 0u && u_options.x < 0.5) {
     if (u_wide.x > 0.5) {
-#ifdef SMOOTH_2D
-      // Smooth pixel art: the screen's 256 columns and the sides the
-      // processor or the second engine drew (u_sides).
-      if (u_options.w > 0.5) {
-        const vec2 at = vec2((v_place.x - u_wide.y) / u_wide.z, v_place.y);
-        o_colour.rgb = smooth_2d(at, u_options.w);
-        return;
-      }
-#endif
       // The screen's 256 columns in the middle.
       const vec2 at = vec2((v_place.x - u_wide.y) / u_wide.z, v_place.y);
       vec4 pixel;
@@ -641,12 +529,6 @@ void main() {
       else o_colour.rgb = side(at, v_place, true);
       return;
     }
-#ifdef SMOOTH_2D
-    if (u_options.w > 0.5) {
-      o_colour.rgb = smooth_2d(v_place, u_options.w);
-      return;
-    }
-#endif
     o_colour.rgb = composed(v_place, v_place, true);
     return;
   }

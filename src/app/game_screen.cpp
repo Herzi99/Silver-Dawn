@@ -22,7 +22,6 @@
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/frame_log.h"
-#include "gfx/pixel_art_scale.h"
 #include "gfx/png_file.h"
 #include "gfx/screen_image.h"
 #include "imgui.h"
@@ -48,7 +47,6 @@ const char* filter_name(gfx::ScreenFilter filter) {
     case gfx::ScreenFilter::SharpSmoothEdges: return "sharp pixels, smooth edges";
     case gfx::ScreenFilter::Smooth: return "smooth";
     case gfx::ScreenFilter::Sharp: return "sharp";
-    case gfx::ScreenFilter::SmoothPixelArt: return "smooth pixel art";
   }
   return "sharp";
 }
@@ -132,8 +130,6 @@ GameScreen::~GameScreen() {
   if (top_ != nullptr) SDL_DestroyTexture(top_);
   if (bottom_ != nullptr) SDL_DestroyTexture(bottom_);
   for (SDL_Texture* t : enlarged_)
-    if (t != nullptr) SDL_DestroyTexture(t);
-  for (SDL_Texture* t : smoothed_)
     if (t != nullptr) SDL_DestroyTexture(t);
   for (SDL_Texture* t : rim_chain_)
     if (t != nullptr) SDL_DestroyTexture(t);
@@ -510,7 +506,6 @@ void GameScreen::apply_settings(bool first) {
   for (SDL_Texture* texture : {top_, bottom_})
     SDL_SetTextureScaleMode(texture, filter_ == gfx::ScreenFilter::Smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
   enlarged_stale_ = {true, true};
-  hardware_.set_smooth_2d(filter_ == gfx::ScreenFilter::SmoothPixelArt);
   // The 3D scenes: by the graphics hardware where it can, else here.
   bool hardware = ui::hardware_3d(s) && (workarounds_ & debug::kWorkaroundProcessor3D) == 0;
   if (hardware && !hardware_tried_) {
@@ -1984,9 +1979,6 @@ void GameScreen::draw_screen(int i, const Between* between) {
     }
     if (scene != nullptr && i == 1 && !figures_.empty())
       scene = with_figures(scene, amount, between == nullptr && camera_turned() ? &turned_view_ : nullptr);
-    // Smooth pixel art: a flat scene (a menu's letters and icons in 3D) is
-    // smoothed as the 2D is.
-    picture.flat_scene = scene != nullptr && !in_perspective(*scene);
     bool failed = false;
     SDL_Texture* t =
         hardware_.draw(i, picture, scene, capture, &fill.lines, brightness, scale_3d(), failed, amount);
@@ -2008,48 +2000,8 @@ void GameScreen::draw_screen(int i, const Between* between) {
                    (lines.by_hardware ? lines.second_engine : picture.sides == nullptr);
     }
   }
-  smoothed_now_[n] = false;
   if (shown_3d_[n] != nullptr) return;
-  // Smooth pixel art: the processor's picture made larger here, to the
-  // whole multiple at or above the window's scale, at most 4 (and at least
-  // 2); draw() takes it from there as SharpSmoothEdges does.
   const std::vector<std::uint32_t>& screen = *view.screens[n];
-  if (filter_ == gfx::ScreenFilter::SmoothPixelArt && screen.size() == pixels_.size() / 4) {
-    frame_log::Scope frame_log_scope(frame_log::kUpload);
-    const int factor = std::clamp(static_cast<int>(std::ceil(screens_.scale - 0.001)), 2, 4);
-    SDL_Texture*& t = smoothed_[n];
-    if (t != nullptr && smoothed_factor_[n] != factor) {
-      SDL_DestroyTexture(t);
-      t = nullptr;
-    }
-    if (t == nullptr) {
-      smoothed_made_at_[n] = 0;
-      t = SDL_CreateTexture(app_.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
-                            gfx::kScreenWidth * factor, gfx::kScreenHeight * factor);
-      if (t != nullptr) {
-        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_NONE);
-        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
-      }
-      smoothed_factor_[n] = factor;
-    }
-    if (t != nullptr) {
-      // Made again only when the picture changed (menus and text boxes
-      // stand still for many frames).
-      if (smoothed_from_[n] != screen || smoothed_made_at_[n] != factor) {
-        smoothed_from_[n] = screen;
-        smoothed_made_at_[n] = factor;
-        gfx::to_rgba_bytes(screen.data(), screen.size(), pixels_.data());
-        std::vector<std::uint32_t> rgba(screen.size());
-        std::memcpy(rgba.data(), pixels_.data(), pixels_.size());
-        const std::vector<std::uint32_t> larger =
-            gfx::pixel_art::scaled(rgba.data(), gfx::kScreenWidth, gfx::kScreenHeight, factor);
-        frame_log::state().counts.screen_bytes += larger.size() * 4;
-        SDL_UpdateTexture(t, nullptr, larger.data(), gfx::kScreenWidth * factor * 4);
-      }
-      smoothed_now_[n] = true;
-      return;
-    }
-  }
   upload(i == 0 ? top_ : bottom_, screen);
 }
 
@@ -2398,9 +2350,7 @@ void GameScreen::draw() {
   std::array<SDL_Texture*, 2> shown{top_, bottom_};
   for (std::size_t i = 0; i < 2; ++i) {
     if (shown_3d_[i] != nullptr) shown[i] = shown_3d_[i];
-    else if (smoothed_now_[i]) shown[i] = smoothed_[i];
-    if ((filter_ != gfx::ScreenFilter::SharpSmoothEdges && filter_ != gfx::ScreenFilter::SmoothPixelArt) ||
-        enlarging_failed_)
+    if (filter_ != gfx::ScreenFilter::SharpSmoothEdges || enlarging_failed_)
       continue;
     float w = 0, h = 0;
     SDL_GetTextureSize(shown[i], &w, &h);

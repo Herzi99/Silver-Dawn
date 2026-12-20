@@ -87,11 +87,8 @@ std::vector<SettingDef> game_setting_definitions() {
                         "Scales the screens by whole numbers, or to fill the window.",
                         {{"whole", "Whole numbers"}, {"fill", "Fill the window"}}, "fill"));
   defs.push_back(choice(key::kScreenFilter, "Picture", "Screen filtering",
-                        "Sets how the screens' pixels are smoothed when scaled. Smooth pixel art draws the "
-                        "slopes and curves of the text, the menus and the figures as smooth lines, and keeps their "
-                        "straight edges sharp; the 3D drawn by the graphics hardware stays as it is.",
-                        {{"smooth_pixel_art", "Smooth pixel art (xBR)"},
-                         {"sharp_smooth_edges", "Sharp pixels, smooth edges"},
+                        "Sets how the screens' pixels are smoothed when scaled.",
+                        {{"sharp_smooth_edges", "Sharp pixels, smooth edges"},
                          {"smooth", "Smooth (bilinear)"},
                          {"sharp", "Sharp (nearest)"}},
                         "sharp_smooth_edges"));
@@ -590,7 +587,6 @@ gfx::ScreenFilter screen_filter(const platform::Settings& settings) {
   const std::string& v = settings.choice(key::kScreenFilter);
   if (v == "smooth") return gfx::ScreenFilter::Smooth;
   if (v == "sharp") return gfx::ScreenFilter::Sharp;
-  if (v == "smooth_pixel_art") return gfx::ScreenFilter::SmoothPixelArt;
   return gfx::ScreenFilter::SharpSmoothEdges;
 }
 

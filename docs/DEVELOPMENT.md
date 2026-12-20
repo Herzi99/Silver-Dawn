@@ -158,19 +158,7 @@ shows the game's frames a second (the console's rate is 59.83) and the
 pictures shown a second.
 
 *Screen filtering* (Settings, Picture) says how the screens are scaled to the
-window. With *Smooth pixel art* (Silver Dawn) the 2D pictures are made
-larger in the way of xBR level 2 (`gfx/pixel_art_scale.h`; Hyllian's, MIT,
-`third_party/xbr/NOTICE.txt`): for each corner of each DS pixel its
-neighbours decide whether an edge runs across it, at 45 degrees or at half
-or twice that slope, and the part of the pixel past the edge's line takes the
-neighbour's colour, mixed over one output pixel; straight edges and flat
-areas stay as they are, and no colour is made that is not a mix of two
-neighbours. With the graphics hardware it is done as the screen is put
-together with the 3D, at the 3D's resolution (`compose.frag`,
-`smooth_2d()`): the pixels that show the scene all count as one colour, so
-the 3D is never smoothed, but the 2D's edges over it are; with the processor
-(or the system's own renderer) the processor makes each screen 2 to 4 times
-as large, and the rest is as for sharp pixels with smooth edges. With *Sharp
+window. With *Sharp
 pixels, smooth edges*, the default, each DS pixel stays a crisp block, every one the same size,
 with the edges between them softened over one window pixel: the look of
 melonDS's display. The screen is enlarged without smoothing to the next whole

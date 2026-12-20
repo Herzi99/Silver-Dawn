@@ -410,14 +410,6 @@ class GameScreen {
   SDL_Texture* top_ = nullptr;
   SDL_Texture* bottom_ = nullptr;
   gfx::ScreenFilter filter_ = gfx::ScreenFilter::SharpSmoothEdges;
-  // Smooth pixel art, the processor's pictures (gfx/pixel_art_scale.h):
-  // made `smoothed_factor_` times as large, top and bottom; used where
-  // `smoothed_now_`.
-  std::array<SDL_Texture*, 2> smoothed_{};
-  std::array<int, 2> smoothed_factor_{};
-  std::array<bool, 2> smoothed_now_{};
-  std::array<std::vector<std::uint32_t>, 2> smoothed_from_;  // The pictures they were made from,
-  std::array<int, 2> smoothed_made_at_{};                    // and at what factor (0: none yet).
   std::array<SDL_Texture*, 2> enlarged_{};  // Render targets: top, bottom.
   std::array<int, 2> enlarged_factor_{};
   std::array<int, 2> enlarged_width_{};
