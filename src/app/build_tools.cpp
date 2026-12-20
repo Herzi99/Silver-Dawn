@@ -140,6 +140,76 @@ std::string save_file_name(std::string_view game_code, std::uint32_t code_id) {
   return std::string(game_code) + (variant.empty() ? "" : "-" + variant) + ".sav";
 }
 
+std::filesystem::path release_code_path(const std::filesystem::path& user_data) {
+  return user_data / "game" / "release-code.bin";
+}
+
+namespace {
+constexpr std::uint32_t kCodeMagic = 0x43444253u;  // "SBDC"
+void put32(std::vector<std::uint8_t>& out, std::uint32_t v) {
+  for (int b = 0; b < 4; ++b) out.push_back(static_cast<std::uint8_t>(v >> (8 * b)));
+}
+bool get32(const std::vector<std::uint8_t>& in, std::size_t& at, std::uint32_t& v) {
+  if (at + 4 > in.size()) return false;
+  v = static_cast<std::uint32_t>(in[at]) | static_cast<std::uint32_t>(in[at + 1]) << 8 |
+      static_cast<std::uint32_t>(in[at + 2]) << 16 | static_cast<std::uint32_t>(in[at + 3]) << 24;
+  at += 4;
+  return true;
+}
+}  // namespace
+
+bool save_program_code(const std::filesystem::path& path, const nds::Program& program) {
+  std::vector<std::uint8_t> out;
+  put32(out, kCodeMagic);
+  put32(out, program.arm9_load_address);
+  put32(out, static_cast<std::uint32_t>(program.arm9.size()));
+  out.insert(out.end(), program.arm9.begin(), program.arm9.end());
+  put32(out, static_cast<std::uint32_t>(program.overlays.size()));
+  for (const nds::OverlayCode& o : program.overlays) {
+    put32(out, static_cast<std::uint32_t>(o.id));
+    put32(out, o.load_address);
+    put32(out, static_cast<std::uint32_t>(o.image.size()));
+    out.insert(out.end(), o.image.begin(), o.image.end());
+  }
+  std::error_code ec;
+  std::filesystem::create_directories(path.parent_path(), ec);
+  std::filesystem::path part = path;
+  part += ".new";
+  {
+    std::ofstream file(part, std::ios::binary | std::ios::trunc);
+    file.write(reinterpret_cast<const char*>(out.data()), static_cast<std::streamsize>(out.size()));
+    if (!file) return false;
+  }
+  std::filesystem::rename(part, path, ec);
+  return !ec;
+}
+
+std::optional<nds::Program> load_program_code(const std::filesystem::path& path) {
+  std::ifstream file(path, std::ios::binary);
+  if (!file) return std::nullopt;
+  std::vector<std::uint8_t> in((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  std::size_t at = 0;
+  std::uint32_t magic = 0, size = 0, count = 0;
+  nds::Program program;
+  if (!get32(in, at, magic) || magic != kCodeMagic || !get32(in, at, program.arm9_load_address) ||
+      !get32(in, at, size) || at + size > in.size())
+    return std::nullopt;
+  program.arm9.assign(in.begin() + static_cast<std::ptrdiff_t>(at), in.begin() + static_cast<std::ptrdiff_t>(at + size));
+  at += size;
+  if (!get32(in, at, count) || count > 4096) return std::nullopt;
+  for (std::uint32_t i = 0; i < count; ++i) {
+    nds::OverlayCode o;
+    std::uint32_t id = 0;
+    if (!get32(in, at, id) || !get32(in, at, o.load_address) || !get32(in, at, size) || at + size > in.size())
+      return std::nullopt;
+    o.id = static_cast<int>(id);
+    o.image.assign(in.begin() + static_cast<std::ptrdiff_t>(at), in.begin() + static_cast<std::ptrdiff_t>(at + size));
+    at += size;
+    program.overlays.push_back(std::move(o));
+  }
+  return program;
+}
+
 namespace {
 bool read_file(const std::filesystem::path& p, std::vector<std::uint8_t>& out) {
   std::ifstream in(p, std::ios::binary);
