@@ -52,10 +52,12 @@ struct Options {
   // settings, help, setup or debug): for looking at its pages, with
   // --frames and --capture.
   std::string launcher_page;
-  // The game's own menu (Escape) opened on this page at the last of
-  // --frames, its picture written to --capture once it is drawn: main,
-  // settings (settings-N for its Nth chapter, from 1), djinn, treasure or
-  // practice. For looking at its pages.
+  // The game's own menu (Escape) opened at the last of --frames on these
+  // pages in turn, comma-separated, each one's picture written to
+  // --capture (FILE-N.bmp for more than one) once it is drawn: each
+  // [de:|en:|it:]PAGE[@WIDTHxHEIGHT], PAGE main, settings (settings-N for
+  // its Nth chapter, from 1), djinn, treasure or practice. For looking at
+  // its pages.
   std::string menu_page;  // Also write a frame every so many, named FILE-frame.bmp.
   std::vector<input::ScriptedPress> script;
   std::vector<input::ScriptedTouch> touches;

@@ -1237,21 +1237,67 @@ void GameScreen::window_hotkey(ui::Hotkey hotkey) {
   }
 }
 
+// --menu-page: one of its pages, [language:]page[@WIDTHxHEIGHT] (de, en,
+// it; main, settings or settings-N, djinn, treasure, practice), shown.
+void GameScreen::start_menu_shot() {
+  std::string item = menu_shots_[menu_shot_index_];
+  if (const std::size_t colon = item.find(':'); colon != std::string::npos) {
+    const std::string language = item.substr(0, colon);
+    i18n::set_language(language == "de" ? i18n::Language::German
+                       : language == "it" ? i18n::Language::Italian
+                                          : i18n::Language::English);
+    item = item.substr(colon + 1);
+  }
+  if (const std::size_t at = item.find('@'); at != std::string::npos) {
+    int width = 0, height = 0;
+    if (std::sscanf(item.c_str() + at + 1, "%dx%d", &width, &height) == 2 && width > 0 && height > 0) {
+      SDL_SetWindowSize(app_.window, width, height);
+      SDL_SyncWindow(app_.window);
+    }
+    item = item.substr(0, at);
+  }
+  menu_page_ = item == "djinn"      ? MenuPage::Djinn
+               : item == "treasure" ? MenuPage::Treasure
+               : item == "practice" ? MenuPage::Practice
+               : item.rfind("settings", 0) == 0 ? MenuPage::Settings
+                                                : MenuPage::Main;
+  if (item.size() > 9 && item.rfind("settings-", 0) == 0)
+    book_.set_chapter(static_cast<std::size_t>(std::max(1, std::atoi(item.c_str() + 9)) - 1));
+  practice_choice_loaded_ = false;
+  djinn_hint_ = false;
+}
+
+// Its picture: to --capture, or with more than one page to FILE-N.bmp, N
+// counting them from 1.
+void GameScreen::write_menu_shot() {
+  if (app_.options.capture.empty()) return;
+  std::filesystem::path file = app_.options.capture;
+  if (menu_shots_.size() > 1)
+    file.replace_filename(file.stem().string() + "-" + std::to_string(menu_shot_index_ + 1) + file.extension().string());
+  SDL_Surface* surface = SDL_RenderReadPixels(app_.renderer, nullptr);
+  if (surface == nullptr) return;
+  if (SDL_SaveBMP(surface, file.string().c_str())) log::info("window", "the menu's picture was written to " + file.string());
+  SDL_DestroySurface(surface);
+}
+
 bool GameScreen::handle_events() {
-  // --menu-page: the menu opened on its page for the last frame's picture.
+  // --menu-page: the menu opened on its pages for their pictures, at the
+  // last frame.
   if (!app_.options.menu_page.empty() && !menu_shot_ && app_.options.frames != 0 &&
       frames_run_ + 1 >= app_.options.frames) {
     menu_shot_ = true;
-    const std::string& page = app_.options.menu_page;
-    menu_first_page_ = page == "djinn"      ? MenuPage::Djinn
-                       : page == "treasure" ? MenuPage::Treasure
-                       : page == "practice" ? MenuPage::Practice
-                       : page.rfind("settings", 0) == 0 ? MenuPage::Settings
-                                                        : MenuPage::Main;
-    if (page.size() > 9 && page.rfind("settings-", 0) == 0)
-      book_.set_chapter(static_cast<std::size_t>(std::max(1, std::atoi(page.c_str() + 9)) - 1));
-    practice_choice_loaded_ = false;
-    menu_open_ = true;
+    menu_shot_frames_ = 0;
+    std::string list = app_.options.menu_page;
+    for (std::size_t at = 0; at <= list.size();) {
+      const std::size_t comma = std::min(list.find(',', at), list.size());
+      if (comma > at) menu_shots_.push_back(list.substr(at, comma - at));
+      at = comma + 1;
+    }
+    if (!menu_shots_.empty()) {
+      start_menu_shot();
+      menu_first_page_ = menu_page_;
+      menu_open_ = true;
+    }
   }
   if (practice_wanted_.exchange(false)) {
     menu_first_page_ = MenuPage::Practice;
@@ -2510,11 +2556,17 @@ bool GameScreen::run_menu() {
     app_.gui.begin_frame();
     draw_menu();
     app_.gui.end_frame();
-    // --menu-page: its picture once the menu has settled (ImGui lays out a
-    // window in its first frames), and the end.
-    if (menu_shot_ && ++menu_shot_frames_ == 4) {
-      if (!app_.options.capture.empty()) capture(true);
-      end_ = GameEnd::Quit;
+    // --menu-page: each page's picture once the menu has settled (ImGui
+    // lays out a window in its first frames); after the last, the end.
+    if (menu_shot_ && !menu_shots_.empty() && ++menu_shot_frames_ == 4) {
+      write_menu_shot();
+      menu_shot_frames_ = 0;
+      if (menu_shot_index_ + 1 < menu_shots_.size()) {
+        ++menu_shot_index_;
+        start_menu_shot();
+      } else {
+        end_ = GameEnd::Quit;
+      }
     }
     SDL_RenderPresent(app_.renderer);
     if (!vsync_) SDL_Delay(15);
