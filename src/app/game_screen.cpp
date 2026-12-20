@@ -22,7 +22,6 @@
 #include "gfx/png_file.h"
 #include "gfx/screen_image.h"
 #include "imgui.h"
-#include "imgui_internal.h"
 #include "nds/scene_blend.h"
 #include "nds/scene_dump.h"
 #include "ui/game_settings.h"
@@ -1244,12 +1243,16 @@ bool GameScreen::handle_events() {
       case SDL_EVENT_MOUSE_MOTION:
         break;
       case SDL_EVENT_MOUSE_WHEEL:
-        // The mouse wheel opens the menu (turned on there, it goes through
-        // its pages). The field's camera is not moved by the mouse: it can
-        // only show what the game drew for its own view, and turned or
-        // tilted the floor goes missing and everything seems to fall
-        // through it.
-        if (event.wheel.y != 0) menu_open_ = true;
+        // The mouse wheel goes to the game's own menu: it opens it on the
+        // field and turns its pages (game/menu_wheel.h), on the emulation
+        // thread with the buttons. The field's camera is not moved by the
+        // mouse: it can only show what the game drew for its own view, and
+        // turned or tilted the floor goes missing and everything seems to
+        // fall through it.
+        if (const int notches = game::MenuWheel::notches(wheel_rest_, event.wheel.y,
+                                                         event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED);
+            notches != 0)
+          wheel_turns_.fetch_add(notches);
         break;
       case SDL_EVENT_MOUSE_BUTTON_DOWN: {
         // The middle button: the game's own camera again.
@@ -1477,6 +1480,16 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     if (stick_mode_ == game::StickWalk::Mode::Pad) log::debug("input", "the left stick is the d-pad");
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
+  // The mouse wheel's turns as presses for the game's own menu (opened on
+  // the field, its pages turned); none while a battle runs.
+  {
+    const int turns = wheel_turns_.exchange(0) + input::scripted_wheel(app_.options.wheel, frames_run_);
+    held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty());
+    if (const std::uint32_t began = menu_wheel_.began(); began != 0)
+      log::info("input", began == game::MenuWheel::kX ? "the mouse wheel opens the game's menu"
+                         : began == game::MenuWheel::kRight ? "the mouse wheel goes to the menu's next page"
+                                                            : "the mouse wheel goes to the menu's page before");
+  }
   encounter_rate_.frame(memory, config.encounter_rate);
   {
     const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
@@ -2403,18 +2416,12 @@ bool GameScreen::run_menu() {
   while (menu_open_) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-      if (!(event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.y != 0 && !menu_wheel_scrolls())) app_.gui.process_event(event);
+      // The mouse wheel scrolls what is under it, as anywhere else.
+      app_.gui.process_event(event);
       if (event.type == SDL_EVENT_QUIT && leave_anyway(false)) {
         log::info("window", "closed");
         end_ = GameEnd::Quit;
         return false;
-      }
-      // The mouse wheel goes through the menu's pages (down: the next),
-      // unless it is over something that scrolls, which it then scrolls.
-      if (event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.y != 0 && !menu_wheel_scrolls() &&
-          !book_.waiting_for_input() && menu_page_ != MenuPage::Practice) {
-        turn_menu_page(event.wheel.y < 0 ? 1 : -1);
-        continue;
       }
       if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !book_.waiting_for_input()) {
         if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
@@ -2447,26 +2454,6 @@ bool GameScreen::run_menu() {
   second_started_ = SDL_GetTicksNS();
   frames_this_second_ = pictures_this_second_ = 0;
   return true;
-}
-
-bool GameScreen::menu_wheel_scrolls() const {
-  // The window under the mouse, or one around it, can scroll up or down.
-  for (const ImGuiWindow* w = GImGui != nullptr ? GImGui->HoveredWindow : nullptr; w != nullptr; w = w->ParentWindow)
-    if (w->ScrollMax.y > 0) return true;
-  return false;
-}
-
-void GameScreen::turn_menu_page(int step) {
-  std::vector<MenuPage> pages{MenuPage::Main};
-  if (djinn_known_.load()) pages.push_back(MenuPage::Djinn);
-  if (treasure_known_.load() && !chests_.empty()) pages.push_back(MenuPage::Treasure);
-  pages.push_back(MenuPage::Settings);
-  std::size_t at = 0;
-  for (std::size_t i = 0; i < pages.size(); ++i)
-    if (pages[i] == menu_page_) at = i;
-  const std::size_t n = pages.size();
-  menu_page_ = pages[(at + n + static_cast<std::size_t>(step + static_cast<int>(n))) % n];
-  menu_page_alone_ = false;
 }
 
 void GameScreen::draw_menu() {

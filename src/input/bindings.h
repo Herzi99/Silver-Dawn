@@ -85,6 +85,16 @@ std::optional<ScriptedStick> parse_scripted_stick(std::string_view text);
 // The script's stick in `frame`, if any: the first that covers it.
 const ScriptedStick* scripted_stick(const std::vector<ScriptedStick>& script, std::uint64_t frame);
 
+// The mouse wheel turned by a script: `notches` (down positive, -9 to 9, not
+// 0) in one frame. Written "1@1200" (one down) or "-2@1300" (two up).
+struct ScriptedWheel {
+  int notches = 0;
+  std::uint64_t frame = 0;
+};
+std::optional<ScriptedWheel> parse_scripted_wheel(std::string_view text);
+// The notches the script turns the wheel by in `frame`: all of them there.
+int scripted_wheel(const std::vector<ScriptedWheel>& script, std::uint64_t frame);
+
 // The DS directions pressed by a stick at (`x`, `y`), each -32768 to 32767,
 // down positive: those past the threshold on each axis.
 std::uint32_t directions_from_stick(int x, int y);
