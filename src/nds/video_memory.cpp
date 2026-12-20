@@ -30,8 +30,17 @@ void VideoMemory::set_control(Bank bank, std::uint8_t value) {
   place_banks();
 }
 
+void VideoMemory::set_extra_texture_slot(bool on) {
+  if (on == extra_on_) return;
+  extra_on_ = on;
+  if (on && extra_slot_.empty()) extra_slot_.assign(kExtraSlotSize, 0);
+  place_banks();
+}
+
 void VideoMemory::copy_from(const VideoMemory& other) {
   for (unsigned b = 0; b < kBanks; ++b) banks_[b] = other.banks_[b];
+  extra_slot_ = other.extra_slot_;
+  extra_on_ = other.extra_on_;
   page_writes_ = other.page_writes_;
   control_ = other.control_;
   place_banks();
@@ -137,6 +146,13 @@ void VideoMemory::place_banks() {
         break;
     }
   }
+  // The fourth texture slot, where no bank is (after all the banks laid one
+  // after another, where locate_texture finds none).
+  if (extra_on_) {
+    constexpr unsigned kFirst = kExtraSlotStart / kPageSize;
+    for (unsigned i = 0; i < kExtraSlotSize / kPageSize; ++i)
+      if (textures_[kFirst + i].count == 0) textures_[kFirst + i].add(extra_slot_.data() + i * kPageSize, kAllSize + i * kPageSize);
+  }
 }
 
 VideoMemory::Page& VideoMemory::page_at(std::uint32_t address) {
@@ -195,6 +211,13 @@ std::uint32_t VideoMemory::peek(std::uint32_t address, unsigned size) const {
 }
 
 void VideoMemory::write(std::uint32_t address, unsigned size, std::uint32_t value) {
+  if (extra_on_ && (address & 0x00E00000) >= 0x00800000) {
+    const std::uint32_t at = (address & 0xFFFFF) - kBankStarts[kD];  // Where bank D is as plain memory.
+    const auto loading = [this](Bank bank) { return control_[bank] == kEnable; };
+    if (at < kExtraSlotSize && loading(kA) && loading(kB) && loading(kC)) {
+      for (unsigned i = 0; i < size; ++i) extra_slot_[at + i] = static_cast<std::uint8_t>(value >> (8 * i));
+    }
+  }
   if (page_at(address).count == 0) {
     ++statistics_.writes_with_no_bank;
     return;

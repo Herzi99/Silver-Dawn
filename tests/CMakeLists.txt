@@ -56,6 +56,14 @@ add_executable(bd_tests
   test_stick_walk.cpp
   test_encounter_rate.cpp
   test_battle_enemies.cpp
+  test_practice_battle.cpp
+  test_djinn_count.cpp
+  test_djinn_places.cpp
+  test_treasure.cpp
+  test_heap_extension.cpp
+  test_texture_slot_extension.cpp
+  test_figure_pack.cpp
+  test_game_text.cpp
   test_party_follow.cpp
   test_i18n.cpp
   test_settings.cpp

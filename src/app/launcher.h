@@ -34,6 +34,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -229,6 +230,17 @@ class Launcher {
   std::unique_ptr<ChildProcess> build_;
   std::optional<std::filesystem::path> town_builder_;     // SilverDusk.exe, if it is next to the program.
   std::unique_ptr<ChildProcess> town_process_;
+  // A town ROM built by an older town builder: built again by the new one
+  // (its --rebuild-if-old) before it is played; the save goes on with it.
+  std::unique_ptr<ChildProcess> rebuild_process_;
+  std::filesystem::path rebuild_rom_;   // The ROM being looked at.
+  std::uint32_t rebuild_code_ = 0;      // Its code before.
+  std::string rebuild_result_;          // What happened, for the Play page.
+  bool rebuild_failed_ = false;
+  std::set<std::filesystem::path> rebuild_checked_;  // Looked at in this run.
+  void check_town_rom();
+  void poll_rebuild();
+  bool rebuilding() const { return rebuild_process_ != nullptr; }
   std::filesystem::path town_source_;                   // The ROM it was opened with.
   std::filesystem::file_time_type town_started_{};       // When it was started: newer ROMs are its.
   std::vector<std::filesystem::path> town_folders_;     // Where its ROM is looked for.

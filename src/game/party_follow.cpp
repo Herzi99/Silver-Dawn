@@ -22,8 +22,11 @@ std::string hex(std::uint32_t value) {
 constexpr double kPi = 3.14159265358979323846;
 constexpr std::uint32_t kMainMemory = 0x02000000, kMainMemorySize = 0x00400000;
 
+// The DS's 4 MiB, or the extra memory the game's heap may be given
+// (nds::Arm9Bus::kExtraRamBase, 6 MiB).
 bool in_main_memory(std::uint32_t address) {
-  return address >= kMainMemory && address < kMainMemory + kMainMemorySize && (address & 3) == 0;
+  return ((address >= kMainMemory && address < kMainMemory + kMainMemorySize) ||
+          (address >= 0x02800000u && address < 0x02E00000u)) && (address & 3) == 0;
 }
 
 std::uint32_t read16(runtime::Bus& bus, std::uint32_t address) {
@@ -342,6 +345,13 @@ void PartyFollow::after(runtime::Machine& machine) {
   }
 
   const FieldPoint lead = place_of(bus, leader);
+  if (battle_ended_.exchange(false) && leader == leader_) {
+    // Back from a battle: the field was made again without them.
+    log::info("party", "back from a battle: the companions are made again");
+    for (Companion& c : companions_) c = Companion{};
+    taken_.fill(false);
+    ask_ = -1;
+  }
   if (leader != leader_) {
     // Another area: the companions went with the old one.
     log::info("party", "another leader's person: " + hex(leader) + ", character " +

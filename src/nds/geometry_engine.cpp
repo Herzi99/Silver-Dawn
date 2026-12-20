@@ -393,7 +393,9 @@ const Matrix& GeometryEngine::clip() {
 }
 
 std::uint32_t GeometryEngine::counts() const {
-  return static_cast<u32>(building_.vertices.size()) << 16 | static_cast<u32>(building_.polygons.size());
+  // No more than the DS can hold, also with more room (set_room).
+  return static_cast<u32>(std::min(building_.vertices.size(), kMostVertices)) << 16 |
+         static_cast<u32>(std::min(building_.polygons.size(), kMostPolygons));
 }
 
 std::size_t GeometryEngine::queued() const { return queue_.size() > 4 ? queue_.size() - 4 : 0; }
@@ -909,6 +911,7 @@ void GeometryEngine::begin_vertices(std::uint32_t parameter) {
   list_kind_ = parameter & 3;
   list_vertices_ = 0;
   strip_clockwise_ = false;
+  list_figure_.clear();
   attributes_ = attributes_next_;
 }
 
@@ -972,7 +975,18 @@ void GeometryEngine::hand_over_frame() {
   std::swap(building_, finished_);
   building_.vertices.clear();
   building_.polygons.clear();
+  building_.figure_vertices.clear();
+  building_.figure_runs.clear();
+  building_.figure_matrices.clear();
+  figure_matrix_version_ = ~std::uint64_t{0};
+  figure_run_ = 0;
+  run_polygons_.clear();
   building_.depth_is_w = (swap_parameter_ & 2) != 0;
+  if (wide_) {
+    wide_building_.figure_vertices = finished_.figure_vertices;
+    wide_building_.figure_runs = finished_.figure_runs;
+    wide_building_.figure_matrices = finished_.figure_matrices;
+  }
   wide_building_.swap_parameter = finished_.swap_parameter;
   wide_building_.depth_is_w = finished_.depth_is_w;
   std::swap(wide_building_, wide_finished_);
@@ -1064,7 +1078,7 @@ GeometryEngine::Replayed GeometryEngine::replay(const Recording& recording,
 void GeometryEngine::add_vertex() {
   std::vector<Vertex>& vertices = building_.vertices;
   ++statistics_.vertices;
-  if (vertices.size() >= kMostVertices) {
+  if (vertices.size() >= most_vertices_) {
     ++statistics_.vertices_without_room;
     if (on_no_room) on_no_room();
     return;
@@ -1083,6 +1097,32 @@ void GeometryEngine::add_vertex() {
     };
     v.s = static_cast<std::int16_t>(column(0) + raw_s_);
     v.t = static_cast<std::int16_t>(column(1) + raw_t_);
+  }
+  if (figure_capture_ && ((texture_parameters_ >> 26) & 7) != 0) {
+    // Its key and its place through the position matrix (12 bits of
+    // fraction each: the sums are in 1/4096 of the model's units, 4096 to 1).
+    std::uint64_t key = 0xCBF29CE484222325ull;
+    const auto mix = [&key](std::uint64_t value) {
+      key ^= value;
+      key *= 0x100000001B3ull;
+    };
+    mix(static_cast<std::uint16_t>(vertex_[0]) | static_cast<std::uint64_t>(static_cast<std::uint16_t>(vertex_[1])) << 16 |
+        static_cast<std::uint64_t>(static_cast<std::uint16_t>(vertex_[2])) << 32);
+    mix(static_cast<std::uint16_t>(raw_s_) | static_cast<std::uint64_t>(static_cast<std::uint16_t>(raw_t_)) << 16);
+    const auto place = [&](int c) {
+      return (static_cast<double>(vertex_[0]) * position_[c] + static_cast<double>(vertex_[1]) * position_[4 + c] +
+              static_cast<double>(vertex_[2]) * position_[8 + c] + 4096.0 * position_[12 + c]) /
+             4096.0;
+    };
+    if (figure_matrix_version_ != matrix_version_ || building_.figure_matrices.empty()) {
+      building_.figure_matrices.push_back(position_);
+      figure_matrix_version_ = matrix_version_;
+    }
+    list_figure_.push_back(FigureVertex{key, static_cast<float>(place(0)), static_cast<float>(place(1)),
+                                        static_cast<float>(place(2)), 0, texture_parameters_, palette_,
+                                        static_cast<std::uint32_t>(building_.figure_matrices.size() - 1)});
+  } else if (figure_capture_) {
+    list_figure_.push_back(FigureVertex{});
   }
   const Matrix& m = vertex_clip();
   // w is the vertex through the last column: without x, y and z in it, it
@@ -1109,9 +1149,40 @@ void GeometryEngine::add_vertex() {
   }
 }
 
+void GeometryEngine::capture_figure_polygon(std::size_t corners) {
+  polygon_key_ = 0;
+  if (list_figure_.size() < corners) return;
+  const FigureVertex* corner = list_figure_.data() + (list_figure_.size() - corners);
+  polygon_key_ = corner[0].key;
+  // Untextured: in no run (figure_run_ stays for the polygons around it).
+  std::uint64_t keys[4] = {};
+  for (std::size_t i = 0; i < corners; ++i) {
+    if (corner[i].key == 0) return;
+    keys[i] = corner[i].key;
+  }
+  // In order (at most four: by hand, which the compiler can see is in bounds).
+  for (std::size_t i = 1; i < corners; ++i)
+    for (std::size_t j = i; j > 0 && keys[j - 1] > keys[j]; --j) std::swap(keys[j - 1], keys[j]);
+  std::uint64_t signature = 0x84222325CBF29CE4ull;
+  for (std::size_t i = 0; i < corners; ++i) signature = (signature ^ keys[i]) * 0x100000001B3ull;
+  const bool again = run_polygons_.count(signature) != 0;
+  if (figure_run_ == 0 || again) {
+    run_polygons_.clear();
+    building_.figure_runs.push_back(FigureRun{projection_, viewport_now_});
+    figure_run_ = static_cast<std::uint32_t>(building_.figure_runs.size());
+  }
+  run_polygons_.insert(signature);
+  polygon_figure_at_ = static_cast<std::uint32_t>(building_.figure_vertices.size());
+  for (std::size_t i = 0; i < corners; ++i) {
+    FigureVertex v = corner[i];
+    v.run = figure_run_;
+    building_.figure_vertices.push_back(v);
+  }
+}
+
 void GeometryEngine::add_polygon() {
   std::vector<Vertex>& vertices = building_.vertices;
-  if (building_.polygons.size() >= kMostPolygons) {
+  if (building_.polygons.size() >= most_polygons_) {
     ++statistics_.polygons_without_room;
     if (on_no_room) on_no_room();
     return;
@@ -1119,6 +1190,7 @@ void GeometryEngine::add_polygon() {
   const std::size_t corners = 3 + (list_kind_ & 1);
   if (vertices.size() < corners) return;
   const std::size_t count = vertices.size();
+  if (figure_capture_) capture_figure_polygon(corners);
 
   // The corners, in the order they run around the polygon. A strip of
   // four-cornered polygons sends the last two the other way round.
@@ -1143,6 +1215,9 @@ void GeometryEngine::add_polygon() {
                              wrapping_times(wc, corner[0].w));
 
   Polygon polygon;
+  polygon.run = figure_capture_ ? figure_run_ : 0;
+  polygon.key = figure_capture_ ? polygon_key_ : 0;
+  polygon.figure_at = polygon_figure_at_;
   polygon.clockwise = facing < 0;
   polygon.attributes = attributes_;
   polygon.texture = texture_parameters_;
@@ -1185,7 +1260,7 @@ void GeometryEngine::add_polygon() {
           vertices[count - 2] = vertices[count - 1];
           vertices.pop_back();
           --list_vertices_;
-        } else if (count < kMostVertices) {
+        } else if (count < most_vertices_) {
           // The strip is broken: a new one starts with the last two
           // vertices, the first of which the triangle before still uses.
           vertices.push_back(vertices[count - 1]);
@@ -1213,7 +1288,7 @@ void GeometryEngine::add_polygon() {
     // is broken by it: the polygon before keeps the vertices it shares, and
     // a new strip starts with copies of the last two.
     const auto append = [&](const Vertex& v) {
-      if (vertices.size() >= kMostVertices) {
+      if (vertices.size() >= most_vertices_) {
         ++statistics_.vertices_without_room;
         if (on_no_room) on_no_room();
         return false;
@@ -1282,8 +1357,8 @@ void GeometryEngine::add_wide_polygon(const Polygon& polygon, const Vertex* corn
     if (beyond_size == size && std::equal(beyond, beyond + size, corner)) beyond_size = 0;
   }
   const auto add = [&](const Vertex* v, std::size_t n, bool is_beyond, bool has_beyond) {
-    if (n == 0 || wide_building_.polygons.size() >= kMostWidePolygons ||
-        wide_building_.vertices.size() + n > kMostWideVertices)
+    if (n == 0 || wide_building_.polygons.size() >= 2 * most_polygons_ ||
+        wide_building_.vertices.size() + n > 2 * most_vertices_)
       return;
     Polygon wide = polygon;
     wide.first = static_cast<std::uint16_t>(wide_building_.vertices.size());

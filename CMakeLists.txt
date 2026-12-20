@@ -144,7 +144,7 @@ target_link_libraries(bd_rom PUBLIC bd_core)
 
 # Decodes the game's own formats, from the player's ROM, into what the
 # program can show.
-add_library(bd_assets STATIC src/assets/font.cpp src/assets/screen_picture.cpp src/assets/texture_picture.cpp)
+add_library(bd_assets STATIC src/assets/font.cpp src/assets/screen_picture.cpp src/assets/texture_picture.cpp src/assets/game_text.cpp)
 target_link_libraries(bd_assets PUBLIC bd_rom)
 
 # The Ogg Vorbis decoder (third_party/stb), compiled as it comes: without
@@ -266,6 +266,8 @@ add_library(bd_nds STATIC
   src/nds/scene_blend.cpp
   src/nds/polygon_outline.cpp
   src/nds/polygon_renderer.cpp
+  src/nds/smooth_models.cpp
+  src/nds/figure_pack.cpp
   src/nds/texture_filter.cpp
   src/nds/scene_dump.cpp
   src/nds/interrupts.cpp
@@ -307,8 +309,8 @@ add_library(bd_input STATIC src/input/bindings.cpp)
 target_link_libraries(bd_input PUBLIC bd_core)
 # What Bright Dawn knows of the game itself: the skip of the opening,
 # walking with the stick and the party walking behind the leader.
-add_library(bd_game STATIC src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp src/game/encounter_rate.cpp src/game/battle_enemies.cpp)
-target_link_libraries(bd_game PUBLIC bd_core bd_runtime)
+add_library(bd_game STATIC src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp src/game/encounter_rate.cpp src/game/battle_enemies.cpp src/game/fought_enemies.cpp src/game/practice_battle.cpp src/game/djinn_count.cpp src/game/djinn_places.cpp src/game/treasure.cpp src/game/heap_extension.cpp src/game/texture_slot_extension.cpp)
+target_link_libraries(bd_game PUBLIC bd_core bd_runtime bd_rom)
 # What the window program's own screens show and keep, without the screens:
 # the settings and their descriptions, and following the game builder.
 add_library(bd_ui STATIC src/ui/build_progress.cpp src/ui/game_settings.cpp src/ui/problem_report.cpp

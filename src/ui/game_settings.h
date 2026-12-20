@@ -40,7 +40,11 @@ inline constexpr std::string_view kTextures = "graphics.textures";
 inline constexpr std::string_view k3DDrawing = "graphics.drawing_3d";
 inline constexpr std::string_view k3DResolution = "graphics.resolution_3d";
 inline constexpr std::string_view kFineCoordinates = "graphics.fine_coordinates";
-inline constexpr std::string_view kEdgeMarking = "graphics.edge_marking";
+inline constexpr std::string_view kPolygonRoom = "graphics.polygon_room";
+inline constexpr std::string_view kSmoothModels = "graphics.smooth_models";
+// (a new name: before, outlines were on unless turned off; at the high
+// resolutions they came out as broken black dashes around every figure)
+inline constexpr std::string_view kEdgeMarking = "graphics.outlines";
 inline constexpr std::string_view kAntiAliasing = "graphics.anti_aliasing";
 inline constexpr std::string_view kWidescreen = "graphics.widescreen";
 inline constexpr std::string_view kFrameRate = "graphics.frame_rate";
@@ -63,6 +67,8 @@ inline constexpr std::string_view kWalkSpeed = "quality_of_life.walk_speed";
 inline constexpr std::string_view kEncounterRate = "quality_of_life.encounter_rate";
 inline constexpr std::string_view kUnsavedWarning = "quality_of_life.unsaved_warning";
 inline constexpr std::string_view kEnemyHp = "quality_of_life.enemy_hp";
+inline constexpr std::string_view kMoreMemory = "game.more_memory";
+inline constexpr std::string_view kMoreTextureMemory = "game.more_texture_memory";
 inline constexpr std::string_view kAnalogWalking = "controls.analog_walking";
 inline constexpr std::string_view kBuildJobs = "builder.jobs";
 inline constexpr std::string_view kBuildCompiler = "builder.compiler";

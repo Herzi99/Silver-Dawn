@@ -35,6 +35,7 @@ bool BattleEnemies::read_record(const GuestMemory& memory, std::uint32_t at, Bat
   }
   out.level = read16(memory, at + kLevel);
   out.most_hp = read16(memory, at + kMostHp);
+  out.id = memory.read32(at + kId);
   out.hp = read16(memory, at + kHp);
   return !out.name.empty() && out.level >= 1 && out.level <= 99 && out.most_hp >= 1 && out.most_hp <= 9999 &&
          out.hp <= out.most_hp;

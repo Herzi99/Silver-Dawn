@@ -143,6 +143,21 @@ class VideoMemory {
   static constexpr unsigned kLayoutEntries = 32 + 8 + 16 + 8 + 64 + 2 * kExtendedPaletteSlots;
   bool layout_2d(std::uint32_t* layout) const;
 
+  // Silver Dawn: a fourth slot of texture memory that no bank of the DS's
+  // fills, for a game given more room for its textures than banks A to C
+  // (game/texture_slot_extension.h). The game keeps bank D for the display
+  // capture, so its textures cannot go there; with this on, texture slot 3
+  // (0x60000 - 0x7FFFF) reads from memory of its own wherever no bank is
+  // there. The game writes a texture into it as it writes any: while banks
+  // A to C are plain memory (it is loading textures), at the plain memory
+  // after them, 0x06860000 - 0x0687FFFF. Those writes are kept here as
+  // well, beside whatever bank D does with them; the display capture's
+  // writes are not.
+  static constexpr std::uint32_t kExtraSlotStart = 0x60000, kExtraSlotSize = 0x20000;
+  void set_extra_texture_slot(bool on);
+  bool extra_texture_slot() const { return extra_on_; }
+  const std::vector<std::uint8_t>& extra_slot() const { return extra_slot_; }
+
   const Statistics& statistics() const { return statistics_; }
   // Becomes a copy of `other`'s banks and how they are placed (not its
   // statistics, nor where it is attached), to read on another thread.
@@ -188,6 +203,8 @@ class VideoMemory {
   // By screen and slot; each entry points at 8 KiB.
   std::array<std::array<Page, kExtendedPaletteSlots>, 2> extended_palettes_{};
   Statistics statistics_;
+  std::vector<std::uint8_t> extra_slot_;
+  bool extra_on_ = false;
 };
 
 }  // namespace bd::nds

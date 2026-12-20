@@ -127,10 +127,19 @@ std::vector<SettingDef> game_setting_definitions() {
                         "auto"));
   defs.push_back(toggle(key::kFineCoordinates, "Graphics", "High-resolution coordinates",
                         "Above 1x, places 3D models between the DS's pixels, so that they move smoothly.", true));
+  defs.push_back(choice(key::kPolygonRoom, "Graphics", "Polygons in a picture",
+                        "How many polygons a 3D picture may have: the DS's 2048, or two or four times as many, so that "
+                        "full places and large built towns are drawn whole instead of losing parts.",
+                        {{"1", "As on the DS"}, {"2", "Twice as many"}, {"4", "Four times as many"}}, "4"));
+  defs.push_back(choice(key::kSmoothModels, "Graphics", "Rounder models (experiment)",
+                        "Draws the game's 3D models rounder: each triangle is cut into smaller ones that follow the "
+                        "model's curves. Sharp edges, such as the corners of houses, stay sharp. An experiment: some "
+                        "models can look puffed up.",
+                        {{"0", "Off"}, {"1", "A little"}, {"2", "More"}}, "0"));
   defs.push_back(choice(key::kEdgeMarking, "Graphics", "Outlines",
-                        "Sets the outlines the game draws around 3D models (edge marking): as wide as a DS pixel at "
-                        "any resolution, one pixel wide, or none.",
-                        {{"original", "Original thickness"}, {"pixel", "1 pixel"}, {"off", "Off"}}, "original"));
+                        "Sets the outlines the game draws around 3D models (edge marking): none, as wide as a DS "
+                        "pixel at any resolution, or one pixel wide.",
+                        {{"off", "Off"}, {"original", "Original thickness"}, {"pixel", "1 pixel"}}, "off"));
   defs.push_back(choice(key::kAntiAliasing, "Graphics", "Anti-aliasing",
                         "Smooths the edges of 3D models drawn by the graphics hardware above 1x and in "
                         "widescreen, where the DS's own smoothing is not drawn. MSAA draws each edge pixel from "
@@ -234,6 +243,16 @@ std::vector<SettingDef> game_setting_definitions() {
                         "On the field, the leader walks and runs this many times as fast as the game's run, with the "
                         "d-pad and the stick alike; the rest of the game stays as it is. Climbing is not faster.",
                         {{"off", "Off"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}, "off"));
+  defs.push_back(toggle(key::kMoreMemory, "Game", "More memory for the game",
+                        "Gives the game 6 MB more memory than the DS has, for when much is shown at once (the party "
+                        "walking behind, crowded places). The game uses it only when its own memory is full. "
+                        "Switched off, it takes effect at the next start.",
+                        true));
+  defs.push_back(toggle(key::kMoreTextureMemory, "Game", "More texture memory",
+                        "Gives the game's textures a fourth block of 128 KB besides the DS's three, for places with "
+                        "many different textures (towns, many figures). The game uses it only when its three blocks "
+                        "are full. Switched off, it takes effect at the next start.",
+                        true));
   defs.push_back(toggle(key::kEnemyHp, "Quality of life", "Enemy HP bars",
                         "In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle "
                         "screen.",

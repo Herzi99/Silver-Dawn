@@ -61,6 +61,7 @@ Launcher::Launcher(App& app) : app_(app) {
     }
     log::info("launcher", "Silver Dusk's town builder: " + (town_builder_ ? utf8(*town_builder_) : std::string("not next to the program")));
   }
+  check_town_rom();  // The remembered ROM, now that the town builder is known.
   check_built_game();
   setup_ = needs_setup();
   // Without a ROM there is nothing to play: the page where it is chosen.
@@ -142,6 +143,7 @@ void Launcher::choose_rom(const std::filesystem::path& path) {
       check_built_game();
     }
   }
+  check_town_rom();
   if (rom_check_.ok) read_menu_art(rom.value());
   log::writef(rom_check_.ok ? log::Level::Info : log::Level::Warning, "launcher", "ROM %s: %s", utf8(path).c_str(),
               rom_check_.text.c_str());
@@ -456,6 +458,7 @@ LauncherChoice Launcher::run() {
     }
     poll_build();
     poll_town_builder();
+    poll_rebuild();
     app_.update.poll();
     music_.poll();
     if (done) break;
@@ -995,9 +998,14 @@ void Launcher::draw_rom_chooser() {
 }
 
 bool Launcher::play_button(LauncherChoice& choice, bool& done, ImVec2 size) {
-  ImGui::BeginDisabled(!rom_check_.ok);
+  ImGui::BeginDisabled(!rom_check_.ok || rebuilding());
   const bool pressed = button("Play", size);
   ImGui::EndDisabled();
+  if (rebuilding())
+    ImGui::TextWrapped("%s", i18n::tr("Your town is being built again with the newer town builder, with its fixes. "
+                                      "This takes about half a minute."));
+  else if (!rebuild_result_.empty())
+    coloured(!rebuild_failed_, rebuild_result_);
   explain(rom_check_.ok ? "Play Golden Sun: Dark Dawn from your ROM." : "Choose your ROM first, on the Build page.");
   if (pressed) {
     play(choice);
@@ -1178,6 +1186,68 @@ void Launcher::start_town_builder() {
     return;
   }
   log::info("launcher", "Silver Dusk's town builder started with " + utf8(rom_));
+}
+
+void Launcher::check_town_rom() {
+  if (!rom_check_.ok || !town_builder_ || rebuilding() || rebuild_checked_.contains(rom_)) return;
+  // A ROM of the town builder ends in its footer (Silver Dusk's sdmark.go).
+  std::ifstream in(rom_, std::ios::binary | std::ios::ate);
+  if (!in) return;
+  const std::streamoff size = in.tellg();
+  if (size < 32) return;
+  char foot[8] = {};
+  in.seekg(size - 32);
+  in.read(foot, sizeof foot);
+  if (std::string_view(foot, sizeof foot) != "SDFOOT01") return;
+  // Closed before the town builder runs: on Windows, a file open here
+  // cannot be replaced by the ROM it builds.
+  in.close();
+  rebuild_checked_.insert(rom_);
+  rebuild_process_ = std::make_unique<ChildProcess>();
+  std::string error;
+  if (!rebuild_process_->start({utf8(*town_builder_), "--rebuild-if-old", utf8(rom_)}, false, error)) {
+    rebuild_process_.reset();
+    log::warning("launcher", "the town builder could not look at the town ROM: " + error);
+    return;
+  }
+  rebuild_rom_ = rom_;
+  rebuild_code_ = code_id_;
+  rebuild_result_.clear();
+  log::info("launcher", "the town builder looks whether " + utf8(rom_) + " is to be built again");
+}
+
+void Launcher::poll_rebuild() {
+  if (!rebuild_process_) return;
+  std::string outcome;
+  rebuild_process_->poll([&](std::string_view line) {
+    log::info("town builder", std::string(line));
+    if (line.starts_with("REBUILD ")) outcome = std::string(line.substr(8));
+  });
+  if (outcome.empty() && !rebuild_process_->ended()) return;
+  if (outcome.empty() && rebuild_process_->ended()) outcome = "error (it ended without saying so)";
+  rebuild_process_.reset();
+  if (outcome == "current") return;
+  if (outcome == "rebuilt") {
+    log::info("launcher", "the town ROM was built again with the newer town builder");
+    const std::uint32_t before = rebuild_code_;
+    const std::string name = utf8(rebuild_rom_.filename());
+    rebuild_checked_.insert(rebuild_rom_);
+    if (rom_ == rebuild_rom_) {
+      choose_rom(rebuild_rom_);
+      // The game goes on with the save of the town as it was.
+      if (rom_check_.ok && before != code_id_) take_over_save(before, name);
+      build_if_needed();
+    }
+    rebuild_failed_ = false;
+    rebuild_result_ = i18n::tr("Your town was built again with the newer town builder; your save goes on with it.");
+    return;
+  }
+  rebuild_failed_ = true;
+  rebuild_result_ = outcome == "nobase"
+                        ? i18n::tr("Your town could not be built again with the newer town builder: the ROM it was "
+                                   "built from was not found. Open that ROM once in Silver Dusk.")
+                        : i18n::tr("Your town could not be built again with the newer town builder; see the log.");
+  log::warning("launcher", "building the town ROM again: " + outcome);
 }
 
 void Launcher::poll_town_builder() {

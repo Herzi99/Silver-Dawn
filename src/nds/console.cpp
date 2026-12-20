@@ -91,7 +91,10 @@ Console::Console(const Program& program, const TranslatedEntry* translated)
   second_processor_.connect_sound(sound_driver_);
   second_processor_.on_memory_written = [this](std::uint32_t address, std::size_t size) {
     // By the address the memory has in its first copy, where programs are.
-    machine_.note_memory_written(0x02000000u | (address & (Arm9Bus::kMainRamSize - 1)), size);
+    if (bus_.extra_ram_enabled() && address - Arm9Bus::kExtraRamBase < Arm9Bus::kExtraRamSize)
+      machine_.note_memory_written(address, size);
+    else
+      machine_.note_memory_written(0x02000000u | (address & (Arm9Bus::kMainRamSize - 1)), size);
   };
   // The sound hardware is brought up to date whenever time stops for an
   // event. What its capture units record goes into main memory too.
@@ -195,6 +198,7 @@ std::uint64_t hash_bytes(std::uint64_t h, const std::uint8_t* data, std::size_t 
 std::uint64_t Console::state_hash() {
   std::uint64_t h = 0xCBF29CE484222325ull;
   h = hash_bytes(h, bus_.main_memory(), Arm9Bus::kMainRamSize);
+  if (const std::uint8_t* extra = bus_.extra_memory()) h = hash_bytes(h, extra, Arm9Bus::kExtraRamSize);
   VideoMemory& video = bus_.video_memory();
   for (unsigned bank = 0; bank < VideoMemory::kBanks; ++bank) {
     const std::vector<std::uint8_t>& contents = video.contents(static_cast<VideoMemory::Bank>(bank));
@@ -202,6 +206,7 @@ std::uint64_t Console::state_hash() {
     const std::uint8_t control = video.control(static_cast<VideoMemory::Bank>(bank));
     h = hash_bytes(h, &control, 1);
   }
+  if (video.extra_texture_slot()) h = hash_bytes(h, video.extra_slot().data(), video.extra_slot().size());
   h = hash_bytes(h, bus_.palette_memory(), 0x800);
   h = hash_bytes(h, bus_.sprite_memory(), 0x800);
   const ds::Cpu& cpu = machine_.cpu();

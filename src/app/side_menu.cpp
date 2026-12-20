@@ -208,9 +208,10 @@ void SideMenu::draw_text(Canvas& c, const std::string& text, int x, int y, std::
   }
 }
 
-bool SideMenu::draw(const std::vector<ui::PartyMember>& party, std::vector<std::uint8_t>& out) {
+bool SideMenu::draw(const std::vector<ui::PartyMember>& party, int djinn, int djinn_most, int chests, int chests_most,
+                    const std::string& chests_name, std::vector<std::uint8_t>& out) {
   // What is shown, to draw only on a change.
-  std::string now;
+  std::string now = "djinn " + std::to_string(djinn) + " chests " + std::to_string(chests) + " " + chests_name + "|";
   for (const ui::PartyMember& m : party) {
     char line[96];
     std::snprintf(line, sizeof line, "%d %s %d %d %d %d %d|", m.who, m.name.c_str(), m.level, m.hp, m.max_hp, m.pp,
@@ -224,7 +225,7 @@ bool SideMenu::draw(const std::vector<ui::PartyMember>& party, std::vector<std::
   Canvas c{out};
   draw_window(c, 0, 0, kWidth, kHeight);
   // Up to four, two by two.
-  const int pad = 8, cell_w = (kWidth - 2 * pad) / 2, cell_h = (kHeight - 2 * pad) / 2;
+  const int pad = 8, cell_w = (kWidth - 2 * pad) / 2, cell_h = (kDjinnY - 2 * pad) / 2;
   const std::size_t shown = std::min<std::size_t>(party.size(), 4);
   for (std::size_t n = 0; n < shown; ++n) {
     const ui::PartyMember& m = party[n];
@@ -255,6 +256,19 @@ bool SideMenu::draw(const std::vector<ui::PartyMember>& party, std::vector<std::
     };
     line(box_y + 2, "HP", m.hp, m.max_hp);
     line(box_y + 14, "PP", m.pp, m.max_pp);
+  }
+  // The Djinn tracker: a plate as the names', its text a link to its page.
+  if (djinn >= 0) {
+    const int w = kWidth - 2 * pad;
+    draw_plate(c, pad, kDjinnY, w);
+    const std::string text = "Djinn  " + std::to_string(djinn) + "/" + std::to_string(djinn_most);
+    draw_text(c, text, pad + (w - text_width(text)) / 2, kDjinnY + 2, kInk, kInkOutline);
+  }
+  if (chests >= 0) {
+    const int w = kWidth - 2 * pad;
+    draw_plate(c, pad, kTreasureY, w);
+    const std::string text = chests_name + "  " + std::to_string(chests) + "/" + std::to_string(chests_most);
+    draw_text(c, text, pad + (w - text_width(text)) / 2, kTreasureY + 2, kInk, kInkOutline);
   }
   return true;
 }

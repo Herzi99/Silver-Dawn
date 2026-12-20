@@ -306,6 +306,9 @@ void WideHud::apply_3d(const Frame& frame, Frame& out, bool moving) {
   out.polygons.clear();
   out.swap_parameter = frame.swap_parameter;
   out.depth_is_w = frame.depth_is_w;
+  out.figure_vertices = frame.figure_vertices;
+  out.figure_runs = frame.figure_runs;
+  out.figure_matrices = frame.figure_matrices;
   found_ = {};
   flat_over_stats_ = false;
   const std::size_t n = frame.polygons.size();
