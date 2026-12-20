@@ -68,7 +68,8 @@ def classify(entry: str) -> tuple[str, str]:
     """The entry's kind and its text without the word that names it."""
     kind, text = release_notes.split_kind(entry)
     if kind:
-        return kind, text
+        # "Fixed: the title ..." is listed as "The title ...".
+        return kind, text[:1].upper() + text[1:]
     if FIXED_WORDS.search(text):
         return "fixed", text
     if BETTER_WORDS.search(text):

@@ -2027,8 +2027,10 @@ void Launcher::draw_whats_new() {
   // The list on a card of parchment, scrolled; below it the button that
   // clicks the page away (after an update) or goes back to Help & Info.
   const float button_height = std::floor(em * 2.6f);
-  const float list_height = std::max(em * 6, ImGui::GetContentRegionAvail().y - button_height - em * 0.7f);
-  ImGui::BeginChild("whats new", ImVec2(0, list_height), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+  const float list_height = std::max(em * 6, ImGui::GetContentRegionAvail().y - button_height - em * 0.6f -
+                                                 ImGui::GetStyle().ItemSpacing.y * 2);
+  ImGui::BeginChild("whats new", ImVec2(0, list_height), ImGuiChildFlags_NavFlattened,
+                    ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
   begin_paper("changes");
   menu::title(look(), "What's new");
   ImGui::PushFont(nullptr, em * 1.3f);
@@ -2071,7 +2073,7 @@ void Launcher::draw_whats_new() {
   if (plan.sections.empty()) note("This version has no list of its changes.");
   end_paper();
   ImGui::EndChild();
-  ImGui::Dummy(ImVec2(0, em * 0.2f));
+  ImGui::Dummy(ImVec2(0, em * 0.1f));
   if (listed) {
     // Got it: the page is gone for this run, and the game is on the Play page.
     if (menu::gold_button(look(), "Got it", ImVec2(em * 10, button_height), false)) {

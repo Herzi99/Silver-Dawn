@@ -16,8 +16,8 @@ from test_release_notes import MadeUpRepository
 
 class KindTest(unittest.TestCase):
     def test_an_entry_may_name_its_kind(self) -> None:
-        self.assertEqual(wn.classify("Fixed: the title screen"), ("fixed", "the title screen"))
-        self.assertEqual(wn.classify("better:  menus open faster"), ("better", "menus open faster"))
+        self.assertEqual(wn.classify("Fixed: the title screen"), ("fixed", "The title screen"))
+        self.assertEqual(wn.classify("better:  menus open faster"), ("better", "Menus open faster"))
         self.assertEqual(wn.classify("New: Djinn tracker"), ("new", "Djinn tracker"))
         # A topic before a colon is no kind.
         self.assertEqual(rn.split_kind("Djinn tracker: pictures"), (None, "Djinn tracker: pictures"))
@@ -58,7 +58,7 @@ class SectionsTest(unittest.TestCase):
         self.history()
         found = wn.sections(self.repo.root, "HEAD", "0.1.0", "dev")
         self.assertEqual([(s.number, s.tag) for s in found], [(wn.THIS_BUILD, ""), (2, "v0.1.0-pre.2")])
-        self.assertEqual(found[0].entries, [("fixed", "the title screen no longer stutters")])
+        self.assertEqual(found[0].entries, [("fixed", "The title screen no longer stutters")])
         self.assertEqual(found[1].entries, [("new", "Sound plays.")])
 
     def test_a_release_build_is_named_by_its_tag_to_be(self) -> None:
@@ -99,7 +99,7 @@ class SectionsTest(unittest.TestCase):
         wn.main(["--repo", str(self.repo.root), "--version", "0.1.0", "--out", str(out)])
         text = out.read_text(encoding="utf-8")
         self.assertIn("embedded_release_notes()", text)
-        self.assertIn('{ChangeKind::Fixed, "the title screen no longer stutters"}', text)
+        self.assertIn('{ChangeKind::Fixed, "The title screen no longer stutters"}', text)
         before = out.stat().st_mtime_ns
         wn.main(["--repo", str(self.repo.root), "--version", "0.1.0", "--out", str(out)])
         self.assertEqual(out.stat().st_mtime_ns, before)
