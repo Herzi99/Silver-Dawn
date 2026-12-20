@@ -24,6 +24,7 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
   if (!allowed) {
     closing_ = false;
     opening_left_ = 0;
+    in_menu_ = false;
   } else if (in_battle_) {
     waiting_ = 0;  // Turns left from the battle do not open the menu after it.
   }
@@ -60,6 +61,7 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
   switch (shown(memory)) {
     case Shown::Page:
       opening_left_ = 0;
+      in_menu_ = true;
       if (closing_) {
         // B on the bar closes the menu; turns still waiting are dropped.
         closing_ = false;
@@ -77,9 +79,11 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
       return held;
     case Shown::Turning:
       // The bar is going to the next page: the turns (and a press) wait for it.
+      in_menu_ = true;
       return held;
     case Shown::Field:
       closing_ = false;  // Pressed on the field: nothing to close.
+      in_menu_ = false;
       if (opening_left_ > 0) break;
       if (waiting_ != 0) {
         waiting_ = 0;
@@ -88,7 +92,25 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
       }
       return held;
     case Shown::Other:
-      break;
+      // A page opened from the menu's bar (its lists, a member's status,
+      // ...): the turns go down and up through it, a press each. Anywhere
+      // else (the title, the save files' screen, ...) they do nothing.
+      // A press of the wheel goes back, as B does.
+      if (!in_menu_ || opening_left_ > 0) break;
+      if (closing_) {
+        closing_ = false;
+        waiting_ = 0;
+        return press(kB);
+      }
+      if (waiting_ > 0) {
+        --waiting_;
+        return press(kDown);
+      }
+      if (waiting_ < 0) {
+        ++waiting_;
+        return press(kUp);
+      }
+      return held;
   }
   // Opening the menu (the field is still shown at first), or somewhere the
   // wheel does nothing: no turn is kept.
