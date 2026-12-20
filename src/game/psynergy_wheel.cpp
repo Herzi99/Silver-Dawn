@@ -1,0 +1,93 @@
+#include "game/psynergy_wheel.h"
+
+#include <algorithm>
+#include <array>
+
+#include "game/quick_heal.h"
+
+namespace bd::game {
+
+namespace {
+
+std::uint8_t read8(const GuestMemory& memory, std::uint32_t address) {
+  return static_cast<std::uint8_t>(memory.read32(address & ~3u) >> ((address & 3) * 8));
+}
+
+std::uint32_t character(int who) {
+  return QuickHeal::kCharacters + static_cast<std::uint32_t>(who) * QuickHeal::kCharacterSize;
+}
+
+// The wheel's order of the elements: Venus, Mars, Jupiter, Mercury, none.
+int element_rank(int element) {
+  static constexpr std::array<int, 5> kRank{0, 3, 1, 2, 4};
+  return element >= 0 && element < 5 ? kRank[static_cast<std::size_t>(element)] : 4;
+}
+
+}  // namespace
+
+std::vector<WheelPsynergy> PsynergyWheel::read(const GuestMemory& memory) {
+  std::vector<WheelPsynergy> out;
+  if (!QuickHeal::known_game(memory)) return out;
+  bool seen[8] = {};
+  for (std::uint32_t i = 0; i < 8; ++i) {
+    const std::uint8_t who = read8(memory, QuickHeal::kPartyOrder + i);
+    if (who == 0xFF) break;
+    if (who >= 8 || seen[who]) return {};
+    seen[who] = true;
+    const std::uint32_t c = character(who);
+    const int hp = read16(memory, c + QuickHeal::kHp), pp = read16(memory, c + QuickHeal::kPp),
+              max_pp = read16(memory, c + kMaxPp);
+    if (pp > 9999 || max_pp > 9999) return {};
+    for (int k = 0; k < QuickHeal::kKnownCount; ++k) {
+      const std::uint16_t id = read16(memory, c + QuickHeal::kKnown + 2u * k) & QuickHeal::kAbilityMask;
+      if (id == 0) continue;
+      const std::uint32_t at = QuickHeal::kAbilities + id * QuickHeal::kAbilitySize;
+      if (read8(memory, at + 6) == 0) continue;  // Nothing it does on the field (or healing only).
+      const int cost = read8(memory, at + 9);
+      const bool can = hp > 0 && pp >= cost;
+      WheelPsynergy* p = nullptr;
+      for (WheelPsynergy& q : out)
+        if (q.id == id) p = &q;
+      if (p == nullptr) {
+        WheelPsynergy n;
+        n.id = id;
+        const int element = read8(memory, at + 2);
+        n.element = element < 4 ? element : 4;
+        n.pp = cost;
+        const std::uint16_t icon = read16(memory, at + 4);
+        n.icon = icon != 0xFFFF ? icon + kIconFileBase : -1;
+        out.push_back(n);
+        p = &out.back();
+      }
+      // The caster: one able to cast it before one who is not; of those,
+      // the one with the most PP.
+      if (p->caster < 0 || (can && !p->usable) || (can == p->usable && pp > p->caster_pp)) {
+        p->caster = who;
+        p->caster_pp = pp;
+        p->caster_max_pp = max_pp;
+      }
+      p->usable = p->usable || can;
+    }
+  }
+  std::stable_sort(out.begin(), out.end(), [](const WheelPsynergy& a, const WheelPsynergy& b) {
+    return element_rank(a.element) < element_rank(b.element);
+  });
+  return out;
+}
+
+std::uint32_t PsynergyWheel::frame(GuestMemory& memory, std::uint32_t held, std::uint16_t cast) {
+  const std::uint32_t l = kButtonL;
+  if (cast != 0 && press_ == 0 && QuickHeal::known_game(memory)) {
+    // L let go first for a frame where it is held, so that the game sees a
+    // new press.
+    write16(memory, kShortcutL, static_cast<std::uint16_t>(kShortcutSet | (cast & QuickHeal::kAbilityMask)));
+    press_ = kPressFrames + 1;
+  }
+  if (press_ > 0) {
+    held = press_ > kPressFrames ? held & ~l : held | l;
+    --press_;
+  }
+  return held;
+}
+
+}  // namespace bd::game

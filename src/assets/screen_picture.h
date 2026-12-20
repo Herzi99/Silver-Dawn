@@ -50,4 +50,9 @@ Result<Picture> decode_indexed_picture(ByteSpan file, int width, int height, boo
 Result<Picture> read_indexed_picture(const rom::Rom& rom, std::string_view path, int width, int height,
                                      bool clear_zero);
 
+// A picture of `width` by `height` bytes alone (compressed or not), its
+// colours in `palette` (another file's, such as data/stdpalet.bin): the
+// Psynergy's icons are kept so.
+Result<Picture> decode_paletted_picture(ByteSpan file, ByteSpan palette, int width, int height, bool clear_zero);
+
 }  // namespace bd::assets

@@ -111,3 +111,24 @@ TEST(menu_piece_of_another_size_is_decoded_with_colour_zero_clear) {
   CHECK(!bd::assets::decode_indexed_picture(raw, 0, 2, true).ok());
   CHECK(!bd::assets::decode_indexed_picture(raw, 4, 4096, true).ok());
 }
+
+TEST(paletted_picture_takes_its_colours_from_another_file) {
+  // A Psynergy icon: 24 by 24 bytes, compressed; colour 0 clear.
+  Bytes pixels(24 * 24, 0);
+  pixels[25] = 2;
+  const Bytes palette = {0x00, 0x00, 0x1F, 0x00, 0x00, 0x7C};
+  for (const Bytes& file : {pixels, bd_test::lz40_compress(pixels)}) {
+    auto picture = bd::assets::decode_paletted_picture(file, bd::ByteSpan(palette), 24, 24, true);
+    CHECK(picture.ok());
+    if (!picture) continue;
+    const auto& p = picture.value();
+    CHECK(p.width == 24 && p.height == 24);
+    CHECK(p.rgba[3] == 0);              // Colour 0: clear.
+    CHECK(pixel_is(p, 25, 0, 0, 255));  // Colour 2: blue.
+  }
+  // Not the size given, or a colour the palette lacks.
+  CHECK(!bd::assets::decode_paletted_picture(Bytes(100, 0), bd::ByteSpan(palette), 24, 24, true).ok());
+  Bytes far = pixels;
+  far[0] = 9;
+  CHECK(!bd::assets::decode_paletted_picture(far, bd::ByteSpan(palette), 24, 24, true).ok());
+}

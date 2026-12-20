@@ -31,6 +31,7 @@
 #include <string>
 #include <vector>
 
+#include "app/psynergy_wheel_view.h"
 #include "app/app.h"
 #include "app/audio_out.h"
 #include "audio/mixer.h"
@@ -58,6 +59,7 @@
 #include "game/menu_wheel.h"
 #include "game/quick_heal.h"
 #include "game/quick_heal_slot.h"
+#include "game/psynergy_wheel.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
 #include "game/stick_walk.h"
@@ -162,6 +164,7 @@ class GameScreen {
     game::EncounterRate::Rate encounter_rate = game::EncounterRate::Rate::Normal;  // Random battles (the same).
     bool enemy_hp = false;  // The enemies' HP bars in battle (the same).
     bool quick_heal = true;  // R and the slot heal the party (game/quick_heal.h).
+    bool psynergy_wheel = true;  // The right mouse button's wheel (game/psynergy_wheel.h).
     bool more_memory = true;
     bool more_texture_memory = true;  // A fourth texture slot (game/texture_slot_extension.h).
     int polygon_room = 4;  // Times the DS's polygons in a 3D picture (nds::GeometryEngine::set_room).  // The game's heap given the extra memory (game/heap_extension.h).
@@ -596,6 +599,18 @@ class GameScreen {
   void quick_heal(game::GuestMemory& memory, bool field);
   static constexpr std::uint32_t kQuickHealButton = 1u << 8;  // R, as a bit of the DS's button register.
   std::minstd_rand heal_random_{std::random_device{}()};  // The heals' random part.
+  // The Psynergy wheel (game/psynergy_wheel.h, app/psynergy_wheel_view.h):
+  // whether the player is free to act on the field (emulation thread, for
+  // the right button's press), the Psynergy listed (refreshed while the
+  // wheel is open), and the one to cast (main thread to emulation thread).
+  game::PsynergyWheel psynergy_wheel_;
+  PsynergyWheelView wheel_view_;
+  std::atomic<bool> wheel_ready_{false}, wheel_open_{false};
+  std::atomic<std::uint16_t> wheel_cast_{0};
+  std::mutex wheel_mutex_;
+  std::vector<game::WheelPsynergy> wheel_list_;
+  std::array<std::string, 8> wheel_members_;
+  void draw_psynergy_wheel();
   game::EncounterRate encounter_rate_;
   // The enemies this save has fought (for the training ground's own battles).
   game::FoughtEnemies fought_;

@@ -1281,6 +1281,16 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "Soin rapide"},
       {"the icon at the top right, or R",
        "l'icône en haut à droite ou R"},
+      {"Psynergy wheel",
+       "Roue de Psynergie"},
+      {"On the field, hold the right mouse button: the party's Psynergy for the field (not the healing ones) are shown around the mouse, by element. Point at an element, then further out at a Psynergy, and let go to cast it; the mouse wheel steps through the elements. Grey ones cannot be cast now. What is cast is put on L.",
+       "Sur le terrain, maintenez le bouton droit de la souris : les Psynergies de terrain du groupe (sans les soins) apparaissent autour de la souris, par élément. Visez un élément, puis plus loin une Psynergie, et relâchez pour la lancer ; la molette change d'élément. Celles en gris ne peuvent pas être lancées maintenant. Ce qui est lancé est placé sur L."},
+      {"the right mouse button, held",
+       "bouton droit maintenu"},
+      {"No Psynergy to use here",
+       "Aucune Psynergie utilisable ici"},
+      {"Cannot be cast now",
+       "Impossible pour l'instant"},
       {"On the field, a click or touch on the heal icon at the top right of the touch screen, or R, "
        "heals the whole party with the healing Psynergy its members know, as if each spell were cast "
        "from the menu: it costs their PP. Those who are down are not revived. The icon takes the "
