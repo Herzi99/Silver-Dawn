@@ -39,20 +39,25 @@
 //   that of climbing, kClimbMode: a ladder), or rides something (kRides:
 //   sits in a gondola across a gorge, a cart), or is carried (a lift: it
 //   moves, but not in an animation of its own moving, kWalks or kMoves, for
-//   RideWatch::kCarriedFrames): the companions are hidden from then on, and
+//   RideWatch::kCarriedFrames, and not about a jump: the game moves it into
+//   place for one, standing; a jump ends such a ride, not one in something
+//   or a climb): the companions are hidden from then on, and
 //   stay hidden until the leader has walked on the ground (along more than
 //   up) for RideWatch::kWalkedFrames, or has stood still, in nothing it
 //   rides or climbs, for RideWatch::kRideEndFrames; then they come out at
 //   the leader's place. A step between two parts of a climb or a ride does
 //   not bring them out. Moved more than RideWatch::kMostStep in one frame
 //   (put elsewhere), they are hidden that frame and come out where it is.
-//   Nor are they drawn while the leader is not (kDrawnOffset): it went into
-//   something;
+//   Nor are they drawn while the leader is not (kDrawnOffset, kShownOffset):
+//   it went into something, or the game hid it;
 // - a companion stands only where the leader went: made, it is put at the
 //   leader's place, not behind it (where there may be no ground: a door in
 //   a wall, the edge of a cliff), and it is not drawn while it is inside
 //   the one before it (the trail is shorter than its place in the row), nor
 //   on a leg of the trail up or down a wall (steep) that is none of kMoves.
+// - hidden, a companion is hidden as the game hides a person in a scene of
+//   the story (kHidePerson): neither it nor its shadow is drawn; it is shown
+//   again the same way (kShowPerson).
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
 // means it is gone, and it is made again in the next area. (Within an area,
@@ -118,7 +123,9 @@ class RideWatch {
   static constexpr std::int32_t kStillStep = 16;  // A frame's move up to this is standing.
   // Moved in no walk for this many frames in a row: carried. The game's own
   // walk may start a frame after the first step.
-  static constexpr int kCarriedFrames = 6;
+  // Not within kAfterMoveFrames of a jump (or a slide) of its own: the game
+  // moves the leader into place for a jump, standing, and on after it.
+  static constexpr int kCarriedFrames = 20, kAfterMoveFrames = 30;
   // Away until the leader has walked on the ground this many frames in a row
   // (a step or two of a walk between two parts of a climb or a ride is not
   // the end of it), or has stood still, in nothing it rides or climbs, this
@@ -131,16 +138,19 @@ class RideWatch {
   // The leader's move this frame: `along` the ground and `up` (either way);
   // `walking` in an animation of its own moving (kWalks, kMoves); `held` in
   // one of riding or climbing (kRides, kClimbs, or the game's climbing
-  // control). True while the companions are to be away: riding, or put
+  // control); `move` in one of kMoves (a jump: it ends a ride it was only
+  // thought to be carried in, not one held). True while the companions are to be away: riding, or put
   // elsewhere (that frame only, so that they come out where the leader is
   // then).
-  bool update(double along, double up, bool walking, bool held);
+  bool update(double along, double up, bool walking, bool held, bool move);
   // Riding or climbing (not only put elsewhere).
   bool riding() const { return riding_; }
   void reset() { *this = RideWatch{}; }
 
  private:
   bool riding_ = false;
+  bool held_ = false;      // Riding in something, or climbing (not only carried).
+  int since_move_ = kAfterMoveFrames;  // Frames since a move of kMoves, up to kAfterMoveFrames.
   int moved_frames_ = 0;   // Frames in a row moved in no walk.
   int walked_frames_ = 0;  // Frames in a row walked on the ground while riding.
   int still_ = 0;          // Frames stood still while riding.
@@ -182,11 +192,19 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kSetHome = 0x0211D7D8;       // (actor, x, y, z)
   static constexpr std::uint32_t kSetBehaviour = 0x0211D6A0;  // (actor, kind)
   static constexpr std::uint32_t kPlayAnimation = 0x0210F600;  // (actor + 0x164, index, 1, 1)
+  // Shows or hides a person, model and shadow (actor), as a scene of the
+  // story does: they set kShownOffset.
+  static constexpr std::uint32_t kShowPerson = 0x02116AD8, kHidePerson = 0x02116B04;
 
   // In an actor.
   static constexpr std::uint32_t kPositionOffset = 0x5C, kFacingOffset = 0x110;
   static constexpr std::uint32_t kAnimationPlayerOffset = 0x164;
-  static constexpr std::uint32_t kDrawnOffset = 0x220;  // Drawn while set.
+  // Drawn while set: the game sets it each frame, from kShownOffset and
+  // more (0 for a frame or two in a new area); only read here.
+  static constexpr std::uint32_t kDrawnOffset = 0x220;
+  // Set while the person is shown (kShowPerson, kHidePerson): not drawn at
+  // all, nor its shadow, while 0.
+  static constexpr std::uint32_t kShownOffset = 0x15E;
   static constexpr std::uint32_t kPassOffset = 0x2F;    // Set: not in the way, not talked to.
   static constexpr std::uint32_t kCharacterNumberOffset = 0x158;  // As made by kMakePerson.
   // The game's heap that kMakePerson takes people from (it makes none with
@@ -251,7 +269,6 @@ class PartyFollow : public runtime::Machine::CallHook {
     std::uint16_t facing = 0;
     bool running = false;
     int still_frames = 0;
-    std::uint32_t drawn = 1;  // Its draw byte as made.
     bool hidden = false;   // Not drawn (show).
     bool resting = false;  // Hidden while switched off or on the ship.
     bool making = false;   // Asked for: the game makes it before its next field frame.
@@ -261,7 +278,7 @@ class PartyFollow : public runtime::Machine::CallHook {
   };
   bool present(runtime::Bus& bus, const Companion& c) const;
   // Draws it or not.
-  static void show(runtime::Bus& bus, Companion& c, bool shown);
+  static void show(runtime::Machine& machine, Companion& c, bool shown);
 
   bool on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_t& leader) const;
   // The field's control (the scene the people are in), or 0 when the field
