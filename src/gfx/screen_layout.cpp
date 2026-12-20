@@ -79,6 +79,22 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
     const double x = options.top_overlay_at < 0   ? l + margin
                      : options.top_overlay_at > 0 ? right - small_w - margin
                                                   : (l + right - small_w) / 2;
+    if (options.top_overlay && options.bottom_2d) {
+      // Beside the touch screen, never over it.
+      const double bar_left = std::max(left, 0.0), bar_right = std::max(width - (left + bottom_w), 0.0);
+      const bool at_right = options.top_overlay_at > 0 ? bar_right >= bar_left * 0.5 : bar_right > bar_left;
+      const double bar = at_right ? bar_right : bar_left;
+      const double across = std::min(small_w, bar - 2 * margin);
+      if (across >= small_w / 2) {
+        const double down = across * kScreenHeight / kScreenWidth;
+        layout.top = Rect{at_right ? width - bar_right + margin : bar_left - across - margin, std::max(top, 0.0) + margin,
+                          across, down};
+        return layout;
+      }
+      LayoutOptions stacked = options;
+      stacked.arrangement = Arrangement::StackedMain;
+      return lay_out(width, height, stacked);
+    }
     if (options.top_overlay) {
       layout.top = Rect{x, std::max(top, 0.0) + margin, small_w, small_h};
       layout.top_over_bottom = true;
@@ -183,7 +199,7 @@ int prescale_factor(double scale, int largest_texture) {
 }
 
 int enlarge_factor(ScreenFilter filter, double scale, int largest_texture, int made_at) {
-  if (filter != ScreenFilter::SharpSmoothEdges || made_at < 1) return made_at;
+  if ((filter != ScreenFilter::SharpSmoothEdges && filter != ScreenFilter::SmoothPixelArt) || made_at < 1) return made_at;
   // The smallest whole multiple of the picture at or above the scale, so that
   // each of its pixels stays a block and the smoothing only shrinks.
   const int at_least = prescale_factor(scale, 1 << 30);

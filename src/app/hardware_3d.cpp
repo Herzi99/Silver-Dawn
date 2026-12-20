@@ -168,7 +168,8 @@ Hardware3D::~Hardware3D() {
     if (sh != nullptr) SDL_ReleaseGPUShader(device_, sh);
   if (compose_pipeline_ != nullptr) SDL_ReleaseGPUGraphicsPipeline(device_, compose_pipeline_);
   for (SDL_GPUGraphicsPipeline* p :
-       {engine2d_pipeline_, edges_pipeline_, nearby_pipeline_, outline_pipeline_, resolve_pipeline_, blur_pipeline_})
+       {engine2d_pipeline_, edges_pipeline_, nearby_pipeline_, outline_pipeline_, resolve_pipeline_, blur_pipeline_,
+        pixel_art_pipeline_, compose_smooth_pipeline_})
     if (p != nullptr) SDL_ReleaseGPUGraphicsPipeline(device_, p);
   for (SDL_GPUComputePipeline* p : {raster_pipeline_, finish_pipeline_})
     if (p != nullptr) SDL_ReleaseGPUComputePipeline(device_, p);
@@ -177,6 +178,7 @@ Hardware3D::~Hardware3D() {
   if (screen_ != nullptr) SDL_ReleaseGPUTexture(device_, screen_);
   if (bank_ != nullptr) SDL_ReleaseGPUTexture(device_, bank_);
   if (sides_ != nullptr) SDL_ReleaseGPUTexture(device_, sides_);
+  if (pixel_edges_ != nullptr) SDL_ReleaseGPUTexture(device_, pixel_edges_);
   if (transfer_ != nullptr) SDL_ReleaseGPUTransferBuffer(device_, transfer_);
   for (SDL_GPUBuffer* b : {vertices_, corners_, polygons_, seams_, video_, layout_, lines_, palettes_, sprite_copies_, changes_,
                            put_map_buffer_})
@@ -331,7 +333,7 @@ bool Hardware3D::open(SDL_Renderer* renderer, std::string& error) {
   SDL_GPUShader* compose_vertex = make_shader(device, shaders::kComposeVert, sizeof shaders::kComposeVert,
                                               SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
   SDL_GPUShader* compose_fragment = make_shader(device, shaders::kComposeFrag, sizeof shaders::kComposeFrag,
-                                                SDL_GPU_SHADERSTAGE_FRAGMENT, 8, 1, 2);
+                                                SDL_GPU_SHADERSTAGE_FRAGMENT, 9, 1, 2);
   SDL_GPUShader* engine2d_fragment = make_shader(device, shaders::kEngine2dFrag, sizeof shaders::kEngine2dFrag,
                                                  SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1, 6);
   SDL_GPUShader* edges_fragment = make_shader(device, shaders::kEdgesFrag, sizeof shaders::kEdgesFrag,
@@ -422,7 +424,11 @@ bool Hardware3D::open(SDL_Renderer* renderer, std::string& error) {
     sides_ = make_texture(device, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                           SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET,
                           2 * nds::DisplayEngine::kSideColumns, kScreenHeight);
-    if (nearest_ == nullptr || atlas_ == nullptr || screen_ == nullptr || bank_ == nullptr) made = fail("3D textures");
+    pixel_edges_ = make_texture(device, SDL_GPU_TEXTUREFORMAT_R8G8_UNORM,
+                                SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET,
+                                kScreenWidth + 2 * nds::DisplayEngine::kSideColumns, kScreenHeight);
+    if (nearest_ == nullptr || atlas_ == nullptr || screen_ == nullptr || bank_ == nullptr || pixel_edges_ == nullptr)
+      made = fail("3D textures");
   }
   if (!made) return false;  // What was made is let go by the destructor.
   log::writef(log::Level::Info, "3d", "the graphics hardware draws 3D scenes (%s, depth buffer format %d, %s)",
@@ -783,6 +789,7 @@ SDL_Texture* Hardware3D::draw(int which, const Picture& picture, const nds::Hard
   }
   ComposeUniforms uniforms{};
   uniforms.options[1] = modern_effects() ? 1.0f : 0.0f;
+  if (smooth_2d_ && scale_ > 1) uniforms.options[3] = static_cast<float>(scale_);
   if (put != nullptr && lines != nullptr) {
     uniforms.put_info[0] = 1;
     put_lines(*lines);
@@ -817,6 +824,44 @@ SDL_Texture* Hardware3D::draw(int which, const Picture& picture, const nds::Hard
     return nullptr;
   failed = false;
   return shown_[output];
+}
+
+bool Hardware3D::smooth_pipelines() {
+  if (compose_smooth_pipeline_ != nullptr && pixel_art_pipeline_ != nullptr) return true;
+  if (smooth_failed_) return false;
+  // Made when first used: a software device (llvmpipe) keeps much memory
+  // for each pipeline it has compiled.
+  SDL_GPUShader* vertex = make_shader(device_, shaders::kComposeVert, sizeof shaders::kComposeVert,
+                                      SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
+  SDL_GPUShader* compose = make_shader(device_, shaders::kComposeFragSmooth2d, sizeof shaders::kComposeFragSmooth2d,
+                                       SDL_GPU_SHADERSTAGE_FRAGMENT, 9, 1, 2);
+  SDL_GPUShader* edges = make_shader(device_, shaders::kPixelArtFrag, sizeof shaders::kPixelArtFrag,
+                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1);
+  if (vertex != nullptr && compose != nullptr && edges != nullptr) {
+    SDL_GPUColorTargetDescription target{};
+    target.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    SDL_GPUGraphicsPipelineCreateInfo info{};
+    info.vertex_shader = vertex;
+    info.fragment_shader = compose;
+    info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    info.target_info.color_target_descriptions = &target;
+    info.target_info.num_color_targets = 1;
+    compose_smooth_pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &info);
+    target.format = SDL_GPU_TEXTUREFORMAT_R8G8_UNORM;
+    info.fragment_shader = edges;
+    pixel_art_pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &info);
+  }
+  for (SDL_GPUShader* sh : {vertex, compose, edges})
+    if (sh != nullptr) SDL_ReleaseGPUShader(device_, sh);
+  if (compose_smooth_pipeline_ == nullptr || pixel_art_pipeline_ == nullptr) {
+    log::warning("3d", std::string("cannot make the smooth pixel art's pipelines, so the 2D is not smoothed: ") +
+                           SDL_GetError());
+    smooth_failed_ = true;
+    return false;
+  }
+  return true;
 }
 
 SDL_GPUTexture* Hardware3D::blurred(const Kept& capture, std::uint32_t blur) {
@@ -1635,6 +1680,26 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
     }
   }
 
+  // Smooth pixel art: the edges across the corners of the screen's pixels
+  // (shaders/pixel_art.frag), for compose.frag's smooth_2d().
+  const bool smooth = given_uniforms.options[3] > 0.5f && smooth_pipelines();
+  if (smooth) {
+    SDL_GPUColorTargetInfo edges{};
+    edges.texture = pixel_edges_;
+    edges.load_op = SDL_GPU_LOADOP_DONT_CARE;
+    edges.store_op = SDL_GPU_STOREOP_STORE;
+    edges.cycle = true;
+    SDL_GPURenderPass* edge_pass = SDL_BeginGPURenderPass(commands, &edges, 1, nullptr);
+    SDL_BindGPUGraphicsPipeline(edge_pass, pixel_art_pipeline_);
+    const std::array<SDL_GPUTextureSamplerBinding, 2> pictures{{{screen_, nearest_}, {sides_, nearest_}}};
+    SDL_BindGPUFragmentSamplers(edge_pass, 0, pictures.data(), static_cast<Uint32>(pictures.size()));
+    const std::uint32_t info[4] = {given_uniforms.put_info[0], given_uniforms.put_info[2],
+                                   side_bytes != 0 || engine_sides ? 1u : 0u, 0};
+    SDL_PushGPUFragmentUniformData(commands, 0, info, sizeof info);
+    SDL_DrawGPUPrimitives(edge_pass, 3, 1, 0, 0);
+    SDL_EndGPURenderPass(edge_pass);
+  }
+
   // 2. The screen with the scene (or the kept capture) put in.
   SDL_GPUColorTargetInfo colour{};
   colour.texture = target;
@@ -1642,15 +1707,16 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
   colour.store_op = SDL_GPU_STOREOP_STORE;
   colour.cycle = true;
   SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(commands, &colour, 1, nullptr);
-  SDL_BindGPUGraphicsPipeline(pass, compose_pipeline_);
-  const std::array<SDL_GPUTextureSamplerBinding, 8> sources{{{screen_, nearest_},
+  SDL_BindGPUGraphicsPipeline(pass, smooth ? compose_smooth_pipeline_ : compose_pipeline_);
+  const std::array<SDL_GPUTextureSamplerBinding, 9> sources{{{screen_, nearest_},
                                                              {scene_target_, nearest_},
                                                              {second != nullptr ? second : bank_, nearest_},
                                                              {fog_marks_, nearest_},
                                                              {outlines_, nearest_},
                                                              {put != nullptr ? put : bank_, nearest_},
                                                              {sides_, nearest_},
-                                                             {covered_now_ ? coverage_ : scene_target_, nearest_}}};
+                                                             {covered_now_ ? coverage_ : scene_target_, nearest_},
+                                                             {pixel_edges_, nearest_}}};
   SDL_BindGPUFragmentSamplers(pass, 0, sources.data(), static_cast<Uint32>(sources.size()));
   const std::array<SDL_GPUBuffer*, 2> compose_buffers{finished_, put_map_buffer_};
   SDL_BindGPUFragmentStorageBuffers(pass, 0, compose_buffers.data(), static_cast<Uint32>(compose_buffers.size()));

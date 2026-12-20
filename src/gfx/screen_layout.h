@@ -57,6 +57,12 @@ struct LayoutOptions {
   bool bottom_first = false;  // The touch screen above (or left of) the other.
   bool top_overlay = true;    // MainScreen: the top screen shown over the touch screen's top edge,
   int top_overlay_at = 0;     // in the middle (0), at the left (-1) or at the right (1).
+  // MainScreen (Silver Dawn): the touch screen shows a 2D picture only now
+  // (the name entry, a menu of its own), where the top screen's picture
+  // would cover what is touched: it goes beside the touch screen where the
+  // window has room for it at half its size or more, else the two are laid
+  // out as StackedMain.
+  bool bottom_2d = false;
   bool stretch_2d = false;    // On a wide screen, a picture of the DS's width (2D menus) stretched across it.
   int wide_screen = -1;       // The screen shown wide: 0 the top, 1 the touch screen, 2 both, -1 neither.
   // A wide screen's width in DS pixels, at the DS's 192 lines
@@ -105,6 +111,11 @@ enum class ScreenFilter {
   Smooth,  // Bilinear from the screen's own pixels: soft throughout.
   Sharp,   // Nearest: each DS pixel a block, some a pixel wider at sizes that are not whole numbers
            // (as melonDS shows the screens with its filter off).
+  // Silver Dawn: the 2D pictures' diagonal and curved edges drawn smooth,
+  // their straight edges sharp (gfx/pixel_art_scale.h), as they are made
+  // larger; the 3D drawn by the graphics hardware as it is. Then as
+  // SharpSmoothEdges to the window.
+  SmoothPixelArt,
 };
 
 // The whole multiple of the screen's size to enlarge it to before

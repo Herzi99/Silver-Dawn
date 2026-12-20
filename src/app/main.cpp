@@ -57,6 +57,7 @@
 #include "rom/sdat.h"
 #include "translated_table.h"
 #include "ui/game_settings.h"
+#include "ui/recommended_settings.h"
 
 namespace {
 
@@ -109,9 +110,10 @@ constexpr const char* kUsage =
     "  --fit                 fill the window instead of scaling by whole numbers\n"
     "  --fullscreen          start full screen\n"
     "  --no-vsync            do not wait for the screen's refresh to show a picture\n"
-    "  --screen-filter MODE  scaling the screens: sharp_smooth_edges (sharp pixels,\n"
-    "                        smooth edges; the default), smooth (bilinear) or\n"
-    "                        sharp (nearest)\n"
+    "  --screen-filter MODE  scaling the screens: smooth_pixel_art (the 2D's slopes\n"
+    "                        and curves smooth, its straight edges sharp; the\n"
+    "                        default), sharp_smooth_edges (sharp pixels, smooth\n"
+    "                        edges), smooth (bilinear) or sharp (nearest)\n"
     "  --textures MODE       3D scenes' textures: sharp (nearest, as on the DS),\n"
     "                        smooth (bilinear) or n64 (the N64's three-point)\n"
     "  --3d WAY              drawing 3D scenes: hardware (the graphics hardware; the\n"
@@ -844,6 +846,30 @@ int run(CommandLine& cl, int argc, char** argv) {
     }
     SDL_SetWindowMinimumSize(a.window, gfx::kScreenWidth / 2, gfx::kScreenHeight / 2);
     log_system(a.renderer);
+    // The recommended settings (ui/recommended_settings.h), at the first
+    // start of a version that recommends anew: for the settings still as
+    // the program had them.
+    if (!a.settings_path.empty() && ui::recommended::due(a.settings)) {
+      const ui::Machine& m = a.machine();
+      log::writef(log::Level::Info, "settings",
+                  "recommended settings for a display of %d by %d, %s, MSAA up to %dx, device %s, %llu MB",
+                  m.display_width, m.display_height,
+                  m.graphics_hardware ? "the graphics hardware" : "no graphics hardware", m.most_msaa,
+                  m.device_type.empty() ? "unknown" : m.device_type.c_str(),
+                  static_cast<unsigned long long>(m.vram_bytes >> 20));
+      const std::vector<ui::Recommendation> taken = ui::recommended::apply_at_start(a.settings, m);
+      for (const ui::Recommendation& r : taken)
+        log::info("settings", "recommended: " + r.key + " = " + r.value + " (" + r.why + ")");
+      if (taken.empty()) log::info("settings", "recommended: nothing to change");
+      if (Status saved = a.settings.save(a.settings_path); !saved) log::warning("settings", saved.error().message);
+      // The window as the settings now have it, for a game started from
+      // the command line.
+      if (cl.have_source) {
+        const gfx::Point window =
+            gfx::window_size(static_cast<int>(a.settings.number(ui::key::kScale)), ui::layout_options(a.settings));
+        SDL_SetWindowSize(a.window, window.x, window.y);
+      }
+    }
     a.report.version = BD_VERSION;
     a.report.os = SDL_GetPlatform();
     if (const char* name = SDL_GetRendererName(a.renderer); name != nullptr) a.report.renderer = name;

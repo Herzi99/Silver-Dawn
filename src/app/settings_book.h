@@ -21,6 +21,8 @@
 
 namespace bd::app {
 
+struct App;
+
 class SettingsBook {
  public:
   // Draws the book in the space left in the current ImGui window. Returns
@@ -32,6 +34,9 @@ class SettingsBook {
   // on a strip of parchment, its help in the message bar), or ImGui's own
   // with null. `look` must outlive its use here.
   void set_look(const menu::Look* look) { look_ = look; }
+  // Where the Picture chapter's Recommended settings button finds what they
+  // go by (null: not offered).
+  void set_app(App* app) { app_ = app; }
   // In the game's look: the help of the setting under the pointer, for the
   // message bar; empty when there is none.
   const std::string& hovered_help() const { return hovered_help_; }
@@ -60,6 +65,9 @@ class SettingsBook {
   // music folder with a button that opens it.
   void draw_music_pack();
   void draw_music_folder();
+  // At the top of the Picture chapter: the recommended settings for the
+  // picture and the graphics (ui::recommended::apply_all), after asking.
+  void draw_recommended(platform::Settings& settings, std::vector<std::string>& changed);
   // A heading over the settings of a group, or over the debug keys.
   void draw_group(const std::string& group);
   // The label of a line, the few words under it and the mark of a setting
@@ -72,6 +80,8 @@ class SettingsBook {
   static std::vector<std::string> chapters_of(const platform::Settings& settings, bool advanced);
 
   const menu::Look* look_ = nullptr;
+  App* app_ = nullptr;
+  bool asking_recommended_ = false;  // Recommended settings: Yes or No shown.
   std::string hovered_help_;
   std::filesystem::path music_folder_;
   MusicDownload* music_pack_ = nullptr;

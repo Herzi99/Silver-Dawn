@@ -5,7 +5,9 @@ to SPIR-V with glslangValidator, into src/app/hardware_shaders.h.
 
 The header is kept in the repository, so a build needs no shader compiler.
 Run this after a change to a shader; `--check` says whether the header is
-as the shaders make it.
+as the shaders make it. A name with a macro after a colon
+("compose.frag:SMOOTH_2D") is the shader again with that macro defined, as
+a symbol of its own (kComposeFragSmooth2d).
 """
 import pathlib
 import subprocess
@@ -15,13 +17,15 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHADERS = ROOT / "src" / "app" / "shaders"
 HEADER = ROOT / "src" / "app" / "hardware_shaders.h"
-NAMES = ["scene.vert", "scene.frag", "compose.vert", "compose.frag", "raster.comp", "finish.comp", "engine2d.frag", "edges.frag", "nearby.frag", "outline.frag", "resolve.frag", "blur.frag"]
+NAMES = ["scene.vert", "scene.frag", "compose.vert", "compose.frag", "raster.comp", "finish.comp", "engine2d.frag", "edges.frag", "nearby.frag", "outline.frag", "resolve.frag", "blur.frag", "pixel_art.frag", "compose.frag:SMOOTH_2D"]
 
 
 def compiled(name: str) -> bytes:
+    file, _, macro = name.partition(":")
     with tempfile.TemporaryDirectory() as scratch:
         out = pathlib.Path(scratch) / "shader.spv"
-        subprocess.run(["glslangValidator", "-V", "--quiet", str(SHADERS / name), "-o", str(out)], check=True)
+        defines = [f"-D{macro}"] if macro else []
+        subprocess.run(["glslangValidator", "-V", "--quiet", *defines, str(SHADERS / file), "-o", str(out)], check=True)
         return out.read_bytes()
 
 
@@ -38,7 +42,7 @@ def header() -> str:
     ]
     for name in NAMES:
         data = compiled(name)
-        symbol = "k" + "".join(part.capitalize() for part in name.replace(".", "_").split("_"))
+        symbol = "k" + "".join(part.capitalize() for part in name.replace(".", "_").replace(":", "_").split("_"))
         lines.append(f"inline constexpr std::uint8_t {symbol}[] = {{")
         for i in range(0, len(data), 16):
             lines.append("    " + ", ".join(f"0x{b:02x}" for b in data[i:i + 16]) + ",")

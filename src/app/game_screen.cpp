@@ -20,6 +20,7 @@
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/frame_log.h"
+#include "gfx/pixel_art_scale.h"
 #include "gfx/png_file.h"
 #include "gfx/screen_image.h"
 #include "imgui.h"
@@ -27,6 +28,7 @@
 #include "nds/scene_dump.h"
 #include "ui/game_settings.h"
 #include "ui/party_view.h"
+#include "ui/recommended_settings.h"
 
 namespace bd::app {
 
@@ -37,6 +39,17 @@ static_assert(input::bit(input::DsButton::A) == game::OpeningSkip::kA &&
               input::bit(input::DsButton::Start) == game::OpeningSkip::kStart);
 
 namespace {
+
+// The screen filter's name, for the log and the reports.
+const char* filter_name(gfx::ScreenFilter filter) {
+  switch (filter) {
+    case gfx::ScreenFilter::SharpSmoothEdges: return "sharp pixels, smooth edges";
+    case gfx::ScreenFilter::Smooth: return "smooth";
+    case gfx::ScreenFilter::Sharp: return "sharp";
+    case gfx::ScreenFilter::SmoothPixelArt: return "smooth pixel art";
+  }
+  return "sharp";
+}
 
 // The console's main memory, for the skip of the opening and the stick's
 // walk.
@@ -58,6 +71,7 @@ class ConsoleMemory : public game::GuestMemory {
 GameScreen::GameScreen(App& app, nds::Console& console, bool can_go_back)
     : app_(app), console_(&console), can_go_back_(can_go_back) {
   book_.set_music_folder(music_folder(app_.user_data));
+  book_.set_app(&app_);
   connect_texture_pack();
   connect_party_follow();
 }
@@ -83,6 +97,8 @@ GameScreen::~GameScreen() {
   if (top_ != nullptr) SDL_DestroyTexture(top_);
   if (bottom_ != nullptr) SDL_DestroyTexture(bottom_);
   for (SDL_Texture* t : enlarged_)
+    if (t != nullptr) SDL_DestroyTexture(t);
+  for (SDL_Texture* t : smoothed_)
     if (t != nullptr) SDL_DestroyTexture(t);
   for (SDL_Texture* t : rim_chain_)
     if (t != nullptr) SDL_DestroyTexture(t);
@@ -453,6 +469,7 @@ void GameScreen::apply_settings(bool first) {
   for (SDL_Texture* texture : {top_, bottom_})
     SDL_SetTextureScaleMode(texture, filter_ == gfx::ScreenFilter::Smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
   enlarged_stale_ = {true, true};
+  hardware_.set_smooth_2d(filter_ == gfx::ScreenFilter::SmoothPixelArt);
   // The 3D scenes: by the graphics hardware where it can, else here.
   bool hardware = ui::hardware_3d(s) && (workarounds_ & debug::kWorkaroundProcessor3D) == 0;
   if (hardware && !hardware_tried_) {
@@ -595,9 +612,7 @@ void GameScreen::apply_settings(bool first) {
                                                                       : "the touch screen alone",
                 layout_.bottom_first ? ", touch screen first" : "",
                 layout_.scaling == gfx::Scaling::WholeNumbers ? "whole-number scaling" : "filling the window",
-                filter_ == gfx::ScreenFilter::SharpSmoothEdges ? "sharp pixels, smooth edges"
-                : filter_ == gfx::ScreenFilter::Smooth         ? "smooth"
-                                                               : "sharp",
+                filter_name(filter_),
                 layout_.gap,
                 textures == ui::TextureFilter::Smooth       ? "smooth"
                 : textures == ui::TextureFilter::ThreePoint ? "three-point"
@@ -1110,9 +1125,7 @@ void GameScreen::write_row(const Row& row) {
     int w = 0, h = 0;
     SDL_GetWindowSizeInPixels(app_.window, &w, &h);
     const int scale = scale_3d();
-    const char* filter = filter_ == gfx::ScreenFilter::SharpSmoothEdges ? "sharp pixels, smooth edges"
-                         : filter_ == gfx::ScreenFilter::Smooth         ? "smooth"
-                                                                        : "sharp";
+    const char* filter = filter_name(filter_);
     char line[1024];
     std::snprintf(line, sizeof line,
                   "Silver Dawn frame log | GPU driver: %s, %s | device: %s | window: %d x %d | 3D resolution: %dx "
@@ -1698,7 +1711,49 @@ void GameScreen::draw_screen(int i, const Between* between) {
                    (lines.by_hardware ? lines.second_engine : picture.sides == nullptr);
     }
   }
-  if (shown_3d_[n] == nullptr) upload(i == 0 ? top_ : bottom_, *view.screens[n]);
+  smoothed_now_[n] = false;
+  if (shown_3d_[n] != nullptr) return;
+  // Smooth pixel art: the processor's picture made larger here, to the
+  // whole multiple at or above the window's scale, at most 4 (and at least
+  // 2); draw() takes it from there as SharpSmoothEdges does.
+  const std::vector<std::uint32_t>& screen = *view.screens[n];
+  if (filter_ == gfx::ScreenFilter::SmoothPixelArt && screen.size() == pixels_.size() / 4) {
+    frame_log::Scope frame_log_scope(frame_log::kUpload);
+    const int factor = std::clamp(static_cast<int>(std::ceil(screens_.scale - 0.001)), 2, 4);
+    SDL_Texture*& t = smoothed_[n];
+    if (t != nullptr && smoothed_factor_[n] != factor) {
+      SDL_DestroyTexture(t);
+      t = nullptr;
+    }
+    if (t == nullptr) {
+      smoothed_made_at_[n] = 0;
+      t = SDL_CreateTexture(app_.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                            gfx::kScreenWidth * factor, gfx::kScreenHeight * factor);
+      if (t != nullptr) {
+        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_NONE);
+        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
+      }
+      smoothed_factor_[n] = factor;
+    }
+    if (t != nullptr) {
+      // Made again only when the picture changed (menus and text boxes
+      // stand still for many frames).
+      if (smoothed_from_[n] != screen || smoothed_made_at_[n] != factor) {
+        smoothed_from_[n] = screen;
+        smoothed_made_at_[n] = factor;
+        gfx::to_rgba_bytes(screen.data(), screen.size(), pixels_.data());
+        std::vector<std::uint32_t> rgba(screen.size());
+        std::memcpy(rgba.data(), pixels_.data(), pixels_.size());
+        const std::vector<std::uint32_t> larger =
+            gfx::pixel_art::scaled(rgba.data(), gfx::kScreenWidth, gfx::kScreenHeight, factor);
+        frame_log::state().counts.screen_bytes += larger.size() * 4;
+        SDL_UpdateTexture(t, nullptr, larger.data(), gfx::kScreenWidth * factor * 4);
+      }
+      smoothed_now_[n] = true;
+      return;
+    }
+  }
+  upload(i == 0 ? top_ : bottom_, screen);
 }
 
 bool GameScreen::draw_between(double at, bool first) {
@@ -2007,6 +2062,18 @@ void GameScreen::draw() {
     update_title();
   }
   // With widescreen, the touch screen is the wide one, always (apply_settings).
+  // The touch screen 2D only (the name entry, a menu of its own) for a
+  // third of a second or more: the top screen's small picture not over it
+  // (gfx::LayoutOptions::bottom_2d), nor back over it at once, so that a
+  // fade between two pictures does not move it.
+  const bool flat_now = shown_3d_[1] != nullptr && flat_[1];
+  if (flat_now == bottom_2d_) {
+    bottom_2d_frames_ = 0;
+  } else if (++bottom_2d_frames_ >= 20) {
+    bottom_2d_ = flat_now;
+    bottom_2d_frames_ = 0;
+  }
+  layout_.bottom_2d = bottom_2d_;
   screens_ = gfx::lay_out(width, height, layout_);
   // Each screen: the graphics hardware's picture where it made one (at a
   // whole multiple of the DS screen's size), else the console's own. For
@@ -2017,7 +2084,10 @@ void GameScreen::draw() {
   std::array<SDL_Texture*, 2> shown{top_, bottom_};
   for (std::size_t i = 0; i < 2; ++i) {
     if (shown_3d_[i] != nullptr) shown[i] = shown_3d_[i];
-    if (filter_ != gfx::ScreenFilter::SharpSmoothEdges || enlarging_failed_) continue;
+    else if (smoothed_now_[i]) shown[i] = smoothed_[i];
+    if ((filter_ != gfx::ScreenFilter::SharpSmoothEdges && filter_ != gfx::ScreenFilter::SmoothPixelArt) ||
+        enlarging_failed_)
+      continue;
     float w = 0, h = 0;
     SDL_GetTextureSize(shown[i], &w, &h);
     // By its lines: a wide picture is wider than 256 times that.
@@ -2445,6 +2515,30 @@ void GameScreen::count_rates(bool new_frame, bool shown) {
   log::writef(level, "game", "frame %" PRIu64 ": %.1f frames/s, %.1f pictures/s", view_.frame, frames, pictures);
   second_started_ = now;
   frames_this_second_ = pictures_this_second_ = 0;
+  // A computer too slow for the graphics as they are (ui::recommended::
+  // StepDown): only seconds of play at the game's own pace count, not the
+  // first ten of a run (the game and its pictures being set up), nor
+  // those with the menu open, held, fast or unthrottled.
+  const bool counts = rates_logged_ > 10 && !menu_open_ && !stepper_.paused() && speed_now() <= 1 &&
+                      !app_.options.unthrottled && pictures > 0 && !app_.settings_path.empty();
+  if (!counts) {
+    step_down_.skip();
+    return;
+  }
+  const std::vector<ui::Recommendation> lowered = step_down_.second(app_.settings, frames, scale_3d());
+  if (lowered.empty()) return;
+  std::vector<std::string> keys;
+  for (const ui::Recommendation& r : lowered) {
+    log::info("settings", "lowered for a smooth game: " + r.key + " = " + r.value + " (" + r.why + ")");
+    keys.push_back(r.key);
+  }
+  // Said once, for some seconds.
+  if (!app_.settings.toggle(key::kLoweredNoted)) {
+    (void)app_.settings.set(key::kLoweredNoted, "on");
+    keys.emplace_back(key::kLoweredNoted);
+    lowered_note_until_ = now + 8'000'000'000ull;
+  }
+  app_.settings_changed(keys, false);
 }
 
 bool GameScreen::run_menu() {
@@ -3122,6 +3216,26 @@ void GameScreen::draw_overlay() {
 }
 
 void GameScreen::draw_speed() {
+  // The note that the graphics were lowered (count_rates()), at the foot
+  // of the window, in the program's own text (umlauts too).
+  if (lowered_note_until_ != 0 && !menu_open_) {
+    if (SDL_GetTicksNS() >= lowered_note_until_) {
+      lowered_note_until_ = 0;
+    } else {
+      app_.gui.begin_frame();
+      const ImGuiViewport* view = ImGui::GetMainViewport();
+      ImGui::SetNextWindowPos(ImVec2(view->WorkPos.x + view->WorkSize.x * 0.5f, view->WorkPos.y + view->WorkSize.y - 12),
+                              ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+      ImGui::SetNextWindowBgAlpha(0.85f);
+      ImGui::Begin("##lowered", nullptr,
+                   ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize |
+                       ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
+      ImGui::TextUnformatted(i18n::tr("Silver Dawn has lowered the graphics a little so that the game runs smoothly; "
+                                      "you can change them in the settings."));
+      ImGui::End();
+      app_.gui.end_frame();
+    }
+  }
   const unsigned speed = speed_now();
   if (speed <= 1 || overlay_shown_) return;
   draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
@@ -3386,9 +3500,7 @@ void GameScreen::write_perf_report() {
     const auto path_2d = [&](int i) { return (i == 0 ? last.top_2d_gpu : last.bottom_2d_gpu) ? "gpu" : "processor"; };
     int w = 0, h = 0;
     SDL_GetWindowSizeInPixels(app_.window, &w, &h);
-    const char* filter = filter_ == gfx::ScreenFilter::SharpSmoothEdges ? "sharp pixels, smooth edges"
-                         : filter_ == gfx::ScreenFilter::Smooth         ? "smooth"
-                                                                        : "sharp";
+    const char* filter = filter_name(filter_);
     char summary[512];
     std::snprintf(summary, sizeof summary,
                   "scale %lld, 3D %dx (%s), widescreen %s (HUD %s), 3D by %s, 2D top %s / bottom %s, filter %s, "

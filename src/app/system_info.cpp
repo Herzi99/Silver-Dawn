@@ -362,4 +362,35 @@ debug::GpuDescription describe_gpu(SDL_GPUDevice* device, bool ask_driver) {
   return gpu;
 }
 
+ui::Machine describe_machine(SDL_Window* window, SDL_GPUDevice* gpu) {
+  ui::Machine m;
+  SDL_DisplayID display = window != nullptr ? SDL_GetDisplayForWindow(window) : 0;
+  if (display == 0) display = SDL_GetPrimaryDisplay();
+  if (const SDL_DisplayMode* mode = display != 0 ? SDL_GetDesktopDisplayMode(display) : nullptr) {
+    m.display_width = mode->w;
+    m.display_height = mode->h;
+  }
+  if (gpu == nullptr) return m;
+  m.graphics_hardware = true;
+  // The most MSAA points the scene's colour and a depth format both take,
+  // as Hardware3D::set_anti_aliasing() asks.
+  SDL_GPUTextureFormat depth = SDL_GPU_TEXTUREFORMAT_INVALID;
+  for (const SDL_GPUTextureFormat f : {SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREFORMAT_D24_UNORM,
+                                       SDL_GPU_TEXTUREFORMAT_D16_UNORM})
+    if (SDL_GPUTextureSupportsFormat(gpu, f, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)) {
+      depth = f;
+      break;
+    }
+  for (const auto& [n, count] : {std::pair{2, SDL_GPU_SAMPLECOUNT_2}, std::pair{4, SDL_GPU_SAMPLECOUNT_4},
+                                 std::pair{8, SDL_GPU_SAMPLECOUNT_8}})
+    if (depth != SDL_GPU_TEXTUREFORMAT_INVALID &&
+        SDL_GPUTextureSupportsSampleCount(gpu, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, count) &&
+        SDL_GPUTextureSupportsSampleCount(gpu, depth, count))
+      m.most_msaa = n;
+  const debug::GpuDescription d = describe_gpu(gpu, true);
+  m.device_type = d.device_type;
+  m.vram_bytes = d.vram_bytes;
+  return m;
+}
+
 }  // namespace bd::app

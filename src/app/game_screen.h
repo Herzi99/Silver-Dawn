@@ -59,6 +59,7 @@
 #include "game/stick_walk.h"
 #include "app/hardware_3d.h"
 #include "app/settings_book.h"
+#include "ui/recommended_settings.h"
 #include "ui/game_settings.h"
 #include "gfx/screen_layout.h"
 #include "nds/console.h"
@@ -389,6 +390,14 @@ class GameScreen {
   SDL_Texture* top_ = nullptr;
   SDL_Texture* bottom_ = nullptr;
   gfx::ScreenFilter filter_ = gfx::ScreenFilter::SharpSmoothEdges;
+  // Smooth pixel art, the processor's pictures (gfx/pixel_art_scale.h):
+  // made `smoothed_factor_` times as large, top and bottom; used where
+  // `smoothed_now_`.
+  std::array<SDL_Texture*, 2> smoothed_{};
+  std::array<int, 2> smoothed_factor_{};
+  std::array<bool, 2> smoothed_now_{};
+  std::array<std::vector<std::uint32_t>, 2> smoothed_from_;  // The pictures they were made from,
+  std::array<int, 2> smoothed_made_at_{};                    // and at what factor (0: none yet).
   std::array<SDL_Texture*, 2> enlarged_{};  // Render targets: top, bottom.
   std::array<int, 2> enlarged_factor_{};
   std::array<int, 2> enlarged_width_{};
@@ -402,6 +411,10 @@ class GameScreen {
   // drawn as the DS's screen, with the rim light beside it).
   std::array<bool, 2> narrow_{};
   std::array<bool, 2> flat_{};  // No 3D on the screen (no scene, no capture): 2D only, as a menu.
+  // The touch screen counted as 2D only for the layout (draw()), and for how
+  // many pictures it has been otherwise.
+  bool bottom_2d_ = false;
+  int bottom_2d_frames_ = 0;
   bool rim_failed_ = false;
   int largest_texture_ = 4096;
   // The 3D scenes by the graphics hardware (Settings, Graphics): tried once
@@ -494,6 +507,10 @@ class GameScreen {
   std::string title_;
   std::uint64_t frames_run_ = 0, frames_this_second_ = 0, pictures_this_second_ = 0, second_started_ = 0;
   std::uint64_t rates_logged_ = 0, drops_logged_ = 0, drops_logged_at_ = 0;
+  // A computer too slow for the graphics as they are (count_rates()), and
+  // until when the note that they were lowered is shown (SDL's ticks, ns).
+  ui::recommended::StepDown step_down_;
+  std::uint64_t lowered_note_until_ = 0;
   bool captured_ = false;
   bool menu_open_ = false;
   MenuPage menu_page_ = MenuPage::Main;

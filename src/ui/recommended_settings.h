@@ -1,0 +1,99 @@
+// The recommended settings (Silver Dawn): the picture and graphics settings
+// that suit this computer best, chosen from its display and its graphics
+// device, so that nobody has to try them out first.
+//
+// At the first start of a version that recommends anew (kVersion above
+// the settings' key::kRecommended), they are taken for every setting that
+// is still as the program had it (its default now, or the default of an
+// earlier version: a setting the player changed is never touched), once.
+// The settings book's button (Recommended settings) takes them for all the
+// picture and graphics settings, after asking.
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "platform/settings.h"
+
+namespace bd::ui {
+
+// What the recommendations go by. Zero and false where it is not known.
+struct Machine {
+  // The display the window is on, in pixels, as it is set now.
+  int display_width = 0, display_height = 0;
+  // Whether the graphics hardware can draw the 3D scenes (a Vulkan device
+  // the window is drawn with).
+  bool graphics_hardware = false;
+  // The most MSAA points a pixel the device draws its scenes with: 1, 2, 4
+  // or 8.
+  int most_msaa = 1;
+  // "integrated", "discrete", "virtual", "cpu", "other"; empty when unknown
+  // (debug::GpuDescription::device_type).
+  std::string device_type;
+  std::uint64_t vram_bytes = 0;
+};
+
+struct Recommendation {
+  std::string key, value;
+  std::string why;  // For the log.
+};
+
+namespace recommended {
+
+// Raised when the recommendations change, so that they are taken once more
+// at the next start (for the settings still as the program had them).
+inline constexpr int kVersion = 1;
+
+// The recommended value of each setting that has one, for this machine and
+// the settings as they are (the 3D drawing chosen, vsync).
+std::vector<Recommendation> for_machine(const Machine& machine, const platform::Settings& settings);
+
+// At a start: whether the recommendations are due (key::kRecommended
+// below kVersion).
+bool due(const platform::Settings& settings);
+// Takes the recommendations for the settings still as the program had them
+// (not overridden for this run), and records that they were taken. Returns
+// those it changed.
+std::vector<Recommendation> apply_at_start(platform::Settings& settings, const Machine& machine);
+// The settings book's button: every picture and graphics setting back to
+// its default (but full screen, which F11 switches), then the
+// recommendations. Returns those that differ from the defaults.
+std::vector<Recommendation> apply_all(platform::Settings& settings, const Machine& machine);
+
+// Whether the program may set a setting: it is not set for this run (the
+// command line), and it is at its default, at an earlier version's, or as
+// the program set it (key::kSetByProgram).
+bool programs(const platform::Settings& settings, std::string_view key);
+// The player set these: no longer the program's (App::settings_changed).
+void chosen_by_player(platform::Settings& settings, const std::vector<std::string>& keys);
+
+// A computer too slow for the graphics as they are: when the game runs
+// below kSlowBelow frames a second for kSlowSeconds seconds of play in a
+// row, the costly extras the program set are turned off (the frame rate
+// above the game's, MSAA), then, the next times, the 3D resolution it set
+// lowered a step (To fit the window: to the step below the one in use, at
+// most 3x; then down to 2x). Never a setting the player chose. After a
+// step, kSettleSeconds before it counts again.
+class StepDown {
+ public:
+  static constexpr double kSlowBelow = 57.0;
+  static constexpr int kSlowSeconds = 5;
+  static constexpr int kSettleSeconds = 10;
+
+  // A second of play: the game's frames in it, and the 3D resolution in
+  // use (times the DS's). Returns what it changed (empty: nothing).
+  std::vector<Recommendation> second(platform::Settings& settings, double frames, int scale);
+  // A second that does not count (loading, the menu open, fast forward,
+  // the game held): the seconds in a row start again.
+  void skip() { slow_ = 0; }
+
+ private:
+  int slow_ = 0;
+  int settle_ = 0;
+};
+
+}  // namespace recommended
+
+}  // namespace bd::ui

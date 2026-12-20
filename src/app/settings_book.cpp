@@ -14,6 +14,7 @@
 #include "imgui.h"
 #include "ui/game_settings.h"
 #include "ui/music_download.h"
+#include "ui/recommended_settings.h"
 
 namespace bd::app {
 
@@ -83,6 +84,7 @@ std::vector<std::string> SettingsBook::draw(platform::Settings& settings, bool a
   ImGui::PopStyleColor();
   ImGui::Separator();
   const std::string& chapter = chapters[chapter_];
+  if (chapter == "Picture") draw_recommended(settings, changed);
   std::string group;
   for (const SettingDef& def : settings.definitions()) {
     if (def.chapter != chapter || !settings.shown(def)) continue;
@@ -224,6 +226,7 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
   ImGui::Dummy(ImVec2(0, em * 0.2f));
   ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened);
   const std::string& chapter = chapters[chapter_];
+  if (chapter == "Picture") draw_recommended(settings, changed);
   std::string group;
   for (const SettingDef& def : settings.definitions()) {
     if (def.chapter != chapter || !settings.shown(def)) continue;
@@ -285,6 +288,55 @@ void SettingsBook::begin_line(const char* label, const std::string& note, bool a
 
 void SettingsBook::end_line() {
   if (line_beside_) ImGui::EndGroup();
+}
+
+void SettingsBook::draw_recommended(platform::Settings& settings, std::vector<std::string>& /*changed*/) {
+  if (app_ == nullptr) return;
+  ImGui::PushID("recommended");
+  const char* help =
+      "Sets the picture and graphics settings to those that suit this display and graphics card best: the "
+      "window's size, the screens' arrangement, widescreen, the screen filter, anti-aliasing and the frame rate; "
+      "the other settings of these two chapters back to their defaults. Full screen stays as it is.";
+  if (look_ == nullptr) {
+    ImGui::Spacing();
+    ImGui::TextUnformatted(i18n::tr("Recommended settings"));
+  } else {
+    begin_line("Recommended settings", "for this computer", false);
+  }
+  if (!asking_recommended_) {
+    if (menu::action_button(look_, "Apply")) asking_recommended_ = true;
+  } else {
+    menu::small_text(look_, "Change the picture and graphics settings?");
+    if (menu::action_button(look_, "Yes")) {
+      asking_recommended_ = false;
+      std::vector<std::string> before;
+      for (const SettingDef& def : settings.definitions()) before.push_back(settings.value(def.key));
+      for (const ui::Recommendation& r : ui::recommended::apply_all(settings, app_->machine()))
+        log::info("settings", "recommended: " + r.key + " = " + r.value + " (" + r.why + ")");
+      // Set by the program, not chosen: it may set them again (a slow
+      // computer). Saved and logged here, not in `changed`, which are the
+      // player's; the game follows the settings' revision.
+      std::vector<std::string> keys;
+      for (std::size_t i = 0; i < settings.definitions().size(); ++i)
+        if (settings.value(settings.definitions()[i].key) != before[i]) keys.push_back(settings.definitions()[i].key);
+      app_->settings_changed(keys, false);
+    }
+    ImGui::SameLine();
+    if (menu::action_button(look_, "No")) asking_recommended_ = false;
+  }
+  if (look_ == nullptr) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::Indent();
+    ImGui::TextWrapped("%s", i18n::tr(help));
+    ImGui::Unindent();
+    ImGui::PopStyleColor();
+    ImGui::Spacing();
+    ImGui::Separator();
+  } else {
+    end_line();
+    if (menu::end_strip(look_)) hovered_help_ = i18n::tr(help);
+  }
+  ImGui::PopID();
 }
 
 void SettingsBook::draw_music_folder() {

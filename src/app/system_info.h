@@ -9,6 +9,7 @@
 
 #include "debug/gpu_info.h"
 #include "debug/perf_report.h"
+#include "ui/recommended_settings.h"
 
 namespace bd::app {
 
@@ -23,5 +24,9 @@ debug::PerfReport::Section system_section();
 // its own (made and destroyed here; only when `ask_driver`); elsewhere, and
 // without it, what SDL reports.
 debug::GpuDescription describe_gpu(SDL_GPUDevice* gpu, bool ask_driver);
+// What the recommended settings go by (ui/recommended_settings.h): the
+// display `window` is on, and the graphics device it is drawn with (null
+// for none: the system's own renderer, or SDL's Vulkan renderer).
+ui::Machine describe_machine(SDL_Window* window, SDL_GPUDevice* gpu);
 
 }  // namespace bd::app
