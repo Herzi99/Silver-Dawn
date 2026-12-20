@@ -142,7 +142,8 @@ std::vector<int> match(const std::vector<GroupKey>& before, const std::vector<Gr
 // same key: stalagmites of a cave) are matched to themselves when the game
 // draws one more or one fewer (one left out at the view's edge): where
 // there is more than one group with a key, the n-th is matched to the n-th
-// only if each is the nearest on the screen to the other (within
+// where both scenes have as many and each moved less than kOrderJump on
+// the screen, or each is the nearest on the screen to the other (within
 // kSameJump); else each group to the one nearest to it on the screen,
 // where it is the nearest to that one too, and the others are new (drawn
 // as the newer scene has them, not blended). Matched by order, a copy
@@ -151,5 +152,14 @@ std::vector<int> match(const std::vector<GroupKey>& before, const std::vector<Gr
 std::vector<int> match_groups(const std::vector<Group>& before, const std::vector<Group>& now);
 // Two moves on the screen this near (a share of it) are as near.
 constexpr double kSameJump = 1.0 / 1024;
+// The groups of one model's bones (its hand, its fingers: the same key,
+// sent in the same order each scene) lie close together. While the camera
+// moves, one bone's first vertex can come nearer another's place than its
+// own, and matched by nearness the bones were blended from each other's
+// places: people's hands and clothes broken up in the pictures between,
+// flickering as the leader walked. In the same order, each moved no more
+// than this share of the screen (13 DS pixels across), they are
+// themselves.
+constexpr double kOrderJump = 0.05;
 
 }  // namespace bd::nds::scene_blend
