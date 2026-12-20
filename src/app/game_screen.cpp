@@ -2452,8 +2452,43 @@ void GameScreen::count_rates(bool new_frame, bool shown) {
   ++rates_logged_;
   const log::Level level = rates_logged_ % 60 == 0 ? log::Level::Info : log::Level::Debug;
   log::writef(level, "game", "frame %" PRIu64 ": %.1f frames/s, %.1f pictures/s", view_.frame, frames, pictures);
+  // Slower than the console for kSlowSeconds seconds in a row (not after a
+  // pause, a menu, or while fast or unthrottled): told once, with the
+  // settings that cost most.
+  const bool normal = !app_.options.unthrottled && clock_.speed() == 1 && emulation_clock_.speed() == 1;
+  slow_seconds_ = normal && seconds < 1.5 && frames > 1 && frames < kSlowFrames ? slow_seconds_ + 1 : 0;
+  if (slow_seconds_ == kSlowSeconds && !slow_told_) {
+    slow_told_ = true;
+    log::writef(log::Level::Warning, "game",
+                "the game runs slower than the console (%.1f of 59.8 frames a second for %d seconds); "
+                "its sound is stretched. Settings that cost most here: %s",
+                frames, kSlowSeconds, heavy_settings().c_str());
+  }
   second_started_ = now;
   frames_this_second_ = pictures_this_second_ = 0;
+}
+
+std::string GameScreen::heavy_settings() const {
+  const platform::Settings& s = app_.settings;
+  const bool hardware = hardware_.is_open() && !hardware_failed_ && ui::hardware_3d(s);
+  std::string out;
+  const auto add = [&out](const std::string& what) { out += (out.empty() ? "" : "; ") + what; };
+  if (!hardware) {
+    add("3D drawn by the processor (Graphics, 3D drawing: the graphics hardware is faster)");
+  } else {
+    if (scale_3d() > 2)
+      add("3D resolution " + std::to_string(scale_3d()) + " times (" + s.choice(key::k3DResolution) + ")");
+    if (ui::msaa_samples(s) > 1) add("anti-aliasing " + std::to_string(ui::msaa_samples(s)) + " times");
+    if (frame_rate_ != 0) add("frame rate above the game's");
+    if (wide_) add("widescreen");
+    if (side_camera_) add("the side column's second camera");
+  }
+  if (title_shown_ && title_logo_) add("the title logo on the touch screen (on the title)");
+  if (texture_pack_.size() != 0) add("a texture pack");
+  if (ui::texture_filter(s) != ui::TextureFilter::Sharp) add("smoothed 3D textures");
+  if (s.choice(key::kWorkerThreads) == "off") add("worker threads off");
+  if (out.empty()) out = "none in particular (the computer may be busy, or too slow for the game)";
+  return out;
 }
 
 bool GameScreen::run_menu() {

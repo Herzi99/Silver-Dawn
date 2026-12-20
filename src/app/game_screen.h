@@ -205,6 +205,8 @@ class GameScreen {
   void check_2d(int i, bool with_marks);
   // The scale of the graphics hardware's 3D for the screens as laid out.
   int scale_3d() const;
+  // The settings that make a frame cost most, as they are now, for the log.
+  std::string heavy_settings() const;
   // The processor draws the 3D pictures from the next frame on.
   void give_up_hardware(const char* why);
   // Screen i's picture `source` (the console's or the graphics hardware's),
@@ -495,6 +497,12 @@ class GameScreen {
   std::string title_;
   std::uint64_t frames_run_ = 0, frames_this_second_ = 0, pictures_this_second_ = 0, second_started_ = 0;
   std::uint64_t rates_logged_ = 0, drops_logged_ = 0, drops_logged_at_ = 0;
+  // Seconds in a row the game ran below kSlowFrames a second, and whether
+  // that was told (count_rates()).
+  static constexpr double kSlowFrames = 57;
+  static constexpr int kSlowSeconds = 5;
+  int slow_seconds_ = 0;
+  bool slow_told_ = false;
   bool captured_ = false;
   bool menu_open_ = false;
   MenuPage menu_page_ = MenuPage::Main;
