@@ -1253,6 +1253,18 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
       {"In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle screen.",
        "Pendant un combat, affiche les PV de chaque ennemi, en chiffre et en barre, à droite de l'écran de "
        "combat."},
+      {"Quick heal",
+       "Soin rapide"},
+      {"right mouse button or R",
+       "bouton droit de la souris ou R"},
+      {"On the field, the right mouse button or R heals the whole party with the healing Psynergy "
+       "its members know, as if each spell were cast from the menu: it costs their PP. Those who are "
+       "down are not revived. The R slot at the top right of the touch screen shows it, in place of "
+       "a Psynergy put on R.",
+       "Sur le terrain, le bouton droit de la souris ou R soigne toute l'équipe avec la Psynergie de "
+       "soin que ses membres connaissent, comme si chaque sort était lancé depuis le menu : cela "
+       "coûte leurs PP. Ceux qui sont à terre ne sont pas ranimés. La case R en haut à droite de "
+       "l'écran tactile l'affiche, à la place d'une Psynergie attribuée à R."},
       {"Djinn found: {0} of {1}",
        "Djinn trouvés: {0} sur {1}"},
       {"Not found yet",
