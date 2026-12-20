@@ -76,6 +76,20 @@ inline constexpr WideAspect kWide16x10{16, 10};
 // pixels across, a side of 96.
 inline constexpr WideAspect kWide21x9{21, 9};
 
+// Silver Dawn: the widest aspect the sides are drawn for (DisplayEngine::
+// kSideColumns): 21:9's side of 96.
+inline constexpr int kWidestSide = kWide21x9.side_columns();
+// Silver Dawn: the aspect of a screen `side` whole DS pixels wider than the
+// DS's at each side (Automatic widescreen, gfx::fill_side): 256 + 2 * side
+// to 192, which side_columns() gives back exactly; kNotWide for 0 or less,
+// and no wider than kWidestSide.
+constexpr WideAspect wide_aspect_with_side(int side) {
+  if (side <= 0) return kNotWide;
+  return WideAspect{256 + 2 * (side < kWidestSide ? side : kWidestSide), 192};
+}
+static_assert(wide_aspect_with_side(43).side_columns() == 43 && wide_aspect_with_side(51).side_columns() == 51 &&
+              wide_aspect_with_side(500).side_columns() == kWidestSide);
+
 // "off", "16:9" or "16:10" as one of those; anything else, kNotWide.
 constexpr WideAspect wide_aspect_named(std::string_view name) {
   if (name == kWide16x9.name()) return kWide16x9;

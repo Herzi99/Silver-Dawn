@@ -126,7 +126,8 @@ constexpr const char* kUsage =
     "                        resolution) or off (the default)\n"
     "  --widescreen [ASPECT] the 3D scene on the main screen wider, with the graphics\n"
     "                        hardware: 16:9 (a third wider; the default) or 16:10\n"
-    "                        (a fifth wider, as the Steam Deck's screen); off for none\n"
+    "                        (a fifth wider, as the Steam Deck's screen), 21:9, auto\n"
+    "                        (as wide as the window lets it be); off for none\n"
     "  --frame-rate RATE     the bottom screen's 3D drawn at 60, 90 or 120 pictures a\n"
     "                        second, blended between the game's (with the graphics\n"
     "                        hardware), or original (the default)\n"
@@ -972,7 +973,7 @@ int main(int argc, char** argv) {
     } else if (arg == "--widescreen") {
       // An aspect after it is taken (it is never a ROM's path); else 16:9.
       const std::string next = has_value ? argv[i + 1] : "";
-      if (next == "16:9" || next == "16:10" || next == "21:9" || next == "off") {
+      if (next == "auto" || next == "16:9" || next == "16:10" || next == "21:9" || next == "off") {
         cl.overrides.emplace_back(ui::key::kWidescreen, next);
         ++i;
       } else {

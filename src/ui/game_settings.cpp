@@ -135,12 +135,18 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(toggle(key::kVsync, "Graphics", "Wait for the screen's refresh",
                         "Shows each picture when the screen refreshes, without tearing.", true));
   // Once a toggle: an older file's "on" is 16:9.
+  // Silver Dawn: Automatic by default, as wide as the window lets it be.
   SettingDef wide = choice(key::kWidescreen, "Graphics", "Widescreen (3D)",
-                           "With the graphics hardware, shows the 3D scene on the main screen wider: 16:9 (a "
-                           "third wider) or 16:10 (a fifth wider, as the Steam Deck's screen). The 2D pictures "
-                           "stay 4:3, but for the HUD (Widescreen HUD).",
-                           {{"off", "Off"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9 (ultrawide)"}},
-                           "off");
+                           "With the graphics hardware, shows the 3D scene on the main screen wider: Automatic "
+                           "(as wide as the window and the screens' arrangement let it be, up to 21:9, with no "
+                           "black bars), 16:9 (a third wider), 16:10 (a fifth wider, as the Steam Deck's screen) "
+                           "or 21:9. The 2D pictures stay 4:3, but for the HUD (Widescreen HUD).",
+                           {{"auto", "Automatic (fill the window)"},
+                            {"off", "Off"},
+                            {"16:9", "16:9"},
+                            {"16:10", "16:10"},
+                            {"21:9", "21:9 (ultrawide)"}},
+                           "auto");
   wide.aliases = {{"on", "16:9"}, {"yes", "16:9"}, {"true", "16:9"}, {"1", "16:9"},
                   {"no", "off"},  {"false", "off"}, {"0", "off"}};
   defs.push_back(wide);
@@ -533,6 +539,7 @@ gfx::LayoutOptions layout_options(const platform::Settings& settings) {
   options.gap = static_cast<int>(settings.number(key::kGap));
   options.bottom_first = settings.toggle(key::kTouchScreenFirst);
   options.wide_width = widescreen(settings).ds_width();
+  options.fill_width = widescreen_fills(settings);
   return options;
 }
 
@@ -572,8 +579,11 @@ nds::EdgeMarking edge_marking(const platform::Settings& settings) {
 }
 
 nds::WideAspect widescreen(const platform::Settings& settings) {
+  if (widescreen_fills(settings)) return nds::kWide16x9;
   return nds::wide_aspect_named(settings.choice(key::kWidescreen));
 }
+
+bool widescreen_fills(const platform::Settings& settings) { return settings.choice(key::kWidescreen) == "auto"; }
 
 int frame_rate(const platform::Settings& settings) {
   const std::string chosen = settings.choice(key::kFrameRate);
