@@ -1493,10 +1493,12 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     const int turns = wheel_turns_.exchange(0) + input::scripted_wheel(app_.options.wheel, frames_run_);
     held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty(), wheel_pressed_.exchange(false));
     if (const std::uint32_t began = menu_wheel_.began(); began != 0)
-      log::info("input", began == game::MenuWheel::kB   ? "a press of the mouse wheel closes the game's menu"
-                         : began == game::MenuWheel::kX ? "the mouse wheel opens the game's menu"
-                         : began == game::MenuWheel::kRight ? "the mouse wheel goes to the next page or command"
-                                                            : "the mouse wheel goes to the page or command before");
+      log::info("input", began == game::MenuWheel::kB       ? "a press of the mouse wheel goes back (B)"
+                         : began == game::MenuWheel::kX     ? "the mouse wheel opens the game's menu (X)"
+                         : began == game::MenuWheel::kRight ? "the mouse wheel goes right (Right)"
+                         : began == game::MenuWheel::kLeft  ? "the mouse wheel goes left (Left)"
+                         : began == game::MenuWheel::kDown  ? "the mouse wheel goes down (Down)"
+                                                            : "the mouse wheel goes up (Up)");
   }
   encounter_rate_.frame(memory, config.encounter_rate);
   {
