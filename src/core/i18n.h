@@ -1,7 +1,12 @@
 // The program's own texts in the player's language: its launcher, settings,
 // menus and messages (the game's texts come from the ROM). English is what
-// the code is written in; German comes from a table (i18n_de.cpp), English
-// text by English text. A text the table lacks stays English.
+// the code is written in; German, Italian, French and Spanish come from a
+// table each (i18n_de.cpp, i18n_it.cpp, i18n_fr.cpp, i18n_es.cpp), English
+// text by English text. A text a table lacks stays English.
+//
+// A new text: write it in English in the code, then add an entry with the
+// same English text to each of the four tables (tools/check_translations.py
+// and the tests ask for all four).
 //
 //   ImGui::Button(i18n::tr("Play"));
 //   note(i18n::trf("The patch {0} is applied: {1}.", {patch, written}));
@@ -20,7 +25,7 @@
 
 namespace bd::i18n {
 
-enum class Language { English, German, Italian };
+enum class Language { English, German, Italian, French, Spanish };
 
 // The language the texts are shown in, from now on. Any thread.
 void set_language(Language language);
@@ -34,7 +39,7 @@ std::vector<std::string> system_languages();
 std::string_view first_of(const std::vector<std::string>& wanted, std::initializer_list<std::string_view> known);
 // The language the computer is set to, as far as the program has texts for
 // it (English otherwise): the first of its languages that is English,
-// German or Italian, so that "fr:de" gives German.
+// German, Italian, French or Spanish, so that "ja:fr:de" gives French.
 Language system_language();
 // The first language of a list of locales ("de_DE.UTF-8", "fr:it:en") that
 // the program has texts for; none if it has none of them.
@@ -56,5 +61,17 @@ std::string fill(const char* english, std::initializer_list<std::string_view> ar
 const std::vector<std::pair<const char*, const char*>>& german_table();
 // The Italian table, the same way (i18n_it.cpp).
 const std::vector<std::pair<const char*, const char*>>& italian_table();
+// The French table (i18n_fr.cpp).
+const std::vector<std::pair<const char*, const char*>>& french_table();
+// The Spanish table (i18n_es.cpp).
+const std::vector<std::pair<const char*, const char*>>& spanish_table();
+// The four tables, each with its language and that language's English name
+// (for the tests).
+struct Table {
+  Language language;
+  const char* name;
+  const std::vector<std::pair<const char*, const char*>>* entries;
+};
+std::vector<Table> tables();
 
 }  // namespace bd::i18n

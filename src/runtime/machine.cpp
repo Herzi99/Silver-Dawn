@@ -1,6 +1,7 @@
 #include "machine.h"
 
 #include <algorithm>
+#include <cstring>
 #include <cstdio>
 #include <iterator>
 
@@ -229,6 +230,10 @@ bool Machine::in_memory(std::size_t index) {
       break;
     }
     const std::uint8_t* expected = overlay->image + (run.address - overlay->load_address);
+    if (const std::uint8_t* there = bus_.plain_bytes(run.address, run.length)) {
+      matches = std::memcmp(there, expected, run.length) == 0;
+      continue;
+    }
     for (u32 i = 0; i < run.length; ++i) {
       if (bus_.read8(run.address + i) != expected[i]) {
         matches = false;
@@ -423,13 +428,25 @@ void Machine::run_from(u32 address) {
     // A plain ARM branch where no translation starts, to one that does: the
     // game patches some of its code into such a branch (0x01FFA610 in the
     // fast code memory, for one). The branch is taken here instead of in
-    // the interpreter, unless an interrupt is due first.
-    if ((address & 3u) == 0 && !interrupt_due() && bus_.has_code_memory(address)) {
+    // the interpreter. An interrupt due first is taken here too, as the
+    // interpreter takes it before the branch, where its entry is
+    // translated: on the title, about a hundred a frame came here, each an
+    // entry into the interpreter that ran nothing.
+    if ((address & 3u) == 0 && bus_.has_code_memory(address)) {
       const u32 word = bus_.read32(address);
       if ((word & 0xFF000000u) == 0xEA000000u) {
         const u32 offset = (word & 0x00FFFFFFu) << 2;
         const u32 target = address + 8u + ((offset & 0x02000000u) != 0 ? (offset | 0xFC000000u) : offset);
-        if (lookup(target) != nullptr) {
+        if (interrupt_due()) {
+          const u32 vector = system_.exception_vectors() + 0x18;
+          if (lookup(vector) != nullptr) {
+            enter_exception(0x12, address + 4, false);
+            ++statistics_.interrupts_taken;
+            ++statistics_.interrupts_before_branches;
+            address = vector;
+            continue;
+          }
+        } else if (lookup(target) != nullptr) {
           ++cpu_.executed;
           ++statistics_.branches_taken_natively;
           address = target;

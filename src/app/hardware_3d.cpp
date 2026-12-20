@@ -955,15 +955,24 @@ bool Hardware3D::submit(SDL_GPUCommandBuffer* commands) {
   if (most_in_flight_ == 0) return SDL_SubmitGPUCommandBuffer(commands);
   SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(commands);
   if (fence == nullptr) return false;
-  in_flight_.push_back(fence);
-  wait_in_flight(most_in_flight_);
+  in_flight_.push_back({fence, picture_});
+  while (in_flight_.size() > static_cast<std::size_t>(most_in_flight_) * kMostPassesAPicture) {
+    SDL_WaitForGPUFences(device_, true, &in_flight_.front().fence, 1);
+    SDL_ReleaseGPUFence(device_, in_flight_.front().fence);
+    in_flight_.pop_front();
+  }
   return true;
 }
 
-// Until at most `most` passes are in flight: waits for the oldest first.
+void Hardware3D::picture_done() {
+  ++picture_;
+  if (most_in_flight_ != 0) wait_in_flight(most_in_flight_);
+}
+
 void Hardware3D::wait_in_flight(std::size_t most) {
-  while (in_flight_.size() > most) {
-    SDL_GPUFence* oldest = in_flight_.front();
+  // The passes handed over before picture_ - most began are done first.
+  while (!in_flight_.empty() && in_flight_.front().picture + most < picture_ + 1) {
+    SDL_GPUFence* oldest = in_flight_.front().fence;
     in_flight_.pop_front();
     SDL_WaitForGPUFences(device_, true, &oldest, 1);
     SDL_ReleaseGPUFence(device_, oldest);

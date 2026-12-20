@@ -210,6 +210,7 @@ class Console : private runtime::System {
     std::uint8_t read8(std::uint32_t a) override { return bus_.read8(a); }
     std::uint16_t read16(std::uint32_t a) override { return bus_.read16(a); }
     std::uint32_t read32(std::uint32_t a) override { return bus_.read32(a); }
+    const std::uint8_t* plain_bytes(std::uint32_t a, std::uint32_t length) override { return bus_.plain_bytes(a, length); }
     void write8(std::uint32_t a, std::uint8_t v) override {
       machine_.watch_write(a);
       bus_.write8(a, v);

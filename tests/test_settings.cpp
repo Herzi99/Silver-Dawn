@@ -203,6 +203,14 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
                                                         {"japanese", Language::Japanese}, {"english", Language::English}};
   for (const auto& [name, language] : languages) CHECK(s.set(bd::ui::key::kLanguage, name).ok() && bd::ui::game_language(s) == language);
   CHECK(!s.set(bd::ui::key::kLanguage, "klingon").ok() && bd::ui::game_language(s) == Language::English);
+  // The program's own language: automatic, or one of its five.
+  using Program = bd::i18n::Language;
+  CHECK(s.choice(bd::ui::key::kProgramLanguage) == "auto" && bd::ui::program_language(s) == bd::i18n::system_language());
+  const std::pair<const char*, Program> programs[] = {{"english", Program::English}, {"german", Program::German},
+                                                      {"italian", Program::Italian}, {"french", Program::French},
+                                                      {"spanish", Program::Spanish}};
+  for (const auto& [name, language] : programs)
+    CHECK(s.set(bd::ui::key::kProgramLanguage, name).ok() && bd::ui::program_language(s) == language);
   const bd::gfx::LayoutOptions defaults = bd::ui::layout_options(s);
   // Silver Dawn: the large touch screen by default, its top screen's picture on.
   CHECK(defaults.arrangement == bd::gfx::Arrangement::MainScreen && defaults.scaling == bd::gfx::Scaling::WholeNumbers);
@@ -357,16 +365,16 @@ TEST(settings_keep_the_version_skipped_in_the_launcher) {
   CHECK(t.toggle(key::kCheckUpdates));
 }
 
-TEST(settings_show_the_title_logo_on_the_touch_screen_by_default) {
+TEST(settings_leave_the_title_logo_off_the_touch_screen_by_default) {
   namespace key = bd::ui::key;
   Settings s(bd::ui::game_setting_definitions());
   const SettingDef* def = s.find(key::kTitleLogo);
   REQUIRE(def != nullptr);
   CHECK(def->kind == SettingKind::Toggle);
   CHECK(def->chapter == "Picture");
-  CHECK(s.toggle(key::kTitleLogo));
-  CHECK(s.set(key::kTitleLogo, "false").ok());
   CHECK(!s.toggle(key::kTitleLogo));
+  CHECK(s.set(key::kTitleLogo, "true").ok());
+  CHECK(s.toggle(key::kTitleLogo));
 }
 
 // Widescreen is a choice, Off, 16:9 or 16:10. It was a toggle: an older

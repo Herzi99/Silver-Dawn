@@ -206,6 +206,8 @@ class GameScreen {
   void check_2d(int i, bool with_marks);
   // The scale of the graphics hardware's 3D for the screens as laid out.
   int scale_3d() const;
+  // The settings that make a frame cost most, as they are now, for the log.
+  std::string heavy_settings() const;
   // The processor draws the 3D pictures from the next frame on.
   void give_up_hardware(const char* why);
   // Screen i's picture `source` (the console's or the graphics hardware's),
@@ -330,7 +332,7 @@ class GameScreen {
   FrameView view_;
   bool pipelined_ = false;
   static constexpr std::size_t kPipeDepth = 8;
-  static constexpr unsigned kGpuPassesAhead = 3;  // Frames handed over, at most, before the emulation waits.
+  static constexpr unsigned kGpuPicturesAhead = 2;  // Pictures handed to the GPU, at most, before the main thread waits.
   unsigned held_ = 0;  // How many hold the emulation (hold_emulation()).
   void hold_emulation();
   void release_emulation();
@@ -426,14 +428,15 @@ class GameScreen {
   nds::WideAspect aspect_ = nds::kNotWide;  // Its aspect (16:9 or 16:10); kNotWide when off.
   bool wide_hud_ = false;  // And its HUD at the wide screen's edges (nds::WideHud).
   // The title (nds/title_logo.h): the frame last looked at; the check; the
-  // logo found in the top screen's scene, the first
+  // logo last put together from a scene (found_logo_, kept to tell when it
+  // is the same) and the one shown, found in the top screen's scene, the first
   // line of the touch screen's own text, and the logo as a texture, with
   // the master brightness it was made with.
   bool title_logo_ = true;  // The setting.
   std::uint64_t title_frame_ = 0;
   nds::TitleCheck title_check_;
   bool title_shown_ = false;
-  nds::TitleLogo logo_;
+  nds::TitleLogo found_logo_, logo_;
   int text_top_ = nds::TitleLogo::kHeight;
   SDL_Texture* logo_texture_ = nullptr;
   bool logo_stale_ = false;
@@ -511,6 +514,12 @@ class GameScreen {
   // until when the note that they were lowered is shown (SDL's ticks, ns).
   ui::recommended::StepDown step_down_;
   std::uint64_t lowered_note_until_ = 0;
+  // Seconds in a row the game ran below kSlowFrames a second, and whether
+  // that was told (count_rates()).
+  static constexpr double kSlowFrames = 57;
+  static constexpr int kSlowSeconds = 5;
+  int slow_seconds_ = 0;
+  bool slow_told_ = false;
   bool captured_ = false;
   bool menu_open_ = false;
   MenuPage menu_page_ = MenuPage::Main;

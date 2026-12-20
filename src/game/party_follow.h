@@ -7,7 +7,9 @@
 // program runs right after it returns (Machine::CallHook), before the frame
 // is drawn. There:
 // - the companions are the front row of the party order (kPartyOrder, the
-//   first four, 0xff ends) without the leader, up to `count` of them;
+//   first four, 0xff ends) without the leader and those downed (HP 0: they
+//   follow again once revived), up to `count` of them, closed up (one out
+//   already moves up into the place of one downed);
 // - a companion that is not there is made the way the game puts people into
 //   an area (kMakePerson), but into a free townspeople slot (8 to 31,
 //   kPeople; kPlace) rather than its party slot, since the game takes the
@@ -33,15 +35,24 @@
 //   that a drop straight down is gone through, not skipped); one that has
 //   not that animation, or stops in the air (the leader stopped right after
 //   it landed: kAirMoves), is not drawn there rather than walk on air;
-// - the leader carried by something (a gondola across a gorge, a lift, a
-//   cart): it moves, but not in an animation of its own moving (kWalks,
-//   kMoves) for RideWatch::kCarriedFrames; or it moves more than
-//   RideWatch::kMostStep in one frame (put elsewhere). The companions are
-//   hidden then, as on a vine, and come out at the leader's place once it
-//   walks again, or has stood still for RideWatch::kRideEndFrames. Whatever
-//   the leader plays while moved, and whatever moves it, that is a ride: the
-//   companions do not run after it. Nor are they
-//   drawn while the leader is not (kDrawnOffset): it went into something.
+// - the leader climbs (kClimbs: a vine, a tree; or the game's control is
+//   that of climbing, kClimbMode: a ladder), or rides something (kRides:
+//   sits in a gondola across a gorge, a cart), or is carried (a lift: it
+//   moves, but not in an animation of its own moving, kWalks or kMoves, for
+//   RideWatch::kCarriedFrames): the companions are hidden from then on, and
+//   stay hidden until the leader has walked on the ground (along more than
+//   up) for RideWatch::kWalkedFrames, or has stood still, in nothing it
+//   rides or climbs, for RideWatch::kRideEndFrames; then they come out at
+//   the leader's place. A step between two parts of a climb or a ride does
+//   not bring them out. Moved more than RideWatch::kMostStep in one frame
+//   (put elsewhere), they are hidden that frame and come out where it is.
+//   Nor are they drawn while the leader is not (kDrawnOffset): it went into
+//   something;
+// - a companion stands only where the leader went: made, it is put at the
+//   leader's place, not behind it (where there may be no ground: a door in
+//   a wall, the edge of a cliff), and it is not drawn while it is inside
+//   the one before it (the trail is shorter than its place in the row), nor
+//   on a leg of the trail up or down a wall (steep) that is none of kMoves.
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
 // means it is gone, and it is made again in the next area. (Within an area,
@@ -92,32 +103,47 @@ const char* trail_move(const std::string& name);
 bool in_air(const char* move);
 // Whether `name` is an animation of the leader moving by itself.
 bool walk_animation(const std::string& name);
+// Whether `name` is an animation of the leader riding something, or climbing.
+bool ride_animation(const std::string& name);
+bool climb_animation(const std::string& name);
+// Whether a companion on the leg from `a` to `b` (not a move of kMoves) would
+// go up or down a wall: much more up than along. It is not drawn there.
+bool steep(const FieldPoint& a, const FieldPoint& b);
 
-// Whether the leader is carried (a ride: a gondola, a lift, a cart), from
-// how far it moved in a frame (trail_length) and whether in an animation of
-// its own moving (walking: kWalks, kMoves). See PartyFollow.
+// Whether the companions are kept away while the leader rides (a gondola,
+// a lift, a cart) or climbs (a vine, a tree, a ladder), from how far it
+// moved in a frame and in what. See PartyFollow.
 class RideWatch {
  public:
   static constexpr std::int32_t kStillStep = 16;  // A frame's move up to this is standing.
   // Moved in no walk for this many frames in a row: carried. The game's own
   // walk may start a frame after the first step.
   static constexpr int kCarriedFrames = 6;
-  // A ride ends when the leader walks, or has stood still this long.
+  // Away until the leader has walked on the ground this many frames in a row
+  // (a step or two of a walk between two parts of a climb or a ride is not
+  // the end of it), or has stood still, in nothing it rides or climbs, this
+  // long.
+  static constexpr int kWalkedFrames = 20;
   static constexpr int kRideEndFrames = 90;
   // More in one frame than a run or a jump goes: put elsewhere.
   static constexpr double kMostStep = 0x2000;
 
-  // True while the companions are to be hidden: carried, or put elsewhere
-  // (that frame only, so that they come out where the leader is then).
-  bool update(double step, bool walking);
-  // Carried (not only put elsewhere).
+  // The leader's move this frame: `along` the ground and `up` (either way);
+  // `walking` in an animation of its own moving (kWalks, kMoves); `held` in
+  // one of riding or climbing (kRides, kClimbs, or the game's climbing
+  // control). True while the companions are to be away: riding, or put
+  // elsewhere (that frame only, so that they come out where the leader is
+  // then).
+  bool update(double along, double up, bool walking, bool held);
+  // Riding or climbing (not only put elsewhere).
   bool riding() const { return riding_; }
   void reset() { *this = RideWatch{}; }
 
  private:
   bool riding_ = false;
-  int moved_frames_ = 0;  // Frames in a row moved in no walk.
-  int still_ = 0;         // Frames stood still while riding.
+  int moved_frames_ = 0;   // Frames in a row moved in no walk.
+  int walked_frames_ = 0;  // Frames in a row walked on the ground while riding.
+  int still_ = 0;          // Frames stood still while riding.
 };
 
 class PartyFollow : public runtime::Machine::CallHook {
@@ -139,6 +165,9 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kState = 0x0207B204, kModeOffset = 0x2C42, kCharacterOffset = 0x2BEC;
   static constexpr std::uint32_t kOtherMode = 4;  // On the ship.
   static constexpr std::uint32_t kPartyOrder = 0x0207DDF2;
+  // The characters' records in kState (0x15C bytes each), with the HP now
+  // (16 bits), as ui/party_view.h reads them.
+  static constexpr std::uint32_t kCharacterRecords = 0x28, kCharacterRecordSize = 0x15C, kHpOffset = 0x52;
   static constexpr std::uint32_t kFlags = 0x0207BD0C, kSixthCharacterFlag = 47, kSixthCharacter = 5;
   static constexpr std::uint32_t kCharacters = 0x021ED664;  // Party slots 0 to 7.
   static constexpr std::uint32_t kPeople = 0x021ED6F8;      // Indexed by slot, 8 to 31.
@@ -171,22 +200,30 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kAutoAnimationOffset = 0x28;
   // In the animation player: the index playing (16 bits, signed).
   static constexpr std::uint32_t kPlayingOffset = 0xA0;
-  static constexpr const char* kClimb = "TSUTA";  // The animation of climbing a vine.
+  // The leader's animations of climbing (a vine, a tree): the companions
+  // are away meanwhile, as they are while the game's control is that of
+  // climbing (kClimbMode, a ladder).
+  static constexpr std::array<const char*, 2> kClimbs = {"TSUTA", "TSUTA_SIDE"};
+  static constexpr std::uint32_t kClimbMode = 1;
   // The leader's moves the companions do too, where it did them.
   static constexpr std::array<const char*, 11> kMoves = {"JUMP",  "LAND",        "FALL", "DROP",     "DROP_W", "DOWNFALL",
                                                          "SLIDE", "WATER_SLIDE", "SLIP", "SKI_LAND", "SKI"};
   // Those of kMoves through the air: a companion is not drawn standing in one.
   static constexpr std::array<const char*, 5> kAirMoves = {"JUMP", "FALL", "DROP", "DROP_W", "DOWNFALL"};
-  // The leader's animations of moving by itself (besides kMoves). Moved in
-  // any other (STAND, CHAIR, TRUCK_JUMP, a scene's), it is carried.
-  static constexpr std::array<const char*, 7> kWalks = {"WALK",       "RUN",          "PUSH",        "TSUTA",
-                                                        "TSUTA_SIDE", "ENG_ACT_PUSH", "ENG_ACT_PULL"};
+  // The leader's animations of moving by itself on the ground (besides
+  // kMoves). Moved in any other (STAND, a scene's), it is carried.
+  static constexpr std::array<const char*, 5> kWalks = {"WALK", "RUN", "PUSH", "ENG_ACT_PUSH", "ENG_ACT_PULL"};
+  // The leader's animations of riding something (sitting in a gondola, a
+  // cart, going into a pipe): the companions are away from the first frame.
+  static constexpr std::array<const char*, 4> kRides = {"CHAIR", "ENG_CHAIR", "TRUCK_JUMP", "PIPE_IN"};
 
   static constexpr std::int32_t kTrailStep = 0x600;   // 0.375 units.
   static constexpr std::int32_t kSpacing = 0x1800;    // 1.5 units.
   // A frame's move: up to kStillStep is standing; a walk turns into a run
-  // above kRunStep, and back below kWalkStep.
-  static constexpr std::int32_t kStillStep = 16, kRunStep = 0x300, kWalkStep = 0x280;
+  // above kRunStep, and back below kWalkStep. The leader walks up to about
+  // 0x320 a frame and runs about 0x3C0 (seen on the world map): a companion
+  // as fast as the leader walking walks too, not runs with short steps.
+  static constexpr std::int32_t kStillStep = 16, kRunStep = 0x380, kWalkStep = 0x350;
   static constexpr int kMostTurn = 0x1800;  // A frame's turn, of 65536.
   static constexpr int kStandFrames = 3;
   static constexpr int kMostCompanions = 3;
@@ -220,6 +257,7 @@ class PartyFollow : public runtime::Machine::CallHook {
     bool making = false;   // Asked for: the game makes it before its next field frame.
     int start = -1;        // An animation to start, before the next field frame.
     bool game_had = false; // The game had the character last frame (game_has).
+    const char* move = nullptr;  // The leader's move (kMoves) it did last frame, for the log.
   };
   bool present(runtime::Bus& bus, const Companion& c) const;
   // Draws it or not.
@@ -253,6 +291,8 @@ class PartyFollow : public runtime::Machine::CallHook {
   std::array<Companion, kMostCompanions> companions_{};
   // By character: the game took the companion's slot in this area.
   std::array<bool, 8> taken_{};
+  // By character: downed (HP 0) as last seen, for the log.
+  std::array<bool, 8> downed_{};
   // Companions hidden and left behind in this area (no longer wanted): they
   // are not taken for persons of the game's own.
   std::vector<std::uint32_t> left_;
@@ -272,5 +312,12 @@ class PartyFollow : public runtime::Machine::CallHook {
   int without_after_ = 0;         // Field frames begun (before) without coming back (after).
   FieldPoint last_leader_;
 };
+
+// Who walks behind the leader (character `leader`): the first `count` (up to
+// PartyFollow::kMostCompanions) of the front row `order` (0xff ends it)
+// without the leader and those `downed` (HP 0), closed up; 0xff for none.
+std::array<std::uint32_t, PartyFollow::kMostCompanions> following(const std::array<std::uint8_t, 4>& order,
+                                                                  std::uint32_t leader, int count,
+                                                                  const std::array<bool, 8>& downed);
 
 }  // namespace bd::game

@@ -104,6 +104,33 @@ TEST(title_logo_is_found_in_the_top_screens_scene) {
   CHECK(at(logo, 220, 140) == 0);
 }
 
+TEST(title_logo_is_put_together_again_only_when_its_scene_changes) {
+  HardwareScene scene = title_top();
+  TitleLogo logo;
+  REQUIRE(bd::nds::find_title_logo(scene, logo));
+  const std::uint64_t source = logo.source;
+  CHECK(source != 0);
+  // The same scene again (as the title draws it in each frame of the top
+  // screen): the logo is not drawn again (the mark stays).
+  logo.pixels[0] = 0x12345678;
+  REQUIRE(bd::nds::find_title_logo(scene, logo));
+  CHECK(logo.source == source && logo.pixels[0] == 0x12345678);
+  // The logo's polygons moved: drawn again.
+  for (HardwareScene::Vertex& v : scene.vertices)
+    if ((v.info[3] & HardwareScene::kNumberMask) == 61) v.texel[1] += 4;
+  REQUIRE(bd::nds::find_title_logo(scene, logo));
+  CHECK(logo.source != source && logo.pixels[0] == 0);
+  // Another texture with the same polygons: drawn again, in its colour.
+  const std::uint64_t moved = logo.source;
+  auto pixels = std::make_shared<std::vector<u32>>(*scene.textures[1].pixels);
+  for (u32& p : *pixels)
+    if (p != 0) p = 0xFF0000FF;
+  scene.textures[1].pixels = pixels;
+  REQUIRE(bd::nds::find_title_logo(scene, logo));
+  CHECK(logo.source != moved);
+  CHECK(at(logo, 100, 80) == 0xFF0000FF);
+}
+
 TEST(title_logo_is_not_found_in_other_scenes) {
   TitleLogo logo;
   // No sky with perspective before it (a menu: flat polygons only).
@@ -197,6 +224,38 @@ TEST(title_check_needs_the_3d_in_turn_and_the_logo_on_the_top_screen) {
   TitleCheck early;
   for (int f = 0; f < TitleCheck::kTurns - 1; ++f) early.frame(f % 2, f + 1, true, f);
   CHECK(!early.title());
+}
+
+TEST(title_check_stays_through_frames_missed) {
+  // The title on a slow computer: one frame in three run but not shown, so
+  // its capture is never looked at. The main engine is on the other screen
+  // after an odd number of frames, on the same after an even one: the
+  // title stays shown, once found, in every frame looked at.
+  TitleCheck title;
+  int shown = 0, looked = 0;
+  for (std::uint64_t number = 1; number <= 300; ++number) {
+    if (number % 3 == 0) continue;  // Missed.
+    const std::uint64_t capture = number;
+    const bool logo = number % 2 == 1;
+    const std::uint64_t top = number <= 1 ? 0 : (number % 2 == 0 ? number - 1 : number - 2);
+    title.frame(static_cast<int>(number % 2), capture, logo, top, number);
+    if (number > 40) {
+      ++looked;
+      shown += title.title() ? 1 : 0;
+    }
+  }
+  CHECK(looked > 0 && shown == looked);
+  // The same screen after one frame: no longer in turn, at once.
+  title.frame(0, 302, false, 0, 302);
+  title.frame(0, 303, false, 0, 303);
+  CHECK(!title.turning() && !title.title());
+  // The same screen after two frames (one missed) is in turn; after many
+  // missed, the turns start again.
+  TitleCheck gaps;
+  for (std::uint64_t number = 1; number <= 40; number += 2) gaps.frame(0, number, true, 0, number);
+  CHECK(gaps.turning());
+  gaps.frame(1, 60, true, 0, 60);
+  CHECK(!gaps.turning());
 }
 
 TEST(layout_makes_both_screens_wide_with_touches_in_the_middle) {

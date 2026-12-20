@@ -78,7 +78,7 @@ void chosen_by_player(platform::Settings& settings, const std::vector<std::strin
 // step, kSettleSeconds before it counts again.
 class StepDown {
  public:
-  static constexpr double kSlowBelow = 57.0;
+  static constexpr double kSlowBelow = 57.0;  // As GameScreen's slow-game warning.
   static constexpr int kSlowSeconds = 5;
   static constexpr int kSettleSeconds = 10;
 

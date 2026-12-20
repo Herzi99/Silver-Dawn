@@ -118,12 +118,18 @@ class Hardware3D {
   // the scene itself is not.
   void set_smooth_2d(bool on) { smooth_2d_ = on; }
 
-  // At most `most` of its passes handed to the GPU and not yet done; 0 for
-  // no limit (the default). With more, a pass waits for the oldest. The
-  // pipelined main thread (docs/DEVELOPMENT.md, "The thread model") only
-  // hands work over, faster than a slow GPU (llvmpipe) does it: without a
-  // limit, the work waiting and what it holds grow without end.
+  // At most `most` pictures' passes handed to the GPU and not yet done; 0
+  // for no limit (the default). With more, picture_done() waits for the
+  // oldest picture's. The pipelined main thread (docs/DEVELOPMENT.md, "The
+  // thread model") only hands work over, faster than a slow GPU (llvmpipe)
+  // does it: without a limit, the work waiting and what it holds grow
+  // without end. Counted by pictures, not by passes: a picture of the title
+  // has four (its capture, both screens, the top screen made smaller), the
+  // field's two or three; a limit of passes made the title wait for the GPU
+  // within its own picture, each frame.
   void set_most_in_flight(unsigned most);
+  // A picture's passes are all handed over (it is about to be presented).
+  void picture_done();
   // How many pixels across the scene and the screens are at `scale`: 256
   // times it, or (wide) the aspect's width, an even number
   // (nds::WideAspect::picture_width: 342 at 1x at 16:9, 308 at 16:10).
@@ -282,9 +288,19 @@ class Hardware3D {
 
   // Hands `commands` to the GPU, within set_most_in_flight()'s limit.
   bool submit(SDL_GPUCommandBuffer* commands);
+  // Until the passes of at most `most` pictures, this one's included, are
+  // in flight: waits for the oldest first.
   void wait_in_flight(std::size_t most);
+  // Passes of one picture past which the next waits all the same (a
+  // picture_done() not called, as in a test).
+  static constexpr std::size_t kMostPassesAPicture = 16;
   unsigned most_in_flight_ = 0;
-  std::deque<SDL_GPUFence*> in_flight_;
+  struct InFlight {
+    SDL_GPUFence* fence = nullptr;
+    std::uint64_t picture = 0;  // picture_ as it was handed over.
+  };
+  std::deque<InFlight> in_flight_;
+  std::uint64_t picture_ = 0;
 
   struct Kept {
     SDL_GPUTexture* texture = nullptr;

@@ -92,6 +92,9 @@ inline constexpr std::string_view kSetByProgram = "program.set_by_program";
 // Whether the note that the graphics were lowered was shown. Not in the
 // settings book.
 inline constexpr std::string_view kLoweredNoted = "program.lowered_noted";
+// The version the last run was (BD_VERSION): after an update, the launcher
+// shows once what is new since it (ui/whats_new.h).
+inline constexpr std::string_view kSeenVersion = "updates.seen_version";
 // The launcher's Debug page: not in the settings book.
 inline constexpr std::string_view kFrameLog = "debug.frame_log";
 inline constexpr std::string_view kFrameLogSync = "debug.frame_log_sync";

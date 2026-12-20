@@ -23,6 +23,10 @@
 //             window), make one (Silver Dusk's mod kit, opened with the
 //             ROM), and the games known, each with its save of its own;
 //   Settings  the settings book;
+//   What's new  after an update, for the first run only: what changed since
+//             the version the player had before (ui/whats_new.h), opened by
+//             itself once and listed above the others until it is clicked
+//             away; afterwards under Help & Info;
 //   Help      the version and whether a newer one is out on GitHub (asked
 //             when the launcher starts, unless switched off), reporting a
 //             problem and the log; and, under Advanced, the game's setup
@@ -72,9 +76,16 @@ class Launcher {
   LauncherChoice run();
 
  private:
-  enum class Page { Play, Mods, Settings, Help, Setup, Debug };
-  // The page of the list that is shown as chosen: Help for its own pages.
-  static Page listed(Page page) { return page == Page::Setup || page == Page::Debug ? Page::Help : page; }
+  enum class Page { Play, Mods, Settings, Help, Setup, Debug, WhatsNew };
+  // The page of the list that is shown as chosen: Help for its own pages,
+  // and for What's new once it is no longer listed.
+  Page listed(Page page) const {
+    if (page == Page::WhatsNew) return whats_new_listed() ? page : Page::Help;
+    return page == Page::Setup || page == Page::Debug ? Page::Help : page;
+  }
+  // What's new is listed with the pages: after an update, until it is
+  // clicked away, for this run (App::WhatsNew).
+  bool whats_new_listed() const { return app_.whats_new.plan.show && !app_.whats_new.dismissed; }
   struct RomCheck {
     bool ok = false;
     std::string text;   // What it is, or what is wrong with it (in English, for the log).
@@ -189,6 +200,14 @@ class Launcher {
   // Help & Info: the version and updates, problems, and the way to the
   // advanced pages.
   void draw_help();
+  // What is new in this version (ui/whats_new.h): the changes in their
+  // groups, scrolled on a card, and the button that clicks the page away.
+  void draw_whats_new();
+  // Opens What's new, if it is listed and was not opened yet in this run.
+  void open_whats_new();
+  // What What's new lists: the changes since the version of before, after an
+  // update; else this version's own.
+  ui::WhatsNewPlan whats_new_view() const;
   // Whether the check found a newer version.
   bool update_found() const;
   // A release to update to: a newer one, or, for a test build (which
@@ -217,6 +236,11 @@ class Launcher {
   void coloured(bool good, const std::string& text) const;
   ImVec4 colour(bool good) const;
   bool button(const char* label, ImVec2 size = ImVec2(0, 0)) const;
+  // Goes on beside the last item for the button `label` (as button() draws
+  // it), or under it where the button would not fit: longer translations
+  // wrap instead of running past the card.
+  void beside(const char* label) const;
+  float button_width(const char* label) const;
   bool small_button(const char* label) const;
   // What the item just drawn does, for the message bar when it is hovered.
   void explain(const char* text);
