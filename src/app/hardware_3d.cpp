@@ -789,7 +789,10 @@ SDL_Texture* Hardware3D::draw(int which, const Picture& picture, const nds::Hard
   }
   ComposeUniforms uniforms{};
   uniforms.options[1] = modern_effects() ? 1.0f : 0.0f;
-  if (smooth_2d_ && scale_ > 1) uniforms.options[3] = static_cast<float>(scale_);
+  if (smooth_2d_ && scale_ > 1) {
+    uniforms.options[3] = static_cast<float>(scale_);
+    uniforms.options[2] = scene != nullptr && picture.flat_scene ? 1.0f : 0.0f;
+  }
   if (put != nullptr && lines != nullptr) {
     uniforms.put_info[0] = 1;
     put_lines(*lines);
@@ -836,7 +839,7 @@ bool Hardware3D::smooth_pipelines() {
   SDL_GPUShader* compose = make_shader(device_, shaders::kComposeFragSmooth2d, sizeof shaders::kComposeFragSmooth2d,
                                        SDL_GPU_SHADERSTAGE_FRAGMENT, 9, 1, 2);
   SDL_GPUShader* edges = make_shader(device_, shaders::kPixelArtFrag, sizeof shaders::kPixelArtFrag,
-                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 1);
+                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 3, 1);
   if (vertex != nullptr && compose != nullptr && edges != nullptr) {
     SDL_GPUColorTargetDescription target{};
     target.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
@@ -1700,11 +1703,21 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
     edges.cycle = true;
     SDL_GPURenderPass* edge_pass = SDL_BeginGPURenderPass(commands, &edges, 1, nullptr);
     SDL_BindGPUGraphicsPipeline(edge_pass, pixel_art_pipeline_);
-    const std::array<SDL_GPUTextureSamplerBinding, 2> pictures{{{screen_, nearest_}, {sides_, nearest_}}};
+    const std::array<SDL_GPUTextureSamplerBinding, 3> pictures{
+        {{screen_, nearest_}, {sides_, nearest_}, {scene_target_, nearest_}}};
     SDL_BindGPUFragmentSamplers(edge_pass, 0, pictures.data(), static_cast<Uint32>(pictures.size()));
-    const std::uint32_t info[4] = {given_uniforms.put_info[0], given_uniforms.put_info[2],
-                                   side_bytes != 0 || engine_sides ? 1u : 0u, 0};
-    SDL_PushGPUFragmentUniformData(commands, 0, info, sizeof info);
+    struct {
+      std::uint32_t info[4];
+      float wide[4];
+    } edge_uniforms{{given_uniforms.put_info[0], given_uniforms.put_info[2], side_bytes != 0 || engine_sides ? 1u : 0u,
+                     given != nullptr && given_uniforms.options[2] > 0.5f ? 1u : 0u},
+                    {0, 0, 1, 0}};
+    if (wide_) {
+      edge_uniforms.wide[0] = 1;
+      edge_uniforms.wide[1] = static_cast<float>(width_ - kScreenWidth * scale_) / 2.0f / static_cast<float>(width_);
+      edge_uniforms.wide[2] = static_cast<float>(kScreenWidth * scale_) / static_cast<float>(width_);
+    }
+    SDL_PushGPUFragmentUniformData(commands, 0, &edge_uniforms, sizeof edge_uniforms);
     SDL_DrawGPUPrimitives(edge_pass, 3, 1, 0, 0);
     SDL_EndGPURenderPass(edge_pass);
   }

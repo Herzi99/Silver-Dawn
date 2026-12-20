@@ -1693,6 +1693,9 @@ void GameScreen::draw_screen(int i, const Between* between) {
     }
     if (scene != nullptr && i == 1 && !figures_.empty())
       scene = with_figures(scene, amount, between == nullptr && camera_turned() ? &turned_view_ : nullptr);
+    // Smooth pixel art: a flat scene (a menu's letters and icons in 3D) is
+    // smoothed as the 2D is.
+    picture.flat_scene = scene != nullptr && !in_perspective(*scene);
     bool failed = false;
     SDL_Texture* t =
         hardware_.draw(i, picture, scene, capture, &fill.lines, brightness, scale_3d(), failed, amount);

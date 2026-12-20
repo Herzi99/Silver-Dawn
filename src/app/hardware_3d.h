@@ -175,6 +175,10 @@ class Hardware3D {
     // The 3D layer's scroll across on each line (nds::DisplayEngine::
     // scroll_3d()), by which the scene is moved; null for none.
     const std::array<std::int16_t, 192>* scroll_3d = nullptr;
+    // Smooth pixel art (set_smooth_2d): the scene is flat (a menu's letters
+    // and icons drawn in 3D, no perspective), so that it is smoothed as the
+    // 2D is, from the colour at each DS pixel's middle.
+    bool flat_scene = false;
   };
   // A screen (`which`: 0 the top, 1 the bottom) with `scene` (if any) and
   // the kept capture numbered `capture` (if not 0) put in, `scale` times as

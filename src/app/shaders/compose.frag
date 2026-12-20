@@ -92,7 +92,8 @@ layout(std430, set = 2, binding = 10) readonly buffer PutMap { vec4 put_map[]; }
 layout(set = 3, binding = 0) uniform Compose {
   vec4 u_brightness;  // x: 1 towards white, 2 towards black, else none; y: how far, 0 to 1.
   // x: 0 a screen, 1 a capture. y: 1 for the modern effects (above 1x or
-  // widescreen; see below), 0 as the DS does them. w, for a screen: with
+  // widescreen; see below), 0 as the DS does them. z, for a screen with
+  // smooth_2d(): 1 where the scene is flat. w, for a screen: with
   // Smooth pixel art, how many pixels a DS pixel is here (smooth_2d()); 0
   // for not.
   vec4 u_options;
@@ -514,7 +515,7 @@ vec3 side(vec2 at, vec2 inside, bool lit) {
 #ifdef SMOOTH_2D
 // A screen's pixel at `at` (as the screen is drawn: past its sides in
 // widescreen), from the screen's own pixel `c` (its column and line).
-vec3 shown_from(ivec2 c, vec2 at) {
+vec3 shown_from(ivec2 c, vec2 at, vec2 inside) {
   // One place where composed_from() is called, so that the shader stays
   // small: the pixel and whether it is a side's chosen first.
   vec4 pixel;
@@ -525,15 +526,15 @@ vec3 shown_from(ivec2 c, vec2 at) {
     const uvec4 bytes = uvec4(pixel * 255.0 + 0.5);
     // As main() below: the rim light where only the backdrop is.
     const bool rim_under_3d = (bytes.a & 0x82u) == 0x80u && ((bytes.a >> 2) & 31u) == 31u;
-    vec2 moved = v_place;
+    vec2 moved = inside;
     const bool no_scene = !rim_under_3d || !scrolled(moved, at.y) || scene_at(moved).a < 0.5 / 63.0;
     if (((bytes.a & 0x83u) == 2u || (rim_under_3d && no_scene)) && (bytes.r & 1u) == 0u)
       return brightened(rim_light(at), uint(u_brightness.x + 0.5) + 1u, u_brightness.y);
     side_of = true;
   } else {
-    return side(at, v_place, true);
+    return side(at, inside, true);
   }
-  return composed_from(pixel, at, v_place, true, side_of);
+  return composed_from(pixel, at, inside, true, side_of);
 }
 
 // Smooth pixel art (Silver Dawn, Screen filtering; gfx/pixel_art_scale.h,
@@ -590,7 +591,16 @@ vec3 smooth_2d(vec2 at, float scale) {
   }
   // One place that puts the screen together, however many are mixed.
   vec3 sum = vec3(0.0);
-  [[dont_unroll]] for (int k = 0; k < count; ++k) sum += weight[k] * shown_from(from[k], at);
+  // A flat scene (u_options.z: a menu's letters and icons in 3D) is
+  // smoothed as the 2D: a neighbour's part from the scene at its middle.
+  [[dont_unroll]] for (int k = 0; k < count; ++k) {
+    vec2 inside = v_place;
+    if (k > 0 && u_options.z > 0.5) {
+      const vec2 middle = (vec2(from[k]) + 0.5) / vec2(256.0, 192.0);
+      inside = vec2(u_wide.x > 0.5 ? u_wide.y + middle.x * u_wide.z : middle.x, middle.y);
+    }
+    sum += weight[k] * shown_from(from[k], at, inside);
+  }
   return sum;
 }
 #endif

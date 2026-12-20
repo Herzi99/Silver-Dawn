@@ -11,7 +11,8 @@
 // The pixels are compared by their colour, in the top six bits a part, and
 // by what shows there: those that show the 3D scene (or a kept capture
 // under it) are all alike, so that the scene is never smoothed, but the
-// 2D's edges over it are.
+// 2D's edges over it are; but a flat scene (a menu's letters and icons,
+// drawn in 3D) by its colour at each pixel's middle, as the 2D.
 #version 450
 
 layout(location = 0) in vec2 v_place;
@@ -22,11 +23,17 @@ layout(set = 2, binding = 0) uniform sampler2D u_screen;  // 256 by 192; alpha: 
 // right of it (where u_info.z is 1).
 layout(set = 2, binding = 1) uniform sampler2D u_sides;
 const int kSide = 97;  // nds::DisplayEngine::kSideColumns
+// The scene (compose.frag's u_scene): colour times alpha, and alpha.
+layout(set = 2, binding = 2) uniform sampler2D u_scene;
 layout(set = 3, binding = 0) uniform PixelArt {
   // x: 1 where a kept capture is put in (compose.frag's u_put_info.x); y: 1
   // where there is no scene (u_put_info.z); z: 1 where u_sides holds the
-  // sides (u_put_info.w).
+  // sides (u_put_info.w); w: 1 where the scene is flat (a menu's letters
+  // and icons), compared by its colour at each pixel's middle.
   uvec4 u_info;
+  // As compose.frag's u_wide: x, 1 in widescreen; y, where the screen's
+  // 256 columns start in the scene, z, how much of its width they are.
+  vec4 u_wide;
 };
 
 bool side_pixel(ivec2 c, out vec4 pixel) {
@@ -39,28 +46,46 @@ bool side_pixel(ivec2 c, out vec4 pixel) {
   return true;
 }
 
-vec4 key_of(vec4 screen) {
+// The colour of `screen`, pixel `c` of the screen.
+vec4 key_of(vec4 screen, ivec2 c) {
   const uvec4 bytes = uvec4(screen * 255.0 + 0.5);
   float kind = 0.0;
-  if ((bytes.a & 128u) != 0u && u_info.y == 0u) kind = 1.0;      // The scene.
+  if ((bytes.a & 128u) != 0u && u_info.y == 0u) {
+    // The scene: where it is flat, its colour at the pixel's middle (or the
+    // picture below it where it has none there).
+    if (u_info.w != 0u) {
+      const vec2 middle = (vec2(c) + 0.5) / vec2(256.0, 192.0);
+      const vec4 scene = texture(u_scene, vec2(u_wide.x > 0.5 ? u_wide.y + middle.x * u_wide.z : middle.x, middle.y));
+      if (scene.a >= 0.5 / 63.0) {
+        const vec3 s = scene.rgb / scene.a * 255.0;
+        return vec4(dot(s, vec3(0.299, 0.587, 0.114)), dot(s, vec3(-0.169, -0.331, 0.5)),
+                    dot(s, vec3(0.5, -0.419, -0.081)), 0.0);
+      }
+    } else {
+      kind = 1.0;
+    }
+  }
   else if ((bytes.r & 1u) != 0u && u_info.x != 0u) kind = 2.0;   // A kept capture under it.
-  else if ((bytes.a & 128u) == 0u && (bytes.a & 3u) == 1u) kind = 3.0;  // Blended with the scene below.
   if (kind == 1.0 || kind == 2.0) return vec4(0.0, 0.0, 0.0, kind);
   const uvec3 six = bytes.rgb >> 2u;
-  const vec3 c = vec3(six << 2u | six >> 4u);
-  return vec4(dot(c, vec3(0.299, 0.587, 0.114)), dot(c, vec3(-0.169, -0.331, 0.5)), dot(c, vec3(0.5, -0.419, -0.081)),
-              kind);
+  const vec3 rgb = vec3(six << 2u | six >> 4u);
+  return vec4(dot(rgb, vec3(0.299, 0.587, 0.114)), dot(rgb, vec3(-0.169, -0.331, 0.5)),
+              dot(rgb, vec3(0.5, -0.419, -0.081)), kind);
 }
 vec4 key_at(ivec2 c) {
   c.y = clamp(c.y, 0, 191);
-  if (c.x >= 0 && c.x < 256) return key_of(texelFetch(u_screen, c, 0));
+  if (c.x >= 0 && c.x < 256) return key_of(texelFetch(u_screen, c, 0), c);
   vec4 pixel;
-  if (side_pixel(c, pixel)) return key_of(pixel);
-  return key_of(texelFetch(u_screen, ivec2(clamp(c.x, 0, 255), c.y), 0));
+  if (side_pixel(c, pixel)) return key_of(pixel, c);
+  const ivec2 edge = ivec2(clamp(c.x, 0, 255), c.y);
+  return key_of(texelFetch(u_screen, edge, 0), edge);
 }
+// The scene's pixels (or a capture's) from the 2D's: as far apart as two
+// quite different colours, not more, so that xBR's sums still weigh the
+// colours around them.
 float apart(vec4 p, vec4 q) {
-  if (p.w != q.w) return 1024.0;
-  if (p.w == 1.0 || p.w == 2.0) return 0.0;
+  if (p.w != q.w) return 128.0;
+  if (p.w != 0.0) return 0.0;
   return abs(p.x - q.x) + 7.0 / 48.0 * abs(p.y - q.y) + 6.0 / 48.0 * abs(p.z - q.z);
 }
 bool same(vec4 p, vec4 q) { return apart(p, q) < 1.0; }  // gfx::pixel_art::kSame
