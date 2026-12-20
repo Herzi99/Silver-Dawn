@@ -39,8 +39,9 @@ std::optional<HealSpell> QuickHeal::heal_spell(const GuestMemory& memory, std::u
   const std::uint8_t target = read8(memory, at), flags = read8(memory, at + 1), element = read8(memory, at + 2),
                      effect = read8(memory, at + 3), range = read8(memory, at + 8), pp = read8(memory, at + 9);
   const std::uint16_t power = read16(memory, at + 10);
-  if (target != kTargetParty || (flags & kOnField) == 0 || (flags & 0x0F) != kRestoresHp || effect != 0 || pp == 0 ||
-      power == 0)
+  const bool revive = (flags & 0x0F) == kCures && effect == kRevives;
+  if (target != kTargetParty || (flags & kOnField) == 0 || pp == 0 ||
+      !(revive || ((flags & 0x0F) == kRestoresHp && effect == 0 && power != 0)))
     return std::nullopt;
   HealSpell s;
   s.id = static_cast<std::uint16_t>(n);
@@ -48,6 +49,7 @@ std::optional<HealSpell> QuickHeal::heal_spell(const GuestMemory& memory, std::u
   s.power = power;
   s.all = range == kRangeAll;
   s.element = element < 4 ? element : 4;
+  s.revive = revive;
   return s;
 }
 
@@ -100,16 +102,48 @@ bool QuickHeal::anyone_hurt(const std::vector<HealMember>& party) {
   return std::any_of(party.begin(), party.end(), [](const HealMember& m) { return missing(m) > 0; });
 }
 
+bool QuickHeal::can_revive(const std::vector<HealMember>& party) {
+  for (std::size_t t = 0; t < party.size(); ++t) {
+    if (party[t].hp > 0 || party[t].max_hp <= 0) continue;
+    for (std::size_t c = 0; c < party.size(); ++c)
+      for (const HealSpell& s : party[c].spells)
+        if (c != t && s.revive && s.pp <= party[c].pp) return true;
+  }
+  return false;
+}
+
 bool QuickHeal::can_heal(const std::vector<HealMember>& party) {
   for (const HealMember& m : party)
-    if (m.hp > 0)
-      for (const HealSpell& s : m.spells)
-        if (s.pp <= m.pp) return true;
+    for (const HealSpell& s : m.spells)
+      if (s.pp <= m.pp && !s.revive) return true;
   return false;
 }
 
 std::vector<HealCast> QuickHeal::plan(std::vector<HealMember>& party, const std::function<int()>& roll) {
   std::vector<HealCast> casts;
+  // Those who are down, revived first, by the one with the most PP (not by
+  // themselves).
+  for (std::size_t t = 0; t < party.size() && static_cast<int>(casts.size()) < kMostCasts; ++t) {
+    if (party[t].hp > 0 || party[t].max_hp <= 0) continue;
+    int caster = -1;
+    const HealSpell* spell = nullptr;
+    for (std::size_t c = 0; c < party.size(); ++c)
+      for (const HealSpell& s : party[c].spells)
+        if (c != t && s.revive && s.pp <= party[c].pp &&
+            (caster < 0 || party[c].pp - s.pp > party[static_cast<std::size_t>(caster)].pp - spell->pp)) {
+          caster = static_cast<int>(c);
+          spell = &s;
+        }
+    if (caster < 0) continue;
+    HealCast cast;
+    cast.caster = caster;
+    cast.spell = *spell;
+    party[static_cast<std::size_t>(caster)].pp -= spell->pp;
+    party[t].hp = party[t].max_hp;
+    cast.targets.push_back(static_cast<int>(t));
+    cast.healed.push_back(party[t].max_hp);
+    casts.push_back(std::move(cast));
+  }
   while (static_cast<int>(casts.size()) < kMostCasts) {
     // The most wounded: most HP missing (of equal, the first in the order).
     int worst = -1;
@@ -132,9 +166,8 @@ std::vector<HealCast> QuickHeal::plan(std::vector<HealMember>& party, const std:
     };
     for (std::size_t c = 0; c < party.size(); ++c) {
       const HealMember& caster = party[c];
-      if (caster.hp <= 0) continue;
       for (const HealSpell& s : caster.spells) {
-        if (s.pp > caster.pp) continue;
+        if (s.pp > caster.pp || s.revive) continue;
         const int amount = least_heal(s, caster);
         Choice choice{static_cast<int>(c), s, 0};
         if (s.all) {
@@ -210,7 +243,8 @@ std::string QuickHeal::describe(const HealCast& cast, const std::vector<std::str
                                 : "Psynergy " + std::to_string(cast.spell.id);
   std::string text = name(cast.caster) + " casts " + spell + " (" + std::to_string(cast.spell.pp) + " PP) on ";
   for (std::size_t i = 0; i < cast.targets.size(); ++i)
-    text += (i > 0 ? ", " : "") + name(cast.targets[i]) + " +" + std::to_string(cast.healed[i]) + " HP";
+    text += (i > 0 ? ", " : "") + name(cast.targets[i]) + (cast.spell.revive ? " (revived, " : " +") +
+            std::to_string(cast.healed[i]) + (cast.spell.revive ? " HP)" : " HP");
   return text;
 }
 

@@ -115,6 +115,14 @@ TEST(quick_heal_slot_changes_the_sprites_and_puts_them_back) {
     if (i != 1 && i != 3) m.words[QuickHealSlot::kSprites + 8 * i] = 0x0200;  // Hidden.
   const std::uint32_t tiles = QuickHealSlot::kSpriteTiles + 144 * 32;
   QuickHealSlot::write_picture(m, tiles, r_element());
+  // The Psynergy's icon (Whirlwind, say): something in its tiles.
+  const std::uint32_t icon_tiles = QuickHealSlot::kSpriteTiles + 48 * 32;
+  for (std::uint32_t k = 0; k < 1024; k += 4) m.words[icon_tiles + k] = 0x11223344u + k;
+  const auto icon_empty = [&] {
+    for (std::uint32_t k = 0; k < 1024; k += 4)
+      if (m.read32(icon_tiles + k) != 0) return false;
+    return true;
+  };
 
   QuickHealSlot slot;
   CHECK(slot.frame(m, true, true));
@@ -126,7 +134,8 @@ TEST(quick_heal_slot_changes_the_sprites_and_puts_them_back) {
   Picture made{};
   QuickHealSlot::compose(r_element(), made);
   CHECK(now == made);
-  CHECK((m.read32(QuickHealSlot::kSprites + 8) & 0x0200) != 0);  // The Psynergy's icon hidden.
+  CHECK((m.read32(QuickHealSlot::kSprites + 8) & 0x0200) != 0);  // The Psynergy's icon hidden,
+  CHECK(icon_empty());                                              // and its tiles empty.
   const std::uint32_t colour = m.read32(QuickHealSlot::kSpritePalette + 2 * QuickHealSlot::kFirstColour);
   CHECK((colour & 0xFFFF) == QuickHealSlot::kIconColours[0]);
 
@@ -137,10 +146,13 @@ TEST(quick_heal_slot_changes_the_sprites_and_puts_them_back) {
   CHECK((m.read32(QuickHealSlot::kSpritePalette + 2 * QuickHealSlot::kFirstColour) & 0xFFFF) ==
         QuickHealSlot::grey(QuickHealSlot::kIconColours[0]));
 
-  // The game draws the sprite anew (its OAM each frame): hidden again.
+  // The game draws the sprite anew (its OAM each frame): hidden again; its
+  // tiles too (R given another Psynergy): emptied again.
   m.words[QuickHealSlot::kSprites + 8 * 1] = icon_a0 | (icon_a1 << 16);
+  for (std::uint32_t k = 0; k < 1024; k += 4) m.words[icon_tiles + k] = 0x55667788u + k;
   CHECK(slot.frame(m, true, true));
   CHECK((m.read32(QuickHealSlot::kSprites + 8) & 0x0200) != 0);
+  CHECK(icon_empty());
 
   // Switched off: the game's own again.
   CHECK(!slot.frame(m, false, true));
@@ -148,6 +160,7 @@ TEST(quick_heal_slot_changes_the_sprites_and_puts_them_back) {
   QuickHealSlot::read_picture(m, tiles, now);
   CHECK(now == r_element());
   CHECK(m.read32(QuickHealSlot::kSprites + 8) == (icon_a0 | (icon_a1 << 16)));
+  CHECK(m.read32(icon_tiles + 8) == 0x55667788u + 8);  // The newest Psynergy's icon back.
   CHECK(m.read32(QuickHealSlot::kSpritePalette + 2 * QuickHealSlot::kFirstColour) == 0);
 
   // The palette's entries taken by the game: the slot is left as it is.

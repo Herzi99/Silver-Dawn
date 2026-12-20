@@ -569,6 +569,7 @@ class GameScreen {
   bool r_was_held_ = false;
   bool slot_touched_ = false;  // A touch began on the slot (and is kept from the game).
   game::QuickHealSlot heal_slot_;
+  bool slot_on_ = false, slot_usable_ = false;  // For the slot as each picture begins (emulation thread).
   // Where the slot is on the DS's touch screen (x0, y0, x1, y1, 16 bits
   // each; 0 while not shown), for the mouse's hand over it (main thread).
   std::atomic<std::uint64_t> slot_box_{0};

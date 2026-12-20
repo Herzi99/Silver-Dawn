@@ -11,7 +11,9 @@
 //    it, which bears the letter R and ends at the element's right edge; the
 //    two rows under the frame (from row kShadowFrom) are its shadow;
 //  - the Psynergy's icon: one sprite of 32 by 32 three pixels left of the
-//    frame and four lower (none drawn when R has no Psynergy).
+//    frame and four lower (none drawn when R has no Psynergy). Hidden, and
+//    its tiles emptied as well, so that it never shows, whenever in a frame
+//    the game writes its sprites.
 // These were seen in the sprite attribute and video memory on the field.
 //
 // Each frame on the field, the frame's tiles are drawn anew, from the game's
@@ -47,9 +49,12 @@ class QuickHealSlot {
   static constexpr int kSquareWidth = 25, kDivider = kSquareWidth - 1, kMiddle = kDivider / 2;
   static constexpr int kInteriorX = 2, kInteriorY = 2;
   static constexpr int kShadowFrom = 17;  // Rows below this whose column 0 is empty are the shadow.
-  // Where the frame sprite is looked for, and the icon's from it.
-  static constexpr int kLeastX = 200, kMostX = 240, kLeastY = -16, kMostY = 0;
-  static constexpr int kIconDx = -3, kIconDy = 4;
+  // Where the frame sprite is looked for (from where it rests to the
+  // screen's edge: it slides in from the right as the field comes back),
+  // and the icon's from it (it slides in with it, up to kIconSlack
+  // pixels apart).
+  static constexpr int kLeastX = 200, kMostX = 256, kLeastY = -16, kMostY = 0;
+  static constexpr int kIconDx = -3, kIconDy = 4, kIconSlack = 16;
 
   // The icon: kIconWidth by kIconHeight, a colour number each (0: none, 1
   // to kColours), and its colours (BGR 555).
@@ -86,6 +91,7 @@ class QuickHealSlot {
     int frame = -1, icon = -1;
     int x = 0, y = 0;
     std::uint32_t tiles = 0;  // Address of the frame's tiles.
+    std::uint32_t icon_tiles = 0;  // And of the icon's.
   };
   bool find(const GuestMemory& video, Found& found) const;
   void put_back(GuestMemory& video);
@@ -100,6 +106,11 @@ class QuickHealSlot {
   Picture written_{}, games_{};
   int icon_sprite_ = -1;
   std::uint32_t icon_word_ = 0, icon_hidden_ = 0;
+  // The icon's tiles, emptied (the game may draw its sprite again at any
+  // time of a frame): where, and the game's.
+  static constexpr std::uint32_t kIconBytes = 32 * 32;
+  std::uint32_t icon_tiles_ = 0;
+  std::vector<std::uint32_t> icon_games_;
   bool colours_written_ = false;
 };
 

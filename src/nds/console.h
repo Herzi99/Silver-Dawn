@@ -125,6 +125,10 @@ class Console : private runtime::System {
   // buttons and the touch screen. Returning false ends the run
   // (StopReason::Asked).
   std::function<bool()> on_frame;
+  // Called as the first visible line of a frame begins, before the 2D
+  // engines take what they draw it from: what the game wrote in the vertical
+  // blank (its sprites, as it uploads them there) can still be changed.
+  std::function<void()> on_first_line;
 
   Arm9Bus& bus() { return bus_; }
   Arm9Io& io() { return io_; }

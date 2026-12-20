@@ -1,6 +1,7 @@
 #include "game/quick_heal_slot.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace bd::game {
 
@@ -136,14 +137,16 @@ bool QuickHealSlot::find(const GuestMemory& video, Found& found) const {
       const std::uint32_t b0 = v0 & 0xFFFF, b1 = v0 >> 16;
       if (static_cast<int>(j) == icon_sprite_ && v0 == icon_hidden_) {
         found.icon = static_cast<int>(j);
+        found.icon_tiles = kSpriteTiles + (video.read32(kSprites + 8 * j + 4) & 0x3FF) * 32;
         break;
       }
       if ((b0 & 0x0300) != 0 || (b0 >> 14) != 0 || (b1 >> 14) != 2) continue;
       int ix = static_cast<int>(b1 & 0x1FF), iy = static_cast<int>(b0 & 0xFF);
       if (ix >= 256) ix -= 512;
       if (iy >= 192) iy -= 256;
-      if (ix == x + kIconDx && iy == y + kIconDy) {
+      if (std::abs(ix - (x + kIconDx)) <= kIconSlack && std::abs(iy - (y + kIconDy)) <= kIconSlack) {
         found.icon = static_cast<int>(j);
+        found.icon_tiles = kSpriteTiles + (video.read32(kSprites + 8 * j + 4) & 0x3FF) * 32;
         break;
       }
     }
@@ -170,6 +173,14 @@ void QuickHealSlot::put_back(GuestMemory& video) {
   if (icon_sprite_ >= 0 && video.read32(kSprites + 8 * static_cast<std::uint32_t>(icon_sprite_)) == icon_hidden_)
     video.write32(kSprites + 8 * static_cast<std::uint32_t>(icon_sprite_), icon_word_);
   icon_sprite_ = -1;
+  if (icon_tiles_ != 0 && !icon_games_.empty()) {
+    bool empty = true;
+    for (std::uint32_t k = 0; k < kIconBytes && empty; k += 4) empty = video.read32(icon_tiles_ + k) == 0;
+    if (empty)
+      for (std::uint32_t k = 0; k < kIconBytes; k += 4) video.write32(icon_tiles_ + k, icon_games_[k / 4]);
+  }
+  icon_tiles_ = 0;
+  icon_games_.clear();
   if (colours_written_ && palette_free(video))
     for (unsigned k = 0; k < kColours; ++k) set_half(video, kSpritePalette + 2 * (kFirstColour + k), 0);
   colours_written_ = false;
@@ -204,6 +215,18 @@ bool QuickHealSlot::frame(GuestMemory& video, bool shown, bool usable) {
       icon_word_ = w0;
       icon_hidden_ = w0 | 0x0200;  // Not drawn.
       video.write32(address, icon_hidden_);
+    }
+    // Its tiles empty: the game's kept when it draws them anew.
+    std::vector<std::uint32_t> now_icon(kIconBytes / 4);
+    bool empty = true;
+    for (std::uint32_t k = 0; k < kIconBytes; k += 4) {
+      now_icon[k / 4] = video.read32(found.icon_tiles + k);
+      if (now_icon[k / 4] != 0) empty = false;
+    }
+    if (!empty || found.icon_tiles != icon_tiles_) {
+      if (!empty || icon_games_.empty()) icon_games_ = now_icon;
+      icon_tiles_ = found.icon_tiles;
+      for (std::uint32_t k = 0; k < kIconBytes; k += 4) video.write32(found.icon_tiles + k, 0);
     }
   }
   showing_ = true;

@@ -25,6 +25,7 @@ void put8(Memory& m, std::uint32_t a, std::uint8_t v) {
 }
 
 // The game's healing Psynergy as the table has them (power, PP, all).
+const HealSpell kRevive{213, 15, 0, false, 0, true};
 const HealSpell kCure{198, 3, 70, false, 0}, kCureWell{199, 7, 150, false, 0}, kPly{201, 4, 100, false, 1},
     kWish{204, 9, 80, true, 1};
 
@@ -82,10 +83,9 @@ TEST(quick_heal_costs_exactly_the_spells_pp) {
 }
 
 TEST(quick_heal_does_not_revive) {
-  std::vector<HealMember> party{member(0, 50, 100, 30, {kCure, kWish}), member(1, 0, 80, 20, {kPly})};
+  std::vector<HealMember> party{member(0, 50, 100, 30, {kCure, kWish}), member(1, 0, 80, 20)};
   const auto casts = QuickHeal::plan(party);
-  CHECK(party[1].hp == 0);  // Down stays down,
-  CHECK(party[1].pp == 20);  // and does not cast.
+  CHECK(party[1].hp == 0);  // Down stays down.
   CHECK(party[0].hp == 100);
   for (const auto& c : casts)
     for (int t : c.targets) CHECK(t != 1);
@@ -93,6 +93,52 @@ TEST(quick_heal_does_not_revive) {
   std::vector<HealMember> down{member(0, 100, 100, 30, {kCure}), member(1, 0, 80, 20)};
   CHECK(QuickHeal::plan(down).empty());
   CHECK(!QuickHeal::anyone_hurt(down));
+}
+
+TEST(quick_heal_lets_a_downed_member_cast) {
+  // The only healer is down: he still heals the others with his PP.
+  std::vector<HealMember> party{member(0, 30, 100, 0), member(1, 0, 80, 20, {kPly}), member(2, 100, 100, 0)};
+  CHECK(QuickHeal::can_heal(party));
+  const auto casts = QuickHeal::plan(party);
+  CHECK(casts.size() == 1u);
+  CHECK(casts[0].caster == 1);
+  CHECK(casts[0].targets.size() == 1u);
+  CHECK(casts[0].targets[0] == 0);
+  CHECK(party[0].hp == 100);
+  CHECK(party[1].hp == 0);   // Not healed himself,
+  CHECK(party[1].pp == 16);  // but his PP paid.
+  // A downed Wish: the others alive are healed, not he.
+  std::vector<HealMember> wish{member(0, 50, 100, 0), member(1, 0, 80, 20, {kWish}), member(2, 50, 100, 0)};
+  const auto c2 = QuickHeal::plan(wish);
+  CHECK(c2.size() == 1u);
+  CHECK(c2[0].targets.size() == 2u);
+  CHECK(wish[1].hp == 0);
+}
+
+TEST(quick_heal_revives_with_revive_first) {
+  // Kiara is down; Isaac knows Revive and Cure.
+  std::vector<HealMember> party{member(0, 40, 100, 30, {kRevive, kCure}), member(1, 0, 80, 0), member(2, 60, 100, 0)};
+  CHECK(QuickHeal::can_revive(party));
+  const auto casts = QuickHeal::plan(party);
+  REQUIRE(!casts.empty());
+  CHECK(casts[0].spell.revive);
+  CHECK(casts[0].targets[0] == 1);
+  CHECK(party[1].hp == 80);  // With all HP, as the game's Revive.
+  CHECK(party[0].hp == 100);
+  CHECK(party[2].hp == 100);
+  CHECK(party[0].pp == 30 - 15 - 3 - 3);
+  // Not enough PP for Revive: healing only, the downed stay down.
+  std::vector<HealMember> poor{member(0, 40, 100, 10, {kRevive, kCure}), member(1, 0, 80, 0)};
+  CHECK(!QuickHeal::can_revive(poor));
+  QuickHeal::plan(poor);
+  CHECK(poor[1].hp == 0);
+  CHECK(poor[0].hp == 100);
+  // A downed member who knows Revive revives the other one.
+  std::vector<HealMember> both{member(0, 0, 100, 20, {kRevive}), member(1, 0, 80, 0), member(2, 100, 100, 0)};
+  const auto c3 = QuickHeal::plan(both);
+  CHECK(c3.size() == 1u);
+  CHECK(both[1].hp == 80);
+  CHECK(both[0].hp == 0);  // 5 PP left: not for himself.
 }
 
 TEST(quick_heal_stops_when_the_pp_run_out) {
@@ -162,7 +208,7 @@ TEST(quick_heal_reads_the_party_and_its_spells_from_memory) {
   CHECK(QuickHeal::heal_spell(m, 198).has_value());
   CHECK(QuickHeal::heal_spell(m, 0x8000 | 198).has_value());  // Bit 15: of the class.
   CHECK(QuickHeal::heal_spell(m, 204)->all);
-  CHECK(!QuickHeal::heal_spell(m, 213).has_value());
+  CHECK(QuickHeal::heal_spell(m, 213)->revive);  // Revive.
   CHECK(!QuickHeal::heal_spell(m, 426).has_value());
   CHECK(!QuickHeal::heal_spell(m, 39).has_value());
 
