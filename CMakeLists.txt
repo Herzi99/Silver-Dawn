@@ -306,8 +306,8 @@ if(MSVC)
 else()
   target_compile_options(bd_stb_image_write PRIVATE -w -O2)
 endif()
-add_library(bd_gfx STATIC src/gfx/png_file.cpp src/gfx/screen_image.cpp src/gfx/screen_layout.cpp)
-target_link_libraries(bd_gfx PUBLIC bd_core PRIVATE bd_stb_image_write)
+add_library(bd_gfx STATIC src/gfx/png_file.cpp src/gfx/text_finder.cpp src/gfx/screen_image.cpp src/gfx/screen_layout.cpp)
+target_link_libraries(bd_gfx PUBLIC bd_core bd_assets PRIVATE bd_stb_image_write)
 add_library(bd_input STATIC src/input/bindings.cpp)
 target_link_libraries(bd_input PUBLIC bd_core)
 # What Silver Dawn knows of the game itself: the skip of the opening,
@@ -407,6 +407,7 @@ if(BD_BUILD_APP)
     src/app/menu_skin.cpp
     src/app/side_menu.cpp
     src/app/psynergy_wheel_view.cpp
+    src/app/hd_text.cpp
     src/app/tracker_look.cpp
     src/app/character_layer.cpp
     src/app/texture_pack.cpp
@@ -495,6 +496,7 @@ if(TARGET silver-dawn)
   install(FILES ${bd_libogg_SOURCE_DIR}/COPYING DESTINATION licenses RENAME libogg.txt)
   install(FILES ${bd_libvorbis_SOURCE_DIR}/COPYING DESTINATION licenses RENAME libvorbis.txt)
   install(FILES third_party/melonds/NOTICE.txt DESTINATION licenses RENAME melonDS.txt)
+  install(FILES third_party/mplus1p/OFL.txt DESTINATION licenses RENAME MPLUS1p.txt)
   if(NOT BD_SYSTEM_SDL)
     install(FILES ${sdl3_SOURCE_DIR}/LICENSE.txt DESTINATION licenses RENAME SDL3.txt)
   endif()

@@ -1545,6 +1545,7 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.enemy_hp = app_.settings.toggle(key::kEnemyHp);
   c.quick_heal = app_.settings.toggle(key::kQuickHeal);
   c.psynergy_wheel = app_.settings.toggle(key::kPsynergyWheel);
+  c.hd_text = app_.settings.toggle(key::kHdText);
   c.more_memory = app_.settings.toggle(key::kMoreMemory);
   c.more_texture_memory = app_.settings.toggle(key::kMoreTextureMemory);
   const std::string room = app_.settings.choice(key::kPolygonRoom);
@@ -1785,6 +1786,9 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     if (cast != 0 && ready) log::info("game", "the Psynergy wheel casts ability " + std::to_string(cast) + " by L");
     held = psynergy_wheel_.frame(memory, held, ready ? cast : 0);
   }
+  // HD text (app/hd_text.h): the bubbles' text found, and their layer left
+  // out of the picture where it is drawn again.
+  hd_text_.frame(*console_, config.hd_text);
   encounter_rate_.frame(memory, config.encounter_rate);
   {
     const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
@@ -2566,6 +2570,7 @@ void GameScreen::draw_side_camera() {
 void GameScreen::set_menu_assets(const rom::Rom& rom) {
   std::string why;
   wheel_view_.load(rom);
+  hd_text_.load(rom);
   if (side_menu_.load(rom, why)) log::info("game", "the side column's menu is drawn of the game's pieces");
   else log::warning("game", "the side column's menu cannot be drawn: " + why);
   // A Djinn of each element from the game's Djinn guide (128 by 128, a
@@ -3779,7 +3784,15 @@ void GameScreen::draw_psynergy_wheel() {
   app_.gui.end_frame();
 }
 
+void GameScreen::draw_hd_text() {
+  if (!app_.settings.toggle(key::kHdText)) return;
+  app_.gui.begin_frame();
+  hd_text_.draw(app_.renderer, screens_);
+  app_.gui.end_frame();
+}
+
 void GameScreen::draw_speed() {
+  draw_hd_text();
   draw_psynergy_wheel();
   // A note at the foot of the window, in the program's own text (umlauts
   // too): the graphics lowered (count_rates()), or the settings set anew at

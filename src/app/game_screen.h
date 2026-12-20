@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "app/psynergy_wheel_view.h"
+#include "app/hd_text.h"
 #include "app/app.h"
 #include "app/audio_out.h"
 #include "audio/mixer.h"
@@ -165,6 +166,7 @@ class GameScreen {
     bool enemy_hp = false;  // The enemies' HP bars in battle (the same).
     bool quick_heal = true;  // R and the slot heal the party (game/quick_heal.h).
     bool psynergy_wheel = true;  // The right mouse button's wheel (game/psynergy_wheel.h).
+    bool hd_text = true;  // The bubbles' text drawn again (app/hd_text.h).
     bool more_memory = true;
     bool more_texture_memory = true;  // A fourth texture slot (game/texture_slot_extension.h).
     int polygon_room = 4;  // Times the DS's polygons in a 3D picture (nds::GeometryEngine::set_room).  // The game's heap given the extra memory (game/heap_extension.h).
@@ -593,6 +595,9 @@ class GameScreen {
   std::vector<game::WheelPsynergy> wheel_list_;
   std::array<std::string, 8> wheel_members_;
   void draw_psynergy_wheel();
+  // HD text (app/hd_text.h): found on the emulation thread, drawn on the main one.
+  HdText hd_text_;
+  void draw_hd_text();
   game::EncounterRate encounter_rate_;
   // The enemies this save has fought (for the training ground's own battles).
   game::FoughtEnemies fought_;

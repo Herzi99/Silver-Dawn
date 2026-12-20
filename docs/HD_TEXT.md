@@ -1,16 +1,18 @@
-# HD text (planned)
+# HD text
 
 The game's text drawn again at the window's resolution, in M PLUS 1p
-(Medium; SIL Open Font Licence), in place of the DS's 12-pixel font. This is
-the plan, from a first trial on a captured frame; nothing of it is built yet.
+(Medium; SIL Open Font Licence), in place of the DS's 12-pixel font
+(Settings, Picture: HD text). Built for the speech bubbles (`app/hd_text.h`,
+`gfx/text_finder.h`); what follows is how, and what is still to come.
 
 ## What the game draws
 
-The speech bubbles and most menus use `data/font/kiaro1212.dat` (NFTR, one
-bit a pixel, cells 11 by 12, baseline 11; `assets::Font` reads it). The game
-renders each message into the tiles of a 2D layer, one glyph after another
-at its advance, in one ink colour of the layer's palette over the bubble's
-own colour.
+The speech bubbles use `data/font/kiaro1212.dat` (NFTR, one bit a pixel,
+cells 11 by 12, baseline 11; `assets::Font` reads it). The bubble itself is
+3D; its text is drawn into the tiles of the main engine's background 1 (16
+colours), one glyph after another at its advance, in one ink colour of the
+layer's palette (seen: palette 15, entry 8, near black; entry 9, white,
+beside it).
 
 ## Finding the text
 
@@ -28,9 +30,9 @@ has no picture on the processor): the text layer is decoded from video memory
 
 ## Drawing it again
 
-1. The layer is drawn with the ink colour's palette entry made the bubble's
-   colour, so the DS's letters are gone (no pixels to paint over, and the
-   bubble's own edges and shading stay as they are).
+1. Where text is found the layer is left out of the picture
+   (`nds::DisplayEngine::set_hidden_backgrounds`), so the DS's letters are
+   gone (the bubble is 3D and stays as it is).
 2. The text found is drawn over the screen at the window's resolution:
    each run of letters starting where its first letter starts, on the
    font's baseline, at the size that gives the run the width it had, in the
@@ -43,8 +45,8 @@ are left as they are at first.
 
 ## Still to find out
 
-- Which layers hold text, in the field, battles and the menus, and which of
-  their palette entries are the ink.
+- Which layers hold text in battles and the menus, and which of their
+  palette entries are the ink.
 - The other fonts (`LC1212`, `kiaro1010`, `kiaro0808`) where the game uses
   them, and their glyphs that are alike.
 - Text that scrolls or fades (the bubbles' opening), and the cost of the

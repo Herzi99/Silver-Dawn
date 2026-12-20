@@ -218,6 +218,8 @@ class DisplayEngine {
   static constexpr unsigned kPlainLeft = 1, kPlainRight = 16, kPlainShift = 8;
   static constexpr unsigned kEdgeLeft = 1u << 8, kEdgeRight = 16u << 8;
   std::uint16_t background_control(unsigned n) const { return background_control_[n & 3]; }
+  std::uint16_t scroll_x(unsigned n) const { return scroll_x_[n & 3]; }
+  std::uint16_t scroll_y(unsigned n) const { return scroll_y_[n & 3]; }
 
   // Widescreen: each line is drawn kSideColumns further on each side too,
   // as the layers go on there: a background through its matrix (repeated or
@@ -297,6 +299,12 @@ class DisplayEngine {
   const std::vector<std::uint32_t>& unlit_screen() const { return unlit_; }
 
   std::uint32_t control() const { return control_; }
+  // Silver Dawn: backgrounds left out of the picture (bit n for background
+  // n), whatever the control register says: those the program draws anew
+  // itself (the HD text, app/hd_text.h). The game reads its register as it
+  // wrote it.
+  void set_hidden_backgrounds(unsigned mask) { hidden_ = mask & 15u; }
+  unsigned hidden_backgrounds() const { return hidden_; }
   // What was asked for that is not carried out, with how many lines.
   const std::map<std::string, std::uint64_t>& notes() const { return notes_; }
 
@@ -426,6 +434,9 @@ class DisplayEngine {
   const std::uint32_t vram_;  // Where this engine's backgrounds are in video memory.
 
   std::uint32_t control_ = 0;
+  unsigned hidden_ = 0;  // set_hidden_backgrounds()
+  // The control register as the picture is drawn: without the hidden backgrounds.
+  std::uint32_t shown_control() const { return control_ & ~(std::uint32_t{hidden_} << 8); }
   std::array<std::uint16_t, 4> background_control_{}, scroll_x_{}, scroll_y_{};
   // For backgrounds 2 and 3: the matrix, the reference point as written and
   // as it stands on the current line.

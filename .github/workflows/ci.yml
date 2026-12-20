@@ -101,7 +101,7 @@ jobs:
           # Silver Dusk, and the builder.
           exe=""; if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
           expected=$( (printf '%s\n' LICENSE.txt README.txt "silver-dawn$exe" licenses/DearImGui.txt licenses/SDL3.txt \
-            licenses/melonDS.txt licenses/SkyEmu.txt licenses/libogg.txt licenses/libvorbis.txt licenses/stb.txt \
+            licenses/melonDS.txt licenses/MPLUS1p.txt licenses/SkyEmu.txt licenses/libogg.txt licenses/libvorbis.txt licenses/stb.txt \
             licenses/SilverDusk.txt; printf '%s\n' "$sd_files") | LC_ALL=C sort)
           actual=$(cd "$pkg" && find . -type f -not -path './builder/*' | sed 's|^[.]/||' | LC_ALL=C sort)
           if [ "$actual" != "$expected" ]; then

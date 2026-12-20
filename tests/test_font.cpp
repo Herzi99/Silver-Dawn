@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "assets/font.h"
+#include "gfx/text_finder.h"
 #include "codecs.h"
 #include "test.h"
 
@@ -153,4 +154,37 @@ TEST(font_refuses_what_is_not_one) {
   Bytes three = f.file;
   three[16 + 28 + 8 + 6] = 3;
   CHECK(!bd::assets::Font::parse(three).ok());
+}
+
+TEST(text_finder_reads_the_letters_back_with_spaces_and_runs) {
+  // Text as the game draws it: each glyph at the pen, the pen on by its
+  // advance (and a space's); found again, with where it begins.
+  auto font = bd::assets::Font::parse(made_up_font().file);
+  CHECK(font.ok());
+  if (!font) return;
+  const bd::assets::Font& f = font.value();
+  const int width = 40, height = 6;
+  std::vector<std::uint8_t> ink(static_cast<std::size_t>(width * height), 0);
+  const auto stamp = [&](int pen, int top) {
+    const bd::assets::Glyph* a = f.find(U'A');
+    for (int y = 0; y < f.cell_height(); ++y)
+      for (int x = 0; x < f.cell_width(); ++x)
+        if (a->pixels[static_cast<std::size_t>(y * f.cell_width() + x)] != 0)
+          ink[static_cast<std::size_t>((top + y) * width + pen + x)] = 1;
+  };
+  stamp(2, 1);
+  stamp(6, 1);   // + the advance, 4.
+  stamp(13, 1);  // + a space, 3.
+  stamp(30, 1);  // Far on: a run of its own (but one letter: not taken).
+  stamp(30, 4);
+  stamp(34, 4);  // A second line.
+  const bd::gfx::TextFinder finder(f);
+  const auto runs = finder.find(ink, width, height);
+  CHECK(runs.size() == 2);
+  if (runs.size() != 2) return;
+  CHECK(runs[0].text == U"AA A" && runs[0].left == 2 && runs[0].right == 16 && runs[0].top == 1);
+  CHECK(runs[1].text == U"AA" && runs[1].left == 30 && runs[1].top == 4);
+  // Ink that is no letter: nothing read.
+  std::vector<std::uint8_t> blot(static_cast<std::size_t>(width * height), 1);
+  CHECK(finder.find(blot, width, height).empty());
 }

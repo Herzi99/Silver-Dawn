@@ -92,6 +92,10 @@ std::vector<SettingDef> game_setting_definitions() {
                          {"smooth", "Smooth (bilinear)"},
                          {"sharp", "Sharp (nearest)"}},
                         "sharp_smooth_edges"));
+  defs.push_back(toggle(key::kHdText, "Picture", "HD text",
+                        "Draws the text of the speech bubbles again at the window's resolution, in a font made for "
+                        "the screen (M PLUS 1p), in place of the DS's small letters.",
+                        true));
   defs.push_back(choice(key::kScreenEffect, "Picture", "Screen effect",
                         "Draws over the screens the dark lines of an old television's picture, or the fine grid "
                         "between the pixels of the DS's own screens. Only where the screens are shown at twice "

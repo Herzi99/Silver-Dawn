@@ -1,0 +1,75 @@
+// HD text (Silver Dawn; docs/HD_TEXT.md): the game's speech bubbles drawn
+// again at the window's resolution in M PLUS 1p (third_party/mplus1p), in
+// place of the DS's 12-pixel letters.
+//
+// Golden Sun: Dark Dawn draws a bubble's text into the tiles of the main
+// engine's background 1 (16 colours; the bubble itself is 3D), in one ink
+// colour of its palette, with the font data/font/kiaro1212.dat. Each frame
+// (emulation thread) that layer is read from video memory as a picture of
+// each of its two most used colours, and the text found in it
+// (gfx/text_finder.h). Where text is found the layer is left out of the
+// picture (nds::DisplayEngine::set_hidden_backgrounds), and the main thread
+// draws the text found, in the ink's colour, each run as wide as it was on
+// the DS, on the font's baseline. The layer is read again only when its
+// map, its tiles or its scroll changed.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+#include "gfx/screen_layout.h"
+#include "gfx/text_finder.h"
+#include "imgui.h"
+
+namespace bd::rom {
+class Rom;
+}
+namespace bd::nds {
+class Console;
+}
+
+namespace bd::app {
+
+class HdText {
+ public:
+  static constexpr unsigned kLayer = 1;  // The main engine's background that holds the text.
+  static constexpr const char* kFontPath = "data/font/kiaro1212.dat";
+
+  HdText();
+  ~HdText();
+
+  // The game's font, from the ROM (main thread; before frames are run, or between them).
+  void load(const rom::Rom& rom);
+
+  // Once a frame on the emulation thread: `on` the setting.
+  void frame(nds::Console& console, bool on);
+
+  // Draws the text found (main thread), in the current ImGui frame, over
+  // the screens as laid out (in the renderer's pixels).
+  void draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens);
+
+ private:
+  struct Found {
+    std::vector<gfx::TextRun> runs;
+    ImU32 colour = IM_COL32_BLACK;
+    bool on_top = true;  // On the top screen (else the touch screen).
+  };
+  bool read_layer(nds::Console& console, std::vector<std::uint8_t>& indexes, std::array<std::uint16_t, 256>& palette);
+
+  std::mutex mutex_;  // finder_ and found_.
+  std::unique_ptr<gfx::TextFinder> finder_;
+  int baseline_ = 11, cell_height_ = 12;
+  Found found_;
+  // The emulation thread's: what the layer was made of when last read.
+  std::uint64_t seen_ = 0, detected_ = 0;  // The layer read now, and the one whose text is in last_.
+  bool hidden_ = false;
+  Found last_;
+  ImFont* font_ = nullptr;  // M PLUS 1p, added to ImGui's atlas when first drawn.
+};
+
+}  // namespace bd::app

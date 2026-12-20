@@ -174,7 +174,7 @@ void DisplayEngine::draw_layers(int line, bool side) {
 
   // Which kind each background is goes by the mode; they are placed from the
   // last to the first.
-  const auto shown = [&](unsigned background) { return (control_ & (kShowBackground0 << background)) != 0; };
+  const auto shown = [&](unsigned background) { return (shown_control() & (kShowBackground0 << background)) != 0; };
   const unsigned mode = control_ & 7;
   if (mode == 6) {
     if (shown(2)) draw_background(2, line);
@@ -268,7 +268,7 @@ bool DisplayEngine::fixed_at_sides(unsigned n) {
 
 void DisplayEngine::find_side_covers(int line) {
   side_cover_[0] = side_cover_[1] = -1;
-  const u32 words[3] = {control_, u32{background_control_[0]} | u32{background_control_[1]} << 16,
+  const u32 words[3] = {shown_control(), u32{background_control_[0]} | u32{background_control_[1]} << 16,
                         u32{background_control_[2]} | u32{background_control_[3]} << 16};
   const unsigned candidates = side_backgrounds(words);
   if (candidates == 0) return;
@@ -353,7 +353,7 @@ unsigned DisplayEngine::plain_beyond(int line) {
   if (mode >= 6 || line < 0 || line >= kHeight) return 0;
   unsigned plain = 0;
   for (unsigned n = 0; n < 4; ++n) {
-    if ((control_ & (kShowBackground0 << n)) == 0 || (n == 0 && which_ == kMain && (control_ & kBackground0Is3D) != 0))
+    if ((shown_control() & (kShowBackground0 << n)) == 0 || (n == 0 && which_ == kMain && (control_ & kBackground0Is3D) != 0))
       continue;
     // A translucent sheet: its edge goes on (plain or not beyond).
     const bool sheet = ((blend_control_ >> 6) & 3) == 1 && (blend_control_ & (1u << n)) != 0 && at_screen_place(n);
@@ -590,7 +590,7 @@ void DisplayEngine::record_line(int line, Frame2D& frame, std::uint32_t palette_
   keep_scroll_3d(line);
   u32* w = &frame.lines[static_cast<std::size_t>(line) * Frame2D::kWords];
   const auto pair = [](u32 low, u32 high) { return (low & 0xFFFF) | (high & 0xFFFF) << 16; };
-  w[0] = control_;
+  w[0] = shown_control();
   w[1] = pair(background_control_[0], background_control_[1]);
   w[2] = pair(background_control_[2], background_control_[3]);
   for (unsigned n = 0; n < 4; ++n) w[3 + n] = pair(scroll_x_[n], scroll_y_[n]);

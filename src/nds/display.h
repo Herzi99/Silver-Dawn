@@ -319,6 +319,8 @@ class Display {
                                               GeometryEngine::Matrix* view_used = nullptr);
 
   DisplayEngine& main_engine() { return main_; }
+  // Whether the main engine's picture is on the top screen (of the frame last completed).
+  bool main_on_top() const { return main_on_top_; }
   DisplayEngine& second_engine() { return second_; }
   std::uint32_t capture_control() const { return capture_control_; }
   std::uint32_t power_control() const { return power_control_; }
