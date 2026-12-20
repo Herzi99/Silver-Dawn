@@ -65,6 +65,18 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertEqual(rn.changes(self.repo.root, since.commit, "HEAD"),
                          ["Saves are kept", "Sound plays.", "The menu has a volume setting."])
 
+    def test_an_entry_taken_back_is_not_listed(self) -> None:
+        self.repo.commit("Old work")
+        self.repo.tag("v0.1.0-pre.1")
+        self.repo.commit("Add a clip\n\nRelease-Note: F12 writes a clip.")
+        self.repo.commit("Clip: room for any frame number")
+        self.repo.commit("Saves are kept")
+        self.repo.commit("Take the clip out\n\nRelease-Note: none\n"
+                         "Release-Note-Withdrawn: F12 writes a clip.\n"
+                         "Release-Note-Withdrawn: Clip: room for any frame number")
+        since = rn.previous_release(self.repo.root, "HEAD", "v0.1.0-pre.2")
+        self.assertEqual(rn.changes(self.repo.root, since.commit, "HEAD"), ["Saves are kept"])
+
     def test_a_rerun_does_not_count_its_own_tag(self) -> None:
         self.repo.commit("One")
         self.repo.tag("v0.1.0-pre.3")
