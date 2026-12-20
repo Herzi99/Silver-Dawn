@@ -30,6 +30,9 @@ class AudioOut {
   // On or off (Settings, Sound); the device is opened when first turned on.
   // `volume` in percent.
   void set(bool on, int volume);
+  // After a pause (the menu, a setting changed): what is queued dropped,
+  // the speed measured forgotten, the device waiting for the queue to fill.
+  void restart();
   // A frame's worth of sound, interleaved left, right.
   void play(const std::vector<float>& samples);
 

@@ -54,6 +54,15 @@ void AudioOut::set(bool on, int volume) {
   last_ns_ = 0;
 }
 
+void AudioOut::restart() {
+  if (stream_ == nullptr) return;
+  SDL_PauseAudioStreamDevice(stream_);
+  SDL_ClearAudioStream(stream_);
+  playing_ = false;
+  rate_.reset();
+  last_ns_ = 0;
+}
+
 void AudioOut::play(const std::vector<float>& samples) {
   if (!on_ || samples.empty()) return;
   const int queued_bytes = SDL_GetAudioStreamQueued(stream_);
