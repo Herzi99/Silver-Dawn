@@ -91,61 +91,86 @@ TEST(moved_without_walking_is_a_ride_until_the_leader_walks_on) {
   using bd::game::RideWatch;
   RideWatch ride;
   // Walking: no ride.
-  for (int i = 0; i < 20; ++i) CHECK(!ride.update(0x200, 0, true, false));
+  for (int i = 0; i < 20; ++i) CHECK(!ride.update(0x200, 0, true, false, false));
   // Moved while standing (on a lift): a ride after a few frames.
   bool hidden = false;
-  for (int i = 0; i < RideWatch::kCarriedFrames; ++i) hidden = ride.update(0x100, 0, false, false);
+  for (int i = 0; i < RideWatch::kCarriedFrames; ++i) hidden = ride.update(0x100, 0, false, false, false);
   CHECK(hidden && ride.riding());
   // A stop on the way does not end it at once.
-  for (int i = 0; i < 10; ++i) CHECK(ride.update(0, 0, false, false));
-  CHECK(ride.update(0x100, 0, false, false));
+  for (int i = 0; i < 10; ++i) CHECK(ride.update(0, 0, false, false, false));
+  CHECK(ride.update(0x100, 0, false, false, false));
   // A step or two of a walk is not the end of it.
-  CHECK(ride.update(0x200, 0, true, false));
-  CHECK(ride.update(0x100, 0, false, false));
+  CHECK(ride.update(0x200, 0, true, false, false));
+  CHECK(ride.update(0x100, 0, false, false, false));
   // It walks off for a while: over.
-  for (int i = 0; i < RideWatch::kWalkedFrames - 1; ++i) CHECK(ride.update(0x200, 0, true, false));
-  CHECK(!ride.update(0x200, 0, true, false));
+  for (int i = 0; i < RideWatch::kWalkedFrames - 1; ++i) CHECK(ride.update(0x200, 0, true, false, false));
+  CHECK(!ride.update(0x200, 0, true, false, false));
   CHECK(!ride.riding());
 }
 
 TEST(a_ride_ends_when_the_leader_has_stood_still_long_enough) {
   using bd::game::RideWatch;
   RideWatch ride;
-  for (int i = 0; i < 10; ++i) ride.update(0x100, 0, false, false);
+  for (int i = 0; i < RideWatch::kCarriedFrames; ++i) ride.update(0x100, 0, false, false, false);
   CHECK(ride.riding());
   bool hidden = true;
-  for (int i = 0; i < RideWatch::kRideEndFrames; ++i) hidden = ride.update(0, 0, false, false);
+  for (int i = 0; i < RideWatch::kRideEndFrames; ++i) hidden = ride.update(0, 0, false, false, false);
   CHECK(!hidden && !ride.riding());
 }
 
 TEST(sitting_in_a_gondola_or_climbing_is_away_at_once_and_while_it_lasts) {
   using bd::game::RideWatch;
   RideWatch ride;
-  CHECK(ride.update(0, 0, false, true));
+  CHECK(ride.update(0, 0, false, true, false));
   CHECK(ride.riding());
   // Sitting still in it long: still away.
-  for (int i = 0; i < 2 * RideWatch::kRideEndFrames; ++i) CHECK(ride.update(0, 0, false, true));
+  for (int i = 0; i < 2 * RideWatch::kRideEndFrames; ++i) CHECK(ride.update(0, 0, false, true, false));
   // Off it, standing: away until it walks or has stood long enough.
-  CHECK(ride.update(0, 0, false, false));
+  CHECK(ride.update(0, 0, false, false, false));
   // A walk straight up (the top of a tree) is no walk on the ground.
-  for (int i = 0; i < 2 * RideWatch::kWalkedFrames; ++i) CHECK(ride.update(0x80, 0x300, true, false));
-  for (int i = 0; i < RideWatch::kWalkedFrames - 1; ++i) CHECK(ride.update(0x200, 0x40, true, false));
-  CHECK(!ride.update(0x200, 0x40, true, false));
+  for (int i = 0; i < 2 * RideWatch::kWalkedFrames; ++i) CHECK(ride.update(0x80, 0x300, true, false, false));
+  for (int i = 0; i < RideWatch::kWalkedFrames - 1; ++i) CHECK(ride.update(0x200, 0x40, true, false, false));
+  CHECK(!ride.update(0x200, 0x40, true, false, false));
 }
 
 TEST(a_leader_put_elsewhere_hides_the_companions_for_a_frame) {
   bd::game::RideWatch ride;
-  CHECK(ride.update(0x10000, 0, true, false));
+  CHECK(ride.update(0x10000, 0, true, false, false));
   CHECK(!ride.riding());
-  CHECK(!ride.update(0x200, 0, true, false));
+  CHECK(!ride.update(0x200, 0, true, false, false));
 }
 
 TEST(a_frame_or_two_standing_while_moving_is_no_ride) {
   bd::game::RideWatch ride;
-  CHECK(!ride.update(0x200, 0, false, false));
-  CHECK(!ride.update(0x200, 0, false, false));
-  CHECK(!ride.update(0x200, 0, true, false));
+  CHECK(!ride.update(0x200, 0, false, false, false));
+  CHECK(!ride.update(0x200, 0, false, false, false));
+  CHECK(!ride.update(0x200, 0, true, false, false));
   CHECK(!ride.riding());
+}
+
+TEST(a_jump_is_no_ride) {
+  using bd::game::RideWatch;
+  RideWatch ride;
+  // Moved into place for the jump, standing, but not for long.
+  for (int i = 0; i < RideWatch::kCarriedFrames - 1; ++i) CHECK(!ride.update(0x100, 0, false, false, false));
+  // Through the air, more up than along, and landed: its own moves.
+  for (int i = 0; i < 20; ++i) CHECK(!ride.update(0x100, 0x300, true, false, true));
+  // Moved on after it, standing: still the jump's.
+  for (int i = 0; i < RideWatch::kAfterMoveFrames; ++i) CHECK(!ride.update(0x100, 0, false, false, false));
+  CHECK(!ride.riding());
+}
+
+TEST(a_jump_ends_a_ride_it_was_only_thought_to_be_carried_in) {
+  using bd::game::RideWatch;
+  RideWatch ride;
+  for (int i = 0; i < RideWatch::kCarriedFrames; ++i) ride.update(0x100, 0, false, false, false);
+  CHECK(ride.riding());
+  CHECK(!ride.update(0x100, 0x200, true, false, true));
+  CHECK(!ride.riding());
+  // Not so one held: climbing, and a jump off the top.
+  CHECK(ride.update(0, 0x100, false, true, false));
+  CHECK(ride.update(0x100, 0x200, true, false, true));
+  CHECK(ride.riding());
 }
 
 TEST(rides_and_climbs_are_known_by_their_animations) {

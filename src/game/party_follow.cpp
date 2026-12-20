@@ -277,7 +277,6 @@ bool PartyFollow::make(runtime::Machine& machine, std::uint32_t leader, std::uin
   companion.facing = facing;
   companion.animation = -1;
   companion.still_frames = kStandFrames;
-  companion.drawn = read8(bus, actor + kDrawnOffset);
   companion.hidden = false;
   companion.making = false;
   play(machine, companion, "STAND");
@@ -306,7 +305,7 @@ void PartyFollow::made(runtime::Machine& machine, std::size_t k, std::uint32_t a
     Companion unwanted;
     unwanted.character = c.character;
     if (make(machine, leader_, actor, unwanted, static_cast<int>(k))) {
-      show(bus, unwanted, false);
+      show(machine, unwanted, false);
       left_.push_back(actor);
     }
     log::info("party", "a companion made but no longer wanted: placed hidden");
@@ -349,7 +348,7 @@ std::string PartyFollow::playing(runtime::Bus& bus, std::uint32_t actor) {
   return name;
 }
 
-bool RideWatch::update(double along, double up, bool walking, bool held) {
+bool RideWatch::update(double along, double up, bool walking, bool held, bool move) {
   if (std::max(along, up) > kMostStep) {
     moved_frames_ = 0;
     return true;
@@ -358,16 +357,30 @@ bool RideWatch::update(double along, double up, bool walking, bool held) {
   if (held) {
     // Climbing, or in something it rides: away at once, and until it has
     // walked off.
-    riding_ = true;
+    riding_ = held_ = true;
     moved_frames_ = walked_frames_ = still_ = 0;
     return true;
   }
-  if (moved && !walking) {
+  if (move) {
+    // A jump (or a slide) is the leader's own: no ride, and the end of one
+    // it was only thought to be carried in (moved into place for the jump,
+    // standing).
+    since_move_ = 0;
+    moved_frames_ = 0;
+    if (riding_ && !held_) riding_ = false;
+  } else if (since_move_ < kAfterMoveFrames) {
+    ++since_move_;
+  }
+  if (moved && !walking && since_move_ >= kAfterMoveFrames) {
     if (++moved_frames_ >= kCarriedFrames) riding_ = true;
   } else {
     moved_frames_ = 0;
   }
-  if (!riding_) return false;
+  if (!riding_) {
+    held_ = false;
+    walked_frames_ = still_ = 0;
+    return false;
+  }
   // Off again: walked on the ground (along more than up) for a while, or
   // stood still long enough.
   if (moved && walking && along > kStillStep && up <= along) {
@@ -380,6 +393,7 @@ bool RideWatch::update(double along, double up, bool walking, bool held) {
     walked_frames_ = still_ = 0;
   }
   if (riding_) return true;
+  held_ = false;
   walked_frames_ = still_ = 0;
   return false;
 }
@@ -440,11 +454,11 @@ bool PartyFollow::game_has(runtime::Bus& bus, const Companion& c) const {
   return false;
 }
 
-void PartyFollow::show(runtime::Bus& bus, Companion& c, bool shown) {
-  // Hidden: each frame, whatever the game may have set meanwhile (as it
-  // draws its people again after a scene).
-  if (c.hidden == !shown && shown) return;
-  write8(bus, c.actor + kDrawnOffset, shown ? c.drawn : 0);
+void PartyFollow::show(runtime::Machine& machine, Companion& c, bool shown) {
+  // As the game itself shows and hides a person (a scene's), whenever it is
+  // not as wanted: the game may have shown it again meanwhile.
+  if ((read8(machine.bus(), c.actor + kShownOffset) != 0) != shown)
+    machine.call_guest(shown ? kShowPerson : kHidePerson, {c.actor});
   c.hidden = !shown;
 }
 
@@ -469,7 +483,7 @@ void PartyFollow::after(runtime::Machine& machine) {
     // hidden and left, not left standing.
     for (Companion& c : companions_) {
       if (present(bus, c)) {
-        show(bus, c, false);
+        show(machine, c, false);
         left_.push_back(c.actor);
       }
       c = Companion{};
@@ -508,24 +522,26 @@ void PartyFollow::after(runtime::Machine& machine) {
   // where it got off.
   const std::string animation = playing(bus, leader);
   const bool climbing = climb_animation(animation) || read16(bus, kState + kModeOffset) == kClimbMode;
+  const bool was_riding = ride_.riding();
   const bool ride = ride_.update(distance(last_leader_, lead), std::abs(static_cast<double>(lead.y) - last_leader_.y),
                                  walk_animation(animation) || trail_move(animation) != nullptr,
-                                 climbing || ride_animation(animation));
+                                 climbing || ride_animation(animation), trail_move(animation) != nullptr);
+  if (ride_.riding() && !was_riding)
+    log::info("party", "the leader rides or is carried (" + (animation.empty() ? "no animation" : animation) + ")");
   // Not drawn itself (gone into something the game draws in its place): nor
   // are they.
-  const bool unseen = read8(bus, leader + kDrawnOffset) == 0;
+  const bool unseen = read8(bus, leader + kDrawnOffset) == 0 || read8(bus, leader + kShownOffset) == 0;
   if (count <= 0 || read16(bus, kState + kModeOffset) == kOtherMode || climbing || ride || unseen) {
     std::string why = "on the ship";
     if (count <= 0) why = "switched off";
     else if (climbing) why = "hidden while the leader climbs";
-    else if (ride && ride_animation(animation)) why = "hidden while the leader rides (" + animation + ")";
     else if (unseen) why = "hidden while the leader is not drawn";
     else if (ride && !ride_.riding()) why = "hidden: the leader was put elsewhere";
-    else if (ride) why = "hidden until the leader walks on (" + (animation.empty() ? "no animation" : animation) + ")";
+    else if (ride) why = "hidden while the leader rides, until it walks on";
     note(why);
     for (Companion& c : companions_) {
       if (!present(bus, c)) continue;
-      show(bus, c, false);
+      show(machine, c, false);
       c.resting = true;
     }
     trail_.clear();
@@ -604,7 +620,7 @@ void PartyFollow::after(runtime::Machine& machine) {
       // Another character now (or none), or gone: one still there is no
       // longer drawn, and goes with the area.
       if (there) {
-        show(bus, c, false);
+        show(machine, c, false);
         left_.push_back(c.actor);
       }
       c = Companion{};
@@ -638,7 +654,7 @@ void PartyFollow::after(runtime::Machine& machine) {
                              (game_has_it ? ": the game has the character itself; it stands" : ": free again"));
     }
     if (game_has_it) {
-      show(bus, c, false);
+      show(machine, c, false);
       continue;
     }
     std::size_t leg = 0;
@@ -683,11 +699,12 @@ void PartyFollow::after(runtime::Machine& machine) {
     // In the one before it (the trail is short: the leader has only come
     // out of a door, or stands with a wall behind it): not drawn inside it,
     // nor anywhere off the leader's own way; out once there is room.
-    if (!on_move && distance(want, before) < kSpacing / 2.0 && std::abs(static_cast<double>(want.y) - before.y) < kSpacing)
+    if (!on_move && leg >= trail_.size() && distance(want, before) < kSpacing / 2.0 &&
+        std::abs(static_cast<double>(want.y) - before.y) < kSpacing)
       shown = false;
     before = want;
     c.move = on_move && trail_length(want, c.place) > kStillStep ? on_move : nullptr;
-    show(bus, c, shown);
+    show(machine, c, shown);
     bus.write32(c.actor + kFacingOffset, c.facing | (static_cast<std::uint32_t>(c.facing) << 16));
     // Where it is, as the place now and before: the game moves a person from
     // the one toward the other, and is to move this one not at all.
