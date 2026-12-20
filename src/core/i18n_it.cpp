@@ -582,6 +582,34 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Suoni"},
       {"Both",
        "Entrambi"},
+      {"Downloading...",
+       "Download in corso..."},
+      {"Downloads the new version from GitHub and starts again. Saves stay.",
+       "Scarica la nuova versione da GitHub e riparte. I salvataggi restano."},
+      {"Downloads the new version from GitHub, puts it in place of this one and starts it. Your saves, "
+       "settings and the game set up stay.",
+       "Scarica la nuova versione da GitHub, la mette al posto di questa e la avvia. I tuoi salvataggi, le "
+       "impostazioni e il gioco preparato restano."},
+      {"NEW VERSION",
+       "NUOVA VERSIONE"},
+      {"Silver Dawn {0}",
+       "Silver Dawn {0}"},
+      {"The update failed: {0}.",
+       "L'aggiornamento non è riuscito: {0}."},
+      {"Unpacking...",
+       "Estrazione in corso..."},
+      {"Update now",
+       "Aggiorna ora"},
+      {"Update automatically",
+       "Aggiorna automaticamente"},
+      {"when a newer version is out",
+       "quando esce una versione più recente"},
+      {"When a newer version is out, the launcher downloads it from GitHub, puts it in place and starts it, "
+       "while you are on its first page; your saves and settings stay. Off: it is offered, and Update now "
+       "does the same.",
+       "Quando esce una versione più recente, il launcher la scarica da GitHub, la mette al suo posto e la "
+       "avvia, mentre sei sulla sua prima pagina; i tuoi salvataggi e le impostazioni restano. Disattivo: "
+       "viene proposta, e Aggiorna ora fa lo stesso."},
       {": up to date",
        ": aggiornata"},
       {": update available",

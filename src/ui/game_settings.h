@@ -76,6 +76,9 @@ inline constexpr std::string_view kLogLevel = "log.level";
 inline constexpr std::string_view kLogsKept = "log.kept";
 // The launcher's Updates page: not in the settings book.
 inline constexpr std::string_view kCheckUpdates = "updates.check";
+// Updates downloaded and put in place by themselves when the launcher
+// finds one (app/self_update.h); off: offered only.
+inline constexpr std::string_view kAutoUpdate = "updates.auto";
 // The version turned down in the launcher's popup ("Skip this version"): a
 // tag, such as "v0.2.0"; empty for none.
 inline constexpr std::string_view kSkippedVersion = "updates.skipped_version";

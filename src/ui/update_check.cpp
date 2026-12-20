@@ -69,6 +69,8 @@ class Reader {
       } else if (key == "draft" && text_.substr(at_, 4) == "true") {
         release.draft = true;
         at_ += 4;
+      } else if (key == "assets" && peek() == '[') {
+        if (!assets(release.assets)) return false;
       } else if (!skip_value(0)) {
         return false;
       }
@@ -77,6 +79,56 @@ class Reader {
       if (!take(',')) return false;
       space();
     }
+  }
+
+  // The release's files: an array of objects, of which the name, the link,
+  // the size and the digest are read.
+  bool assets(std::vector<ReleaseAsset>& list) {
+    if (!take('[')) return false;
+    space();
+    if (take(']')) return true;
+    for (;;) {
+      ReleaseAsset asset;
+      if (!take('{')) return false;
+      space();
+      if (!take('}')) {
+        for (;;) {
+          std::string key;
+          if (!string(key)) return false;
+          space();
+          if (!take(':')) return false;
+          space();
+          if ((key == "name" || key == "browser_download_url" || key == "digest") && peek() == '"') {
+            std::string value;
+            if (!string(value)) return false;
+            if (key == "name") asset.name = value;
+            else if (key == "browser_download_url") asset.url = value;
+            else if (value.starts_with("sha256:")) asset.sha256 = lower(value.substr(7));
+          } else if (key == "size" && std::isdigit(static_cast<unsigned char>(peek())) != 0) {
+            std::uint64_t size = 0;
+            while (std::isdigit(static_cast<unsigned char>(peek())) != 0 && size < (std::uint64_t{1} << 56))
+              size = size * 10 + static_cast<std::uint64_t>(text_[at_++] - '0');
+            asset.size = size;
+          } else if (!skip_value(1)) {
+            return false;
+          }
+          space();
+          if (take('}')) break;
+          if (!take(',')) return false;
+          space();
+        }
+      }
+      list.push_back(std::move(asset));
+      space();
+      if (take(']')) return true;
+      if (!take(',')) return false;
+      space();
+    }
+  }
+
+  static std::string lower(std::string text) {
+    for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return text;
   }
 
   // A value of any kind, unread.
@@ -319,6 +371,42 @@ std::string notes_start(std::string_view notes, std::size_t lines, std::size_t l
   }
   if (more && !kept.empty() && !out.ends_with("...")) out += "...";
   return out;
+}
+
+const ReleaseAsset* asset_named(const Release& release, std::string_view name) {
+  for (const ReleaseAsset& asset : release.assets)
+    if (asset.name == name) return &asset;
+  return nullptr;
+}
+
+const ReleaseAsset* package_for(const Release& release, std::string_view system) {
+  const std::string ending = std::string("-") + std::string(system) + "-x86_64" + (system == "windows" ? ".zip" : ".tar.gz");
+  for (const char* name : {"silver-dawn", "bright-dawn"})
+    if (const ReleaseAsset* asset = asset_named(release, name + ending)) return asset;
+  return nullptr;
+}
+
+std::optional<std::string> sha256_listed(std::string_view sums, std::string_view name) {
+  std::size_t from = 0;
+  while (from < sums.size()) {
+    std::size_t end = sums.find('\n', from);
+    if (end == std::string_view::npos) end = sums.size();
+    std::string_view line = sums.substr(from, end - from);
+    from = end + 1;
+    if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+    if (line.size() < 66 || line[64] != ' ') continue;
+    std::string_view listed = line.substr(65);
+    if (!listed.empty() && (listed.front() == '*' || listed.front() == ' ')) listed.remove_prefix(1);
+    if (listed != name) continue;
+    std::string hex(line.substr(0, 64));
+    bool ok = true;
+    for (char& c : hex) {
+      c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+      ok = ok && std::isxdigit(static_cast<unsigned char>(c)) != 0;
+    }
+    if (ok) return hex;
+  }
+  return std::nullopt;
 }
 
 bool skipped(const Release& latest, std::string_view skipped) {

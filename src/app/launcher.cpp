@@ -48,6 +48,8 @@ Launcher::Launcher(App& app) : app_(app) {
   book_.set_music_pack(&music_, music_pack_link(), app_.user_data);
   if (!app_.user_data.empty()) library_ = game_library_path(app_.user_data);
   if (Result<std::filesystem::path> self = platform::executable_path(); self) program_ = self.value();
+  // Read before a ROM is chosen, which puts it first in the list.
+  games_ = read_known_games(known_games_file(app_.user_data));
   const std::string remembered = app_.settings.value(ui::key::kRom);
   if (!remembered.empty()) choose_rom(from_utf8(remembered));
   builder_ = find_builder();
@@ -65,7 +67,6 @@ Launcher::Launcher(App& app) : app_(app) {
   check_town_rom();  // The remembered ROM, now that the town builder is known.
   check_built_game();
   setup_ = needs_setup();
-  games_ = read_known_games(known_games_file(app_.user_data));
   // A newer version: asked of GitHub once a start, when the launcher first
   // shows, for a release only (a build from the source tree is no release
   // to compare). curl asks in a process of its own: the launcher does not
@@ -475,7 +476,26 @@ LauncherChoice Launcher::run() {
     poll_town_builder();
     poll_rebuild();
     app_.update.poll();
+    app_.self_update.poll();
     music_.poll();
+    // A newer version: downloaded by itself when the player wants that
+    // (once a run), and, once it is ready, put in place and started, when
+    // asked or, by itself, while the first page is shown and nothing runs.
+    if (can_update() && app_.self_update.state() == SelfUpdate::State::Idle && app_.settings.toggle(ui::key::kAutoUpdate) &&
+        !ui::skipped(app_.update.result().latest, app_.settings.value(ui::key::kSkippedVersion))) {
+      log::info("update", "updating by itself to " + app_.update.result().latest.tag);
+      app_.self_update.start(app_.update.result().latest, program_);
+    }
+    if (app_.self_update.state() == SelfUpdate::State::Ready &&
+        (update_asked_ || (page_ == Page::Play && !setup_ && !building() && !rebuilding() && !update_popup_)) &&
+        !building() && !(town_process_ && town_process_->running())) {
+      if (app_.self_update.install_and_start()) {
+        log::info("launcher", "closed for the new version");
+        choice.kind = LauncherChoice::Quit;
+        done = true;
+      }
+      update_asked_ = false;
+    }
     if (done) break;
     // The game's menus, read from a ROM just chosen: their font from now on,
     // once the setup is done (the setup shows nothing of the game).
@@ -666,6 +686,11 @@ void Launcher::draw_page_list() {
     if (clicked) page_ = p.page;
     explain(p.hint);
   }
+  // A newer version: its card, with the button that updates.
+  if (update_found()) {
+    ImGui::Dummy(ImVec2(0, em * 0.4f));
+    draw_update_card(true);
+  }
   // The version at the bottom of the list; a click on it opens Help & Info.
   std::string version = i18n::trf("Version {0}", {BD_VERSION});
   if (update_found()) version += i18n::tr(": update available");
@@ -800,6 +825,48 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
   // their frame until they are used).
   play_shown_ = true;
   ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
+}
+
+bool Launcher::can_update() const {
+  return !app_.translated_build && update_found() && !program_.empty() &&
+         ui::package_for(app_.update.result().latest, kPackageSystem) != nullptr;
+}
+
+void Launcher::start_update() {
+  if (!can_update() || app_.self_update.busy()) return;
+  update_asked_ = true;
+  app_.self_update.start(app_.update.result().latest, program_);
+}
+
+void Launcher::draw_update_card(bool narrow) {
+  const SelfUpdate& update = app_.self_update;
+  const ui::Release& latest = app_.update.result().latest;
+  const float em = ImGui::GetFontSize();
+  ImGui::PushID("update");
+  menu::begin_strip(look());
+  ImGui::PushTextWrapPos(0.0f);
+  menu::small_text(look(), "NEW VERSION");
+  menu::label(look(), i18n::trf("Silver Dawn {0}", {latest.tag}).c_str());
+  if (update.busy() || (update.state() == SelfUpdate::State::Ready && update.tag() == latest.tag)) {
+    const bool unpacking = update.state() != SelfUpdate::State::Downloading;
+    ImGui::ProgressBar(unpacking ? -0.3f * static_cast<float>(ImGui::GetTime()) : update.fraction(),
+                       ImVec2(narrow ? -1.0f : em * 14, em * 0.7f), "");
+    menu::small_text(look(), unpacking ? "Unpacking..." : "Downloading...");
+  } else if (can_update()) {
+    if (menu::choice_button(look(), "Update now", true, ImVec2(narrow ? -1.0f : 0.0f, em * 1.6f))) start_update();
+    explain("Downloads the new version from GitHub, puts it in place of this one and starts it. Your saves, settings "
+            "and the game set up stay.");
+    menu::small_text(look(), "Downloads the new version from GitHub and starts again. Saves stay.");
+    if (update.state() == SelfUpdate::State::Failed && update.tag() == latest.tag)
+      coloured(false, i18n::trf("The update failed: {0}.", {update.error()}));
+  } else {
+    if (button("Open its page") && !SDL_OpenURL(latest.page.c_str()))
+      log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
+    explain("Open the release's page on GitHub, with its notes and its downloads.");
+  }
+  ImGui::PopTextWrapPos();
+  menu::end_strip(look());
+  ImGui::PopID();
 }
 
 bool Launcher::draw_status() {
@@ -1585,6 +1652,7 @@ void Launcher::draw_help() {
       }
       break;
   }
+  if (update_found()) draw_update_card(false);
   const bool found = app_.update.state() == UpdateCheck::State::Done && result.kind != ui::UpdateResult::NoRelease &&
                      result.kind != ui::UpdateResult::Unreadable;
   if (found && result.kind != ui::UpdateResult::UpToDate) {

@@ -256,6 +256,12 @@ std::vector<SettingDef> game_setting_definitions() {
                         "When the launcher starts, asks GitHub whether a newer version of Silver Dawn is out. "
                         "Only the list of releases is fetched; nothing about you or your game is sent.",
                         true));
+  defs.push_back(toggle(key::kAutoUpdate, "Program", "Update automatically",
+                        "When a newer version is out, the launcher downloads it from GitHub, puts it in place and "
+                        "starts it, while you are on its first page; your saves and settings stay. Off: it is "
+                        "offered, and Update now does the same.",
+                        false));
+  defs.back().note = "when a newer version is out";
   defs.push_back(choice(key::kRenderer, "Advanced", "Drawing",
                         "Sets what draws the window.",
                         {{"vulkan", "Vulkan"}, {"system", "The system's own"}}, "vulkan"));

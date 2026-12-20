@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "app/gui.h"
+#include "app/self_update.h"
 #include "app/update_check.h"
 #include "input/bindings.h"
 #include "platform/settings.h"
@@ -80,6 +81,9 @@ struct App {
   // whether its popup has been shown this start (ui/update_check.h).
   UpdateCheck update;
   ui::UpdateOffer update_offer;
+  // The newer version downloaded and put in place (app/self_update.h): kept
+  // for the run, as the launcher is made again each time the game ends.
+  SelfUpdate self_update;
 
   explicit App(platform::Settings s) : settings(std::move(s)) {}
 

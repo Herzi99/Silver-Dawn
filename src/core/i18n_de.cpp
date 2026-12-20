@@ -594,6 +594,34 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Klänge"},
       {"Both",
        "Beides"},
+      {"Downloading...",
+       "Wird heruntergeladen ..."},
+      {"Downloads the new version from GitHub and starts again. Saves stay.",
+       "Lädt die neue Version von GitHub und startet neu. Spielstände bleiben."},
+      {"Downloads the new version from GitHub, puts it in place of this one and starts it. Your saves, "
+       "settings and the game set up stay.",
+       "Lädt die neue Version von GitHub, setzt sie an die Stelle dieser und startet sie. Deine "
+       "Spielstände, Einstellungen und das eingerichtete Spiel bleiben."},
+      {"NEW VERSION",
+       "NEUE VERSION"},
+      {"Silver Dawn {0}",
+       "Silver Dawn {0}"},
+      {"The update failed: {0}.",
+       "Das Update ist fehlgeschlagen: {0}."},
+      {"Unpacking...",
+       "Wird entpackt ..."},
+      {"Update now",
+       "Jetzt aktualisieren"},
+      {"Update automatically",
+       "Automatisch aktualisieren"},
+      {"when a newer version is out",
+       "wenn eine neuere Version da ist"},
+      {"When a newer version is out, the launcher downloads it from GitHub, puts it in place and starts it, "
+       "while you are on its first page; your saves and settings stay. Off: it is offered, and Update now "
+       "does the same.",
+       "Wenn eine neuere Version da ist, lädt das Startfenster sie von GitHub, setzt sie ein und startet "
+       "sie, während du auf seiner ersten Seite bist; deine Spielstände und Einstellungen bleiben. Aus: sie "
+       "wird angeboten, und Jetzt aktualisieren tut dasselbe."},
       {": up to date",
        ": aktuell"},
       {": update available",

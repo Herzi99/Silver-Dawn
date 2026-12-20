@@ -177,3 +177,52 @@ TEST(update_check_offers_a_newer_version_once_per_start) {
     CHECK(!offer.due(&found, "", true));
   }
 }
+
+TEST(update_check_reads_the_files_of_a_release) {
+  const auto releases = parse_releases(kAnswer);
+  REQUIRE(releases.has_value());
+  REQUIRE((*releases)[0].assets.size() == 2);
+  CHECK((*releases)[0].assets[0].name == "a.zip" && (*releases)[0].assets[0].size == 1234);
+  CHECK((*releases)[0].assets[1].name == "b.zip" && (*releases)[0].assets[1].size == 0);
+  CHECK((*releases)[1].assets.empty());
+  const auto with_digest = parse_releases(R"([{"tag_name": "v0.2.0", "assets": [
+    {"name": "silver-dawn-windows-x86_64.zip", "uploader": {"login": "x", "id": 1}, "size": 52428800,
+     "digest": "sha256:ABCDEF0123456789abcdef0123456789ABCDEF0123456789abcdef0123456789",
+     "browser_download_url": "https://github.com/o/r/releases/download/v0.2.0/silver-dawn-windows-x86_64.zip"},
+    {"name": "SHA256SUMS.txt", "digest": null, "size": 200}]}])");
+  REQUIRE(with_digest.has_value() && with_digest->size() == 1);
+  const Release& r = (*with_digest)[0];
+  REQUIRE(r.assets.size() == 2);
+  CHECK(r.assets[0].size == 52428800u);
+  CHECK(r.assets[0].sha256 == "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789");
+  CHECK(r.assets[0].url == "https://github.com/o/r/releases/download/v0.2.0/silver-dawn-windows-x86_64.zip");
+  CHECK(r.assets[1].sha256.empty() && r.assets[1].url.empty());
+}
+
+TEST(update_check_chooses_the_package_for_this_system) {
+  Release release;
+  release.assets = {{"bright-dawn-windows-x86_64.zip", "u1", 1, ""},
+                    {"silver-dawn-linux-x86_64.tar.gz", "u2", 2, ""},
+                    {"SHA256SUMS.txt", "u3", 3, ""}};
+  // The new name first; a release before the new name has the old one.
+  REQUIRE(bd::ui::package_for(release, "linux") != nullptr);
+  CHECK(bd::ui::package_for(release, "linux")->url == "u2");
+  REQUIRE(bd::ui::package_for(release, "windows") != nullptr);
+  CHECK(bd::ui::package_for(release, "windows")->url == "u1");
+  release.assets.push_back({"silver-dawn-windows-x86_64.zip", "u4", 4, ""});
+  CHECK(bd::ui::package_for(release, "windows")->url == "u4");
+  CHECK(bd::ui::package_for(Release{}, "windows") == nullptr);
+  CHECK(bd::ui::asset_named(release, "SHA256SUMS.txt")->url == "u3");
+}
+
+TEST(update_check_reads_the_list_of_checksums) {
+  const std::string a(64, 'a'), b = "0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef";
+  const std::string sums = a + "  silver-dawn-linux-x86_64.tar.gz\n" + b + " *silver-dawn-windows-x86_64.zip\r\n" +
+                           "short  x.zip\n";
+  CHECK(bd::ui::sha256_listed(sums, "silver-dawn-linux-x86_64.tar.gz") == a);
+  CHECK(bd::ui::sha256_listed(sums, "silver-dawn-windows-x86_64.zip") ==
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef");
+  CHECK(!bd::ui::sha256_listed(sums, "x.zip"));
+  CHECK(!bd::ui::sha256_listed(sums, "silver-dawn"));
+  CHECK(!bd::ui::sha256_listed("", "a"));
+}

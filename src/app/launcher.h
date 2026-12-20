@@ -188,6 +188,13 @@ class Launcher {
   void draw_help();
   // Whether the check found a newer version.
   bool update_found() const;
+  // Whether this program can update itself to it: a release's package for
+  // this system, and a program that is not the developers' own build.
+  bool can_update() const;
+  void start_update();
+  // The newer version and Update now, or how far the update is; `narrow`
+  // in the list of pages.
+  void draw_update_card(bool narrow);
   // Tools to find out what is slow or wrong: the frame log.
   void draw_debug();
   // A setting that is on or off, in either look; its buttons lined up with
@@ -218,6 +225,7 @@ class Launcher {
   std::string hint_;           // For the message bar, this frame.
   bool update_popup_ = false;  // The popup about a newer version is open.
   bool play_shown_ = false;    // The first page was shown last frame too.
+  bool update_asked_ = false;  // Update now was pressed: put in place as soon as it is ready.
   Page shown_page_ = Page::Play;  // The page shown last frame.
   SettingsBook book_;
   std::filesystem::path rom_;

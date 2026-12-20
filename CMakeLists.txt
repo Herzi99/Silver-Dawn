@@ -388,7 +388,8 @@ if(BD_BUILD_APP)
     src/app/frame_overlay.cpp
     src/app/controls_page.cpp
     src/app/update_check.cpp
-    src/app/music_download.cpp)
+    src/app/music_download.cpp
+    src/app/self_update.cpp)
   target_include_directories(bd_app PUBLIC src)
   # The build type, for the performance report (empty when none was named).
   target_compile_definitions(bd_app PRIVATE "BD_BUILD_TYPE=\"$<CONFIG>\"")

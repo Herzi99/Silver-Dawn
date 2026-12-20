@@ -247,6 +247,10 @@ void start_log(const App& a, const CommandLine& cl, int argc, char** argv,
     }
   }
   log::info("start", std::string("Silver Dawn ") + BD_VERSION + (kHasTranslation ? ", the built game" : ""));
+  // After an update: the files of the version before, which waited until
+  // this one had started, are removed (app/self_update.h).
+  if (Result<std::filesystem::path> self = platform::executable_path(); self)
+    app::finish_update(self.value().parent_path());
   std::string line;
   for (int i = 0; i < argc; ++i) line += (i == 0 ? "" : " ") + std::string(argv[i]);
   log::info("start", "command line: " + line);

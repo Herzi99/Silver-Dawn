@@ -206,7 +206,7 @@ endif()
 # device if there is one (else skipped).
 # The launcher's file work (builds, patches, saves of changed games).
 if(BD_BUILD_APP)
-  add_executable(bd_app_tests test_main.cpp test_build_tools.cpp)
+  add_executable(bd_app_tests test_main.cpp test_build_tools.cpp test_self_update.cpp)
   target_link_libraries(bd_app_tests PRIVATE bd_app)
   set_target_properties(bd_app_tests PROPERTIES BD_SYSTEM_LIBC ON)
   add_test(NAME app_files COMMAND bd_app_tests)
