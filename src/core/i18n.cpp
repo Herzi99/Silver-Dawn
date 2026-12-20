@@ -58,9 +58,9 @@ Language language() { return current.load(); }
 std::optional<Language> language_of_locales(std::string_view locales) {
   // "de_DE.UTF-8", "it-IT", "en_GB:en", "fr:de": the first that has texts.
   while (!locales.empty()) {
-    const std::size_t end = std::min(locales.find_first_of(":,;"), locales.size());
+    const std::size_t end = (std::min)(locales.find_first_of(":,;"), locales.size());
     const std::string_view one = locales.substr(0, end);
-    locales.remove_prefix(std::min(end + 1, locales.size()));
+    locales.remove_prefix((std::min)(end + 1, locales.size()));
     if (one.size() < 2 || (one.size() > 2 && std::isalpha(static_cast<unsigned char>(one[2])))) continue;
     const char a = static_cast<char>(std::tolower(static_cast<unsigned char>(one[0])));
     const char b = static_cast<char>(std::tolower(static_cast<unsigned char>(one[1])));
