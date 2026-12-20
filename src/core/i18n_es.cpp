@@ -1137,12 +1137,16 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "Pantalla"},
       {"Widescreen (3D)",
        "Panorámico (3D)"},
-      {"With the graphics hardware, shows the 3D scene on the main screen wider: 16:9 (a third wider) or "
-       "16:10 (a fifth wider, as the Steam Deck's screen). The 2D pictures stay 4:3, but for the HUD "
+      {"With the graphics hardware, shows the 3D scene on the main screen wider: Automatic (as wide as the "
+       "window and the screens' arrangement let it be, up to 21:9, with no black bars), 16:9 (a third wider), "
+       "16:10 (a fifth wider, as the Steam Deck's screen) or 21:9. The 2D pictures stay 4:3, but for the HUD "
        "(Widescreen HUD).",
-       "Con la tarjeta gráfica, muestra la escena 3D de la pantalla principal más ancha: 16:9 (un tercio más "
-       "ancha) o 16:10 (un quinto más ancha, como la pantalla de la Steam Deck). Las imágenes 2D siguen en "
-       "4:3, salvo la interfaz (Interfaz panorámica)."},
+       "Con la tarjeta gráfica, muestra la escena 3D de la pantalla principal más ancha: Automático (tan ancha "
+       "como lo permitan la ventana y la disposición de las pantallas, hasta 21:9, sin franjas negras), 16:9 "
+       "(un tercio más ancha), 16:10 (un quinto más ancha, como la pantalla de la Steam Deck) o 21:9. Las "
+       "imágenes 2D siguen en 4:3, salvo la interfaz (Interfaz panorámica)."},
+      {"Automatic (fill the window)",
+       "Automático (llena la ventana)"},
       {"21:9 (ultrawide)",
        "21:9 (ultrapanorámico)"},
       {"Widescreen HUD",
