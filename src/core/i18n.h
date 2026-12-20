@@ -12,6 +12,7 @@
 #pragma once
 
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -28,6 +29,9 @@ Language language();
 // The language the computer is set to, as far as the program has texts for
 // it (English otherwise).
 Language system_language();
+// The first language of a list of locales ("de_DE.UTF-8", "fr:it:en") that
+// the program has texts for; none if it has none of them.
+std::optional<Language> language_of_locales(std::string_view locales);
 
 // `english` in the current language. The result lives as long as the
 // program (a table entry, or `english` itself).

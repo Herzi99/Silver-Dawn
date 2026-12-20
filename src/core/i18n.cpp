@@ -1,8 +1,11 @@
 #include "core/i18n.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cstdlib>
 #include <mutex>
+#include <optional>
 #include <unordered_map>
 
 #ifdef _WIN32
@@ -52,6 +55,22 @@ void set_language(Language language) { current.store(language); }
 
 Language language() { return current.load(); }
 
+std::optional<Language> language_of_locales(std::string_view locales) {
+  // "de_DE.UTF-8", "it-IT", "en_GB:en", "fr:de": the first that has texts.
+  while (!locales.empty()) {
+    const std::size_t end = std::min(locales.find_first_of(":,;"), locales.size());
+    const std::string_view one = locales.substr(0, end);
+    locales.remove_prefix(std::min(end + 1, locales.size()));
+    if (one.size() < 2 || (one.size() > 2 && std::isalpha(static_cast<unsigned char>(one[2])))) continue;
+    const char a = static_cast<char>(std::tolower(static_cast<unsigned char>(one[0])));
+    const char b = static_cast<char>(std::tolower(static_cast<unsigned char>(one[1])));
+    if (a == 'd' && b == 'e') return Language::German;
+    if (a == 'i' && b == 't') return Language::Italian;
+    if (a == 'e' && b == 'n') return Language::English;
+  }
+  return std::nullopt;
+}
+
 Language system_language() {
 #ifdef _WIN32
   const LANGID ui = PRIMARYLANGID(GetUserDefaultUILanguage());
@@ -59,13 +78,20 @@ Language system_language() {
   if (ui == LANG_ITALIAN) return Language::Italian;
   return Language::English;
 #else
-  for (const char* name : {"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"}) {
+  // As gettext reads them: the locale of messages (LC_ALL, else
+  // LC_MESSAGES, else LANG), unless LANGUAGE lists languages in order of
+  // preference; the C locale is English.
+  const auto variable = [](const char* name) {
     const char* value = std::getenv(name);
-    if (value == nullptr || *value == '\0') continue;
-    const std::string_view code = std::string_view(value).substr(0, 2);
-    return code == "de" ? Language::German : code == "it" ? Language::Italian : Language::English;
-  }
-  return Language::English;
+    return std::string_view(value != nullptr ? value : "");
+  };
+  std::string_view locale;
+  for (const char* name : {"LC_ALL", "LC_MESSAGES", "LANG"})
+    if (locale.empty()) locale = variable(name);
+  const bool plain = locale.empty() || locale == "C" || locale.starts_with("C.") || locale == "POSIX";
+  if (!plain)
+    if (const std::optional<Language> listed = language_of_locales(variable("LANGUAGE"))) return *listed;
+  return language_of_locales(locale).value_or(Language::English);
 #endif
 }
 

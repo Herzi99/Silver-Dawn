@@ -1487,7 +1487,7 @@ void Launcher::draw_toggle(std::string_view key, std::initializer_list<std::stri
     ImGui::PushFont(app_.gui.outlined_font(), 0.0f);
     float widest = 0.0f;
     for (std::string_view k : columns) {
-      if (const platform::SettingDef* d = app_.settings.find(k)) widest = std::max(widest, ImGui::CalcTextSize(d->label.c_str()).x);
+      if (const platform::SettingDef* d = app_.settings.find(k)) widest = std::max(widest, ImGui::CalcTextSize(i18n::tr(d->label.c_str())).x);
     }
     ImGui::PopFont();
     ImGui::SameLine(std::max(ImGui::GetFontSize() * 9, ImGui::GetCursorStartPos().x + widest + ImGui::GetStyle().ItemSpacing.x * 2));
@@ -1497,7 +1497,7 @@ void Launcher::draw_toggle(std::string_view key, std::initializer_list<std::stri
     if (menu::choice_button(look(), "Off", !on) && on) clicked = true;
     explain(def->help.c_str());
   } else {
-    clicked = ImGui::Checkbox(def->label.c_str(), &on);
+    clicked = ImGui::Checkbox(i18n::tr(def->label.c_str()), &on);
     note(def->help);
     on = !on;  // As it was before the click.
   }
@@ -1518,7 +1518,7 @@ void Launcher::draw_choice(std::string_view key, std::initializer_list<std::stri
     ImGui::PushFont(app_.gui.outlined_font(), 0.0f);
     float widest = 0.0f;
     for (std::string_view k : columns) {
-      if (const platform::SettingDef* d = app_.settings.find(k)) widest = std::max(widest, ImGui::CalcTextSize(d->label.c_str()).x);
+      if (const platform::SettingDef* d = app_.settings.find(k)) widest = std::max(widest, ImGui::CalcTextSize(i18n::tr(d->label.c_str())).x);
     }
     ImGui::PopFont();
     const float column = std::max(ImGui::GetFontSize() * 9, ImGui::GetCursorStartPos().x + widest + ImGui::GetStyle().ItemSpacing.x * 2);
@@ -1528,7 +1528,7 @@ void Launcher::draw_choice(std::string_view key, std::initializer_list<std::stri
     bool first = true;
     for (const platform::SettingChoice& c : def->choices) {
       if (!first) {
-        const float width = ImGui::CalcTextSize(c.label.c_str()).x + ImGui::GetStyle().FramePadding.x * 2;
+        const float width = ImGui::CalcTextSize(i18n::tr(c.label.c_str())).x + ImGui::GetStyle().FramePadding.x * 2;
         ImGui::SameLine();
         if (ImGui::GetCursorPosX() + width > right) {
           ImGui::NewLine();
@@ -1540,10 +1540,10 @@ void Launcher::draw_choice(std::string_view key, std::initializer_list<std::stri
       explain(def->help.c_str());
     }
   } else {
-    ImGui::TextUnformatted(def->label.c_str());
+    ImGui::TextUnformatted(i18n::tr(def->label.c_str()));
     for (const platform::SettingChoice& c : def->choices) {
       ImGui::SameLine();
-      if (ImGui::RadioButton(c.label.c_str(), value == c.value)) chosen = c.value;
+      if (ImGui::RadioButton(i18n::tr(c.label.c_str()), value == c.value)) chosen = c.value;
     }
     note(def->help);
   }

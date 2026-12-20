@@ -202,7 +202,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"The compiler: Zig, about 95 MB, fetched for the build and removed after it.",
        "Der Compiler: Zig, etwa 95 MB, wird für den Bau geholt und danach entfernt."},
       {"The compiler: %s, as chosen in Settings, Builder.",
-       "Der Compiler: %s, wie unter Einstellungen, Bauer gewählt."},
+       "Der Compiler: %s, wie unter Einstellungen, Einrichtung gewählt."},
       {"Check again",
        "Erneut prüfen"},
       {"Look again for what the build needs.",
@@ -526,7 +526,76 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"Quality of life",
        "Komfort"},
       {"Builder",
-       "Bauer"},
+       "Einrichtung"},
+      {"Check for updates",
+       "Nach Updates suchen"},
+      {"When the launcher starts, asks GitHub whether a newer version of Silver Dawn is out. Only the list "
+       "of releases is fetched; nothing about you or your game is sent.",
+       "Fragt beim Start des Startfensters bei GitHub, ob eine neuere Version von Silver Dawn da ist. Nur "
+       "die Liste der Versionen wird geholt; nichts über dich oder dein Spiel wird gesendet."},
+      {"Frame log",
+       "Bildprotokoll"},
+      {"Writes what each frame costs to bright-dawn-frames.csv, next to the program, from the next start of "
+       "the game.",
+       "Schreibt ab dem nächsten Spielstart, was jedes Bild kostet, in bright-dawn-frames.csv neben dem "
+       "Programm."},
+      {"Sync mode",
+       "Synchroner Modus"},
+      {"With the frame log: waits for the graphics hardware after each of its passes, so that the log has "
+       "each pass's real time. The game runs slower.",
+       "Mit dem Bildprotokoll: wartet nach jedem Durchgang auf die Grafikkarte, damit das Protokoll die "
+       "echte Zeit jedes Durchgangs enthält. Das Spiel läuft langsamer."},
+      {"2D by the processor",
+       "2D durch den Prozessor"},
+      {"Draws the 2D pictures (backgrounds, sprites, text) with the processor, in place of the graphics "
+       "hardware, to compare the two. The game runs slower.",
+       "Zeichnet die 2D-Bilder (Hintergründe, Sprites, Text) mit dem Prozessor statt mit der Grafikkarte, "
+       "um beide zu vergleichen. Das Spiel läuft langsamer."},
+      {"Pause and step",
+       "Anhalten und Schritt"},
+      {"Hotkeys hold the game after the current frame (F5), run exactly one frame (F6) and run on (F7). "
+       "While held, nothing of the game runs; only the window is drawn.",
+       "Tasten halten das Spiel nach dem aktuellen Bild an (F5), lassen genau ein Bild laufen (F6) und "
+       "lassen es weiterlaufen (F7). Solange es angehalten ist, läuft nichts vom Spiel; nur das Fenster "
+       "wird gezeichnet."},
+      {"Frame overlay",
+       "Bildanzeige"},
+      {"Shows the frame number, the frame's time, its three costliest parts and the graphics card in a "
+       "corner of the window, over the game's screens. F3 shows or hides it.",
+       "Zeigt in einer Ecke des Fensters, über den Bildschirmen des Spiels, die Bildnummer, die Zeit des "
+       "Bildes, seine drei teuersten Teile und die Grafikkarte. F3 zeigt oder verbirgt sie."},
+      {"Capture this frame",
+       "Dieses Bild festhalten"},
+      {"F8 writes the picture shown and the frame's row of the frame log to the captures folder in the user "
+       "data folder.",
+       "F8 schreibt das gezeigte Bild und die Zeile des Bildes aus dem Bildprotokoll in den Ordner captures "
+       "im Benutzerdatenordner."},
+      {"Performance report",
+       "Leistungsbericht"},
+      {"At the end of each game, writes bright-dawn-performance.json next to the program: the system, the "
+       "graphics card and its driver, the settings and what each frame cost. No pictures, game text, names "
+       "or paths.",
+       "Schreibt am Ende jedes Spiels bright-dawn-performance.json neben das Programm: das System, die "
+       "Grafikkarte und ihren Treiber, die Einstellungen und was jedes Bild gekostet hat. Keine Bilder, "
+       "Spieltexte, Namen oder Pfade."},
+      {"Known GPU issue workarounds",
+       "Umgehungen bekannter Grafikkartenfehler"},
+      {"Applies the workarounds for the graphics card and driver in use where they are known to have a "
+       "problem. Switch off to check whether they are still needed.",
+       "Wendet für die verwendete Grafikkarte und ihren Treiber die Umgehungen an, wo ein Problem bekannt "
+       "ist. Ausschalten, um zu prüfen, ob sie noch nötig sind."},
+      {"Dump assets",
+       "Spieldaten ausgeben"},
+      {"Writes the game's 3D textures (PNG), sounds and music (Ogg Vorbis) to the dumps folder as they are "
+       "first used, from the next start of the game. For you only.",
+       "Schreibt ab dem nächsten Spielstart die 3D-Texturen (PNG), Klänge und Musik (Ogg Vorbis) des Spiels "
+       "in den Ordner dumps, sobald sie zum ersten Mal gebraucht werden. Nur für dich."},
+      {"Textures",
+       "Texturen"},
+      {"Sounds",
+       "Klänge"},
+      {"Both",
+       "Beides"},
       // Einstellungen: Spiel
       {"Program language",
        "Programmsprache"},
