@@ -27,14 +27,17 @@
 //   plays the same animation where the leader played it, and goes through
 //   the same arc (the trail holds a point each frame of such a move, and a
 //   leg's length counts its height when that is more than the way along, so
-//   that a drop straight down is gone through, not skipped);
+//   that a drop straight down is gone through, not skipped); one that has
+//   not that animation, or stops in the air (the leader stopped right after
+//   it landed: kAirMoves), is not drawn there rather than walk on air;
 // - the leader carried by something (a gondola across a gorge, a lift, a
 //   cart): it moves, but not in an animation of its own moving (kWalks,
-//   kMoves) for kCarriedFrames; or it moves more than kMostStep in one frame
-//   (put elsewhere). The companions are hidden then, as on a vine, and come
-//   out at the leader's place once it walks again, or has stood still for
-//   kRideEndFrames. Whatever the leader plays while moved, and whatever moves
-//   it, that is a ride: the companions do not run after it. Nor are they
+//   kMoves) for RideWatch::kCarriedFrames; or it moves more than
+//   RideWatch::kMostStep in one frame (put elsewhere). The companions are
+//   hidden then, as on a vine, and come out at the leader's place once it
+//   walks again, or has stood still for RideWatch::kRideEndFrames. Whatever
+//   the leader plays while moved, and whatever moves it, that is a ride: the
+//   companions do not run after it. Nor are they
 //   drawn while the leader is not (kDrawnOffset): it went into something.
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
