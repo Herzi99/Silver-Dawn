@@ -98,6 +98,14 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertLess(text.index("- B"), text.index("BODY"))
         self.assertIn("https://github.com/o/r/compare/abc123...v1-pre.2", text)
 
+    def test_curated_notes_take_the_place_of_the_commits(self) -> None:
+        text = rn.compose("State", "Body", "v1-pre.2", None, ["From a commit"], None,
+                                     "## What's new\n\n- Written for players")
+        self.assertIn("Written for players", text)
+        self.assertNotIn("From a commit", text)
+        self.assertLess(text.index("State"), text.index("Written for players"))
+        self.assertLess(text.index("Written for players"), text.index("Body"))
+
     def test_nothing_new_is_said_so(self) -> None:
         self.repo.commit("One")
         self.repo.tag("v0.1.0-pre.1")
