@@ -1746,8 +1746,12 @@ bool GameScreen::draw_between(double at, bool first) {
   const double step_ns = 1e9 * static_cast<double>(platform::FrameClock::kCyclesPerFrame) /
                          static_cast<double>(platform::FrameClock::kCyclesPerSecond);
   // The screen shows the game's newest capture, or (in the frame that makes
-  // it) the one before.
-  if (fill.fill == nds::Display::Fill::kCapture && chain_.number != 0 &&
+  // it) the one before. Only of the touch screen's own scene: not where the
+  // newest scene is the top screen's (the title, its 3D on both screens in
+  // turn: the touch screen showed the top screen's logo in every other
+  // picture).
+  const bool own_scene = main_screen() == 1 && !title_check_.turning();
+  if (own_scene && fill.fill == nds::Display::Fill::kCapture && chain_.number != 0 &&
       (fill.capture == chain_.number || fill.capture == chain_.before) && chain_.recipe.source != 1) {
     const bool go_on = chain_.made_ns != 0 && now > chain_.made_ns &&
                        static_cast<double>(now - chain_.made_ns) < 3 * step_ns;
