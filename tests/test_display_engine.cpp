@@ -6,6 +6,7 @@
 
 #include "nds/arm9_io.h"
 #include "nds/display_engine.h"
+#include "nds/frame_2d.h"
 #include "nds/video_memory.h"
 #include "nds/wide_hud.h"
 #include "test.h"
@@ -1109,6 +1110,63 @@ TEST(display_widescreen_a_fixed_background_covers_those_under_it_at_the_sides) {
   f.reg(DisplayEngine::kMatrix + 0x18, 4, 8u << 8);
   f.draw();
   CHECK(left(-1) == kGreen && right(256) == kGreen);
+  f.engine.set_sides(false);
+}
+
+// Widescreen: a room darkened under a message. Background 1, fixed to the
+// screen, is a sheet of dark grey over the 3D, blended with it, with the
+// message's text (columns of red tiles, 64 to 71 and 192 to 199) on the
+// same sheet: not plain past its edges (its picture again would bring the
+// text), but its
+// edges are, and the sheet goes on with its edge colour across each side,
+// blended with the 3D as on the screen. Not blended, it is a box fixed to the
+// screen as before: nothing at the sides.
+TEST(display_widescreen_a_translucent_sheet_goes_on_with_its_edge) {
+  Fixture f;
+  f.background(0, 1);  // The 3D, priority 1.
+  f.background(1, 0 | 2u << 8 | 1u << 2);
+  for (unsigned row = 0; row < 32; ++row)
+    for (unsigned column = 0; column < 32; ++column) f.map(2, column, row, column == 8 || column == 24 ? 0x3002u : 0x3003u);
+  for (unsigned row = 0; row < 8; ++row) {
+    f.tile_row(1, 2, row, 0x11111111);
+    f.tile_row(1, 3, row, 0x22222222);
+    f.tile_row(1, 4, row, 0x22221111);
+  }
+  f.colour(49, kRed15);
+  f.colour(50, 0x0842);  // Dark grey: two of 31 a part.
+  constexpr u32 kDark = rgb(4, 4, 4);
+  f.engine.set_hardware_3d(true);
+  f.engine.set_sides(true);
+  f.control(0 | DisplayEngine::kBackground0Is3D | show(0) | show(1) | kPicture);
+  f.reg(DisplayEngine::kBlendControl, 2, 1u << 1 | 1u << 6 | 1u << 8);
+  f.reg(DisplayEngine::kBlendAlpha, 2, 10 | 6u << 8);
+  constexpr int kSide = DisplayEngine::kSideColumns;
+  const auto left = [&f](int x) { return f.engine.side_mixed()[static_cast<std::size_t>(kSide + x)]; };
+  const auto right = [&f](int x) { return f.engine.side_mixed()[static_cast<std::size_t>(kSide + x - 256)]; };
+  const u32 marked = kDark | DisplayEngine::kMark3DBelow | 10u << DisplayEngine::kMarkFactorShift |
+                     6u << DisplayEngine::kMarkBelowWeightShift;
+  f.draw();
+  CHECK(f.at(0) == marked && f.at(255) == marked && (f.at(64) & 0x3FFFF) == kRed);
+  CHECK(left(-1) == marked && left(-kSide) == marked && right(256) == marked && right(255 + kSide) == marked);
+  // As the graphics hardware is told: the edges in word 23, from bit 16.
+  bd::nds::Frame2D frame;
+  f.engine.start_frame();
+  f.engine.start_line(0);
+  f.engine.record_line(0, frame, 0, 0);
+  CHECK((frame.lines[23] >> DisplayEngine::kPlainShift) ==
+        ((DisplayEngine::kEdgeLeft | DisplayEngine::kEdgeRight) << 1));
+  // Its edge not plain (text in the left edge's tiles): nothing at the
+  // left side; the right goes on.
+  for (unsigned row = 0; row < 32; ++row) f.map(2, 0, row, 0x3004);
+  f.draw();
+  CHECK((left(-1) & DisplayEngine::kMark3DBelow) == 0 && (left(-1) & DisplayEngine::kMark3D) != 0);
+  CHECK(right(256) == marked);
+  for (unsigned row = 0; row < 32; ++row) f.map(2, 0, row, 0x3003);
+  // Not blended: a box fixed to the screen, which has nothing at the sides.
+  f.reg(DisplayEngine::kBlendControl, 2, 0);
+  f.draw();
+  CHECK((f.at(0) & DisplayEngine::kMark3D) == 0 && (f.at(0) & 0x3FFFF) == kDark);
+  CHECK((left(-1) & 0x3FFFF) != kDark && (right(256) & 0x3FFFF) != kDark);
   f.engine.set_sides(false);
 }
 

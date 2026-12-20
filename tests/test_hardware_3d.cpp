@@ -1150,7 +1150,13 @@ Held random_2d_frame(bool second, std::mt19937& random, std::uint32_t version, b
     if (maybe()) reg(DisplayEngine::kWindowAcross + 4, 4, random() & 0xBFBFBFBF);
     if (maybe()) reg(DisplayEngine::kWindowInside, 4, random());
     if (maybe()) reg(DisplayEngine::kMosaic, 2, random());
-    if (maybe()) reg(DisplayEngine::kBlendControl, 4, random());
+    if (maybe()) {
+      // Widescreen: often alpha blending, where a background fixed to the
+      // screen that is a first target can go on with its edge.
+      u32 blend = static_cast<u32>(random());
+      if (wide && random() % 2 == 0) blend = (blend & ~0xC0u) | 0x40u;
+      reg(DisplayEngine::kBlendControl, 4, blend);
+    }
     if (maybe()) reg(DisplayEngine::kBlendBrightness, 2, random());
     if (maybe()) reg(DisplayEngine::kMasterBrightness, 2, random() % 3 == 0 ? random() : 0);
   };
@@ -1238,11 +1244,15 @@ Held random_2d_frame(bool second, std::mt19937& random, std::uint32_t version, b
     }
     std::vector<u32> kinds(drawn.side_shown());
     std::sort(kinds.begin(), kinds.end());
-    int plain_lines = 0;
-    for (int y = 0; y < kHeight; ++y)
-      plain_lines += (frame.lines[static_cast<std::size_t>(y) * bd::nds::Frame2D::kWords + 23] >> 8) != 0 ? 1 : 0;
-    std::printf("    sides: %d of %zu pixels differ (%td colours, %d lines with a background that goes on plain)\n",
-                side_differ, sides.size(), std::unique(kinds.begin(), kinds.end()) - kinds.begin(), plain_lines);
+    int plain_lines = 0, edge_lines = 0;
+    for (int y = 0; y < kHeight; ++y) {
+      const u32 word = frame.lines[static_cast<std::size_t>(y) * bd::nds::Frame2D::kWords + 23];
+      plain_lines += (word >> 8 & 0xFF) != 0 ? 1 : 0;
+      edge_lines += (word >> 16) != 0 ? 1 : 0;
+    }
+    std::printf("    sides: %d of %zu pixels differ (%td colours, %d lines with a background that goes on plain, %d with "
+                "a translucent sheet that goes on with its edge)\n",
+                side_differ, sides.size(), std::unique(kinds.begin(), kinds.end()) - kinds.begin(), plain_lines, edge_lines);
   }
   CHECK(side_differ == 0);
   std::vector<u32> colours(drawn.screen());
