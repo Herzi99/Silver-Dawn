@@ -50,6 +50,7 @@ struct Options {
   std::vector<input::ScriptedPress> script;
   std::vector<input::ScriptedTouch> touches;
   std::vector<input::ScriptedStick> sticks;
+  std::vector<input::ScriptedWheel> wheel;
 };
 
 struct App {

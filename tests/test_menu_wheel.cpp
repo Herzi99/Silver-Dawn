@@ -1,0 +1,148 @@
+#include <unordered_map>
+
+#include "game/menu_wheel.h"
+#include "input/bindings.h"
+#include "test.h"
+
+using bd::game::MenuWheel;
+
+namespace {
+
+class Memory : public bd::game::GuestMemory {
+ public:
+  std::uint32_t read32(std::uint32_t address) const override {
+    const auto i = words.find(address);
+    return i == words.end() ? 0 : i->second;
+  }
+  void write32(std::uint32_t address, std::uint32_t value) override { words[address] = value; }
+  std::unordered_map<std::uint32_t, std::uint32_t> words;
+};
+
+constexpr std::uint32_t kScene = 0x022C5370;
+
+// The game runs the scene whose virtual table is `table`.
+void show(Memory& m, std::uint32_t table) {
+  m.words[MenuWheel::kScenePointer] = kScene;
+  m.words[kScene] = table;
+}
+
+// The buttons given to the game over `frames` frames, with `turns` in the
+// first, each frame's or'd together; `pressed` counts the frames a button
+// was down.
+std::uint32_t run(MenuWheel& wheel, const Memory& m, int turns, unsigned frames, unsigned* pressed = nullptr) {
+  std::uint32_t all = 0;
+  for (unsigned f = 0; f < frames; ++f) {
+    const std::uint32_t held = wheel.frame(m, 0, f == 0 ? turns : 0, true);
+    all |= held;
+    if (pressed != nullptr && held != 0) ++*pressed;
+  }
+  return all;
+}
+
+}  // namespace
+
+TEST(menu_wheel_knows_the_field_the_pages_and_elsewhere) {
+  Memory m;
+  CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Other);  // No scene yet.
+  show(m, MenuWheel::kFieldTables[0]);
+  CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Field);
+  show(m, MenuWheel::kFieldTables[1]);
+  CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Field);
+  for (const std::uint32_t page : MenuWheel::kPageTables) {
+    show(m, page);
+    CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Page);
+  }
+  show(m, MenuWheel::kTurningTable);
+  CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Turning);
+  show(m, 0x021FE0E0);  // A page opened from the bar.
+  CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Other);
+  m.words[MenuWheel::kScenePointer] = 0x01000000;  // Not on the heap.
+  m.words[0x01000000] = MenuWheel::kFieldTables[0];
+  CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Other);
+}
+
+TEST(menu_wheel_opens_the_menu_on_the_field_with_one_press_of_x) {
+  Memory m;
+  show(m, MenuWheel::kFieldTables[0]);
+  MenuWheel wheel;
+  unsigned pressed = 0;
+  // Three notches at once: one press of X, the rest not kept.
+  CHECK(run(wheel, m, 3, 30, &pressed) == MenuWheel::kX);
+  CHECK(pressed == MenuWheel::kPressFrames);
+  CHECK(wheel.waiting() == 0);
+  // While the menu opens (the field still shown), turns do nothing.
+  CHECK(run(wheel, m, 1, 20) == 0);
+  // Then the menu's first page: the next turn goes to the next page.
+  show(m, MenuWheel::kPageTables[0]);
+  pressed = 0;
+  CHECK(run(wheel, m, 1, 20, &pressed) == MenuWheel::kRight);
+  CHECK(pressed == MenuWheel::kPressFrames);
+}
+
+TEST(menu_wheel_turns_the_pages_one_press_at_a_time) {
+  Memory m;
+  show(m, MenuWheel::kPageTables[2]);
+  MenuWheel wheel;
+  // Up: Left, pressed and let go, twice for two notches.
+  std::vector<std::uint32_t> given;
+  for (unsigned f = 0; f < 2 * (MenuWheel::kPressFrames + MenuWheel::kGapFrames); ++f)
+    given.push_back(wheel.frame(m, 0, f == 0 ? -2 : 0, true));
+  for (unsigned f = 0; f < given.size(); ++f) {
+    const unsigned in_turn = f % (MenuWheel::kPressFrames + MenuWheel::kGapFrames);
+    CHECK(given[f] == (in_turn < MenuWheel::kPressFrames ? MenuWheel::kLeft : 0u));
+  }
+  CHECK(wheel.waiting() == 0);
+  // While the bar goes to the next page, a turn waits for it.
+  show(m, MenuWheel::kTurningTable);
+  CHECK(run(wheel, m, 1, 30) == 0);
+  CHECK(wheel.waiting() == 1);
+  show(m, MenuWheel::kPageTables[3]);
+  CHECK(run(wheel, m, 0, 10) == MenuWheel::kRight);
+  // A quick spin keeps a few turns, not all.
+  CHECK(run(wheel, m, 20, 1) == MenuWheel::kRight);
+  CHECK(wheel.waiting() == MenuWheel::kMostWaiting - 1);
+}
+
+TEST(menu_wheel_does_nothing_in_battles_and_elsewhere) {
+  Memory m;
+  show(m, MenuWheel::kFieldTables[0]);
+  MenuWheel wheel;
+  // A battle: dropped, also once it is over.
+  for (int f = 0; f < 10; ++f) CHECK(wheel.frame(m, 0, f == 0 ? 1 : 0, false) == 0);
+  CHECK(run(wheel, m, 0, 10) == 0);
+  // The save files' screen, or a page opened from the bar.
+  show(m, 0x021FF860);
+  CHECK(run(wheel, m, 2, 30) == 0);
+  CHECK(wheel.waiting() == 0);
+  // What the player holds goes through.
+  show(m, MenuWheel::kPageTables[0]);
+  CHECK(wheel.frame(m, 1u << 0, 0, true) == 1u << 0);
+  CHECK((wheel.frame(m, 1u << 0, 1, true) & (1u << 0 | MenuWheel::kRight)) == (1u << 0 | MenuWheel::kRight));
+}
+
+TEST(menu_wheel_counts_whole_notches) {
+  float rest = 0;
+  CHECK(MenuWheel::notches(rest, -1, false) == 1);  // Down: the next.
+  CHECK(MenuWheel::notches(rest, 2, false) == -2);  // Up.
+  CHECK(MenuWheel::notches(rest, 1, true) == 1);    // Turned round.
+  CHECK(MenuWheel::notches(rest, -0.4f, false) == 0);
+  CHECK(MenuWheel::notches(rest, -0.4f, false) == 0);
+  CHECK(MenuWheel::notches(rest, -0.4f, false) == 1);  // A touchpad's parts.
+  CHECK(rest > 0.19f && rest < 0.21f);
+}
+
+TEST(scripted_wheel_turns_are_read_and_found_by_frame) {
+  using namespace bd::input;
+  const auto down = parse_scripted_wheel("1@1200");
+  REQUIRE(down.has_value());
+  CHECK(down->notches == 1 && down->frame == 1200);
+  const auto up = parse_scripted_wheel("-2@1300");
+  REQUIRE(up.has_value());
+  CHECK(up->notches == -2 && up->frame == 1300);
+  for (const char* bad : {"1", "@5", "0@5", "10@5", "--1@5", "1@0", "1@5-6", "a@5"})
+    CHECK(!parse_scripted_wheel(bad).has_value());
+  const std::vector<ScriptedWheel> script = {*down, *up, *down};
+  CHECK(scripted_wheel(script, 1200) == 2);
+  CHECK(scripted_wheel(script, 1300) == -2);
+  CHECK(scripted_wheel(script, 1) == 0);
+}

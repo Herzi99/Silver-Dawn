@@ -7,7 +7,8 @@
 // (game/opening_skip.h), unless switched off in Settings, Quality of life.
 // On the field, a controller's left stick walks at any angle and pace
 // (game/stick_walk.h), unless switched off in Settings, Controls; elsewhere
-// it is the d-pad.
+// it is the d-pad. The mouse wheel opens the game's own menu on the field
+// and turns its pages (game/menu_wheel.h).
 // Escape, or a controller's guide button, pauses the game and opens the
 // menu: continue, the settings book, back to the launcher, quit. Settings
 // changed there take effect at once. Keys of the window itself: F11 or
@@ -52,6 +53,7 @@
 #include "game/encounter_rate.h"
 #include "game/fought_enemies.h"
 #include "game/practice_battle.h"
+#include "game/menu_wheel.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
 #include "game/stick_walk.h"
@@ -126,10 +128,6 @@ class GameScreen {
     std::uint32_t bit;
   };
   enum class MenuPage { Main, Settings, Djinn, Treasure, Practice };
-  // The mouse wheel in the menu: whether it scrolls what is under it, and
-  // going a page on (or back).
-  bool menu_wheel_scrolls() const;
-  void turn_menu_page(int step);
 
   void apply_settings(bool first);
   bool handle_events();
@@ -477,6 +475,12 @@ class GameScreen {
   // Start skips the story at the start of a new game, up to the title
   // (Settings, Quality of life).
   game::OpeningSkip opening_skip_;
+  // The mouse wheel's notches, from the window's events (main thread) to
+  // the game's buttons (the emulation thread), and the part of a notch a
+  // touchpad has turned so far.
+  game::MenuWheel menu_wheel_;
+  std::atomic<int> wheel_turns_{0};
+  float wheel_rest_ = 0;
   game::EncounterRate encounter_rate_;
   // The enemies this save has fought (for the training ground's own battles).
   game::FoughtEnemies fought_;

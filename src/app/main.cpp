@@ -167,6 +167,8 @@ constexpr const char* kUsage =
     "                        to 319, the DS's columns 0 to 255 in the middle\n"
     "  --stick X,Y@F[-L]     push a controller's left stick to X,Y (percent of its reach,\n"
     "                        -100 to 100, down positive) from frame F to frame L\n"
+    "  --wheel N@F           turn the mouse wheel N notches in frame F (down positive,\n"
+    "                        -9 to 9); may be given more than once\n"
     "  --capture FILE        with --frames, write the window's last frame to FILE (BMP)\n"
     "  --capture-every N     with --capture, also write every Nth frame, to FILE-N.bmp\n"
     "  --capture-from F      with --capture-every, from frame F on\n"
@@ -979,6 +981,14 @@ int main(int argc, char** argv) {
         return 1;
       }
       options.sticks.push_back(*stick);
+      ++i;
+    } else if (arg == "--wheel" && has_value) {
+      const auto turn = input::parse_scripted_wheel(argv[i + 1]);
+      if (!turn) {
+        complain(nullptr, std::string("Not wheel notches and a frame: ") + argv[i + 1] + "\n\n" + kUsage);
+        return 1;
+      }
+      options.wheel.push_back(*turn);
       ++i;
     } else if (arg == "--capture-from" && has_value && parse_number(argv[i + 1], 1, 1LL << 40, number)) {
       options.capture_from = static_cast<std::uint64_t>(number);

@@ -61,6 +61,7 @@ build/bright-dawn path/to/your-rom.nds
 | Q, W | L, R |
 | Enter, Right Shift | Start, Select |
 | Left mouse button on the touch screen | The stylus |
+| Mouse wheel | On the field, opens the game's menu (as X); in it, down goes to the next page of its bar and up to the one before (as Right and Left) |
 | A controller | By position, as on the DS: the right face button is A, the bottom one B, the top one X, the left one Y; the shoulders and triggers L and R; the pad the directions, and the left stick too (on the field it walks, see below) |
 
 These are the defaults. Settings, Controls binds another key or controller

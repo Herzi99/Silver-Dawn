@@ -1,0 +1,85 @@
+#include "game/menu_wheel.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace bd::game {
+
+MenuWheel::Shown MenuWheel::shown(const GuestMemory& memory) {
+  const std::uint32_t scene = memory.read32(kScenePointer);
+  // The scene is on the game's heap: in main memory, or in the memory added
+  // to it (game/heap_extension.h).
+  if (!((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)))
+    return Shown::Other;
+  const std::uint32_t table = memory.read32(scene);
+  if (std::find(kFieldTables.begin(), kFieldTables.end(), table) != kFieldTables.end()) return Shown::Field;
+  if (std::find(kPageTables.begin(), kPageTables.end(), table) != kPageTables.end()) return Shown::Page;
+  if (table == kTurningTable) return Shown::Turning;
+  return Shown::Other;
+}
+
+std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed) {
+  began_ = 0;
+  if (!allowed) {
+    waiting_ = 0;
+    turns = 0;
+  }
+  waiting_ = std::clamp(waiting_ + turns, -kMostWaiting, kMostWaiting);
+  // A press under way goes on to its end, and is let go before the next.
+  if (press_left_ > 0) {
+    --press_left_;
+    return held | pressing_;
+  }
+  if (gap_left_ > 0) {
+    --gap_left_;
+    return held & ~pressing_;
+  }
+  pressing_ = 0;
+  const auto press = [&](std::uint32_t button) {
+    pressing_ = began_ = button;
+    press_left_ = kPressFrames - 1;
+    gap_left_ = kGapFrames;
+    return held | button;
+  };
+  switch (shown(memory)) {
+    case Shown::Page:
+      opening_left_ = 0;
+      if (waiting_ > 0) {
+        --waiting_;
+        return press(kRight);
+      }
+      if (waiting_ < 0) {
+        ++waiting_;
+        return press(kLeft);
+      }
+      return held;
+    case Shown::Turning:
+      // The bar is going to the next page: the turns wait for it.
+      return held;
+    case Shown::Field:
+      if (opening_left_ > 0) break;
+      if (waiting_ != 0) {
+        waiting_ = 0;
+        opening_left_ = kMostOpeningFrames;
+        return press(kX);
+      }
+      return held;
+    case Shown::Other:
+      break;
+  }
+  // Opening the menu (the field is still shown at first), or somewhere the
+  // wheel does nothing: no turn is kept.
+  if (opening_left_ > 0) --opening_left_;
+  waiting_ = 0;
+  return held;
+}
+
+int MenuWheel::notches(float& rest, float y, bool flipped) {
+  rest += flipped ? y : -y;
+  // Toward zero: a part of a notch stays for the next.
+  const float whole = std::trunc(rest);
+  rest -= whole;
+  return static_cast<int>(whole);
+}
+
+}  // namespace bd::game

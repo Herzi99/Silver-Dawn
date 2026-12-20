@@ -120,6 +120,24 @@ const ScriptedStick* scripted_stick(const std::vector<ScriptedStick>& script, st
   return nullptr;
 }
 
+std::optional<ScriptedWheel> parse_scripted_wheel(std::string_view text) {
+  const std::size_t at = text.find('@');
+  if (at == std::string_view::npos) return std::nullopt;
+  const std::string_view turn = text.substr(0, at);
+  const bool up = !turn.empty() && turn[0] == '-';
+  const std::optional<int> notches = coordinate(up ? turn.substr(1) : turn, 9);
+  const std::optional<std::uint64_t> frame = frame_number(text.substr(at + 1));
+  if (!notches || *notches == 0 || !frame) return std::nullopt;
+  return ScriptedWheel{up ? -*notches : *notches, *frame};
+}
+
+int scripted_wheel(const std::vector<ScriptedWheel>& script, std::uint64_t frame) {
+  int notches = 0;
+  for (const ScriptedWheel& turn : script)
+    if (turn.frame == frame) notches += turn.notches;
+  return notches;
+}
+
 const ScriptedTouch* scripted_touch(const std::vector<ScriptedTouch>& script, std::uint64_t frame) {
   for (const ScriptedTouch& touch : script)
     if (frame >= touch.first && frame <= touch.last) return &touch;

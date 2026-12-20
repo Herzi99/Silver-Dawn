@@ -53,6 +53,7 @@ add_executable(bd_tests
   ${PROJECT_SOURCE_DIR}/src/app/texture_pack.cpp
   test_texture_pack.cpp
   test_opening_skip.cpp
+  test_menu_wheel.cpp
   test_stick_walk.cpp
   test_encounter_rate.cpp
   test_battle_enemies.cpp
