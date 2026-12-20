@@ -24,6 +24,9 @@ constexpr Earlier kEarlierDefaults[] = {
     // widescreen (Silver Dawn).
     {key::kArrangement, "main_screen"}, {key::kScaling, "whole"},
     {key::kAntiAliasing, "off"}, {key::kWidescreen, "off"},
+    // Only where Screen is the default (kScreenFrameRateByDefault); else
+    // Original is the default still, and nothing changes.
+    {key::kFrameRate, "original"},
 };
 
 std::vector<std::string> set_by_program(const platform::Settings& settings) {
@@ -162,8 +165,16 @@ std::vector<Recommendation> for_machine(const Machine& machine, const platform::
       if (n <= want && n <= machine.most_msaa) samples = n;
     if (samples < want && want > 1) why += text(", which takes at most %.0fx", machine.most_msaa);
     out.push_back({std::string(key::kAntiAliasing), samples == 1 ? "off" : "msaa" + std::to_string(samples), why});
-    // The frame rate stays Original: the 3D between the game's pictures
-    // still makes figures' textures flicker.
+    // As smooth as the display, where each picture waits for it; else as
+    // the game draws them. Only with kScreenFrameRateByDefault (the 3D
+    // between the game's pictures still makes figures' textures flicker).
+    if (kScreenFrameRateByDefault) {
+      if (settings.toggle(key::kVsync) && !software_device)
+        out.push_back({std::string(key::kFrameRate), "screen", "vsync: as many pictures as the display shows"});
+      else
+        out.push_back({std::string(key::kFrameRate), "original",
+                       software_device ? "the graphics device is a program on the processor" : "no vsync"});
+    }
   }
   return out;
 }
