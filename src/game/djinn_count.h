@@ -17,6 +17,7 @@
 
 #include <array>
 #include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 
@@ -54,6 +55,21 @@ class DjinnCount {
 
   // The bit of an element's n-th Djinn that stays (n < kPerElement).
   static int bit(Element element, int n) { return kFirstBit[static_cast<int>(element)] + n; }
+  // The element (0-3, in kElements' order) of a Djinn that stays, or -1.
+  static int element_of(int bit) {
+    for (int e = 0; e < 4; ++e)
+      if (bit >= kFirstBit[static_cast<std::size_t>(e)] && bit < kFirstBit[static_cast<std::size_t>(e)] + kPerElement) return e;
+    return -1;
+  }
+  // The tracker's page shows an element's tab and one chosen Djinn; they
+  // always agree: a chosen Djinn that stays brings its element's tab, and
+  // with none (-1, or one that does not stay) the tab's first is chosen.
+  static void agree(int& tab, int& chosen) {
+    tab = tab < 0 ? 0 : tab > 3 ? 3 : tab;
+    const int e = element_of(chosen);
+    if (e >= 0) tab = e;
+    else chosen = kFirstBit[static_cast<std::size_t>(tab)];
+  }
 };
 
 }  // namespace bd::game

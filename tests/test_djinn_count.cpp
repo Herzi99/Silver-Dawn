@@ -40,3 +40,30 @@ TEST(djinn_count_counts_the_djinn_that_stay) {
   m.words[DjinnCount::kFound] = m.words[DjinnCount::kFound + 4] = m.words[DjinnCount::kFound + 8] = 0xFFFFFFFFu;
   CHECK(DjinnCount::found(m) == DjinnCount::kInGame);
 }
+
+TEST(djinn_count_tab_and_chosen_djinn_agree) {
+  using E = DjinnCount::Element;
+  CHECK(DjinnCount::element_of(DjinnCount::bit(E::Venus, 0)) == 0);
+  CHECK(DjinnCount::element_of(DjinnCount::bit(E::Mars, 17)) == 2);
+  CHECK(DjinnCount::element_of(DjinnCount::bit(E::Jupiter, 17)) == 3);
+  CHECK(DjinnCount::element_of(20) == -1);  // Isaac's, with him at the start only.
+  CHECK(DjinnCount::element_of(-1) == -1);
+  // Nothing chosen yet: the tab's first.
+  int tab = 0, chosen = -1;
+  DjinnCount::agree(tab, chosen);
+  CHECK(tab == 0 && chosen == DjinnCount::bit(E::Venus, 0));
+  // The Mars tab chosen (the page then forgets the Venus Djinn): Mars' first.
+  tab = 2;
+  chosen = -1;
+  DjinnCount::agree(tab, chosen);
+  CHECK(tab == 2 && chosen == DjinnCount::bit(E::Mars, 0));
+  // A Djinn of another element chosen: its tab comes along.
+  chosen = DjinnCount::bit(E::Mercury, 4);
+  DjinnCount::agree(tab, chosen);
+  CHECK(tab == 1 && chosen == DjinnCount::bit(E::Mercury, 4));
+  // One that does not stay, and a tab out of range.
+  tab = 7;
+  chosen = 64;
+  DjinnCount::agree(tab, chosen);
+  CHECK(tab == 3 && chosen == DjinnCount::bit(E::Jupiter, 0));
+}
