@@ -50,12 +50,12 @@ std::filesystem::path music_folder(const std::filesystem::path& user_data) {
 
 std::filesystem::path frame_log_path() {
   const char* base = SDL_GetBasePath();
-  return from_utf8(base != nullptr ? base : "") / "bright-dawn-frames.csv";
+  return from_utf8(base != nullptr ? base : "") / "silver-dawn-frames.csv";
 }
 
 std::filesystem::path perf_report_path() {
   const char* base = SDL_GetBasePath();
-  return from_utf8(base != nullptr ? base : "") / "bright-dawn-performance.json";
+  return from_utf8(base != nullptr ? base : "") / "silver-dawn-performance.json";
 }
 
 void report_problem(const App& app) {

@@ -88,8 +88,37 @@ TEST(i18n_every_setting_shown_has_german) {
     CHECK(has_german(def.chapter));
     CHECK(has_german(def.label));
     CHECK(has_german(def.help));
+    if (!def.note.empty()) CHECK(has_german(def.note));
+    if (!def.group.empty()) CHECK(has_german(def.group));
     for (const auto& choice : def.choices) CHECK(has_german(choice.label));
   }
+}
+
+TEST(i18n_launcher_switches_have_german) {
+  // The settings the launcher shows on pages of its own, not in a chapter.
+  for (const auto& def : bd::ui::game_setting_definitions()) {
+    if (!def.chapter.empty() || !(def.key.starts_with("debug.") || def.key == bd::ui::key::kCheckUpdates)) continue;
+    CHECK(has_german(def.label));
+    CHECK(has_german(def.help));
+    for (const auto& choice : def.choices) CHECK(has_german(choice.label));
+  }
+}
+
+TEST(i18n_the_system_language_is_read_from_locales) {
+  using bd::i18n::language_of_locales;
+  CHECK(language_of_locales("de_DE.UTF-8") == Language::German);
+  CHECK(language_of_locales("de_AT") == Language::German);
+  CHECK(language_of_locales("it_IT.UTF-8") == Language::Italian);
+  CHECK(language_of_locales("it-CH") == Language::Italian);
+  CHECK(language_of_locales("en_GB.UTF-8") == Language::English);
+  // The first of a list that has texts.
+  CHECK(language_of_locales("fr_FR:it:en") == Language::Italian);
+  CHECK(language_of_locales("en_US:de") == Language::English);
+  CHECK(!language_of_locales("fr_FR.UTF-8").has_value());
+  CHECK(!language_of_locales("C.UTF-8").has_value());
+  CHECK(!language_of_locales("").has_value());
+  // A three-letter code is not taken for its first two letters.
+  CHECK(!language_of_locales("ita").has_value());
 }
 
 TEST(i18n_every_control_has_german) {

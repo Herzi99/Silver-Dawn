@@ -25,7 +25,7 @@ bool Fetch::start(const Download& download, std::string& error) {
     return false;
   }
   for (int n = 0;; ++n) {
-    folder_ = base / ("bright-dawn-fetch-" + std::to_string(SDL_GetTicksNS()) + "-" + std::to_string(n));
+    folder_ = base / ("silver-dawn-fetch-" + std::to_string(SDL_GetTicksNS()) + "-" + std::to_string(n));
     if (std::filesystem::create_directory(folder_, ec)) break;
     if (n > 100) {
       error = "cannot make a temporary folder in " + utf8(base);

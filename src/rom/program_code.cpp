@@ -44,7 +44,7 @@ Result<std::size_t> write_program_code(const Rom& rom, const std::filesystem::pa
   // this: the files themselves do not say where they load or where their
   // entry points are.
   const auto& h = rom.header();
-  std::string manifest = "# Bright Dawn code manifest, version 1\n";
+  std::string manifest = "# Silver Dawn code manifest, version 1\n";
   char line[200];
   std::snprintf(line, sizeof line, "arm9 load=0x%08" PRIx32 " entry=0x%08" PRIx32 " file=arm9.bin\n",
                 h.arm9.ram_address, h.arm9.entry_address);

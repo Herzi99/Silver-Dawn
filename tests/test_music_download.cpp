@@ -69,12 +69,12 @@ TEST(music_download_finds_the_music_in_the_pack) {
   {
     // In a folder of its own, beside what a Mac adds.
     Folder f("bd-test-pack-folder");
-    touch(f.path / "__MACOSX" / "Bright Dawn music" / "._SEQ_MAP1.ogg");
-    touch(f.path / "Bright Dawn music" / "SEQ_MAP1.OGG");
-    touch(f.path / "Bright Dawn music" / "SEQ_MAP2.ogg");
-    touch(f.path / "Bright Dawn music" / "music.ini");
-    CHECK(bd::ui::pack_root(f.path) == f.path / "Bright Dawn music");
-    CHECK(bd::ui::music_files(f.path / "Bright Dawn music") == 2);
+    touch(f.path / "__MACOSX" / "Silver Dawn music" / "._SEQ_MAP1.ogg");
+    touch(f.path / "Silver Dawn music" / "SEQ_MAP1.OGG");
+    touch(f.path / "Silver Dawn music" / "SEQ_MAP2.ogg");
+    touch(f.path / "Silver Dawn music" / "music.ini");
+    CHECK(bd::ui::pack_root(f.path) == f.path / "Silver Dawn music");
+    CHECK(bd::ui::music_files(f.path / "Silver Dawn music") == 2);
   }
   {
     // music.ini alone is music too; nothing deeper than three folders.

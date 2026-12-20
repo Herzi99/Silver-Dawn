@@ -69,7 +69,7 @@ namespace bd::app {
 
 class Hardware3D {
  public:
-  static constexpr int kLargestScale = 12;  // Silver Dawn: 12x for 4K (8x in Bright Dawn)
+  static constexpr int kLargestScale = 12;  // Silver Dawn: 12x for 4K (8x in Silver Dawn)
   // The captures the console keeps (nds::Display::kKept); one more is kept
   // here, the one being made.
   static constexpr std::size_t kConsoleKept = 4;

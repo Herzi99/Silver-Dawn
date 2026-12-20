@@ -1,6 +1,6 @@
 # Development
 
-How Bright Dawn is built, packaged and released, and how its tools are used.
+How Silver Dawn is built, packaged and released, and how its tools are used.
 Players do not need any of this: they download a pre-release (see the
 [README](../README.md)).
 
@@ -13,12 +13,36 @@ run). That run builds and checks `main` as a push does; if every check
 passes, its release job publishes the packages it built on the repository's
 Releases page, for Windows and Linux (64-bit), tagged `vX.Y.Z-pre.N` with the
 run's number. A run asked for on another branch is checked, not published.
-Builds that are not published say `dev` in their version. A package holds what a player needs and nothing else:
-`bright-dawn`, this project's licence, the licences of the third-party code
-built into it (`licenses/`), and `builder/`, with which the launcher builds
-the game library (see below): the translator and the few headers the
-translated code is compiled with. No ROM, no game data, and none of the
-tests, developer documents or tools beyond the builder's.
+Builds that are not published say `dev` in their version. A package holds
+one folder, `Silver Dawn`, with what a player needs and nothing else:
+`silver-dawn` (the only program at the top), `README.txt`
+(`tools/release/README.txt`), this project's licence, the licences of the
+third-party code built into it (`licenses/`), `Silver Dusk/` with Silver
+Dusk's mod kit, and `builder/`, with which the launcher sets the game up
+(see below): the translator and the few headers the translated code is
+compiled with. No ROM, no game data, and none of the tests, developer
+documents or tools beyond the builder's. The release lists the packages'
+SHA-256 in `SHA256SUMS.txt`.
+
+An installed Silver Dawn updates itself (`src/app/self_update.h`): when the
+launcher's check finds a newer release, *Update now* (under the list of
+pages, and on Help & Info) downloads the release's package for the system
+(`silver-dawn-<system>-x86_64`, or `bright-dawn-...` for releases from
+before the name), checks its size and SHA-256 (GitHub's digest of the
+asset, else `SHA256SUMS.txt`), unpacks it in `update.download` next to the
+program, and moves its files into the program's folder: each file it
+replaces is renamed to `<name>.old` first (a running program can be renamed
+on Windows, not overwritten), and files of older packages the new one does
+not have there (`bright-dawn.exe`, Silver Dusk beside the program) are put
+aside the same way. Then the new program is started and the launcher
+closes; the new program removes the `.old` files listed in
+`update-old.txt` once it has started. A step that fails puts everything
+back. *Update automatically* (Settings, Program; off by default) does it by
+itself while the launcher's first page is shown. Saves, settings and the
+game set up are in the user data folder and are not touched. In the user
+data folder's `game/`, the launcher removes the game set up for mods that
+are no longer among the games it knows (`games.txt`): a mod changed again
+in Silver Dusk has new code, and a game library of its own, each time.
 
 A pre-release's description starts with the state of the project
 (`.github/release-state.md`: whether the game is playable, and what does not
@@ -31,9 +55,9 @@ checks shows in its summary the description a release made from it would
 get; the changes listed are those since the last pre-release, however many
 pushes to `main` there were in between.
 
-## Using bright-dawn
+## Using silver-dawn
 
-Start `bright-dawn` without anything else. The first time, and again after an
+Start `silver-dawn` without anything else. The first time, and again after an
 update, it opens the setup, in the program's own look: choose your ROM (it is
 remembered), and build the game from it (next section), following the build's
 log. Then it opens its launcher, in a 4 by 3 window that is not resized: its
@@ -47,11 +71,11 @@ and message bar, the travel journal's parchment), and works with the mouse,
 the keys and a controller: the arrow keys or the pad go between the list of
 pages, the page and the message bar, starting on Play; Enter or the
 controller's bottom button chooses. The pictures and the game's font are read from your ROM; nothing
-of the game comes with Bright Dawn. Started with a ROM, it plays it at once,
+of the game comes with Silver Dawn. Started with a ROM, it plays it at once,
 built or not:
 
 ```bash
-build/bright-dawn path/to/your-rom.nds
+build/silver-dawn path/to/your-rom.nds
 ```
 
 | Input | DS |
@@ -90,7 +114,7 @@ as in the game; the European release (BO5P, version 0) only, with
 others the stick is the d-pad. `--stick X,Y@F[-L]` pushes it in a scripted
 run (percent, -100 to 100).
 
-*Party walks behind* (Settings, Quality of life; 3 by default, Off, 1, 2 or
+*Party walks behind* (Settings, Game; 3 by default, Off, 1, 2 or
 3): on the field the front row of the party walks behind the leader, as in
 the earlier Golden Sun games (`src/game/party_follow.h`). The DS has neither
 the time nor the memory for it, so it is the program's: the machine runs it
@@ -111,7 +135,7 @@ switches between whole-number scaling and filling the window. The title bar
 shows the game's frames a second (the console's rate is 59.83) and the
 pictures shown a second.
 
-*Screen filtering* (Settings, Display) says how the screens are scaled to the
+*Screen filtering* (Settings, Picture) says how the screens are scaled to the
 window. By default each DS pixel stays a crisp block, every one the same size,
 with the edges between them softened over one window pixel: the look of
 melonDS's display. The screen is enlarged without smoothing to the next whole
@@ -142,10 +166,10 @@ its end it counts the frames whose 3D the graphics hardware drew and the
 frames the processor drew instead, with the reason. It is
 written about once a minute and when the game ends.
 Please attach it when reporting a problem: *Report a problem* (the
-launcher's Log page, or the pause menu) opens the bug form on GitHub with the
+launcher's Help & Info page, or the pause menu) opens the bug form on GitHub with the
 version, system, renderer, game code and built game or interpreter filled in
 (`src/ui/problem_report.h`), and the logs folder. `--log-level debug` (or Settings,
-Log) records more.
+Advanced, Log) records more.
 
 The launcher's *Updates* page says whether a newer release is out. When the
 launcher starts, a release build (version `x.y.z-pre.N` or `x.y.z`) asks
@@ -241,8 +265,8 @@ about what music files are made to. *Replacement music* (`sound.music_pack`,
 (`sound.music_volume`) sets its level. Files are decoded as they play by
 stb_vorbis (`third_party/stb`).
 
-The setup page and the launcher's Build page offer the music pack: *Download
-the music pack* fetches a ZIP archive of such files from Google Drive and puts
+The setup page and the settings' Sound chapter offer the music pack: *Download*
+fetches a ZIP archive of such files from Google Drive and puts
 it in the music folder (`src/app/music_download.h`). On the setup page, *Download
 the music pack too* (ticked at first, shown while the pack has a link) starts
 that download together with the build, where the music folder has no music
@@ -263,7 +287,7 @@ before its link is in.
 
 To find out what makes a frame slow, switch on the *Frame log* on the
 launcher's Debug page (or start with `--frame-log`). From the next start of
-the game, `bright-dawn-frames.csv` next to the program has a line for each
+the game, `silver-dawn-frames.csv` next to the program has a line for each
 frame: the time of each part in microseconds (the game's code, the geometry
 engine, making the scene, the 2D engines, each upload and pass for the
 graphics hardware, the screen filter, present and the waits), which add up to
@@ -300,7 +324,7 @@ brackets) and work only while their setting is on.
   frame-log row to `captures/frame-N.bmp` and `frame-N.csv` in the user data
   folder (never next to the program or in the repository).
 - *Performance report* (or `--perf-report FILE`): at the end, one JSON file,
-  `bright-dawn-performance.json` next to the program, that Claude can read
+  `silver-dawn-performance.json` next to the program, that Claude can read
   (`src/debug/perf_report.h`). It runs the frame log's timing without
   writing the CSV; with `--frame-log-sync` (sync mode) the GPU's passes are
   timed too.
@@ -379,9 +403,9 @@ log and the report, and its workarounds are applied unless *GPU workarounds*
 is off. An entry is added only when a report proves the issue; the table is
 empty for now.
 
-Bright Dawn draws through Vulkan where the computer has it, and through the
+Silver Dawn draws through Vulkan where the computer has it, and through the
 system's own renderer (Direct3D on Windows, OpenGL elsewhere) where it does
-not: *Drawing* (Settings, Display) or `--renderer system` chooses the latter.
+not: *Drawing* (Settings, Advanced) or `--renderer system` chooses the latter.
 The log says which one is used. With Vulkan, the graphics hardware also draws
 the 3D scenes, at *3D resolution* (Settings, Graphics; `--3d-resolution`)
 times the DS's, by default the least that fills the screen as shown; *3D
@@ -523,7 +547,7 @@ limits: the view-plane test also moves people at the sides as if they were
 on screen, so they can stand in other places than on the DS; at 1x the
 polygon edges are not smoothed.
 
-*Title logo on the touch screen* (Settings, Display; on by default) shows
+*Title logo* on the touch screen (Settings, Picture; on by default) shows
 the title's logo on the touch screen too, above its own text ("Touch the
 Touch Screen" and the copyright), which matters most with *Bottom screen
 only*. On the DS the logo is part of the top screen's 3D scene: two flat
@@ -994,8 +1018,8 @@ and the processor and compares them; it needs a Vulkan device, and is
 skipped without one. Mesa's software device will do: on Ubuntu,
 `mesa-vulkan-drivers`.
 
-The program's icon is `src/app/icon/bright-dawn.svg`. The Windows program
-carries it (`bright-dawn.ico`, put in by `bright-dawn.rc`) and the window
+The program's icon is `src/app/icon/silver-dawn.svg`. The Windows program
+carries it (`silver-dawn.ico`, put in by `silver-dawn.rc`) and the window
 shows it (`src/app/window_icon.h`); after a change to the SVG, run
 `tools/icon/make_icon.py` (needs `cairosvg` and Pillow) to make those again.
 
@@ -1018,7 +1042,7 @@ textures and are never to be committed (`*.scene` is ignored by git).
 `bd_gpu_tests` with `BD_FAILED_SCENES=DIR` writes a dump of each test
 scene that differs.
 
-`bright-dawn --help` lists the options. Some change a setting for one run
+`silver-dawn --help` lists the options. Some change a setting for one run
 (`--scale`, `--side-by-side`, `--textures smooth` or `n64`, ...); `--no-settings` uses
 the defaults. `--hold` and `--touch` press a button or touch the screen over
 given frames (`--touch-wide` also at the sides of a wide touch screen, X from
@@ -1420,10 +1444,10 @@ millisecond at most, on the emulation thread.
 
 ## Building the game from your ROM
 
-`bright-dawn` interprets every instruction of the game. The game builder makes
+`silver-dawn` interprets every instruction of the game. The game builder makes
 the game library instead (`bright-dawn-game.dll` on Windows,
 `bright-dawn-game.so` on Linux): the game's code translated to C++ and
-compiled for your computer, which `bright-dawn` loads when it plays, with the
+compiled for your computer, which `silver-dawn` loads when it plays, with the
 interpreter behind it for whatever was not translated. The translation is
 made from your ROM, on your computer; it is the game's own code, so it is
 never in this repository or in a package.
@@ -1434,7 +1458,7 @@ and its output, with a button to stop it. Nothing needs installing first:
 - **The compiler** is Zig 0.16.0 (its Clang), downloaded from the Python
   Package Index for the build, its checksum checked, into a temporary folder
   that is deleted afterwards with everything else the build made. *Compiler*
-  (Settings, Builder) names one of your own instead, such as `clang++` or
+  (Settings, Advanced, Setup) names one of your own instead, such as `clang++` or
   `g++`.
 - **Python**, which runs the builder and the translator: on Windows, if none
   is installed, Python 3.13 is downloaded from NuGet for the build (checked
@@ -1444,21 +1468,21 @@ and its output, with a button to stop it. Nothing needs installing first:
 The build needs about 2 GB of free space while it runs, and a few minutes on
 four cores. Only the library stays, in `game` in the user data folder, with
 `build.log`, everything the build printed, beside it. A library is used only
-by a `bright-dawn` with the same game key (`bright-dawn --game-key`): a key
+by a `silver-dawn` with the same game key (`silver-dawn --game-key`): a key
 of the builder's files the library is made from (the translator, the game
 builder and the runtime files under `builder/src/runtime`). An update that
 changes none of them needs no new build; one that changes any of them does,
-and the launcher asks for it. Settings, Game, *Play the built game* turns it off; `--interpret-only`
+and the launcher asks for it. Settings, Advanced, *Play the built game* turns it off; `--interpret-only`
 does the same for one run.
 
 From a source tree or a package, the same builder runs from the command line:
 
 ```bash
-python3 tools/gamebuilder/build_game.py path/to/your-rom.nds --program build/bright-dawn
+python3 tools/gamebuilder/build_game.py path/to/your-rom.nds --program build/silver-dawn
 ```
 
-`--program` is the `bright-dawn` the library is for: it reads the game's code
-out of the ROM (`bright-dawn --extract-code ROM FOLDER`) and names the version.
+`--program` is the `silver-dawn` the library is for: it reads the game's code
+out of the ROM (`silver-dawn --extract-code ROM FOLDER`) and names the version.
 `--out` chooses where the library goes, `--compiler` a compiler of your own,
 `--keep-temp` keeps the temporary folder for a look inside.
 
@@ -1468,7 +1492,7 @@ seconds instead of 24, unthrottled). See [docs/BOOT.md](BOOT.md).
 
 ## Building
 
-Requirements: CMake 3.20+ and a C++20 compiler. The window, `bright-dawn`,
+Requirements: CMake 3.20+ and a C++20 compiler. The window, `silver-dawn`,
 uses SDL 3: the build downloads release 3.4.12 from the SDL project, checks it
 against its SHA-256 and builds it in (`-DBD_SYSTEM_SDL=ON` uses an installed
 SDL 3 instead; `-DBD_BUILD_APP=OFF` leaves the window out). On Linux, SDL
@@ -1476,7 +1500,7 @@ needs the development headers of the window systems it should support, for
 example on Ubuntu `libx11-dev libxext-dev libxrandr-dev libxcursor-dev
 libxi-dev libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev
 wayland-protocols libegl-dev libudev-dev`; without them it builds for none
-(`bright-dawn --video-drivers` lists what a build has). The tests that execute DS code
+(`silver-dawn --video-drivers` lists what a build has). The tests that execute DS code
 also need Python 3.10+ and Clang with its ARM backend, LLD and llvm-objcopy;
 without them those tests are listed as disabled and everything else builds. Verified with GCC 13 and Clang 18
 on Linux and with MSVC 2022 on Windows (CI). macOS should work but is
@@ -1584,9 +1608,9 @@ src/runtime    Runs translated code, with the interpreter behind it
 src/nds        The console around the processor: memory, registers, interrupts, timing, BIOS calls
 src/gfx        Where the screens go in a window; their pixels for the window system
 src/input      Bindings of keys and controller buttons, scripted input
-src/ui         Bright Dawn's settings, described; following the game builder
+src/ui         Silver Dawn's settings, described; following the game builder
 src/debug      The frame log, the frame stepper, the performance report, the known GPU issues and the asset dump
-src/app        bright-dawn: the window (SDL 3), launcher, settings book, game screen
+src/app        silver-dawn: the window (SDL 3), launcher, settings book, game screen
 tools/gamebuilder  Builds bright-dawn-game from the user's ROM
 tools/translator   Machine code to C++
 tools/release      Writes the description of each pre-release

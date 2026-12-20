@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "app/gui.h"
+#include "app/self_update.h"
 #include "app/update_check.h"
 #include "input/bindings.h"
 #include "platform/settings.h"
@@ -46,7 +47,11 @@ struct Options {
   std::filesystem::path state_hash;  // Keep the game's sound in this WAV file.
   // The launcher downloads the music pack from here instead of from its own
   // link (ui/music_download.h): for trying a pack before its link is in.
-  std::string music_pack_url;  // Also write a frame every so many, named FILE-frame.bmp.
+  std::string music_pack_url;
+  // The launcher's page to show first, past the setup (play, mods,
+  // settings, help, setup or debug): for looking at its pages, with
+  // --frames and --capture.
+  std::string launcher_page;  // Also write a frame every so many, named FILE-frame.bmp.
   std::vector<input::ScriptedPress> script;
   std::vector<input::ScriptedTouch> touches;
   std::vector<input::ScriptedStick> sticks;
@@ -76,11 +81,14 @@ struct App {
   std::vector<std::string> start_notes;
   // What "Report a problem" fills in; kept up to date as the run goes on.
   ui::ProblemReport report;
-  // The check for a newer Bright Dawn: asked of GitHub once a start, when
+  // The check for a newer Silver Dawn: asked of GitHub once a start, when
   // the launcher first shows, and kept while the game is played; and
   // whether its popup has been shown this start (ui/update_check.h).
   UpdateCheck update;
   ui::UpdateOffer update_offer;
+  // The newer version downloaded and put in place (app/self_update.h): kept
+  // for the run, as the launcher is made again each time the game ends.
+  SelfUpdate self_update;
 
   explicit App(platform::Settings s) : settings(std::move(s)) {}
 

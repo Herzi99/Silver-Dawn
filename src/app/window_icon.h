@@ -1,4 +1,4 @@
-// Made by tools/icon/make_icon.py from src/app/icon/bright-dawn.svg: do not edit.
+// Made by tools/icon/make_icon.py from src/app/icon/silver-dawn.svg: do not edit.
 // The window's icon: PNG files, largest first.
 #pragma once
 

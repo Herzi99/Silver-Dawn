@@ -48,6 +48,12 @@ struct SettingDef {
   std::string chapter;  // The chapter of the book it is shown in; empty: not shown.
   std::string label;
   std::string help;     // A sentence or two: what it does.
+  std::string note;     // A few words shown under the label (empty: none).
+  // A heading within the chapter that the setting comes under, shown above
+  // the first of the settings with it (empty: none).
+  std::string group;
+  // Takes effect only from the next start: shown with a mark that says so.
+  bool after_restart = false;
   SettingKind kind = SettingKind::Toggle;
   std::string default_value;
   long long low = 0, high = 0;          // Number.

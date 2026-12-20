@@ -23,7 +23,7 @@ TEST(program_from_directory_reads_the_manifest) {
   dir.write("overlay9_0000.bin", "abcd");
   dir.write("overlay9_0001.bin", "efghij");
   dir.write("manifest.txt",
-            "# Bright Dawn code manifest, version 1\n"
+            "# Silver Dawn code manifest, version 1\n"
             "arm9 load=0x02000000 entry=0x02000800 file=arm9.bin\n"
             "arm7 load=0x02380000 entry=0x02380000 file=arm7.bin\n"
             "overlay9 id=0 load=0x02100000 size=4 bss=16 init_start=0x02100000 init_end=0x02100004 "

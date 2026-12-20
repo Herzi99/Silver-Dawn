@@ -42,7 +42,7 @@ constexpr int kExitUsage = 2;
 
 void print_usage(std::FILE* out) {
   std::fputs(
-      "bdtool " BD_VERSION " - ROM inspection tool for the Bright Dawn project\n"
+      "bdtool " BD_VERSION " - ROM inspection tool for the Silver Dawn project\n"
       "\n"
       "Usage:\n"
       "  bdtool validate <rom>            Check that <rom> is a usable copy of\n"

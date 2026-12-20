@@ -65,7 +65,8 @@ bool ControlsPage::anything_held() {
 
 void ControlsPage::stop_waiting() { waiting_for_.clear(); }
 
-void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, std::vector<std::string>& changed) {
+void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, std::vector<std::string>& changed,
+                       bool debug) {
   hovered_help_.clear();
 
   // A key or button pressed while waiting is bound; Escape stops waiting.
@@ -89,7 +90,10 @@ void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, st
   }
 
   const float em = ImGui::GetFontSize();
-  const auto& controls = ui::controls();
+  // The controls of this page: the debug hotkeys, or the rest.
+  std::vector<ui::Control> controls;
+  for (const ui::Control& c : ui::controls())
+    if (ui::debug_hotkey(c.hotkey) == debug) controls.push_back(c);
   const std::vector<std::string> twice_keys = ui::bound_twice(settings, true);
   const std::vector<std::string> twice_buttons = ui::bound_twice(settings, false);
   const auto twice = [&](const std::string& key) {
@@ -100,24 +104,24 @@ void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, st
   const auto also_on = [&](const ui::Control& mine, bool keyboard) {
     std::string names;
     const std::string value = settings.value(keyboard ? mine.keyboard_key : mine.controller_key);
-    for (const ui::Control& other : controls) {
-      if (&other == &mine) continue;
+    for (const ui::Control& other : ui::controls()) {
+      if (other.keyboard_key == mine.keyboard_key) continue;
       std::string theirs = settings.value(keyboard ? other.keyboard_key : other.controller_key);
       std::string a = value;
       for (std::string* s : {&a, &theirs})
         std::transform(s->begin(), s->end(), s->begin(),
                        [](char ch) { return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch; });
-      if (a == theirs) names += (names.empty() ? "" : ", ") + other.label;
+      if (a == theirs) names += (names.empty() ? "" : ", ") + std::string(i18n::tr(other.label));
     }
     return names;
   };
 
-  if (look == nullptr) {
+  if (look == nullptr && !debug) {
     ImGui::TextWrapped("%s", i18n::tr("Click a binding, then press the key or controller button for it. Escape stops waiting."));
   }
-  if (menu::action_button(look, "Reset to defaults") && !settling_) {
+  if (menu::action_button(look, debug ? "Reset to defaults##debug" : "Reset to defaults") && !settling_) {
     stop_waiting();
-    ui::reset_controls(settings);
+    ui::reset_controls(settings, debug);
     for (const ui::Control& c : controls) {
       changed.push_back(c.keyboard_key);
       changed.push_back(c.controller_key);
@@ -126,7 +130,7 @@ void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, st
   ImGui::Spacing();
 
   float label_width = em * 5;
-  for (const ui::Control& c : controls) label_width = std::max(label_width, ImGui::CalcTextSize(c.label.c_str()).x * 1.15f + em);
+  for (const ui::Control& c : controls) label_width = std::max(label_width, ImGui::CalcTextSize(i18n::tr(c.label.c_str())).x * 1.15f + em);
   const float column = std::max(em * 8, (ImGui::GetContentRegionAvail().x - label_width) / 2 - em);
   const auto heading = [&](const char* text) {
     if (look != nullptr) menu::label(look, text);
@@ -143,7 +147,7 @@ void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, st
     menu::begin_strip(look);
     ImGui::AlignTextToFramePadding();
     if (look != nullptr) menu::label(look, c.label.c_str());
-    else ImGui::TextUnformatted(c.label.c_str());
+    else ImGui::TextUnformatted(i18n::tr(c.label.c_str()));
     std::string warning;
     for (const bool keyboard : {true, false}) {
       const std::string& key = keyboard ? c.keyboard_key : c.controller_key;

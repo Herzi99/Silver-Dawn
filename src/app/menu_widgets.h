@@ -31,6 +31,10 @@ bool action_button(const Look* look, const char* label, ImVec2 size = ImVec2(0, 
 // Light text, outlined in black, as the menus label things on wood.
 void label(const Look* look, const char* text);
 
+// A few words in smaller dark ink, as under a setting's label on its strip
+// of parchment; ImGui's dimmed text without the look.
+void small_text(const Look* look, const char* text);
+
 // A line on a strip of parchment: what is drawn between begin_strip and
 // end_strip lies on one. Returns whether the line is hovered.
 void begin_strip(const Look* look);

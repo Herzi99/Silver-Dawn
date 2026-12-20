@@ -1,0 +1,44 @@
+Silver Dawn
+===========
+
+Golden Sun: Dark Dawn as a native PC game, with Silver Dusk, the mod kit,
+built in. It contains no part of the game: you need your own ROM.
+
+1. Start silver-dawn (silver-dawn.exe on Windows). Only this one: Silver
+   Dusk, in its own folder, is started from Silver Dawn's Mods page.
+2. Choose your ROM on the Play page, or drop it on the window. The game is
+   set up once for this computer (some minutes), then Play starts it.
+
+Your saves, settings and logs are in your user data folder
+(%LOCALAPPDATA%\SilverDawn on Windows, ~/.local/share/silver-dawn on Linux),
+not here: a new version can take this folder's place.
+
+Updates: when a newer version is out, the launcher says so; Update now
+downloads it from GitHub and starts it. Settings, Program, Update
+automatically does it by itself.
+
+Problems: Help & Info, Report a problem. Attach the log; never the ROM,
+saves or other game files.
+
+https://github.com/Herzi99/Silver-Dawn
+
+
+Deutsch
+-------
+
+1. silver-dawn starten (unter Windows silver-dawn.exe), nur dieses: Silver
+   Dusk, in seinem eigenen Ordner, startest du auf der Seite Mods.
+2. Auf der Seite Spielen deine ROM wählen oder aufs Fenster ziehen. Das
+   Spiel wird einmal für diesen Computer eingerichtet (einige Minuten),
+   danach startet Spielen es.
+
+Spielstände, Einstellungen und Protokolle liegen in deinem Benutzerordner
+(%LOCALAPPDATA%\SilverDawn unter Windows, ~/.local/share/silver-dawn unter
+Linux), nicht hier: eine neue Version kann diesen Ordner ersetzen.
+
+Updates: Ist eine neuere Version da, sagt das Startfenster es; Jetzt
+aktualisieren lädt sie von GitHub und startet sie. Einstellungen, Programm,
+Automatisch aktualisieren tut das von selbst.
+
+Probleme: Hilfe & Info, Problem melden. Das Protokoll anhängen, nie die ROM,
+Spielstände oder andere Spieldateien.

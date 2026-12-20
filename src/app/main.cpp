@@ -1,4 +1,4 @@
-// Bright Dawn: the game in a window.
+// Silver Dawn: the game in a window.
 //
 // Started without a ROM, it shows the launcher (app/launcher.h): the ROM is
 // chosen, the game built and the settings changed there, without the
@@ -7,7 +7,7 @@
 // directory, which the command line can change for one run, and every run
 // writes a log there (core/log.h).
 //
-// Built as bright-dawn, every instruction of the game is interpreted. Built
+// Built as silver-dawn, every instruction of the game is interpreted. Built
 // as bright-dawn-game (BD_TRANSLATED_GAME), the game's code translated to C++
 // from the user's own ROM is linked in and runs natively wherever it has
 // been translated, with the interpreter behind it.
@@ -91,7 +91,7 @@ constexpr bool same_button_order() {
 static_assert(same_button_order());
 
 constexpr const char* kUsage =
-    "Usage: bright-dawn [options] [ROM file, or a directory extracted from it]\n"
+    "Usage: silver-dawn [options] [ROM file, or a directory extracted from it]\n"
     "\n"
     "Without a ROM, the launcher is shown: choose the ROM, build the game, change the\n"
     "settings. With one, it is played at once.\n"
@@ -144,7 +144,7 @@ constexpr const char* kUsage =
     "  --renderer WAY        drawing the window: vulkan (the default; the system's own\n"
     "                        where Vulkan cannot be used) or system\n"
     "  --log-level LEVEL     error, warning, info or debug\n"
-    "  --frame-log           write what each frame costs to bright-dawn-frames.csv,\n"
+    "  --frame-log           write what each frame costs to silver-dawn-frames.csv,\n"
     "                        next to the program\n"
     "  --frame-log-sync      the same, waiting for the graphics hardware after each\n"
     "                        pass, so that the log has each pass's real time\n"
@@ -184,6 +184,9 @@ constexpr const char* kUsage =
     "                        the ARM9's registers) at each frame's end to FILE, a line a frame\n"
     "  --record-sound FILE   keep the program's sound in FILE (WAV, 16-bit stereo,\n"
     "                        48,000 samples a second)\n"
+    "  --launcher-page PAGE  without a ROM, show this page of the launcher, past the\n"
+    "                        setup (play, mods, settings, help, setup, debug); with\n"
+    "                        --frames and --capture, the launcher's last frame\n"
     "  --music-pack-url URL  the launcher's music pack from URL (a Google Drive link,\n"
     "                        https:// or file://), to try a pack before its link is in\n"
     "  --interpret-only      do not use the translated code (bright-dawn-game only)\n"
@@ -236,16 +239,23 @@ void start_log(const App& a, const CommandLine& cl, int argc, char** argv,
     std::filesystem::create_directories(folder, ec);
     // The music folder is there from the start, to be filled.
     std::filesystem::create_directories(app::music_folder(a.user_data), ec);
-    const std::filesystem::path file = log::new_file_name(folder, "bright-dawn-");
+    const std::filesystem::path file = log::new_file_name(folder, "silver-dawn-");
     if (Status opened = log::open_file(file); !opened) {
       log_problem = opened.error().message;
     } else {
+      log::remove_old_files(folder, "silver-dawn-", static_cast<std::size_t>(a.settings.number(ui::key::kLogsKept)));
+      // The logs of the program before it was called silver-dawn go the
+      // same way, as many kept.
       log::remove_old_files(folder, "bright-dawn-", static_cast<std::size_t>(a.settings.number(ui::key::kLogsKept)));
       log::remove_old_files(folder, "not-native-", static_cast<std::size_t>(a.settings.number(ui::key::kLogsKept)));
       platform::log_crashes();
     }
   }
   log::info("start", std::string("Silver Dawn ") + BD_VERSION + (kHasTranslation ? ", the built game" : ""));
+  // After an update: the files of the version before, which waited until
+  // this one had started, are removed (app/self_update.h).
+  if (Result<std::filesystem::path> self = platform::executable_path(); self)
+    app::finish_update(self.value().parent_path());
   std::string line;
   for (int i = 0; i < argc; ++i) line += (i == 0 ? "" : " ") + std::string(argv[i]);
   log::info("start", "command line: " + line);
@@ -358,7 +368,7 @@ std::filesystem::path not_native_path() {
   const std::filesystem::path log_file = log::file_path();
   if (log_file.empty()) return {};
   std::u8string name = log_file.filename().u8string();
-  const std::u8string prefix = u8"bright-dawn-";
+  const std::u8string prefix = u8"silver-dawn-";
   if (name.rfind(prefix, 0) != 0) return {};
   return log_file.parent_path() / (u8"not-native-" + name.substr(prefix.size()));
 }
@@ -885,7 +895,7 @@ int main(int argc, char** argv) {
     long long number = 0;
     const bool has_value = i + 1 < argc;
     if (arg == "--version") {
-      std::printf("bright-dawn %s\n", BD_VERSION);
+      std::printf("silver-dawn %s\n", BD_VERSION);
       return 0;
     } else if (arg == "--game-key") {
       std::printf("bright-dawn-game-key %s\n", BD_GAME_KEY);
@@ -996,6 +1006,8 @@ int main(int argc, char** argv) {
     } else if (arg == "--capture-every" && has_value && parse_number(argv[i + 1], 1, 1LL << 40, number)) {
       options.capture_every = static_cast<std::uint64_t>(number);
       ++i;
+    } else if (arg == "--launcher-page" && has_value) {
+      options.launcher_page = argv[++i];
     } else if (arg == "--music-pack-url" && has_value) {
       options.music_pack_url = argv[++i];
     } else if (arg == "--state-hash" && has_value) {
@@ -1060,8 +1072,8 @@ int main(int argc, char** argv) {
     complain(nullptr, "--capture needs --frames: it writes the last of them.");
     return 1;
   }
-  if (options.frames != 0 && !cl.have_source) {
-    complain(nullptr, "--frames needs a ROM: it is for playing one at once.");
+  if (options.frames != 0 && !cl.have_source && options.launcher_page.empty()) {
+    complain(nullptr, "--frames needs a ROM, or --launcher-page: it is for playing one at once.");
     return 1;
   }
   return run(cl, argc, argv);

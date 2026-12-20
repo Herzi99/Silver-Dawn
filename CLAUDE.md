@@ -1,4 +1,4 @@
-# Working on Bright Dawn with Claude Code
+# Working on Silver Dawn with Claude Code
 
 ## Code map (graphify)
 

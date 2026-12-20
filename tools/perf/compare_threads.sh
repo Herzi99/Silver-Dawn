@@ -6,7 +6,7 @@
 # memory, video memory, palettes, OAM and the ARM9's registers).
 #
 # usage: tools/perf/compare_threads.sh BRIGHT_DAWN ROM [options] [-- game arguments]
-#   --data DIR      a user data folder to start from (its bright-dawn folder:
+#   --data DIR      a user data folder to start from (its silver-dawn folder:
 #                   the game built from your ROM, settings, saves); copied
 #   --frames N      frames to run (default 1200)
 #   --every K       capture every K frames (default 10)
@@ -57,7 +57,7 @@ run() {
   local tag=$1 threads=$2; shift 2
   local dir=$out/$tag home=$out/home_$tag
   rm -rf "$dir" "$home"; mkdir -p "$dir" "$home"
-  [ -n "$data" ] && cp -r "$data" "$home/bright-dawn"
+  [ -n "$data" ] && cp -r "$data" "$home/silver-dawn"
   XDG_DATA_HOME=$home "$bin" --unthrottled --mute --frames "$frames" --threads "$threads" \
     --capture "$dir/p.bmp" --capture-every "$every" --capture-from "$from" \
     --state-hash "$dir/state.txt" "$@" "$rom" > "$dir/run.out" 2>&1 || {

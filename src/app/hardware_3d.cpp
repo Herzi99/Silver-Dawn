@@ -19,7 +19,7 @@ namespace {
 
 using Scene = nds::HardwareScene;
 
-constexpr int kAtlasSize = 4096;  // Silver Dawn: room for texture packs (2048 in Bright Dawn).
+constexpr int kAtlasSize = 4096;  // Silver Dawn: room for texture packs (2048 in Silver Dawn).
 constexpr int kScreenWidth = 256, kScreenHeight = 192;
 constexpr std::uint32_t kScreenBytes = kScreenWidth * kScreenHeight * 4;
 static_assert(sizeof(Scene::Vertex) == 44, "the vertex layout the shaders read");

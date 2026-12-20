@@ -1,4 +1,4 @@
-// Whether a newer Bright Dawn is out: the releases on GitHub, as its API
+// Whether a newer Silver Dawn is out: the releases on GitHub, as its API
 // lists them, against this program's version. The launcher fetches the list
 // (app/update_check.h); what is read from it, and how versions compare, is
 // here, so that it can be tested without the network.
@@ -11,6 +11,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -37,11 +38,20 @@ std::optional<ReleaseVersion> parse_release_version(std::string_view text);
 bool newer(const ReleaseVersion& a, const ReleaseVersion& b);
 std::string version_text(const ReleaseVersion& v);  // As a tag has it: "v0.1.0-pre.218".
 
+// A file published with a release: a package, or SHA256SUMS.txt.
+struct ReleaseAsset {
+  std::string name;    // "silver-dawn-windows-x86_64.zip".
+  std::string url;     // Where it is downloaded from (browser_download_url).
+  std::uint64_t size = 0;
+  std::string sha256;  // As GitHub gives it ("digest": "sha256:..."), lowercase; empty if not.
+};
+
 struct Release {
   std::string tag;   // "v0.1.0-pre.218".
   std::string page;  // Its page on GitHub.
   std::string notes;  // Its release notes, as written (Markdown); empty if none.
   bool draft = false;
+  std::vector<ReleaseAsset> assets;
 };
 
 // The releases in the API's answer (a JSON array of objects), in its order.
@@ -59,6 +69,17 @@ struct UpdateResult {
   Release latest;  // The newest release, with a version, not a draft.
 };
 UpdateResult compare_releases(std::string_view current_version, std::string_view json);
+
+// The package of a release for this system ("windows" or "linux"): its
+// silver-dawn-<system>-x86_64 archive, or for a release made before the
+// program was called Silver Dawn, its bright-dawn one. Null if it has none.
+const ReleaseAsset* package_for(const Release& release, std::string_view system);
+// The asset of a release by its name; null if it has none.
+const ReleaseAsset* asset_named(const Release& release, std::string_view name);
+// The SHA-256 of `name` in a list as sha256sum writes it (SHA256SUMS.txt:
+// "<hex>  <name>" a line, "*" before the name in binary mode), lowercase;
+// nothing if it is not listed.
+std::optional<std::string> sha256_listed(std::string_view sums, std::string_view name);
 
 // The start of release notes, for the launcher's popup: at most `lines`
 // lines of at most `line_length` characters (UTF-8 kept whole), without

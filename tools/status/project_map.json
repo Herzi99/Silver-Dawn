@@ -27,7 +27,7 @@
         "y": 200,
         "w": 980,
         "h": 430,
-        "label": "Each run: the bright-dawn program"
+        "label": "Each run: the silver-dawn program"
       }
     ],
     "boxes": [
@@ -400,7 +400,7 @@
     {
       "part": "audio",
       "status": "done",
-      "now": "Music and sound effects play through your audio device (SDL 3), mixed at 48,000 samples a second in floating point and kept in step with the frames. Sound quality: Enhanced (the mix at full precision) or Original (10 bits, as the DS); Interpolation of the game's sampled sounds between their samples, in melonDS's ways: None (as the DS), Linear, Cosine, Cubic or Gaussian. Replacement music: Ogg Vorbis files in the music folder play in place of the game's music, by the names in the ROM's sound archive (SEQ_MAP1.ogg), each with a loop of its own (from its tags or music.ini), following the game's fades, pauses and stops, and going on where it was after a jingle. Settings, Sound: on or off, the volume, the quality, the interpolation, the replacement music and its volume, and a button that opens the music folder (made at start). The setup page and the Build page download the music pack into it (from a Google Drive link still to come); the setup downloads it together with the build unless its box is unticked."
+      "now": "Music and sound effects play through your audio device (SDL 3), mixed at 48,000 samples a second in floating point and kept in step with the frames. Sound quality: Enhanced (the mix at full precision) or Original (10 bits, as the DS); Interpolation of the game's sampled sounds between their samples, in melonDS's ways: None (as the DS), Linear, Cosine, Cubic or Gaussian. Replacement music: Ogg Vorbis files in the music folder play in place of the game's music, by the names in the ROM's sound archive (SEQ_MAP1.ogg), each with a loop of its own (from its tags or music.ini), following the game's fades, pauses and stops, and going on where it was after a jingle. Settings, Sound: on or off, the volume, the quality, the interpolation, the replacement music and its volume, the music pack's download (from a Google Drive link still to come) and a button that opens the music folder (made at start). The first setup downloads the music pack together with the game's setup unless its box is unticked."
     },
     {
       "part": "input",
@@ -410,7 +410,7 @@
     {
       "part": "ui, app",
       "status": "done",
-      "now": "The launcher looks like the game's settings menu on every page, all from your ROM, with its pages listed on the left: the first, Play, is your save, your ROM and the Play button; mouse, keys or a controller. The setup before the first build is in the program's own look. Settings book, pause menu. Settings, Quality of life: Start skips the opening of a new game. Report a problem opens a filled-in bug form on GitHub. An Updates page says when a newer release is out on GitHub (asked once at each start, without waiting for it; the first page's message bar says so too, and a popup once per start shows the version and the start of its notes: Open the download page, Later, or Skip this version). A Debug page switches on the frame log (what each frame costs, part by part), pause and step by frame, a frame overlay, a capture hotkey, a performance report to paste to Claude, the known GPU issues' workarounds, and Dump assets: the game's 3D textures (PNG), its sampled sounds and its music, each sequence recorded as heard (Ogg Vorbis, by libvorbis), written to the user data folder's dumps folder as they are first used."
+      "now": "The launcher looks like the game's settings menu on every page, all from your ROM, with its four pages listed on the left and the version below them; mouse, keys or a controller. Play: your save, the game chosen (the original or a mod) with Choose another game and Add a mod (patch), a bar while the game is set up or a mod is adapted to a newer Silver Dusk, and the Play button. Mods: play a mod from its patch (chosen or dropped on the window), make one in Silver Dusk's mod kit, and My games, each with a save of its own (a save can be taken over from another). Settings: the settings book, in chapters Picture, Graphics, Sound, Game, Controls, Program and Advanced. Help & Info: the version and whether a newer release is out on GitHub (asked once at each start, without waiting for it; the first page's message bar says so too, and a popup once per start shows the version and the start of its notes: Open the download page, Later, or Skip this version), Report a problem (a filled-in bug form on GitHub) and the log folder; under Advanced, the game's setup and the Debug page. The setup before the first game is in the program's own look. Pause menu. The Debug page switches on the frame log (what each frame costs, part by part), pause and step by frame, a frame overlay, a capture hotkey, a performance report to paste to Claude, the known GPU issues' workarounds, and Dump assets: the game's 3D textures (PNG), its sampled sounds and its music, each sequence recorded as heard (Ogg Vorbis, by libvorbis), written to the user data folder's dumps folder as they are first used."
     },
     {
       "part": "platform, core",

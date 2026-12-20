@@ -55,6 +55,19 @@ void label(const Look* look, const char* text) {
   ImGui::PopFont();
 }
 
+void small_text(const Look* look, const char* text) {
+  text = i18n::tr(text);
+  if (look == nullptr) {
+    ImGui::TextDisabled("%s", text);
+    return;
+  }
+  ImGui::PushFont(look->gui->plain_font(), look->gui->sharp_size(ImGui::GetFontSize() * 0.8f));
+  ImGui::PushStyleColor(ImGuiCol_Text, skin::kInk);
+  ImGui::TextUnformatted(text);
+  ImGui::PopStyleColor();
+  ImGui::PopFont();
+}
+
 void begin_strip(const Look* look) {
   if (look != nullptr) {
     // The line's widgets go in front; the strip, once the line's size is

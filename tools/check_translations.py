@@ -25,7 +25,7 @@ CALLS = {
     "heading": (0,), "note": (0,), "explain": (0,), "button": (0,), "small_button": (0,),
     "heading_text": (0,), "coloured": (1,), "requirement": (1, 2), "line": (0, 1, 2),
     "menu::label": (1,), "menu::action_button": (1,), "menu::choice_button": (1,),
-    "finish_build": (1,),
+    "finish_build": (1,), "begin_line": (0, 1), "draw_group": (0,), "menu::small_text": (1,),
 }
 LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
 

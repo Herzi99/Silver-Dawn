@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "app/build_tools.h"
+#include "game_library_host.h"
 #include "test.h"
 
 namespace {
@@ -131,4 +132,77 @@ TEST(build_tools_takes_patches_on_european_and_american_roms_changed_or_not) {
   CHECK(bd::app::patch_base_hint("BO5E", bd::app::kReleaseRomSize, 0x12345678u).find("built from") != std::string::npos);
   const std::string trimmed = bd::app::patch_base_hint("BO5P", 200u << 20, 0x12345678u);
   CHECK(trimmed.find("12345678") != std::string::npos && trimmed.find("trimmed") != std::string::npos);
+}
+
+TEST(build_tools_knows_a_mod_kit_rom_by_its_footer) {
+  TempDir dir;
+  std::string rom(4096, 'x');
+  write(dir.path / "plain.nds", rom);
+  rom.replace(rom.size() - 32, 8, "SDFOOT01");
+  write(dir.path / "town.nds", rom);
+  write(dir.path / "tiny.nds", "SDFOOT01");
+  CHECK(!bd::app::is_silver_dusk_rom(dir.path / "plain.nds"));
+  CHECK(bd::app::is_silver_dusk_rom(dir.path / "town.nds"));
+  CHECK(!bd::app::is_silver_dusk_rom(dir.path / "tiny.nds"));
+  CHECK(!bd::app::is_silver_dusk_rom(dir.path / "none.nds"));
+}
+
+TEST(build_tools_keeps_the_games_chosen_the_last_first) {
+  using bd::app::KnownGame;
+  TempDir dir;
+  const fs::path file = bd::app::known_games_file(dir.path);
+  CHECK(bd::app::read_known_games(file).empty());
+  const KnownGame original{dir.path / "Golden Sun.nds", "BO5P", bd::app::kReleaseCode, false};
+  const KnownGame mod{dir.path / "Dennis' Stadt (2).nds", "BO5P", 0x12ab34cdu, true};
+  std::vector<KnownGame> games = bd::app::with_known_game({}, original);
+  games = bd::app::with_known_game(games, mod);
+  CHECK(bd::app::write_known_games(file, games));
+  // The original chosen again: first, and once.
+  games = bd::app::with_known_game(bd::app::read_known_games(file), original);
+  REQUIRE(games.size() == 2);
+  CHECK(games[0].rom == original.rom && games[1].rom == mod.rom);
+  CHECK(games[1].code_id == 0x12ab34cdu && games[1].mod && games[1].game_code == "BO5P");
+  CHECK(!games[0].mod && games[0].code_id == bd::app::kReleaseCode);
+  // Lines that cannot be read are left out; the rest are kept.
+  write(file, "BO5P\tzz\t0\t/a.nds\nBO5P\t1\t0\nBO5\t1\t0\t/b.nds\r\nBO5E\t9bcb2552\t0\t/c d.nds\r\n");
+  games = bd::app::read_known_games(file);
+  REQUIRE(games.size() == 1);
+  CHECK(games[0].rom == fs::path("/c d.nds") && games[0].code_id == bd::app::kAmericanReleaseCode);
+  // At most kMostKnownGames.
+  for (int i = 0; i < 20; ++i)
+    games = bd::app::with_known_game(games, {dir.path / (std::to_string(i) + ".nds"), "BO5P", 1u, true});
+  CHECK(games.size() == bd::app::kMostKnownGames);
+  CHECK(games[0].rom == dir.path / "19.nds");
+}
+
+TEST(build_tools_removes_the_game_set_up_for_games_no_longer_known) {
+  TempDir dir;
+  const fs::path game = dir.path / "game";
+  const std::string library = bd::runtime::GameLibrary::file_name();
+  const std::string copy = library.substr(0, library.rfind('.')) + "-1a2b3c" + library.substr(library.rfind('.'));
+  fs::create_directories(game / "12ab34cd");
+  fs::create_directories(game / "0badc0de");
+  fs::create_directories(game / "deadbeef");
+  fs::create_directories(game / "notacode");
+  write(game / library, "release");
+  write(game / "build.log", "log");
+  write(game / (library + ".new"), "half");
+  write(game / copy, "an older version's copy");
+  write(game / "12ab34cd" / library, "known mod");
+  write(game / "12ab34cd" / (library + ".new"), "half");
+  write(game / "0badc0de" / library, "mod changed since");
+  write(game / "0badc0de" / "build.log", "log");
+  write(game / "deadbeef" / library, "unknown, with a file of someone else's");
+  write(game / "deadbeef" / "mine.txt", "kept");
+  write(game / "notacode" / library, "not the builder's folder");
+  const std::size_t removed = bd::app::remove_stale_game_files(game, {bd::app::kReleaseCode, 0x12ab34cdu});
+  CHECK(removed == 5);
+  CHECK(fs::exists(game / library) && fs::exists(game / "build.log"));
+  CHECK(!fs::exists(game / (library + ".new")) && !fs::exists(game / copy));
+  CHECK(fs::exists(game / "12ab34cd" / library) && !fs::exists(game / "12ab34cd" / (library + ".new")));
+  CHECK(!fs::exists(game / "0badc0de"));
+  CHECK(!fs::exists(game / "deadbeef" / library) && fs::exists(game / "deadbeef" / "mine.txt"));
+  CHECK(fs::exists(game / "notacode" / library));
+  CHECK(bd::app::remove_stale_game_files(game, {bd::app::kReleaseCode, 0x12ab34cdu}) == 0);
+  CHECK(bd::app::remove_stale_game_files(dir.path / "none", {}) == 0);
 }

@@ -2,7 +2,10 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <string_view>
 #include <iterator>
 #include <fstream>
 #include <cctype>
@@ -215,6 +218,142 @@ bool take_over_save_file(const std::filesystem::path& from, const std::filesyste
     return false;
   }
   return true;
+}
+
+bool is_silver_dusk_rom(const std::filesystem::path& rom) {
+  std::ifstream in(rom, std::ios::binary | std::ios::ate);
+  if (!in) return false;
+  const std::streamoff size = in.tellg();
+  if (size < 32) return false;
+  char foot[8] = {};
+  in.seekg(size - 32);
+  in.read(foot, sizeof foot);
+  return in && std::string_view(foot, sizeof foot) == "SDFOOT01";
+}
+
+std::filesystem::path known_games_file(const std::filesystem::path& user_data) {
+  return user_data.empty() ? std::filesystem::path() : user_data / "games.txt";
+}
+
+std::vector<KnownGame> read_known_games(const std::filesystem::path& file) {
+  std::vector<KnownGame> games;
+  std::ifstream in(file, std::ios::binary);
+  std::string line;
+  while (games.size() < kMostKnownGames && std::getline(in, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    std::vector<std::string> fields;
+    std::size_t from = 0;
+    for (int i = 0; i < 3; ++i) {
+      const std::size_t tab = line.find('\t', from);
+      if (tab == std::string::npos) break;
+      fields.push_back(line.substr(from, tab - from));
+      from = tab + 1;
+    }
+    if (fields.size() != 3 || from >= line.size() || fields[0].size() != 4 || fields[1].empty() || fields[1].size() > 8 ||
+        (fields[2] != "0" && fields[2] != "1"))
+      continue;
+    KnownGame game;
+    char* end = nullptr;
+    game.code_id = static_cast<std::uint32_t>(std::strtoul(fields[1].c_str(), &end, 16));
+    if (end == nullptr || *end != '\0') continue;
+    game.game_code = fields[0];
+    game.mod = fields[2] == "1";
+    game.rom = from_utf8(line.substr(from));
+    games.push_back(std::move(game));
+  }
+  return games;
+}
+
+std::vector<KnownGame> with_known_game(std::vector<KnownGame> games, const KnownGame& game) {
+  std::erase_if(games, [&](const KnownGame& g) { return g.rom == game.rom; });
+  games.insert(games.begin(), game);
+  if (games.size() > kMostKnownGames) games.resize(kMostKnownGames);
+  return games;
+}
+
+bool write_known_games(const std::filesystem::path& file, const std::vector<KnownGame>& games) {
+  if (file.empty()) return false;
+  std::error_code ec;
+  std::filesystem::create_directories(file.parent_path(), ec);
+  std::filesystem::path temporary = file;
+  temporary += ".new";
+  {
+    std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+    for (const KnownGame& g : games) {
+      char code[16];
+      std::snprintf(code, sizeof code, "%08x", static_cast<unsigned>(g.code_id));
+      out << g.game_code << '\t' << code << '\t' << (g.mod ? '1' : '0') << '\t' << utf8(g.rom) << '\n';
+    }
+    if (!out) return false;
+  }
+  std::filesystem::rename(temporary, file, ec);
+  return !ec;
+}
+
+namespace {
+
+// A file the builder writes in a folder of the game folder.
+bool builder_file(const std::string& name) {
+  const std::string library = runtime::GameLibrary::file_name();
+  return name == library || name == "build.log" || name == library + ".new";
+}
+
+// An older version's copy of the library: bright-dawn-game-<anything>.dll (.so).
+bool library_copy(const std::string& name) {
+  const std::string library = runtime::GameLibrary::file_name();
+  const std::size_t dot = library.rfind('.');
+  const std::string stem = library.substr(0, dot) + "-", extension = library.substr(dot);
+  return name.size() > stem.size() + extension.size() && name.starts_with(stem) && name.ends_with(extension);
+}
+
+bool code_folder_name(const std::string& name) {
+  return name.size() == 8 && std::all_of(name.begin(), name.end(), [](char c) {
+           return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+         });
+}
+
+}  // namespace
+
+std::vector<std::filesystem::path> stale_game_files(const std::filesystem::path& game_folder,
+                                                    const std::vector<std::uint32_t>& keep) {
+  std::vector<std::filesystem::path> stale;
+  std::error_code ec;
+  const std::string library = runtime::GameLibrary::file_name();
+  for (std::filesystem::directory_iterator it(game_folder, ec), end; !ec && it != end; it.increment(ec)) {
+    const std::filesystem::path& p = it->path();
+    const std::string name = utf8(p.filename());
+    std::error_code e;
+    if (it->is_regular_file(e)) {
+      if (name == library + ".new" || library_copy(name)) stale.push_back(p);
+      continue;
+    }
+    if (!it->is_directory(e) || !code_folder_name(name)) continue;
+    const std::uint32_t code = static_cast<std::uint32_t>(std::strtoul(name.c_str(), nullptr, 16));
+    const bool kept = std::find(keep.begin(), keep.end(), code) != keep.end();
+    std::vector<std::filesystem::path> mine;
+    bool other = false;
+    for (std::filesystem::directory_iterator in(p, e), done; !e && in != done; in.increment(e)) {
+      const std::string inner = utf8(in->path().filename());
+      std::error_code e2;
+      if (in->is_regular_file(e2) && builder_file(inner)) {
+        if (!kept || inner == library + ".new") mine.push_back(in->path());
+      } else {
+        other = true;
+      }
+    }
+    if (!kept && !other && !e) stale.push_back(p);  // The folder, with the builder's files.
+    else stale.insert(stale.end(), mine.begin(), mine.end());
+  }
+  return stale;
+}
+
+std::size_t remove_stale_game_files(const std::filesystem::path& game_folder, const std::vector<std::uint32_t>& keep) {
+  std::size_t removed = 0;
+  for (const std::filesystem::path& p : stale_game_files(game_folder, keep)) {
+    std::error_code ec;
+    if (std::filesystem::remove_all(p, ec) > 0 && !ec) ++removed;
+  }
+  return removed;
 }
 
 std::optional<std::filesystem::path> newest_rom_written(const std::vector<std::filesystem::path>& folders,

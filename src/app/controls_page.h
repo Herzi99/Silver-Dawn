@@ -24,8 +24,9 @@ class ControlsPage {
   ~ControlsPage();
 
   // Draws the page; adds the keys of the settings changed to `changed`.
-  // `look`: the game's look, or null for ImGui's own.
-  void draw(platform::Settings& settings, const menu::Look* look, std::vector<std::string>& changed);
+  // `look`: the game's look, or null for ImGui's own. `debug`: the debug
+  // hotkeys only (for the Advanced chapter), or all the rest.
+  void draw(platform::Settings& settings, const menu::Look* look, std::vector<std::string>& changed, bool debug);
   // Whether a key or controller button is being waited for.
   bool waiting() const { return !waiting_for_.empty(); }
   // The help of what is under the pointer, in the game's look.

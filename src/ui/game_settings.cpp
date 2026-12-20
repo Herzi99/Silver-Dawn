@@ -46,9 +46,11 @@ std::vector<SettingDef> game_setting_definitions() {
   };
 
   std::vector<SettingDef> defs;
-  defs.push_back(number(key::kScale, "Display", "Window size",
+  defs.push_back(number(key::kScale, "Picture", "Window size",
                         "Sets the window's size, in times the DS's size.", 1, 8, 2));
-  defs.push_back(choice(key::kArrangement, "Display", "The two screens",
+  defs.push_back(toggle(key::kFullscreen, "Picture", "Full screen",
+                        "Shows the game on the whole screen; F11 switches it.", false));
+  defs.push_back(choice(key::kArrangement, "Picture", "The two screens",
                         "Sets where the DS's two screens are placed.",
                         {{"main_screen", "Large touch screen, top screen small"},
                          {"side_column", "Large touch screen, top screen in a column at the left"},
@@ -56,17 +58,6 @@ std::vector<SettingDef> game_setting_definitions() {
                          {"stacked", "One above the other"}, {"side_by_side", "Side by side"},
                          {"bottom_only", "Bottom screen only"}},
                         "main_screen"));
-  defs.push_back(toggle(key::kTopOverlay, "Display", "Top screen picture",
-                        "With the large touch screen, shows the top screen (map, status) small in the corner. "
-                        "F10 switches it.",
-                        true));
-  defs.push_back(choice(key::kTopOverlayAt, "Display", "Top screen picture's place",
-                        "With the large touch screen, where the top screen's small picture goes along the top.",
-                        {{"middle", "Top, middle"}, {"left", "Top left"}, {"right", "Top right"}}, "middle"));
-  defs.push_back(toggle(key::kStretch2D, "Display", "Stretch 2D screens",
-                        "In widescreen, stretches screens that are 2D only (menus, name entry) across the wide "
-                        "screen, in place of the rim light at their sides.",
-                        true));
   // The arrangement to go back to from the touch screen alone (Controls,
   // Bottom screen only).
   SettingDef previous;
@@ -80,34 +71,41 @@ std::vector<SettingDef> game_setting_definitions() {
                       {"stacked", "One above the other"}, {"side_by_side", "Side by side"}};
   previous.default_value = "main_screen";
   defs.push_back(previous);
-  defs.push_back(toggle(key::kTouchScreenFirst, "Display", "Touch screen first",
-                        "Puts the touch screen above or left of the other.", false));
-  defs.push_back(toggle(key::kTitleLogo, "Display", "Title logo on the touch screen",
-                        "On the game's title, shows its logo from the top screen on the touch screen too, above "
-                        "its text: most of use with Bottom screen only. With the graphics hardware.",
+  defs.push_back(toggle(key::kTopOverlay, "Picture", "Top screen picture",
+                        "With the large touch screen, shows the top screen (map, status) small in the corner. "
+                        "F10 switches it.",
                         true));
-  defs.push_back(number(key::kGap, "Display", "Gap between the screens",
+  defs.push_back(choice(key::kTopOverlayAt, "Picture", "Top screen picture's place",
+                        "With the large touch screen, where the top screen's small picture goes along the top.",
+                        {{"middle", "Top, middle"}, {"left", "Top left"}, {"right", "Top right"}}, "middle"));
+  defs.push_back(toggle(key::kTouchScreenFirst, "Picture", "Touch screen first",
+                        "Puts the touch screen above or left of the other.", false));
+  defs.push_back(number(key::kGap, "Picture", "Gap",
                         "Sets the space between the screens, in DS pixels.", 0, 96, 0));
-  defs.push_back(choice(key::kScaling, "Display", "Scaling",
+  defs.back().note = "between the screens";
+  defs.push_back(choice(key::kScaling, "Picture", "Scaling",
                         "Scales the screens by whole numbers, or to fill the window.",
                         {{"whole", "Whole numbers"}, {"fill", "Fill the window"}}, "whole"));
-  defs.push_back(choice(key::kScreenFilter, "Display", "Screen filtering",
+  defs.push_back(choice(key::kScreenFilter, "Picture", "Screen filtering",
                         "Sets how the screens' pixels are smoothed when scaled.",
                         {{"sharp_smooth_edges", "Sharp pixels, smooth edges"},
                          {"smooth", "Smooth (bilinear)"},
                          {"sharp", "Sharp (nearest)"}},
                         "sharp_smooth_edges"));
-  defs.push_back(choice(key::kScreenEffect, "Display", "Screen effect",
+  defs.push_back(choice(key::kScreenEffect, "Picture", "Screen effect",
                         "Draws over the screens the dark lines of an old television's picture, or the fine grid "
                         "between the pixels of the DS's own screens. Only where the screens are shown at twice "
                         "the DS's size or more.",
                         {{"off", "Off"}, {"scanlines", "Television lines"}, {"grid", "Pixel grid"}}, "off"));
-  defs.push_back(toggle(key::kFullscreen, "Display", "Full screen", "Starts full screen; F11 switches it.", false));
-  defs.push_back(toggle(key::kVsync, "Display", "Wait for the screen's refresh",
-                        "Shows each picture when the screen refreshes, without tearing.", true));
-  defs.push_back(choice(key::kRenderer, "Display", "Drawing",
-                        "Sets what draws the window, from the next start.",
-                        {{"vulkan", "Vulkan"}, {"system", "The system's own"}}, "vulkan"));
+  defs.push_back(toggle(key::kStretch2D, "Picture", "Stretch 2D screens",
+                        "In widescreen, stretches screens that are 2D only (menus, name entry) across the wide "
+                        "screen, in place of the rim light at their sides.",
+                        true));
+  defs.push_back(toggle(key::kTitleLogo, "Picture", "Title logo",
+                        "On the game's title, shows its logo from the top screen on the touch screen too, above "
+                        "its text: most of use with Bottom screen only. With the graphics hardware.",
+                        true));
+  defs.back().note = "on the touch screen";
   defs.push_back(choice(key::k3DDrawing, "Graphics", "3D drawing",
                         "Sets what draws 3D scenes: the graphics hardware (fast, sharper) or the processor (exact).",
                         {{"hardware", "Graphics hardware"}, {"processor", "Processor"}}, "hardware"));
@@ -125,27 +123,6 @@ std::vector<SettingDef> game_setting_definitions() {
                          {"10", "10x (2560 by 1920)"},
                          {"12", "12x (3072 by 2304, for 4K)"}},
                         "auto"));
-  defs.push_back(toggle(key::kFineCoordinates, "Graphics", "High-resolution coordinates",
-                        "Above 1x, places 3D models between the DS's pixels, so that they move smoothly.", true));
-  defs.push_back(choice(key::kPolygonRoom, "Graphics", "Polygons in a picture",
-                        "How many polygons a 3D picture may have: the DS's 2048, or two or four times as many, so that "
-                        "full places and large built towns are drawn whole instead of losing parts.",
-                        {{"1", "As on the DS"}, {"2", "Twice as many"}, {"4", "Four times as many"}}, "4"));
-  defs.push_back(choice(key::kSmoothModels, "Graphics", "Rounder models (experiment)",
-                        "Draws the game's 3D models rounder: each triangle is cut into smaller ones that follow the "
-                        "model's curves. Sharp edges, such as the corners of houses, stay sharp. An experiment: some "
-                        "models can look puffed up.",
-                        {{"0", "Off"}, {"1", "A little"}, {"2", "More"}}, "0"));
-  defs.push_back(choice(key::kEdgeMarking, "Graphics", "Outlines",
-                        "Sets the outlines the game draws around 3D models (edge marking): none, as wide as a DS "
-                        "pixel at any resolution, or one pixel wide.",
-                        {{"off", "Off"}, {"original", "Original thickness"}, {"pixel", "1 pixel"}}, "off"));
-  defs.push_back(choice(key::kAntiAliasing, "Graphics", "Anti-aliasing",
-                        "Smooths the edges of 3D models drawn by the graphics hardware above 1x and in "
-                        "widescreen, where the DS's own smoothing is not drawn. MSAA draws each edge pixel from "
-                        "several points of it: more points give smoother edges and cost more. The 2D stays sharp.",
-                        {{"off", "Off"}, {"msaa2", "MSAA 2x"}, {"msaa4", "MSAA 4x"}, {"msaa8", "MSAA 8x"}},
-                        "off"));
   defs.push_back(choice(key::kFrameRate, "Graphics", "Frame rate",
                         "Draws the bottom screen's 3D at this many pictures a second, with the graphics hardware: "
                         "between two of the game's pictures, each model is drawn where it is at that time. The "
@@ -155,6 +132,8 @@ std::vector<SettingDef> game_setting_definitions() {
                         "The 3D is shown about 25 ms later than with Original.",
                         {{"original", "Original"}, {"60", "60"}, {"90", "90"}, {"120", "120"}, {"screen", "Screen"}},
                         "original"));
+  defs.push_back(toggle(key::kVsync, "Graphics", "Wait for the screen's refresh",
+                        "Shows each picture when the screen refreshes, without tearing.", true));
   // Once a toggle: an older file's "on" is 16:9.
   SettingDef wide = choice(key::kWidescreen, "Graphics", "Widescreen (3D)",
                            "With the graphics hardware, shows the 3D scene on the main screen wider: 16:9 (a "
@@ -171,18 +150,32 @@ std::vector<SettingDef> game_setting_definitions() {
                           {{"wide", "Wide"}, {"centred", "Centred"}}, "wide");
   hud.shown_with = std::string(key::kWidescreen);
   defs.push_back(hud);
-  defs.push_back(choice(key::kWorkerThreads, "Graphics", "Worker threads",
-                        "Runs the game on one thread and draws and shows its pictures on another, and splits "
-                        "the drawing of a picture between this many threads in all. The game, its timing and "
-                        "its pictures stay the same; with Off, everything runs on one thread. Auto uses as "
-                        "many as this computer has processors, at most 8 (Off with one). Off, or Off no "
-                        "more, from the next start of the game.",
-                        {{"auto", "Auto"}, {"off", "Off"}, {"2", "2"}, {"4", "4"}, {"8", "8"}}, "auto"));
+  defs.push_back(choice(key::kAntiAliasing, "Graphics", "Anti-aliasing",
+                        "Smooths the edges of 3D models drawn by the graphics hardware above 1x and in "
+                        "widescreen, where the DS's own smoothing is not drawn. MSAA draws each edge pixel from "
+                        "several points of it: more points give smoother edges and cost more. The 2D stays sharp.",
+                        {{"off", "Off"}, {"msaa2", "MSAA 2x"}, {"msaa4", "MSAA 4x"}, {"msaa8", "MSAA 8x"}},
+                        "off"));
+  defs.push_back(choice(key::kEdgeMarking, "Graphics", "Outlines",
+                        "Sets the outlines the game draws around 3D models (edge marking): none, as wide as a DS "
+                        "pixel at any resolution, or one pixel wide.",
+                        {{"off", "Off"}, {"original", "Original thickness"}, {"pixel", "1 pixel"}}, "off"));
   defs.push_back(choice(key::kTextures, "Graphics", "Textures in 3D scenes",
                         "Sets whether 3D textures are drawn sharp, as on the DS, or smoothed: from the four "
                         "nearest texels, or from three of them, as the N64 does.",
                         {{"sharp", "Sharp (nearest)"}, {"smooth", "Smooth (bilinear)"}, {"n64", "N64 (3-point)"}},
                         "sharp"));
+  defs.push_back(toggle(key::kFineCoordinates, "Graphics", "High-resolution coordinates",
+                        "Above 1x, places 3D models between the DS's pixels, so that they move smoothly.", true));
+  defs.push_back(choice(key::kPolygonRoom, "Graphics", "Polygons in a picture",
+                        "How many polygons a 3D picture may have: the DS's 2048, or two or four times as many, so that "
+                        "full places and large built towns are drawn whole instead of losing parts.",
+                        {{"1", "As on the DS"}, {"2", "Twice as many"}, {"4", "Four times as many"}}, "4"));
+  defs.push_back(choice(key::kSmoothModels, "Graphics", "Rounder models (experiment)",
+                        "Draws the game's 3D models rounder: each triangle is cut into smaller ones that follow the "
+                        "model's curves. Sharp edges, such as the corners of houses, stay sharp. An experiment: some "
+                        "models can look puffed up.",
+                        {{"0", "Off"}, {"1", "A little"}, {"2", "More"}}, "0"));
   defs.push_back(toggle(key::kSound, "Sound", "Sound", "Plays the game's sound and music.", true));
   defs.push_back(number(key::kVolume, "Sound", "Volume", "Sets how loud the game's sound is, in percent.", 0, 100, 100));
   defs.push_back(choice(key::kSoundQuality, "Sound", "Sound quality",
@@ -207,15 +200,8 @@ std::vector<SettingDef> game_setting_definitions() {
                                    "Sets how loud the replacement music is, in percent of its usual level.", 0, 200, 100);
   music_volume.shown_with = std::string(key::kReplaceMusic);
   defs.push_back(music_volume);
-  defs.push_back(choice(key::kProgramLanguage, "Game", "Program language",
-                        "The language of the launcher, the settings and the menus. Automatic: as the computer is set.",
-                        {{"auto", "Automatic"}, {"german", "German (Deutsch)"}, {"english", "English"}, {"italian", "Italian (Italiano)"}},
-                        "auto"));
-  defs.push_back(toggle(key::kPlayBuilt, "Game", "Play the built game",
-                        "Plays the game built from your ROM, when there is one.",
-                        true));
-  defs.push_back(choice(key::kLanguage, "Game", "Language",
-                        "Sets the language of the game's text, from the next start of the game. Automatic: as the "
+  defs.push_back(choice(key::kLanguage, "Game", "Game text language",
+                        "Sets the language of the game's own text: its story, menus and names. Automatic: as the "
                         "computer is set, if the game has that language (otherwise English).",
                         {{"auto", "Automatic"},
                          {"english", "English"},
@@ -225,76 +211,111 @@ std::vector<SettingDef> game_setting_definitions() {
                          {"spanish", "Spanish (Espa\u00f1ol)"},
                          {"japanese", "Japanese"}},
                         "auto"));
-  defs.push_back(toggle(key::kAnalogWalking, kControlsChapter.data(), "Left stick: analog walking",
-                        "On the field, a controller's left stick walks in any direction, from a walk to a run "
-                        "by how far it is pushed. Off: the stick is the d-pad, as everywhere else.",
-                        true));
-  defs.push_back(toggle(key::kSkipOpening, "Quality of life", "Skip the opening with Start",
+  defs.back().note = "Text in the game";
+  defs.back().after_restart = true;
+  defs.push_back(toggle(key::kSkipOpening, "Game", "Skip the opening",
                         "In a new game, Start skips the long story at the start, up to the game's title.",
                         true));
-  defs.push_back(choice(key::kPartyFollow, "Quality of life", "Party walks behind",
+  defs.back().note = "with Start";
+  defs.push_back(choice(key::kPartyFollow, "Game", "Party walks behind",
                         "On the field, the front row of the party walks behind the leader, as in the earlier "
                         "Golden Sun games: up to this many. They follow the leader's way, walk and stand, and "
                         "are made again in each area, the world map too; on the ship they are hidden.",
                         {{"off", "Off"}, {"1", "1"}, {"2", "2"}, {"3", "3"}}, "3"));
-  defs.push_back(choice(key::kBattleSpeed, "Quality of life", "Battle speed",
+  defs.back().note = "Companions on the field";
+  defs.push_back(choice(key::kBattleSpeed, "Game", "Battle speed",
                         "Runs battles this many times as fast, from the battle's music until the field is back; then "
                         "the speed chosen with 1, 2 and 3 again. The game itself stays as it is.",
-                        {{"off", "Off"}, {"2", "2x"}, {"4", "4x"}}, "off"));
-  defs.push_back(choice(key::kWalkSpeed, "Quality of life", "Walking speed",
+                        {{"off", "Normal"}, {"2", "2x"}, {"4", "4x"}}, "off"));
+  defs.push_back(choice(key::kWalkSpeed, "Game", "Walking speed",
                         "On the field, the leader walks and runs this many times as fast as the game's run, with the "
                         "d-pad and the stick alike; the rest of the game stays as it is. Climbing is not faster.",
-                        {{"off", "Off"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}, "off"));
-  defs.push_back(toggle(key::kMoreMemory, "Game", "More memory for the game",
-                        "Gives the game 6 MB more memory than the DS has, for when much is shown at once (the party "
-                        "walking behind, crowded places). The game uses it only when its own memory is full. "
-                        "Switched off, it takes effect at the next start.",
-                        true));
-  defs.push_back(toggle(key::kMoreTextureMemory, "Game", "More texture memory",
-                        "Gives the game's textures a fourth block of 128 KB besides the DS's three, for places with "
-                        "many different textures (towns, many figures). The game uses it only when its three blocks "
-                        "are full. Switched off, it takes effect at the next start.",
-                        true));
-  defs.push_back(toggle(key::kEnemyHp, "Quality of life", "Enemy HP bars",
+                        {{"off", "Normal"}, {"1.5", "1.5x"}, {"2", "2x"}, {"3", "3x"}}, "off"));
+  defs.push_back(toggle(key::kEnemyHp, "Game", "Enemy HP bars",
                         "In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle "
                         "screen.",
                         false));
-  defs.push_back(choice(key::kEncounterRate, "Quality of life", "Random battles",
+  defs.push_back(choice(key::kEncounterRate, "Game", "Random battles",
                         "How often battles come while walking: as the game has them, half as often, twice as often "
                         "or never. Battles of the story, and those you start yourself, stay as they are.",
                         {{"normal", "Normal"}, {"half", "Half as often"}, {"double", "Twice as often"}, {"off", "Off"}},
                         "normal"));
-  defs.push_back(toggle(key::kUnsavedWarning, "Quality of life", "Ask before quitting unsaved",
+  defs.push_back(toggle(key::kUnsavedWarning, "Game", "Ask before quitting",
                         "Quitting, or going back to the launcher, asks first when the game was not saved in the "
                         "last two minutes of play.",
                         true));
+  defs.back().note = "when not saved";
+  defs.push_back(toggle(key::kAnalogWalking, "Controls", "Left stick: analog walking",
+                        "On the field, a controller's left stick walks in any direction, from a walk to a run "
+                        "by how far it is pushed. Off: the stick is the d-pad, as everywhere else.",
+                        true));
+  defs.push_back(choice(key::kProgramLanguage, "Program", "Program language",
+                        "The language of the launcher, the settings and the menus. Automatic: as the computer is set.",
+                        {{"auto", "Automatic"}, {"german", "German (Deutsch)"}, {"english", "English"}, {"italian", "Italian (Italiano)"}},
+                        "auto"));
+  defs.back().note = "Menus of this program";
+  defs.push_back(toggle(key::kCheckUpdates, "Program", "Check for updates",
+                        "When the launcher starts, asks GitHub whether a newer version of Silver Dawn is out. "
+                        "Only the list of releases is fetched; nothing about you or your game is sent.",
+                        true));
+  defs.push_back(toggle(key::kAutoUpdate, "Program", "Update automatically",
+                        "When a newer version is out, the launcher downloads it from GitHub, puts it in place and "
+                        "starts it, while you are on its first page; your saves and settings stay. Off: it is "
+                        "offered, and Update now does the same.",
+                        false));
+  defs.back().note = "when a newer version is out";
+  defs.push_back(choice(key::kRenderer, "Advanced", "Drawing",
+                        "Sets what draws the window.",
+                        {{"vulkan", "Vulkan"}, {"system", "The system's own"}}, "vulkan"));
+  defs.back().after_restart = true;
+  defs.push_back(choice(key::kWorkerThreads, "Advanced", "Worker threads",
+                        "Runs the game on one thread and draws and shows its pictures on another, and splits "
+                        "the drawing of a picture between this many threads in all. The game, its timing and "
+                        "its pictures stay the same; with Off, everything runs on one thread. Auto uses as "
+                        "many as this computer has processors, at most 8 (Off with one).",
+                        {{"auto", "Auto"}, {"off", "Off"}, {"2", "2"}, {"4", "4"}, {"8", "8"}}, "auto"));
+  defs.back().after_restart = true;
+  defs.push_back(toggle(key::kMoreMemory, "Advanced", "More memory for the game",
+                        "Gives the game 6 MB more memory than the DS has, for when much is shown at once (the party "
+                        "walking behind, crowded places). The game uses it only when its own memory is full.",
+                        true));
+  defs.back().after_restart = true;
+  defs.push_back(toggle(key::kMoreTextureMemory, "Advanced", "More texture memory",
+                        "Gives the game's textures a fourth block of 128 KB besides the DS's three, for places with "
+                        "many different textures (towns, many figures). The game uses it only when its three blocks "
+                        "are full.",
+                        true));
+  defs.back().after_restart = true;
+  defs.push_back(toggle(key::kPlayBuilt, "Advanced", "Play the built game",
+                        "Plays the game built from your ROM, when there is one.",
+                        true));
+  defs.push_back(number(key::kBuildJobs, "Advanced", "Parallel jobs",
+                        "Sets how many files the builder compiles at once; 0 for one for each processor.",
+                        0, 256, 0));
+  defs.back().group = "Setup";
+  SettingDef compiler;
+  compiler.key = std::string(key::kBuildCompiler);
+  compiler.chapter = "Advanced";
+  compiler.label = "Compiler";
+  compiler.help = "Names a C++ compiler for the builder to use, such as g++ or clang++; empty for Zig.";
+  compiler.kind = SettingKind::Text;
+  compiler.group = "Setup";
+  defs.push_back(compiler);
+  defs.push_back(choice(key::kLogLevel, "Advanced", "Detail",
+                        "Sets how much the log records.",
+                        {{"error", "Errors"}, {"warning", "Warnings"}, {"info", "What happens (normal)"},
+                         {"debug", "In detail"}},
+                        "info"));
+  defs.back().group = "Log";
+  defs.push_back(number(key::kLogsKept, "Advanced", "Logs kept", "Sets how many runs' logs are kept.", 1, 100, 10));
+  defs.back().group = "Log";
+  // Not in a chapter: kept for the launcher, or shown on its Debug page.
   SettingDef rom;
   rom.key = std::string(key::kRom);
   rom.label = "ROM";
   rom.help = "Holds the ROM last chosen.";
   rom.kind = SettingKind::Text;
   defs.push_back(rom);
-  defs.push_back(number(key::kBuildJobs, "Builder", "Parallel jobs",
-                        "Sets how many files the builder compiles at once; 0 for one for each processor.",
-                        0, 256, 0));
-  SettingDef compiler;
-  compiler.key = std::string(key::kBuildCompiler);
-  compiler.chapter = "Builder";
-  compiler.label = "Compiler";
-  compiler.help = "Names a C++ compiler for the builder to use, such as g++ or clang++; empty for Zig.";
-  compiler.kind = SettingKind::Text;
-  defs.push_back(compiler);
-  defs.push_back(choice(key::kLogLevel, "Log", "Detail",
-                        "Sets how much the log records.",
-                        {{"error", "Errors"}, {"warning", "Warnings"}, {"info", "What happens (normal)"},
-                         {"debug", "In detail"}},
-                        "info"));
-  defs.push_back(number(key::kLogsKept, "Log", "Logs kept", "Sets how many runs' logs are kept.", 1, 100, 10));
-  // Shown on the launcher's Updates page, not in a chapter.
-  defs.push_back(toggle(key::kCheckUpdates, "", "Check for updates",
-                        "When the launcher starts, asks GitHub whether a newer version of Silver Dawn is out. "
-                        "Only the list of releases is fetched; nothing about you or your game is sent.",
-                        true));
   SettingDef skipped;
   skipped.key = std::string(key::kSkippedVersion);
   skipped.label = "Skipped version";
@@ -303,7 +324,7 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(skipped);
   // Shown on the launcher's Debug page, not in a chapter.
   defs.push_back(toggle(key::kFrameLog, "", "Frame log",
-                        "Writes what each frame costs to bright-dawn-frames.csv, next to the program, from the "
+                        "Writes what each frame costs to silver-dawn-frames.csv, next to the program, from the "
                         "next start of the game.",
                         false));
   defs.push_back(toggle(key::kFrameLogSync, "", "Sync mode",
@@ -327,7 +348,7 @@ std::vector<SettingDef> game_setting_definitions() {
                         "folder in the user data folder.",
                         false));
   defs.push_back(toggle(key::kPerfReport, "", "Performance report",
-                        "At the end of each game, writes bright-dawn-performance.json next to the program: the "
+                        "At the end of each game, writes silver-dawn-performance.json next to the program: the "
                         "system, the graphics card and its driver, the settings and what each frame cost. "
                         "No pictures, game text, names or paths.",
                         false));
@@ -467,8 +488,20 @@ std::vector<std::pair<std::string, std::string>> bottom_screen_switch(const plat
   return {{std::string(key::kPreviousArrangement), current}, {std::string(key::kArrangement), "bottom_only"}};
 }
 
-void reset_controls(platform::Settings& settings) {
+bool debug_hotkey(Hotkey hotkey) {
+  switch (hotkey) {
+    case Hotkey::PauseFrame:
+    case Hotkey::StepFrame:
+    case Hotkey::ResumeFrame:
+    case Hotkey::FrameOverlay:
+    case Hotkey::CaptureFrame: return true;
+    default: return false;
+  }
+}
+
+void reset_controls(platform::Settings& settings, bool debug) {
   for (const Control& c : controls()) {
+    if (debug_hotkey(c.hotkey) != debug) continue;
     settings.reset(c.keyboard_key);
     settings.reset(c.controller_key);
   }
@@ -570,15 +603,6 @@ nds::UserSettings::Language game_language(const platform::Settings& settings) {
   if (v == "italian") return Language::Italian;
   if (v == "spanish") return Language::Spanish;
   if (v == "japanese") return Language::Japanese;
-  if (v == "auto") {
-    // The European game's languages; Japanese is not among them, so a
-    // Japanese computer gets English, as any other.
-    const std::string_view code = i18n::first_of(i18n::system_languages(), {"en", "fr", "de", "it", "es"});
-    if (code == "fr") return Language::French;
-    if (code == "de") return Language::German;
-    if (code == "it") return Language::Italian;
-    if (code == "es") return Language::Spanish;
-  }
   return Language::English;
 }
 

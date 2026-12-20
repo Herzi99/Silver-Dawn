@@ -3,12 +3,12 @@
 Pre-release, built from `main` when a release was asked for, after all
 checks passed. No ROM and no game data are included.
 
-- `bright-dawn-windows-x86_64.zip`: Windows, 64-bit
-- `bright-dawn-linux-x86_64.tar.gz`: Linux, 64-bit (needs X11 or Wayland)
+- `silver-dawn-windows-x86_64.zip`: Windows, 64-bit
+- `silver-dawn-linux-x86_64.tar.gz`: Linux, 64-bit (needs X11 or Wayland)
 - `SHA256SUMS.txt`: checksums of the packages
 
 Silver Dawn is Bright Dawn with Silver Dusk, the mod builder for *Dark Dawn*,
-built in. Unpack and start **`bright-dawn`** (`bright-dawn.exe` on Windows);
+built in. Unpack and start **`silver-dawn`** (`silver-dawn.exe` on Windows);
 only this one: Silver Dusk's town builder next to it is started from inside.
 Drop your own ROM of *Golden Sun: Dark Dawn* (Europe, BO5P) on the window. The
 first time (and after each update) the game is built from it: its code
@@ -26,7 +26,7 @@ needed while it runs. Then **Play**.
   played by itself.
 - A patched game keeps its own save and its own built game.
 
-*Deutsch:* Entpacken, **`bright-dawn.exe`** starten (nur diese), die eigene
+*Deutsch:* Entpacken, **`silver-dawn.exe`** starten (nur diese), die eigene
 ROM ins Fenster ziehen, beim ersten Mal bauen lassen, dann **Play**. Einen Mod
 spielst du, indem du danach seine `.xdelta` ins Fenster ziehst; eigene Mods
 baust du über den Reiter **Silver Dusk**.

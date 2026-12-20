@@ -19,7 +19,7 @@
 //   Software Foundation, either version 3 of the License, or (at your option)
 //   any later version.
 //
-// Bright Dawn uses it under the GPL-3.0, its own licence (LICENSE).
+// Silver Dawn uses it under the GPL-3.0, its own licence (LICENSE).
 #pragma once
 
 #include <array>
