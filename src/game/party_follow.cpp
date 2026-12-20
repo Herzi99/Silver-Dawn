@@ -118,21 +118,6 @@ bool in_air(const char* move) {
                              [move](const char* air) { return std::strcmp(move, air) == 0; });
 }
 
-std::array<std::uint32_t, PartyFollow::kMostCompanions> following(const std::array<std::uint8_t, 4>& order,
-                                                                  std::uint32_t leader, int count,
-                                                                  const std::array<bool, 8>& downed) {
-  std::array<std::uint32_t, PartyFollow::kMostCompanions> wanted;
-  wanted.fill(0xFF);
-  std::size_t n = 0;
-  const auto most = static_cast<std::size_t>(std::clamp(count, 0, PartyFollow::kMostCompanions));
-  for (const std::uint8_t character : order) {
-    if (n >= most || character == 0xFF) break;
-    if (character >= 8 || character == leader || downed[character]) continue;
-    wanted[n++] = character;
-  }
-  return wanted;
-}
-
 bool walk_animation(const std::string& name) {
   return std::any_of(PartyFollow::kWalks.begin(), PartyFollow::kWalks.end(),
                      [&name](const char* walk) { return name == walk; });
@@ -538,22 +523,17 @@ void PartyFollow::after(runtime::Machine& machine) {
   note("following");
   const bool in_front = field_in_front(bus);
 
-  // Who walks behind: the front row without the leader, and without those
-  // downed (HP 0) until they are revived.
+  // Who walks behind: the front row without the leader.
   const std::uint32_t leader_character =
       flag_set(bus, kSixthCharacterFlag) ? kSixthCharacter : read16(bus, kState + kCharacterOffset);
-  std::array<std::uint8_t, 4> order{};
-  std::array<bool, 8> down{};
-  for (std::uint32_t i = 0; i < 4; ++i) order[i] = static_cast<std::uint8_t>(read8(bus, kPartyOrder + i));
-  for (std::uint32_t c = 0; c < 8; ++c)
-    down[c] = read16(bus, kState + kCharacterRecords + kCharacterRecordSize * c + kHpOffset) == 0;
-  const std::array<std::uint32_t, kMostCompanions> wanted = following(order, leader_character, count, down);
-  for (const std::uint8_t character : order) {
+  std::array<std::uint32_t, kMostCompanions> wanted;
+  wanted.fill(0xFF);
+  int n = 0;
+  for (std::uint32_t i = 0; i < 4 && n < std::min(count, kMostCompanions); ++i) {
+    const std::uint32_t character = read8(bus, kPartyOrder + i);
+    if (character == 0xFF) break;
     if (character >= 8 || character == leader_character) continue;
-    if (down[character] != downed_[character])
-      log::info("party", "companion " + std::to_string(character) +
-                             (down[character] ? ": downed, left out" : ": revived, follows again"));
-    downed_[character] = down[character];
+    wanted[static_cast<std::size_t>(n++)] = character;
   }
 
   // A point every kTrailStep; through a move (a jump), one each frame it
@@ -574,16 +554,6 @@ void PartyFollow::after(runtime::Machine& machine) {
   }
   lead_move_ = move;
 
-  // One already out that is wanted at another place in the row (one before
-  // it was downed, or is back): it moves up or back there, not made anew.
-  for (std::size_t k = 0; k < companions_.size(); ++k) {
-    if (wanted[k] == 0xFF || companions_[k].character == wanted[k] || companions_[k].making) continue;
-    for (std::size_t j = 0; j < companions_.size(); ++j)
-      if (j != k && companions_[j].character == wanted[k] && !companions_[j].making && companions_[j].actor != 0) {
-        std::swap(companions_[j], companions_[k]);
-        break;
-      }
-  }
   FieldPoint before = lead;  // Where the one before stands.
   for (std::size_t k = 0; k < companions_.size(); ++k) {
     Companion& c = companions_[k];

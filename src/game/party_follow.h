@@ -7,9 +7,7 @@
 // program runs right after it returns (Machine::CallHook), before the frame
 // is drawn. There:
 // - the companions are the front row of the party order (kPartyOrder, the
-//   first four, 0xff ends) without the leader and those downed (HP 0: they
-//   follow again once revived), up to `count` of them, closed up (one out
-//   already moves up into the place of one downed);
+//   first four, 0xff ends) without the leader, up to `count` of them;
 // - a companion that is not there is made the way the game puts people into
 //   an area (kMakePerson), but into a free townspeople slot (8 to 31,
 //   kPeople; kPlace) rather than its party slot, since the game takes the
@@ -165,9 +163,6 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kState = 0x0207B204, kModeOffset = 0x2C42, kCharacterOffset = 0x2BEC;
   static constexpr std::uint32_t kOtherMode = 4;  // On the ship.
   static constexpr std::uint32_t kPartyOrder = 0x0207DDF2;
-  // The characters' records in kState (0x15C bytes each), with the HP now
-  // (16 bits), as ui/party_view.h reads them.
-  static constexpr std::uint32_t kCharacterRecords = 0x28, kCharacterRecordSize = 0x15C, kHpOffset = 0x52;
   static constexpr std::uint32_t kFlags = 0x0207BD0C, kSixthCharacterFlag = 47, kSixthCharacter = 5;
   static constexpr std::uint32_t kCharacters = 0x021ED664;  // Party slots 0 to 7.
   static constexpr std::uint32_t kPeople = 0x021ED6F8;      // Indexed by slot, 8 to 31.
@@ -291,8 +286,6 @@ class PartyFollow : public runtime::Machine::CallHook {
   std::array<Companion, kMostCompanions> companions_{};
   // By character: the game took the companion's slot in this area.
   std::array<bool, 8> taken_{};
-  // By character: downed (HP 0) as last seen, for the log.
-  std::array<bool, 8> downed_{};
   // Companions hidden and left behind in this area (no longer wanted): they
   // are not taken for persons of the game's own.
   std::vector<std::uint32_t> left_;
@@ -312,12 +305,5 @@ class PartyFollow : public runtime::Machine::CallHook {
   int without_after_ = 0;         // Field frames begun (before) without coming back (after).
   FieldPoint last_leader_;
 };
-
-// Who walks behind the leader (character `leader`): the first `count` (up to
-// PartyFollow::kMostCompanions) of the front row `order` (0xff ends it)
-// without the leader and those `downed` (HP 0), closed up; 0xff for none.
-std::array<std::uint32_t, PartyFollow::kMostCompanions> following(const std::array<std::uint8_t, 4>& order,
-                                                                  std::uint32_t leader, int count,
-                                                                  const std::array<bool, 8>& downed);
 
 }  // namespace bd::game
