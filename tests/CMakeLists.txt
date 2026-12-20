@@ -54,6 +54,8 @@ add_executable(bd_tests
   test_texture_pack.cpp
   test_opening_skip.cpp
   test_menu_wheel.cpp
+  test_quick_heal.cpp
+  test_quick_heal_slot.cpp
   test_stick_walk.cpp
   test_encounter_rate.cpp
   test_battle_enemies.cpp

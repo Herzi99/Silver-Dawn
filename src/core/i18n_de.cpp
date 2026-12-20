@@ -1267,6 +1267,18 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Lebensbalken der Gegner"},
       {"In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle screen.",
        "Zeigt im Kampf die KP jedes Gegners als Zahl und Balken rechts im Kampfbild."},
+      {"Quick heal",
+       "Schnellheilung"},
+      {"right mouse button or R",
+       "rechte Maustaste oder R"},
+      {"On the field, the right mouse button or R heals the whole party with the healing Psynergy "
+       "its members know, as if each spell were cast from the menu: it costs their PP. Those who are "
+       "down are not revived. The R slot at the top right of the touch screen shows it, in place of "
+       "a Psynergy put on R.",
+       "Auf dem Feld heilt die rechte Maustaste oder R die ganze Gruppe mit der Heil-Psynergie, die "
+       "ihre Mitglieder kennen, als würde jeder Zauber aus dem Menü gewirkt: Das kostet ihre PP. Wer "
+       "besiegt ist, wird nicht wiederbelebt. Das R-Feld oben rechts auf dem Touchscreen zeigt sie, "
+       "anstelle einer Psynergie auf R."},
       {"Djinn found: {0} of {1}",
        "Djinn gefunden: {0} von {1}"},
       {"Not found yet",

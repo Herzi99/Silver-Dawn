@@ -169,6 +169,8 @@ constexpr const char* kUsage =
     "                        -100 to 100, down positive) from frame F to frame L\n"
     "  --wheel N@F           turn the mouse wheel N notches in frame F (down positive,\n"
     "                        -9 to 9); may be given more than once\n"
+    "  --right-click F       click the right mouse button in frame F (on the field, the\n"
+    "                        quick heal); may be given more than once\n"
     "  --capture FILE        with --frames, write the window's last frame to FILE (BMP)\n"
     "  --capture-every N     with --capture, also write every Nth frame, to FILE-N.bmp\n"
     "  --capture-from F      with --capture-every, from frame F on\n"
@@ -200,7 +202,8 @@ constexpr const char* kUsage =
     "Keyboard, unless changed in Settings, Controls: arrows, X = A, Z = B, S = X,\n"
     "A = Y, Q = L, W = R, Enter = Start, Right Shift = Select. Controllers: by\n"
     "position, as on the DS. The left mouse\n"
-    "button on the touch screen is the stylus. Escape (or a controller's guide\n"
+    "button on the touch screen is the stylus; the right button (and R) on the field:\n"
+    "the quick heal. Escape (or a controller's guide\n"
     "button): the menu. F11 or Alt+Enter: full screen. Tab: the screens' arrangements in turn.\n"
     "F12: whole-number scaling or fill. F9: the touch screen alone, or back.\nF10: the top screen's small picture on or off (with the large touch screen).\n";
 
@@ -1025,6 +1028,9 @@ int main(int argc, char** argv) {
         return 1;
       }
       options.wheel.push_back(*turn);
+      ++i;
+    } else if (arg == "--right-click" && has_value && parse_number(argv[i + 1], 1, 1LL << 40, number)) {
+      options.right_clicks.push_back(static_cast<std::uint64_t>(number));
       ++i;
     } else if (arg == "--capture-from" && has_value && parse_number(argv[i + 1], 1, 1LL << 40, number)) {
       options.capture_from = static_cast<std::uint64_t>(number);
