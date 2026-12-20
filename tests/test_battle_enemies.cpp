@@ -1,6 +1,8 @@
 #include <unordered_map>
 
 #include "game/battle_enemies.h"
+#include "game/fought_enemies.h"
+#include "temp_dir.h"
 #include "test.h"
 
 using bd::game::BattleEnemies;
@@ -24,6 +26,9 @@ class Memory : public bd::game::GuestMemory {
     put16(at + BattleEnemies::kLevel, static_cast<std::uint16_t>(level));
     put16(at + BattleEnemies::kMostHp, static_cast<std::uint16_t>(most));
     put16(at + BattleEnemies::kHp, static_cast<std::uint16_t>(hp));
+  }
+  void id(int slot, std::uint32_t number) {
+    words[BattleEnemies::kFirstRecord + static_cast<std::uint32_t>(slot) * BattleEnemies::kRecordSize + BattleEnemies::kId] = number;
   }
   std::unordered_map<std::uint32_t, std::uint32_t> words;
 };
@@ -53,4 +58,33 @@ TEST(battle_enemies_leaves_out_what_is_no_enemy) {
   m.words[BattleEnemies::kGameCodeAddress] = 0x45354F42;  // "BO5E": not read.
   m.record(3, u"Ratte", 4, 10, 35);
   CHECK(BattleEnemies::read(m).empty());
+}
+
+TEST(battle_enemies_reads_the_enemy_number) {
+  Memory m;
+  m.words[BattleEnemies::kGameCodeAddress] = BattleEnemies::kGameCode;
+  m.record(2, u"Ratte 1", 4, 35, 35);
+  m.id(2, 34);
+  const auto enemies = BattleEnemies::read(m);
+  CHECK(enemies.size() == 1 && enemies[0].id == 34);
+}
+
+TEST(fought_enemies_are_kept_in_a_file) {
+  bd_test::TempDir dir;
+  const auto file = dir.path() / "BO5P.gegner.txt";
+  {
+    bd::game::FoughtEnemies f;
+    f.open(file);
+    CHECK(f.all().empty());
+    bd::game::BattleEnemy a, b, c;
+    a.id = 34, a.name = "Ratte 1";
+    b.id = 34, b.name = "Ratte 2";
+    c.id = 40, c.name = "Drohne";
+    f.saw({a, b, c});
+    CHECK(f.all().size() == 2 && f.all().at(34) == "Ratte");
+  }
+  CHECK(dir.read("BO5P.gegner.txt") == "34\tRatte\n40\tDrohne\n");
+  bd::game::FoughtEnemies again;
+  again.open(file);
+  CHECK(again.all().size() == 2 && again.all().at(40) == "Drohne");
 }

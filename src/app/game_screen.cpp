@@ -1473,8 +1473,10 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
   encounter_rate_.frame(memory, config.encounter_rate);
-  if (config.enemy_hp) {
+  {
     std::vector<game::BattleEnemy> enemies = game::BattleEnemies::read(memory);
+    if (!enemies.empty()) fought_.saw(enemies);
+    if (!config.enemy_hp) enemies.clear();
     const std::lock_guard<std::mutex> lock(enemies_mutex_);
     enemies_ = std::move(enemies);
   }

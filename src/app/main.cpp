@@ -568,6 +568,12 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
         if (auto names = assets::read_game_text(rom.value(), "scenename", ui::game_language(a.settings), true))
           screen->set_place_names(std::move(names.value()));
       }
+      if (keeper) {
+        // The enemies this save has fought, next to it (training ground).
+        std::filesystem::path fought = keeper->path();
+        fought.replace_extension(".gegner.txt");
+        screen->set_fought_file(fought);
+      }
       log::info("game", "started");
     } else {
       screen->attach(console);

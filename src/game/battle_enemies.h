@@ -22,6 +22,7 @@ namespace bd::game {
 
 struct BattleEnemy {
   std::string name;  // UTF-8.
+  std::uint32_t id = 0;  // The enemy's number in the game's table of enemies.
   int level = 0;
   int hp = 0;
   int most_hp = 0;
@@ -35,7 +36,9 @@ class BattleEnemies {
   static constexpr std::uint32_t kFirstRecord = 0x02160F34;
   static constexpr std::uint32_t kRecordSize = 0x194;
   static constexpr int kSlots = 8;
-  static constexpr std::uint32_t kLevel = 0x28, kMostHp = 0x2A, kHp = 0x52;
+  // kId: the enemy's number in the game's enemy table (a Ratte, number 34,
+  // had 34 there).
+  static constexpr std::uint32_t kId = 0x134, kLevel = 0x28, kMostHp = 0x2A, kHp = 0x52;
   static constexpr int kNameLength = 20;
 
   // The enemies in their records now, in the order of their slots; a slot

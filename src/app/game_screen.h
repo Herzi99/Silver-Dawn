@@ -50,6 +50,7 @@
 #include "game/heap_extension.h"
 #include "game/texture_slot_extension.h"
 #include "game/encounter_rate.h"
+#include "game/fought_enemies.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
 #include "game/stick_walk.h"
@@ -283,6 +284,8 @@ class GameScreen {
  public:
   void set_kernel_text(std::vector<std::string> text) { kernel_text_ = std::move(text); }
   void set_chests(std::vector<game::Chest> chests) { chests_ = std::move(chests); }
+  // Where the enemies this save has fought are kept (next to the save).
+  void set_fought_file(std::filesystem::path file) { fought_.open(std::move(file)); }
   void set_place_names(std::vector<std::string> names) { place_names_ = std::move(names); }
   // The texture pack beside a ROM (<ROM>.textures), added to the player's.
   void add_rom_textures(const std::filesystem::path& rom);
@@ -473,6 +476,8 @@ class GameScreen {
   // (Settings, Quality of life).
   game::OpeningSkip opening_skip_;
   game::EncounterRate encounter_rate_;
+  // The enemies this save has fought (for the training ground's own battles).
+  game::FoughtEnemies fought_;
   bool was_skipping_ = false;
   game::StickWalk stick_walk_;
   // The party behind the leader (game/party_follow.h; Settings, Quality of
