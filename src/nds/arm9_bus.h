@@ -59,6 +59,12 @@ class Arm9Bus : public runtime::Bus {
   // Video memory does not count as memory code can be in: no program is
   // known to run code from there, and it has no single place to point at.
   bool has_code_memory(std::uint32_t address) override { return locate(address, false) != nullptr; }
+  const std::uint8_t* plain_bytes(std::uint32_t address, std::uint32_t length) override {
+    if (length == 0) return nullptr;
+    const std::uint8_t* first = locate(address, false);
+    // All in the one piece of memory the first is in.
+    return first != nullptr && locate(address + length - 1, false) == first + (length - 1) ? first : nullptr;
+  }
 
   const std::uint8_t* main_memory() const { return main_ram_.data(); }  // kMainRamSize bytes.
   VideoMemory& video_memory() { return video_; }

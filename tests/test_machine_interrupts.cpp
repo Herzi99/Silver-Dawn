@@ -18,6 +18,7 @@ using ds::u32;
 constexpr u32 kAcknowledge = 0x8000;  // A write here clears the interrupt request.
 constexpr u32 kFlag = 0x8004;         // What the handler leaves for the program.
 constexpr u32 kReturn = 0x2000;       // Where the test's call returns to.
+constexpr u32 kRaise = 0x800C;        // A write here asks for an interrupt.
 
 class Memory : public bd::runtime::Bus {
  public:
@@ -32,6 +33,7 @@ class Memory : public bd::runtime::Bus {
   }
   void write32(u32 a, u32 v) override {
     if (a == kAcknowledge && machine != nullptr) machine->set_interrupt_line(false);
+    if (a == kRaise && machine != nullptr) machine->set_interrupt_line(true);
     write16(a, static_cast<std::uint16_t>(v));
     write16(a + 2, static_cast<std::uint16_t>(v >> 16));
   }
@@ -156,6 +158,14 @@ void f_far_start(ds::Cpu& c) {
   ds::jump(c, 0x00003000u);
 }
 
+// 0x4400: asks for an interrupt, then returns to 0x4200, where no call
+// site waits and no translation starts (as code that returns elsewhere).
+void f_raise_and_return_elsewhere(ds::Cpu& c) {
+  c.executed += 2;
+  c.wr32(kRaise, 1);
+  c.ret_to = 0x00004200u;
+}
+
 const TranslatedEntry kTable[] = {
     {0x00000008u, f_svc, -1, nullptr, 0},
     {0x00000018u, f_irq, -1, nullptr, 0},
@@ -164,6 +174,7 @@ const TranslatedEntry kTable[] = {
     {0x00003000u, f_far_a, -1, nullptr, 0},
     {0x00003100u, f_far_b, -1, nullptr, 0},
     {0x00003200u, f_far_start, -1, nullptr, 0},
+    {0x00004400u, f_raise_and_return_elsewhere, -1, nullptr, 0},
     {0, nullptr, 0, nullptr, 0},
 };
 
@@ -360,4 +371,21 @@ TEST(the_interpreter_takes_an_interrupt_through_the_translated_vector) {
   // "beq" and once round.
   CHECK(rig.machine.statistics().interpreted_instructions == 7);
   CHECK(rig.machine.statistics().native_jumps_from_interpreter == 1);  // To the vector.
+}
+
+TEST(an_interrupt_due_before_a_patched_branch_is_taken_without_the_interpreter) {
+  // 0x4200: a plain branch where no translation starts ("b 0x1000", as the
+  // game patches into its fast code memory), returned to with an interrupt
+  // due: taken there through the translated vector, then the branch.
+  Rig rig;
+  rig.memory.write32(0x4200, 0xEA000000u | (((0x1000u - (0x4200u + 8u)) >> 2) & 0x00FFFFFFu));
+  rig.machine.call_function(0x4400, kReturn);
+  const ds::Cpu& c = rig.machine.cpu();
+  CHECK(rig.hardware.unhandled_count == 0 && !rig.machine.stopped());
+  CHECK(rig.machine.statistics().interrupts_taken == 1);
+  CHECK(rig.machine.statistics().interrupts_before_branches == 1);
+  CHECK(rig.machine.statistics().branches_taken_natively == 1);
+  CHECK(rig.machine.statistics().interpreter_entries.empty());
+  CHECK(c.r[0] == 0x4204);  // The flag: the handler's link register, the branch + 4.
+  CHECK((c.cpsr_ctrl & 0x1Fu) == 0x1F && c.r[13] == 0x7000);
 }

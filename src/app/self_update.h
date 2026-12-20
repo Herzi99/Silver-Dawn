@@ -60,7 +60,8 @@ std::optional<std::filesystem::path> package_root(const std::filesystem::path& u
 
 // The package's files at `root` put in the place of those in `install`
 // (moved, each replaced one renamed to .old), and the retired files put
-// aside. On success `program` is the new program; on failure, the files are
+// aside. A package without the program under its name of now
+// (kProgramNames[0]) is refused, nothing touched. On success `program` is the new program; on failure, the files are
 // as they were and `error` says why.
 bool install_package(const std::filesystem::path& root, const std::filesystem::path& install,
                      std::filesystem::path& program, std::string& error);

@@ -104,7 +104,7 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(toggle(key::kTitleLogo, "Picture", "Title logo",
                         "On the game's title, shows its logo from the top screen on the touch screen too, above "
                         "its text: most of use with Bottom screen only. With the graphics hardware.",
-                        true));
+                        false));
   defs.back().note = "on the touch screen";
   defs.push_back(choice(key::k3DDrawing, "Graphics", "3D drawing",
                         "Sets what draws 3D scenes: the graphics hardware (fast, sharper) or the processor (exact).",
@@ -258,7 +258,12 @@ std::vector<SettingDef> game_setting_definitions() {
                         true));
   defs.push_back(choice(key::kProgramLanguage, "Program", "Program language",
                         "The language of the launcher, the settings and the menus. Automatic: as the computer is set.",
-                        {{"auto", "Automatic"}, {"german", "German (Deutsch)"}, {"english", "English"}, {"italian", "Italian (Italiano)"}},
+                        {{"auto", "Automatic"},
+                         {"german", "German (Deutsch)"},
+                         {"english", "English"},
+                         {"italian", "Italian (Italiano)"},
+                         {"french", "French (Fran\u00e7ais)"},
+                         {"spanish", "Spanish (Espa\u00f1ol)"}},
                         "auto"));
   defs.back().note = "Menus of this program";
   defs.push_back(toggle(key::kCheckUpdates, "Program", "Check for updates",
@@ -329,6 +334,12 @@ std::vector<SettingDef> game_setting_definitions() {
   skipped.help = "Holds the version that the launcher does not offer again (Skip this version); empty for none.";
   skipped.kind = SettingKind::Text;
   defs.push_back(skipped);
+  SettingDef seen;
+  seen.key = std::string(key::kSeenVersion);
+  seen.label = "Version seen";
+  seen.help = "Holds the version the last run was, for the list of what is new after an update.";
+  seen.kind = SettingKind::Text;
+  defs.push_back(seen);
   // Shown on the launcher's Debug page, not in a chapter.
   defs.push_back(toggle(key::kFrameLog, "", "Frame log",
                         "Writes what each frame costs to silver-dawn-frames.csv, next to the program, from the "
@@ -569,6 +580,8 @@ i18n::Language program_language(const platform::Settings& settings) {
   if (chosen == "german") return i18n::Language::German;
   if (chosen == "english") return i18n::Language::English;
   if (chosen == "italian") return i18n::Language::Italian;
+  if (chosen == "french") return i18n::Language::French;
+  if (chosen == "spanish") return i18n::Language::Spanish;
   return i18n::system_language();
 }
 

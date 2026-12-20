@@ -19,19 +19,37 @@ namespace {
 
 std::atomic<Language> current{Language::English};
 
-using Table = std::unordered_map<std::string_view, const char*>;
+using Lookup = std::unordered_map<std::string_view, const char*>;
 
-Table make(const std::vector<std::pair<const char*, const char*>>& pairs) {
-  Table t;
+Lookup make(const std::vector<std::pair<const char*, const char*>>& pairs) {
+  Lookup t;
   for (const auto& [english, translated] : pairs) t.emplace(english, translated);
   return t;
 }
 
 // The table of a language other than English.
-const Table& table_of(Language language) {
-  static const Table german = make(german_table());
-  static const Table italian = make(italian_table());
-  return language == Language::Italian ? italian : german;
+const Lookup& table_of(Language language) {
+  static const Lookup german = make(german_table());
+  static const Lookup italian = make(italian_table());
+  static const Lookup french = make(french_table());
+  static const Lookup spanish = make(spanish_table());
+  switch (language) {
+    case Language::Italian: return italian;
+    case Language::French: return french;
+    case Language::Spanish: return spanish;
+    default: return german;
+  }
+}
+
+// The two-letter code of a language.
+const char* code_of(Language language) {
+  switch (language) {
+    case Language::German: return "de";
+    case Language::Italian: return "it";
+    case Language::French: return "fr";
+    case Language::Spanish: return "es";
+    default: return "en";
+  }
 }
 
 // "Label##id" translated: kept, so that its text lives on.
@@ -44,7 +62,7 @@ const char* with_id(std::string_view english, Language language) {
   static std::mutex mutex;
   static std::unordered_map<std::string, std::string> made;
   const std::lock_guard<std::mutex> lock(mutex);
-  std::string& text = made[std::string(english) + (language == Language::Italian ? "\x01" "it" : "\x01" "de")];
+  std::string& text = made[std::string(english) + "\x01" + code_of(language)];
   if (text.empty()) text = std::string(found->second) + std::string(english.substr(at));
   return text.c_str();
 }
@@ -56,7 +74,8 @@ void set_language(Language language) { current.store(language); }
 Language language() { return current.load(); }
 
 std::optional<Language> language_of_locales(std::string_view locales) {
-  // "de_DE.UTF-8", "it-IT", "en_GB:en", "fr:de": the first that has texts.
+  // "de_DE.UTF-8", "it-IT", "es-419", "en_GB:en", "ja:fr": the first that
+  // has texts.
   while (!locales.empty()) {
     const std::size_t end = (std::min)(locales.find_first_of(":,;"), locales.size());
     const std::string_view one = locales.substr(0, end);
@@ -66,6 +85,8 @@ std::optional<Language> language_of_locales(std::string_view locales) {
     const char b = static_cast<char>(std::tolower(static_cast<unsigned char>(one[1])));
     if (a == 'd' && b == 'e') return Language::German;
     if (a == 'i' && b == 't') return Language::Italian;
+    if (a == 'f' && b == 'r') return Language::French;
+    if (a == 'e' && b == 's') return Language::Spanish;
     if (a == 'e' && b == 'n') return Language::English;
   }
   return std::nullopt;
@@ -129,8 +150,19 @@ std::string_view first_of(const std::vector<std::string>& wanted, std::initializ
 }
 
 Language system_language() {
-  const std::string_view code = first_of(system_languages(), {"en", "de", "it"});
-  return code == "de" ? Language::German : code == "it" ? Language::Italian : Language::English;
+  const std::string_view code = first_of(system_languages(), {"en", "de", "it", "fr", "es"});
+  return code == "de"   ? Language::German
+         : code == "it" ? Language::Italian
+         : code == "fr" ? Language::French
+         : code == "es" ? Language::Spanish
+                        : Language::English;
+}
+
+std::vector<Table> tables() {
+  return {{Language::German, "German", &german_table()},
+          {Language::Italian, "Italian", &italian_table()},
+          {Language::French, "French", &french_table()},
+          {Language::Spanish, "Spanish", &spanish_table()}};
 }
 
 const char* tr(const char* english) {

@@ -87,42 +87,100 @@ TEST(the_leaders_jumps_are_copied_and_its_walks_are_its_own_moving) {
   CHECK(!bd::game::walk_animation("TRUCK_JUMP"));
 }
 
-TEST(moved_without_walking_is_a_ride_until_the_leader_walks) {
-  bd::game::RideWatch ride;
+TEST(moved_without_walking_is_a_ride_until_the_leader_walks_on) {
+  using bd::game::RideWatch;
+  RideWatch ride;
   // Walking: no ride.
-  for (int i = 0; i < 20; ++i) CHECK(!ride.update(0x200, true));
-  // Moved while standing (in a gondola): a ride after a few frames.
+  for (int i = 0; i < 20; ++i) CHECK(!ride.update(0x200, 0, true, false));
+  // Moved while standing (on a lift): a ride after a few frames.
   bool hidden = false;
-  for (int i = 0; i < bd::game::RideWatch::kCarriedFrames; ++i) hidden = ride.update(0x100, false);
+  for (int i = 0; i < RideWatch::kCarriedFrames; ++i) hidden = ride.update(0x100, 0, false, false);
   CHECK(hidden && ride.riding());
   // A stop on the way does not end it at once.
-  for (int i = 0; i < 10; ++i) CHECK(ride.update(0, false));
-  CHECK(ride.update(0x100, false));
-  // It walks off: over.
-  CHECK(!ride.update(0x200, true));
+  for (int i = 0; i < 10; ++i) CHECK(ride.update(0, 0, false, false));
+  CHECK(ride.update(0x100, 0, false, false));
+  // A step or two of a walk is not the end of it.
+  CHECK(ride.update(0x200, 0, true, false));
+  CHECK(ride.update(0x100, 0, false, false));
+  // It walks off for a while: over.
+  for (int i = 0; i < RideWatch::kWalkedFrames - 1; ++i) CHECK(ride.update(0x200, 0, true, false));
+  CHECK(!ride.update(0x200, 0, true, false));
   CHECK(!ride.riding());
 }
 
 TEST(a_ride_ends_when_the_leader_has_stood_still_long_enough) {
-  bd::game::RideWatch ride;
-  for (int i = 0; i < 10; ++i) ride.update(0x100, false);
+  using bd::game::RideWatch;
+  RideWatch ride;
+  for (int i = 0; i < 10; ++i) ride.update(0x100, 0, false, false);
   CHECK(ride.riding());
   bool hidden = true;
-  for (int i = 0; i < bd::game::RideWatch::kRideEndFrames; ++i) hidden = ride.update(0, false);
+  for (int i = 0; i < RideWatch::kRideEndFrames; ++i) hidden = ride.update(0, 0, false, false);
   CHECK(!hidden && !ride.riding());
+}
+
+TEST(sitting_in_a_gondola_or_climbing_is_away_at_once_and_while_it_lasts) {
+  using bd::game::RideWatch;
+  RideWatch ride;
+  CHECK(ride.update(0, 0, false, true));
+  CHECK(ride.riding());
+  // Sitting still in it long: still away.
+  for (int i = 0; i < 2 * RideWatch::kRideEndFrames; ++i) CHECK(ride.update(0, 0, false, true));
+  // Off it, standing: away until it walks or has stood long enough.
+  CHECK(ride.update(0, 0, false, false));
+  // A walk straight up (the top of a tree) is no walk on the ground.
+  for (int i = 0; i < 2 * RideWatch::kWalkedFrames; ++i) CHECK(ride.update(0x80, 0x300, true, false));
+  for (int i = 0; i < RideWatch::kWalkedFrames - 1; ++i) CHECK(ride.update(0x200, 0x40, true, false));
+  CHECK(!ride.update(0x200, 0x40, true, false));
 }
 
 TEST(a_leader_put_elsewhere_hides_the_companions_for_a_frame) {
   bd::game::RideWatch ride;
-  CHECK(ride.update(0x10000, true));
+  CHECK(ride.update(0x10000, 0, true, false));
   CHECK(!ride.riding());
-  CHECK(!ride.update(0x200, true));
+  CHECK(!ride.update(0x200, 0, true, false));
 }
 
 TEST(a_frame_or_two_standing_while_moving_is_no_ride) {
   bd::game::RideWatch ride;
-  CHECK(!ride.update(0x200, false));
-  CHECK(!ride.update(0x200, false));
-  CHECK(!ride.update(0x200, true));
+  CHECK(!ride.update(0x200, 0, false, false));
+  CHECK(!ride.update(0x200, 0, false, false));
+  CHECK(!ride.update(0x200, 0, true, false));
   CHECK(!ride.riding());
+}
+
+TEST(rides_and_climbs_are_known_by_their_animations) {
+  CHECK(bd::game::ride_animation("CHAIR"));
+  CHECK(bd::game::ride_animation("TRUCK_JUMP"));
+  CHECK(!bd::game::ride_animation("STAND"));
+  CHECK(bd::game::climb_animation("TSUTA"));
+  CHECK(bd::game::climb_animation("TSUTA_SIDE"));
+  CHECK(!bd::game::climb_animation("WALK"));
+  CHECK(!bd::game::walk_animation("TSUTA"));
+}
+
+TEST(a_leg_up_a_wall_is_steep_and_a_slope_is_not) {
+  using bd::game::FieldPoint;
+  CHECK(bd::game::steep(FieldPoint{0, 0, 0}, FieldPoint{0x100, 0x4000, 0}));
+  CHECK(!bd::game::steep(FieldPoint{0, 0, 0}, FieldPoint{0x1000, 0x800, 0}));
+  // A step up a stair is not.
+  CHECK(!bd::game::steep(FieldPoint{0, 0, 0}, FieldPoint{0x100, 0x400, 0}));
+}
+
+TEST(the_downed_are_left_out_and_the_row_closes_up) {
+  const std::array<std::uint8_t, 4> order{0, 1, 2, 6};
+  std::array<bool, 8> downed{};
+  auto wanted = bd::game::following(order, 0, 3, downed);
+  CHECK(wanted[0] == 1 && wanted[1] == 2 && wanted[2] == 6);
+  downed[1] = true;
+  wanted = bd::game::following(order, 0, 3, downed);
+  CHECK(wanted[0] == 2 && wanted[1] == 6 && wanted[2] == 0xFF);
+  // Fewer wanted, and a short row.
+  wanted = bd::game::following(order, 0, 1, downed);
+  CHECK(wanted[0] == 2 && wanted[1] == 0xFF);
+  wanted = bd::game::following({2, 0, 0xFF, 0xFF}, 0, 3, downed);
+  CHECK(wanted[0] == 2 && wanted[1] == 0xFF);
+  // Revived: back in its place.
+  downed[1] = false;
+  wanted = bd::game::following(order, 2, 3, downed);
+  CHECK(wanted[0] == 0 && wanted[1] == 1 && wanted[2] == 6);
 }

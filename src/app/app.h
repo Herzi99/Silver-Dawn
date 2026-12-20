@@ -16,6 +16,7 @@
 #include "input/bindings.h"
 #include "platform/settings.h"
 #include "ui/problem_report.h"
+#include "ui/whats_new.h"
 #include "translated_table.h"
 
 namespace bd::app {
@@ -90,6 +91,16 @@ struct App {
   // The newer version downloaded and put in place (app/self_update.h): kept
   // for the run, as the launcher is made again each time the game ends.
   SelfUpdate self_update;
+  // What is new since the version of the last run (ui/whats_new.h): decided
+  // once a start, as the settings are read. The launcher opens its page by
+  // itself the first time it shows (`opened`), and lists it with the pages
+  // until the player clicks it away (`dismissed`), for this run only.
+  struct WhatsNew {
+    ui::WhatsNewPlan plan;
+    std::string before;  // The version of the last run; empty if none or not known.
+    bool opened = false;
+    bool dismissed = false;
+  } whats_new;
 
   explicit App(platform::Settings s) : settings(std::move(s)) {}
 

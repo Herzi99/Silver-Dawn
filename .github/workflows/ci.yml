@@ -36,6 +36,11 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Every commit and tag: the launcher's list of what is new is made
+          # from the release notes since the earlier pre-releases
+          # (tools/release/whats_new.py).
+          fetch-depth: 0
       # The guest test image is cross-compiled for ARM with Clang and LLD.
       # SDL, built into the window program, needs the headers of the window
       # systems, controllers and sound systems it is to support; it loads
@@ -211,6 +216,10 @@ jobs:
         run: |
           python3 -m unittest discover -s tools/status -v
           python3 tools/status/render_map.py --check
+      # Every text the program shows has its German, Italian, French and
+      # Spanish (tools/check_translations.py).
+      - name: Check the translations
+        run: python3 tools/check_translations.py
       # Players bring their own ROM: nothing taken or made from it may be in
       # the repository, whatever its name (tools/ci/check_no_game_data.py).
       - name: Check the repository holds no game data

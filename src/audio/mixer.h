@@ -30,8 +30,9 @@ class Mixer {
  public:
   static constexpr int kRate = 48000;
   static constexpr int kConsoleRate = 32728;  // The system clock (33,513,982 Hz) / 1,024.
-  // How much the device is kept ahead by: three frames' worth.
-  static constexpr std::size_t kTargetQueued = kRate * 3 / 60;
+  // How much the device is kept ahead by: four frames' worth (67 ms), so
+  // that a frame late by a frame or two does not leave it empty.
+  static constexpr std::size_t kTargetQueued = kRate * 4 / 60;
 
   Mixer();
   ~Mixer();
@@ -53,11 +54,6 @@ class Mixer {
   // used up (and the mix written to the recording, if any).
   const std::vector<float>& mix();
 
-  // How fast the device should play, 1 being 48,000 a second, given how
-  // many frames it still has queued: a little faster when more than the
-  // target is queued, a little slower when less. Never more than half a
-  // percent either way, which cannot be heard.
-  static double speed(std::size_t queued);
   // Whether the device has fallen so far behind (after a pause, or while
   // running unthrottled) that its queue is better dropped.
   static bool too_far_behind(std::size_t queued) { return queued > kTargetQueued * 8; }

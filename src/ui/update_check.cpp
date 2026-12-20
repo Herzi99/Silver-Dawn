@@ -293,6 +293,46 @@ UpdateResult compare_releases(std::string_view current_version, std::string_view
   return result;
 }
 
+std::optional<std::string> build_commit(std::string_view version) {
+  const std::size_t open = version.rfind('('), close = version.rfind(')');
+  if (open == std::string_view::npos || close == std::string_view::npos || close < open + 8 || close - open - 1 > 40)
+    return std::nullopt;
+  const std::string_view id = version.substr(open + 1, close - open - 1);
+  for (const char c : id)
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return std::nullopt;
+  return std::string(id);
+}
+
+std::string compare_api(std::string_view commit, std::string_view tag) {
+  return "https://api.github.com/repos/Herzi99/Silver-Dawn/compare/" + std::string(commit) + "..." + std::string(tag);
+}
+
+UpdateResult::Standing read_standing(std::string_view json) {
+  // The first "status" of the answer is the compare's own (the commits'
+  // files come after it, each with a status of its own).
+  const std::size_t key = json.find("\"status\"");
+  if (key == std::string_view::npos) return UpdateResult::Standing::Unknown;
+  const std::size_t colon = json.find(':', key);
+  const std::size_t open = colon == std::string_view::npos ? colon : json.find('"', colon);
+  const std::size_t close = open == std::string_view::npos ? open : json.find('"', open + 1);
+  if (close == std::string_view::npos) return UpdateResult::Standing::Unknown;
+  const std::string_view status = json.substr(open + 1, close - open - 1);
+  if (status == "ahead") return UpdateResult::Standing::ReleaseNewer;
+  if (status == "behind") return UpdateResult::Standing::BuildNewer;
+  if (status == "identical") return UpdateResult::Standing::Same;
+  return UpdateResult::Standing::Unknown;
+}
+
+bool may_install(std::string_view current_version, const Release& release, std::string_view package_name,
+                 UpdateResult::Standing standing) {
+  if (package_name.empty() || package_name.starts_with("bright-dawn")) return false;
+  const std::optional<ReleaseVersion> version = parse_release_version(release.tag);
+  if (!version) return false;
+  if (const std::optional<ReleaseVersion> current = parse_release_version(current_version))
+    return newer(*version, *current);
+  return standing == UpdateResult::Standing::ReleaseNewer;
+}
+
 namespace {
 
 // `line` without the Markdown around its words: heading marks, list marks

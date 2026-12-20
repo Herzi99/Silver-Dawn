@@ -67,7 +67,26 @@ struct UpdateResult {
     NotRelease,  // This program is no release (a build from the source tree): `latest` is the newest.
   } kind = Unreadable;
   Release latest;  // The newest release, with a version, not a draft.
+  // For a NotRelease: how the newest release's commit stands to the one
+  // this test build was made from (GitHub's compare of the two), if known.
+  enum class Standing { Unknown, ReleaseNewer, BuildNewer, Same } standing = Standing::Unknown;
 };
+
+// The commit a test build was made from: the id in brackets after its
+// version ("0.1.0-dev (63e5b9e)"); nothing when it has none.
+std::optional<std::string> build_commit(std::string_view version);
+// GitHub's compare of the build's commit (base) with a release's tag (head).
+std::string compare_api(std::string_view commit, std::string_view tag);
+// How the release (head) stands to the build (base), by the "status" of the
+// compare's answer: "ahead" (the release is the build's commit and more),
+// "behind", "identical"; "diverged" or anything else is not known.
+UpdateResult::Standing read_standing(std::string_view compare_json);
+// Whether the release's package may be put in place of this program: never
+// one older than it or the same, never a package of the time before Silver
+// Dawn was called so (bright-dawn-*), and for a test build only a release
+// made after its commit.
+bool may_install(std::string_view current_version, const Release& release, std::string_view package_name,
+                 UpdateResult::Standing standing);
 UpdateResult compare_releases(std::string_view current_version, std::string_view json);
 
 // The package of a release for this system ("windows" or "linux"): its
