@@ -1251,6 +1251,18 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
       {"In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle screen.",
        "In battaglia, mostra i PV di ogni nemico, come numero e barra, a destra dello schermo della "
        "battaglia."},
+      {"Quick heal",
+       "Cura rapida"},
+      {"the icon at the top right, or R",
+       "l'icona in alto a destra o R"},
+      {"On the field, a click or touch on the heal icon at the top right of the touch screen, or R, "
+       "heals the whole party with the healing Psynergy its members know, as if each spell were cast "
+       "from the menu: it costs their PP. Those who are down are not revived. The icon takes the "
+       "place of a Psynergy put on R.",
+       "Sul campo, un clic o un tocco sull'icona della cura in alto a destra del touch screen, o R, "
+       "cura tutto il gruppo con la Psinergia curativa che i suoi membri conoscono, come se ogni "
+       "incantesimo fosse lanciato dal menu: costa i loro PP. Chi è a terra non viene rianimato. "
+       "L'icona prende il posto di una Psinergia assegnata a R."},
       {"Djinn found: {0} of {1}",
        "Djinn trovati: {0} su {1}"},
       {"Not found yet",

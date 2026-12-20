@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <random>
 #include <SDL3/SDL.h>
 
 #include <array>
@@ -54,6 +55,8 @@
 #include "game/fought_enemies.h"
 #include "game/practice_battle.h"
 #include "game/menu_wheel.h"
+#include "game/quick_heal.h"
+#include "game/quick_heal_slot.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
 #include "game/stick_walk.h"
@@ -156,6 +159,7 @@ class GameScreen {
     double walk_speed = 1;      // Walking on the field this many times as fast (the same).
     game::EncounterRate::Rate encounter_rate = game::EncounterRate::Rate::Normal;  // Random battles (the same).
     bool enemy_hp = false;  // The enemies' HP bars in battle (the same).
+    bool quick_heal = true;  // R and the slot heal the party (game/quick_heal.h).
     bool more_memory = true;
     bool more_texture_memory = true;  // A fourth texture slot (game/texture_slot_extension.h).
     int polygon_room = 4;  // Times the DS's polygons in a 3D picture (nds::GeometryEngine::set_room).  // The game's heap given the extra memory (game/heap_extension.h).
@@ -527,6 +531,19 @@ class GameScreen {
   std::atomic<int> wheel_turns_{0};
   std::atomic<bool> wheel_pressed_{false};  // The middle button, for MenuWheel's close.
   float wheel_rest_ = 0;
+  // The quick heal (game/quick_heal.h): whether R was held in the last
+  // frame (emulation thread).
+  bool r_was_held_ = false;
+  bool slot_touched_ = false;  // A touch began on the slot (and is kept from the game).
+  game::QuickHealSlot heal_slot_;
+  // Where the slot is on the DS's touch screen (x0, y0, x1, y1, 16 bits
+  // each; 0 while not shown), for the mouse's hand over it (main thread).
+  std::atomic<std::uint64_t> slot_box_{0};
+  bool over_slot_ = false;
+  SDL_Cursor* hand_cursor_ = nullptr;
+  void quick_heal(game::GuestMemory& memory, bool field);
+  static constexpr std::uint32_t kQuickHealButton = 1u << 8;  // R, as a bit of the DS's button register.
+  std::minstd_rand heal_random_{std::random_device{}()};  // The heals' random part.
   game::EncounterRate encounter_rate_;
   // The enemies this save has fought (for the training ground's own battles).
   game::FoughtEnemies fought_;

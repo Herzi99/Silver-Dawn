@@ -53,6 +53,18 @@ class ConsoleMemory : public game::GuestMemory {
   nds::Console& console_;
 };
 
+// The rest of the console's memory (its video memory, palettes, sprites and
+// registers), through its bus, for game::QuickHealSlot.
+class ConsoleVideo : public game::GuestMemory {
+ public:
+  explicit ConsoleVideo(nds::Console& console) : console_(console) {}
+  std::uint32_t read32(std::uint32_t address) const override { return console_.bus().read32(address); }
+  void write32(std::uint32_t address, std::uint32_t value) override { console_.bus().write32(address, value); }
+
+ private:
+  nds::Console& console_;
+};
+
 }  // namespace
 
 GameScreen::GameScreen(App& app, nds::Console& console, bool can_go_back)
@@ -87,6 +99,10 @@ GameScreen::~GameScreen() {
   for (SDL_Texture* t : rim_chain_)
     if (t != nullptr) SDL_DestroyTexture(t);
   if (logo_texture_ != nullptr) SDL_DestroyTexture(logo_texture_);
+  if (hand_cursor_ != nullptr) {
+    SDL_SetCursor(SDL_GetDefaultCursor());
+    SDL_DestroyCursor(hand_cursor_);
+  }
 }
 
 void GameScreen::detach() {
@@ -117,6 +133,7 @@ void GameScreen::connect_sound() {
       dump_->sequence(player, music_ ? music_->catalog().identify(memory, at) : std::string(), data, replaced);
     return replaced;
   };
+
 }
 
 void GameScreen::connect_dump() {
@@ -1394,6 +1411,7 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   const std::string walk = app_.settings.choice(key::kWalkSpeed);
   c.walk_speed = walk == "1.5" ? 1.5 : walk == "2" ? 2 : walk == "3" ? 3 : 1;
   c.enemy_hp = app_.settings.toggle(key::kEnemyHp);
+  c.quick_heal = app_.settings.toggle(key::kQuickHeal);
   c.more_memory = app_.settings.toggle(key::kMoreMemory);
   c.more_texture_memory = app_.settings.toggle(key::kMoreTextureMemory);
   const std::string room = app_.settings.choice(key::kPolygonRoom);
@@ -1453,6 +1471,22 @@ GameScreen::LiveInput GameScreen::sample_input(const nds::HudPlan& plan) {
   if (wide_hud_ && layout_.wide_screen == 1) moves = touch_moves(plan);
   float wx = 0, wy = 0;
   const SDL_MouseButtonFlags buttons = SDL_GetMouseState(&wx, &wy);
+  // Over the quick heal's slot the mouse shows a hand: a click there heals.
+  {
+    bool over = false;
+    const std::uint64_t box = slot_box_.load();
+    float rx = 0, ry = 0;
+    if (box != 0 && SDL_GetMouseFocus() == app_.window && SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry))
+      if (const auto point = gfx::touch_point(screens_, rx, ry, moves)) {
+        const auto side = [&](int n) { return static_cast<int>((box >> (16 * n)) & 0xFFFF); };
+        over = point->x >= side(0) && point->y >= side(1) && point->x < side(2) && point->y < side(3);
+      }
+    if (over != over_slot_) {
+      over_slot_ = over;
+      if (over && hand_cursor_ == nullptr) hand_cursor_ = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
+      SDL_SetCursor(over && hand_cursor_ != nullptr ? hand_cursor_ : SDL_GetDefaultCursor());
+    }
+  }
   if ((buttons & SDL_BUTTON_LMASK) != 0 && SDL_GetMouseFocus() == app_.window) {
     float rx = 0, ry = 0;
     if (SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry)) {
@@ -1537,6 +1571,38 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
                          : began == game::MenuWheel::kDown  ? "the mouse wheel goes down (Down)"
                                                             : "the mouse wheel goes up (Up)");
   }
+  // The quick heal (game/quick_heal.h): on the field R is it, not the
+  // game's Psynergy shortcut on R; elsewhere R is the game's. A click or a
+  // touch on its slot is it too.
+  // Its slot, the R shortcut's, shows it (game/quick_heal_slot.h) while the
+  // field's shortcuts are on the touch screen: only then is the player free
+  // to act (not in a scene of the story, a message or a menu), and only
+  // then does it heal. A touch on the slot is the quick heal too, and does
+  // not reach the game.
+  {
+    const bool field = game::MenuWheel::shown(memory) == game::MenuWheel::Shown::Field;
+    const bool on = config.quick_heal && field && game::QuickHeal::known_game(memory);
+    ConsoleVideo video(*console_);
+    heal_slot_.frame(video, on, on && game::QuickHeal::can_heal(game::QuickHeal::read_party(memory)));
+    bool wanted = false;
+    const bool r = (held & kQuickHealButton) != 0;
+    if (config.quick_heal && field) {
+      if (r && !r_was_held_) wanted = true;
+      held &= ~kQuickHealButton;
+    }
+    r_was_held_ = r;
+    const bool on_slot = touching && heal_slot_.showing() && at.x >= heal_slot_.x0() && at.x < heal_slot_.x1() &&
+                         at.y >= heal_slot_.y0() && at.y < heal_slot_.y1();
+    if (on_slot && !slot_touched_) wanted = true;
+    slot_touched_ = touching && (slot_touched_ || on_slot);
+    if (slot_touched_) touching = false;
+    slot_box_.store(heal_slot_.showing() ? static_cast<std::uint64_t>(heal_slot_.x0()) |
+                                               static_cast<std::uint64_t>(heal_slot_.y0()) << 16 |
+                                               static_cast<std::uint64_t>(heal_slot_.x1()) << 32 |
+                                               static_cast<std::uint64_t>(heal_slot_.y1()) << 48
+                                         : 0);
+    if (wanted && config.quick_heal) quick_heal(memory, field && heal_slot_.showing());
+  }
   encounter_rate_.frame(memory, config.encounter_rate);
   {
     const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
@@ -1617,6 +1683,36 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   console_->polygon_renderer().set_fine_positions(config.fine_positions);
   console_->display().set_wide_hud(config.hud_shift);
   console_->display().set_modern_effects(config.modern_effects);
+}
+
+void GameScreen::quick_heal(game::GuestMemory& memory, bool field) {
+  using game::QuickHeal;
+  if (!field || !QuickHeal::known_game(memory)) {
+    log::info("game", "quick heal: not now (only on the field, while the player can move)");
+    return;
+  }
+  const std::vector<game::HealMember> party = QuickHeal::read_party(memory);
+  if (!QuickHeal::anyone_hurt(party)) {
+    log::info("game", "quick heal: nobody is hurt");
+    return;
+  }
+  if (!QuickHeal::can_heal(party)) {
+    log::info("game", "quick heal: nobody can heal (no healing Psynergy or not enough PP)");
+    return;
+  }
+  const std::vector<game::HealCast> casts = QuickHeal::heal(memory, [this] { return static_cast<int>(heal_random_() % 4); });
+  std::vector<std::string> names, spells;
+  for (const game::HealMember& m : party) names.push_back(QuickHeal::name(memory, m.who));
+  if (kernel_text_.size() > QuickHeal::kAbilityNames)
+    spells.assign(kernel_text_.begin() + static_cast<std::ptrdiff_t>(QuickHeal::kAbilityNames), kernel_text_.end());
+  int pp = 0;
+  for (const game::HealCast& c : casts) {
+    log::info("game", "quick heal: " + QuickHeal::describe(c, names, spells));
+    pp += c.spell.pp;
+  }
+  const std::vector<game::HealMember> after = QuickHeal::read_party(memory);
+  log::info("game", "quick heal: " + std::to_string(casts.size()) + " spell(s), " + std::to_string(pp) + " PP" +
+                        (QuickHeal::anyone_hurt(after) ? "; not everyone is healed (not enough PP)" : "; everyone is healed"));
 }
 
 void GameScreen::upload_screens(bool bottom_later) {

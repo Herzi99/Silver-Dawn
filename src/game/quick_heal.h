@@ -1,0 +1,138 @@
+// Quick heal on the field (Silver Dawn): a click or touch on its slot, or R, heals
+// the whole party with the healing Psynergy its members know, as if each
+// spell were cast in turn from the game's menu: it costs the caster exactly
+// the spell's PP, and heals as much as the game's own formula gives.
+//
+// Golden Sun: Dark Dawn (Europe, BO5P, version 0) keeps, in the main
+// program (always in memory):
+//   kAbilities  the table of abilities, kAbilitySize bytes each, by number
+//               (func_0200407c: the number's low 12 bits times 12 plus the
+//               table): +0x00 the kind of target (2: the party), +0x01
+//               flags (0x40 usable on the field, 0x80 in battle; the low
+//               four bits what it does: 1 restores HP), +0x02 the element
+//               (0 Venus, 1 Mercury, 2 Mars, 3 Jupiter, 4 none), +0x03 the
+//               effect (0 for plain healing; 0x0C Revive, 0x01 Cure Poison),
+//               +0x08 the range (1 one, 0xFF all), +0x09 the PP it costs,
+//               +0x0A the power (16 bits). The healing Psynergy are Cure,
+//               Ply, Wish, Boon and Fresh Breeze and their stronger kinds
+//               (numbers 198 to 212); the items that heal are in the same
+//               table, but cost no PP.
+//   kGameState  the game's state (ui/party_view.h): the eight characters,
+//               kCharacterSize bytes each from +0x28: +0x4E the most HP,
+//               +0x52 the HP, +0x54 the PP (16 bits each); +0x62 the
+//               elemental power of each element (16 bits, every four
+//               bytes: power, then resistance); +0x72 the Psynergy known,
+//               32 numbers of 16 bits (0 for none; bit 15 marks those of the
+//               class). +0x2BEE the party's order.
+// As the game's own code reads them (func_020040c4 lists the Psynergy known
+// that are usable in battle, func_02004124 those usable on the field).
+//
+// How much a spell heals is the game's battle formula (overlay 337, at
+// 0x0213E17C): the power times a factor of the caster's elemental power of
+// the spell's element (func_0213bfd4: 256 + 1.28 times twice the power over
+// 100, at most 200 either way, in 256ths), truncated, plus a random 0 to 3;
+// no more than the HP missing, and nothing for one who is down (0 HP):
+// healing does not revive.
+//
+// Which spells are cast (plan()): until everyone alive has all their HP, or
+// no one can cast a healing spell any more, of every spell a member can
+// still pay for, the one that heals the most HP for each PP (counting only
+// HP that is missing), a spell for one on the most wounded (most HP
+// missing); of equal ones, the cheaper, then the caster with the most PP.
+//
+// With any other release, nothing is done.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "game/opening_skip.h"
+
+namespace bd::game {
+
+struct HealSpell {
+  std::uint16_t id = 0;
+  int pp = 0;          // What it costs.
+  int power = 0;
+  bool all = false;    // The whole party (else one).
+  int element = 4;     // 0 to 3, 4 for none.
+};
+
+struct HealMember {
+  int who = 0;  // The character's number (0 to 7).
+  int hp = 0, max_hp = 0, pp = 0;
+  std::array<int, 4> power{100, 100, 100, 100};  // Elemental power, by element.
+  std::vector<HealSpell> spells;                  // The healing Psynergy it knows.
+};
+
+struct HealCast {
+  int caster = 0;  // Index in the party given to plan().
+  HealSpell spell;
+  std::vector<int> targets;  // Indexes in the party.
+  std::vector<int> healed;   // HP each target got.
+};
+
+class QuickHeal {
+ public:
+  static constexpr std::uint32_t kGameCodeAddress = 0x027FFE0C, kGameCode = 0x50354F42;  // "BO5P".
+  static constexpr std::uint32_t kVersionWord = 0x027FFE1C;
+
+  static constexpr std::uint32_t kAbilities = 0x02062E14, kAbilitySize = 12, kAbilityMask = 0xFFF;
+  static constexpr std::uint32_t kTargetParty = 2, kOnField = 0x40, kRestoresHp = 1, kRangeAll = 0xFF;
+
+  static constexpr std::uint32_t kGameState = 0x0207B204;
+  static constexpr std::uint32_t kCharacters = kGameState + 0x28, kCharacterSize = 0x15C;
+  static constexpr std::uint32_t kMaxHp = 0x4E, kHp = 0x52, kPp = 0x54, kPower = 0x62, kKnown = 0x72;
+  static constexpr int kKnownCount = 32;
+  static constexpr std::uint32_t kPartyOrder = kGameState + 0x2BEE;
+  static constexpr int kMostCasts = 64;  // A plan ends here whatever is left (never reached).
+
+  // Whether the game is the one these addresses are for.
+  static bool known_game(const GuestMemory& memory);
+
+  // Ability `id` if it is a healing Psynergy usable on the field (restores
+  // HP, costs PP, has a power).
+  static std::optional<HealSpell> heal_spell(const GuestMemory& memory, std::uint16_t id);
+
+  // The party in its order (up to eight), with the healing Psynergy each
+  // knows; empty if there is none or it does not look like one.
+  static std::vector<HealMember> read_party(const GuestMemory& memory);
+
+  // HP a spell of `power` heals, cast with `elemental_power`, before the
+  // random part (0 to 3) is added.
+  static int least_heal(int power, int elemental_power);
+  static int least_heal(const HealSpell& spell, const HealMember& caster);
+
+  // The casts that heal `party` (changed: HP and PP as after them). `roll`
+  // gives the random part of each heal (0 to 3); without, 0.
+  static std::vector<HealCast> plan(std::vector<HealMember>& party, const std::function<int()>& roll = {});
+
+  // Whether anyone alive is hurt, and whether anyone could heal (alive,
+  // with a healing spell and the PP for it).
+  static bool anyone_hurt(const std::vector<HealMember>& party);
+  static bool can_heal(const std::vector<HealMember>& party);
+
+  // Heals the party in memory now: the casts made, HP and PP written.
+  // Empty when nothing was done.
+  static std::vector<HealCast> heal(GuestMemory& memory, const std::function<int()>& roll = {});
+
+  // Character `who`'s name (UTF-8), as the game has it.
+  static std::string name(const GuestMemory& memory, int who);
+  // Where the abilities' names begin in msg_kernel's texts (an ability's
+  // number after it).
+  static constexpr std::size_t kAbilityNames = 1015;
+
+  // A cast for the log: "Matthew casts Cure on Kiara (+72 HP), 3 PP".
+  static std::string describe(const HealCast& cast, const std::vector<std::string>& names,
+                              const std::vector<std::string>& spell_names);
+};
+
+// A 16-bit value in guest memory, through its 32-bit word.
+std::uint16_t read16(const GuestMemory& memory, std::uint32_t address);
+void write16(GuestMemory& memory, std::uint32_t address, std::uint16_t value);
+
+}  // namespace bd::game

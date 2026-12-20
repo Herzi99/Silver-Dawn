@@ -39,6 +39,7 @@ and new ways to see the game on a wide screen. It runs on Windows and Linux.
 | **Native code** | The translator finds what it can by itself | It also knows the places the game was seen to jump to through tables and pointers, and the game's own patched branches are taken natively: in a test in the Goma cave, the instructions left to the interpreter fell from 2.5 million to 1.1 million, nearly all of them the copy protection's, which decrypts itself as it runs |
 | **Wide screens** | The two screens side by side or stacked | Also a side column: the field large, beside it the party as the game's menus show it (faces, HP and PP) and the field seen from above; one screen above the other with the touch screen larger; the 2D sides filled at 21:9 |
 | **Mouse wheel** | | Opens the game's own menu on the field and turns its pages |
+| **Quick heal** | | On the field, a click or touch on the heal icon at the top right of the touch screen (the R slot), or R, heals the whole party with the healing Psynergy its members know, paying their PP as if each spell were cast from the menu; those who are down are not revived. The icon is greyed when no one can heal. Settings, Game, Quick heal switches it off (R is then the game's Psynergy shortcut again) |
 | **Texture packs** | Pictures of a texture's size | Also pictures 2, 4 or 8 times its size, drawn in its place |
 | **Beside Bright Dawn** | | Its own folder for settings, saves and logs (`SilverDawn`), so both can be installed at once |
 
@@ -48,7 +49,8 @@ Everything else is Bright Dawn's, and Silver Dawn follows it.
 
 **Silver Dawn, like Bright Dawn, contains no part of the game.** This repository and its
 packages hold no ROM, no game code, no pictures, no sound and no other game
-data, and they never will. To play, you need a ROM image dumped from a
+data, and they never will (the quick heal's icon, `assets/quick_heal.png`, is
+Silver Dawn's own picture, not the game's). To play, you need a ROM image dumped from a
 cartridge of the game that you own. Please do not ask for ROMs, or post
 links to them or any game data, in issues.
 
@@ -180,6 +182,7 @@ Es läuft unter Windows und Linux.
 | **Nativer Code** | Der Übersetzer findet, was er selbst findet | Er kennt zusätzlich die Stellen, die das Spiel über Tabellen und Zeiger anspringt, und vom Spiel umgeschriebene Sprünge laufen nativ: In einem Test in der Goma-Höhle fielen die interpretierten Befehle von 2,5 auf 1,1 Millionen, fast nur noch der Kopierschutz, der sich erst beim Laufen entschlüsselt |
 | **Breitbild** | Die beiden Bildschirme neben- oder übereinander | Dazu eine Seitenspalte: das Feld groß, daneben die Gruppe wie in den Menüs des Spiels (Gesichter, KP und PP) und das Feld von oben; übereinander mit größerem Touchscreen; die 2D-Seiten bei 21:9 gefüllt |
 | **Mausrad** | | Öffnet auf dem Feld das Menü des Spiels und blättert seine Seiten um |
+| **Schnellheilung** | | Auf dem Feld heilt ein Klick oder eine Berührung auf das Heilsymbol oben rechts auf dem Touchscreen (das R-Feld), oder R, die ganze Gruppe mit der Heil-Psynergie, die ihre Mitglieder kennen, und zahlt deren PP, als würde jeder Zauber aus dem Menü gewirkt; Besiegte werden nicht wiederbelebt. Das Symbol ist ausgegraut, wenn niemand heilen kann. Einstellungen, Spiel, Schnellheilung schaltet sie aus (R ist dann wieder der Psynergie-Kurzbefehl des Spiels) |
 | **Texturpakete** | Bilder in Texturgröße | Auch Bilder in doppelter, vierfacher oder achtfacher Größe |
 | **Neben Bright Dawn** | | Eigener Ordner für Einstellungen, Spielstände und Logs (`SilverDawn`), beide lassen sich gleichzeitig installieren |
 
@@ -189,7 +192,9 @@ Alles andere ist Bright Dawn, und Silver Dawn folgt ihm.
 
 **Silver Dawn enthält wie Bright Dawn keinen Teil des Spiels.** Dieses
 Repository und seine Pakete enthalten keine ROM, keinen Spielcode, keine
-Bilder, keinen Ton und keine anderen Spieldaten, und das wird auch so bleiben.
+Bilder, keinen Ton und keine anderen Spieldaten, und das wird auch so bleiben
+(das Symbol der Schnellheilung, `assets/quick_heal.png`, ist Silver Dawns eigenes
+Bild, nicht das des Spiels).
 Zum Spielen brauchst du ein ROM-Abbild, das von einem Modul des Spiels
 stammt, das dir gehört. Bitte frag nicht nach ROMs und poste in Issues keine
 Links zu ROMs oder Spieldaten.
