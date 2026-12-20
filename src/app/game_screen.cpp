@@ -9,6 +9,7 @@
 #include <cinttypes>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <fstream>
@@ -1237,6 +1238,21 @@ void GameScreen::window_hotkey(ui::Hotkey hotkey) {
 }
 
 bool GameScreen::handle_events() {
+  // --menu-page: the menu opened on its page for the last frame's picture.
+  if (!app_.options.menu_page.empty() && !menu_shot_ && app_.options.frames != 0 &&
+      frames_run_ + 1 >= app_.options.frames) {
+    menu_shot_ = true;
+    const std::string& page = app_.options.menu_page;
+    menu_first_page_ = page == "djinn"      ? MenuPage::Djinn
+                       : page == "treasure" ? MenuPage::Treasure
+                       : page == "practice" ? MenuPage::Practice
+                       : page.rfind("settings", 0) == 0 ? MenuPage::Settings
+                                                        : MenuPage::Main;
+    if (page.size() > 9 && page.rfind("settings-", 0) == 0)
+      book_.set_chapter(static_cast<std::size_t>(std::max(1, std::atoi(page.c_str() + 9)) - 1));
+    practice_choice_loaded_ = false;
+    menu_open_ = true;
+  }
   if (practice_wanted_.exchange(false)) {
     menu_first_page_ = MenuPage::Practice;
     menu_open_ = true;
@@ -2494,6 +2510,12 @@ bool GameScreen::run_menu() {
     app_.gui.begin_frame();
     draw_menu();
     app_.gui.end_frame();
+    // --menu-page: its picture once the menu has settled (ImGui lays out a
+    // window in its first frames), and the end.
+    if (menu_shot_ && ++menu_shot_frames_ == 4) {
+      if (!app_.options.capture.empty()) capture(true);
+      end_ = GameEnd::Quit;
+    }
     SDL_RenderPresent(app_.renderer);
     if (!vsync_) SDL_Delay(15);
     if (end_ != GameEnd::Running) return false;

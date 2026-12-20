@@ -282,6 +282,8 @@ class GameScreen {
   SDL_FRect djinn_plate_{};  // Where the side column's Djinn line is in the window.
   MenuPage menu_first_page_ = MenuPage::Main;  // The page the menu opens on, once.
   bool menu_page_alone_ = false;  // The menu was opened on its page: Back closes it.
+  bool menu_shot_ = false;        // --menu-page: the menu was opened for its picture,
+  int menu_shot_frames_ = 0;      // and has been drawn so many times.
   // A picture of a Djinn of each element (Venus, Mercury, Mars, Jupiter),
   // from the game's Djinn guide in the ROM, and its shape in white (for a
   // Djinn still to find, drawn in one colour).
