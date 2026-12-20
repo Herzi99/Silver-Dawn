@@ -68,12 +68,10 @@ TEST(recommended_anti_aliasing_follows_the_graphics_device) {
   CHECK(taken(machine(1920, 1080, "discrete", 8, 1024), key::kAntiAliasing) == "msaa2");
   CHECK(taken(machine(1920, 1080, "cpu"), key::kAntiAliasing) == "off");
   // The frame rate as smooth as the display with vsync, not on a program.
-  CHECK(taken(machine(1920, 1080), key::kFrameRate) == "screen");
+  // The frame rate stays Original (the 3D between the game's pictures
+  // still flickers), on any device.
+  CHECK(taken(machine(1920, 1080), key::kFrameRate) == "original");
   CHECK(taken(machine(1920, 1080, "cpu"), key::kFrameRate) == "original");
-  Settings no_vsync(bd::ui::game_setting_definitions());
-  CHECK(no_vsync.set(key::kVsync, "off").ok());
-  recommended::apply_at_start(no_vsync, machine(1920, 1080));
-  CHECK(no_vsync.value(key::kFrameRate) == "original");
   // The 3D drawn by the processor: nothing for the graphics hardware (the
   // defaults stay).
   Settings processor(bd::ui::game_setting_definitions());
@@ -159,7 +157,11 @@ TEST(layout_keeps_the_top_screen_off_a_touch_screen_that_is_2d_only) {
 TEST(step_down_lowers_the_graphics_the_program_set_on_a_slow_computer) {
   Settings s(bd::ui::game_setting_definitions());
   recommended::apply_at_start(s, machine(1920, 1080));
-  CHECK(s.value(key::kAntiAliasing) == "msaa4" && s.value(key::kFrameRate) == "screen");
+  CHECK(s.value(key::kAntiAliasing) == "msaa4");
+  // The frame rate above the game's, as the program set it (kept in the
+  // list of its own).
+  CHECK(s.set(key::kFrameRate, "screen").ok());
+  CHECK(s.set(key::kSetByProgram, s.value(key::kSetByProgram) + ",graphics.frame_rate").ok());
   recommended::StepDown down;
   // Fast enough: nothing; slow for fewer seconds than it takes: nothing.
   for (int i = 0; i < 20; ++i) CHECK(down.second(s, 59.8, 5).empty());
@@ -192,11 +194,13 @@ TEST(step_down_never_changes_what_the_player_chose) {
   CHECK(s.set(key::kAntiAliasing, "msaa8").ok() && s.set(key::k3DResolution, "6").ok());
   recommended::chosen_by_player(s, {std::string(key::kAntiAliasing), std::string(key::k3DResolution)});
   CHECK(!recommended::programs(s, key::kAntiAliasing) && !recommended::programs(s, key::k3DResolution));
+  CHECK(s.set(key::kFrameRate, "screen").ok());  // As the program would have set it.
   recommended::StepDown down;
   for (int i = 0; i < 200; ++i) down.second(s, 30, 6);
   CHECK(s.value(key::kAntiAliasing) == "msaa8" && s.value(key::k3DResolution) == "6");
-  // The frame rate, still the program's, was lowered.
-  CHECK(s.value(key::kFrameRate) == "original");
+  // A frame rate not at its default and not in the program's list is the
+  // player's: it stays.
+  CHECK(s.value(key::kFrameRate) == "screen");
   // Set for this run on the command line: never.
   Settings run(bd::ui::game_setting_definitions());
   CHECK(run.set_for_run(key::k3DResolution, "auto").ok());
@@ -215,7 +219,7 @@ TEST(new_defaults_replace_the_old_ones_once) {
     CHECK(s.set(k, v).ok());
   const std::vector<bd::ui::Recommendation> changed = recommended::apply_at_start(s, machine(1920, 1080));
   CHECK(s.value(key::kScreenFilter) == "sharp_smooth_edges" && s.value(key::kArrangement) == "side_column");
-  CHECK(s.value(key::kScaling) == "fill" && s.value(key::kFrameRate) == "screen");
+  CHECK(s.value(key::kScaling) == "fill" && s.value(key::kFrameRate) == "original");
   CHECK(s.value(key::kAntiAliasing) == "msaa4" && s.value(key::kWidescreen) == "auto");
   CHECK(changed.size() >= 5);
   // Each kept as set by the program, so that a slow computer may lower it.

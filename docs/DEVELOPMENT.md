@@ -200,7 +200,8 @@ column: a 16:9 display has none, 21:9 has 16:9); the Widescreen HUD wide;
 filling the window; the window as large as fits nine tenths of the display's
 width and 85 hundredths of its height, in whole times the DS's size; MSAA
 4x, 2x on an integrated device or one with less than 2 GB, none on llvmpipe,
-at most what the device takes; the frame rate Screen with vsync. The log
+at most what the device takes (the frame rate stays Original for now: the
+3D drawn between the game's pictures still makes figures flicker). The log
 says what was chosen and why. The settings the program set itself are kept
 in `program.set_by_program` until the player sets one. On a computer too
 slow for them (`recommended::StepDown`: below 57 frames a second for five

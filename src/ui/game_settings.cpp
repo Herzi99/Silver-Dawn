@@ -134,7 +134,7 @@ std::vector<SettingDef> game_setting_definitions() {
                         "refreshes; Screen draws as many as it refreshes (144 on a 144 Hz screen), the smoothest. "
                         "The 3D is shown about 25 ms later than with Original.",
                         {{"original", "Original"}, {"60", "60"}, {"90", "90"}, {"120", "120"}, {"screen", "Screen"}},
-                        "screen"));
+                        "original"));
   defs.push_back(toggle(key::kVsync, "Graphics", "Wait for the screen's refresh",
                         "Shows each picture when the screen refreshes, without tearing.", true));
   // Once a toggle: an older file's "on" is 16:9.

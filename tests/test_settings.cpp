@@ -426,9 +426,7 @@ TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
 
 TEST(frame_rate_screen_asks_for_as_many_as_the_screen_refreshes) {
   Settings s(bd::ui::game_setting_definitions());
-  // Screen by default (Silver Dawn; Original before).
-  CHECK(bd::ui::frame_rate(s) == bd::ui::kMostFrameRate);
-  CHECK(s.from_text("graphics.frame_rate = original\n").empty() && bd::ui::frame_rate(s) == 0);
+  CHECK(bd::ui::frame_rate(s) == 0);
   CHECK(s.from_text("graphics.frame_rate = 120\n").empty() && bd::ui::frame_rate(s) == 120);
   // Capped by the screen's refresh where the pictures are shown (vsync).
   CHECK(s.from_text("graphics.frame_rate = screen\n").empty() && bd::ui::frame_rate(s) == bd::ui::kMostFrameRate);

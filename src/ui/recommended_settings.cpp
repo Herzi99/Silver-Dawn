@@ -23,7 +23,7 @@ constexpr Earlier kEarlierDefaults[] = {
     // Up to the smooth pixel art, the recommended settings and Automatic
     // widescreen (Silver Dawn).
     {key::kArrangement, "main_screen"}, {key::kScaling, "whole"},
-    {key::kFrameRate, "original"},           {key::kAntiAliasing, "off"},        {key::kWidescreen, "off"},
+    {key::kAntiAliasing, "off"}, {key::kWidescreen, "off"},
 };
 
 std::vector<std::string> set_by_program(const platform::Settings& settings) {
@@ -162,13 +162,8 @@ std::vector<Recommendation> for_machine(const Machine& machine, const platform::
       if (n <= want && n <= machine.most_msaa) samples = n;
     if (samples < want && want > 1) why += text(", which takes at most %.0fx", machine.most_msaa);
     out.push_back({std::string(key::kAntiAliasing), samples == 1 ? "off" : "msaa" + std::to_string(samples), why});
-    // As smooth as the display, where each picture waits for it; else as
-    // the game draws them.
-    if (settings.toggle(key::kVsync) && !software_device)
-      out.push_back({std::string(key::kFrameRate), "screen", "vsync: as many pictures as the display shows"});
-    else
-      out.push_back({std::string(key::kFrameRate), "original",
-                     software_device ? "the graphics device is a program on the processor" : "no vsync"});
+    // The frame rate stays Original: the 3D between the game's pictures
+    // still makes figures' textures flicker.
   }
   return out;
 }
