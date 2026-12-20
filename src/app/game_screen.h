@@ -256,6 +256,11 @@ class GameScreen {
   std::atomic<std::uint64_t> djinn_low_{0};
   std::atomic<std::uint32_t> djinn_high_{0};
   std::atomic<bool> djinn_known_{false};
+  // The field has been reached since the title was left: before (the
+  // title, the list of saves), the side column shows no party, as the game
+  // holds none yet. Set on the emulation thread, cleared while the title
+  // is shown.
+  std::atomic<bool> field_seen_{false};
   // From the ROM, in the game's language: the kernel text (the Djinn's names
   // and the Djinn guide's words about them).
   std::vector<std::string> kernel_text_;
@@ -468,6 +473,16 @@ class GameScreen {
   std::set<std::string> unknown_controls_;  // Reported in the log already.
   SDL_Scancode bottom_only_key_ = SDL_SCANCODE_UNKNOWN;
   SDL_GamepadButton bottom_only_button_ = SDL_GAMEPAD_BUTTON_INVALID;
+  // The window's other hotkeys (Settings, Controls): full screen, the top
+  // screen's picture, scaling; by default F11, F10, F12 on keys only.
+  struct WindowKey {
+    ui::Hotkey hotkey;
+    SDL_Scancode key;
+    SDL_GamepadButton button;
+  };
+  std::vector<WindowKey> window_keys_;
+  // Does what a window hotkey does.
+  void window_hotkey(ui::Hotkey hotkey);
   std::array<std::uint8_t, gfx::kScreenWidth * gfx::kScreenHeight * 4> pixels_{};
   bool touching_ = false;
   gfx::Point touch_at_;

@@ -1,8 +1,10 @@
-// Widgets in the look of the game's menus (app/menu_skin.h), for the
-// launcher and the settings book: buttons for a choice, as the settings menu
-// shows them (the one taken yellow, the others grey), blue buttons that do
-// something, light outlined labels for the wooden board, lines laid on
-// strips of parchment, and the blue message bar along the bottom.
+// Widgets in the launcher's look, as Silver Dusk's mod kit has it: wooden
+// planks behind, cards of parchment in a brown frame, with small capitals
+// over what they hold; blue buttons in a gold frame for what does
+// something, pills for a choice (the one taken yellow), blue ribbons for the
+// pages and the chapters, and a large gold button for Play. Text on wood and
+// on the blue cards is light, on parchment dark ink. For the launcher and
+// the settings book; without a look (null) they are ImGui's own.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -15,7 +17,7 @@
 
 namespace bd::app::menu {
 
-// What drawing in the game's look needs. Without it (null), the widgets
+// What drawing in the launcher's look needs. Without it (null), the widgets
 // below fall back to ImGui's own.
 struct Look {
   MenuSkin* skin = nullptr;
@@ -23,23 +25,75 @@ struct Look {
   Gui* gui = nullptr;
 };
 
+// The look's colours, as the mod kit's.
+namespace colour {
+inline const ImVec4 kWood(0.478f, 0.306f, 0.165f, 1.0f);       // The planks,
+inline const ImVec4 kWoodGap(0.420f, 0.267f, 0.137f, 1.0f);    // and the lines between them.
+inline const ImVec4 kDarkWood(0.290f, 0.184f, 0.090f, 1.0f);   // The column of pages, the message bar.
+inline const ImVec4 kGold(0.788f, 0.635f, 0.290f, 1.0f);       // Frames.
+inline const ImVec4 kBrightGold(0.949f, 0.788f, 0.298f, 1.0f); // The choice taken, Play, the chosen page's frame.
+inline const ImVec4 kPaper(0.957f, 0.910f, 0.800f, 1.0f);      // Cards,
+inline const ImVec4 kPaperLight(0.984f, 0.953f, 0.875f, 1.0f); // lines in them, choices not taken,
+inline const ImVec4 kPaperEdge(0.776f, 0.541f, 0.388f, 1.0f);  // their frame,
+inline const ImVec4 kPaperLine(0.886f, 0.749f, 0.639f, 1.0f);  // and the thin line inside it.
+inline const ImVec4 kInk(0.227f, 0.165f, 0.110f, 1.0f);        // Text on parchment,
+inline const ImVec4 kInkSoft(0.478f, 0.353f, 0.251f, 1.0f);    // a few words under it,
+inline const ImVec4 kTitle(0.604f, 0.420f, 0.298f, 1.0f);      // and a card's small capitals.
+inline const ImVec4 kLight(0.965f, 0.906f, 0.741f, 1.0f);      // Text on wood.
+inline const ImVec4 kLightSoft(0.749f, 0.682f, 0.525f, 1.0f);  // A few words on wood.
+inline const ImVec4 kBlue(0.184f, 0.427f, 0.722f, 1.0f);       // Buttons, the chosen ribbon.
+inline const ImVec4 kNavy(0.114f, 0.247f, 0.451f, 1.0f);       // Ribbons, the card of the game chosen,
+inline const ImVec4 kNavyEdge(0.247f, 0.373f, 0.580f, 1.0f);   // their frame,
+inline const ImVec4 kNavyText(0.541f, 0.643f, 0.812f, 1.0f);   // and what is pale on them.
+inline const ImVec4 kGood(0.184f, 0.353f, 0.133f, 1.0f);       // Good news: green on light green,
+inline const ImVec4 kGoodFill(0.910f, 0.949f, 0.863f, 1.0f);
+inline const ImVec4 kGoodEdge(0.357f, 0.604f, 0.290f, 1.0f);
+inline const ImVec4 kBad(0.600f, 0.137f, 0.086f, 1.0f);        // bad news: red on light red.
+inline const ImVec4 kBadFill(0.984f, 0.886f, 0.851f, 1.0f);
+inline const ImVec4 kBadEdge(0.776f, 0.290f, 0.204f, 1.0f);
+}  // namespace colour
+
+// What a card is: one of parchment, the blue one of the game chosen, a line
+// in a list on a card (`ListChosen`: the one chosen, in gold), a line of the
+// settings, or good or bad news in a box of its own. `Inside`: nothing is
+// drawn, what is in it lies on parchment the caller has drawn.
+enum class Card { Paper, Blue, List, ListChosen, Setting, Good, Bad, Inside };
+
 // Labels and texts are shown in the program's language (i18n::tr).
 // A choice: true when clicked.
 bool choice_button(const Look* look, const char* label, bool chosen, ImVec2 size = ImVec2(0, 0));
-// A button that does something: true when clicked.
+// A page or a chapter, on a ribbon: true when clicked. `mark`: a ◆ before
+// the name, as the pages have; a width of 0 fits the name.
+bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size = ImVec2(0, 0), bool mark = false);
+// A button that does something: true when clicked. On the blue card, in a
+// gold frame only.
 bool action_button(const Look* look, const char* label, ImVec2 size = ImVec2(0, 0));
-// Light text, outlined in black, as the menus label things on wood.
+// The gold button of what matters most: Play, Update now. `mark`: a ◆ at
+// each side, as Play has; `refresh`: the arrows of an update before it.
+bool gold_button(const Look* look, const char* label, ImVec2 size, bool mark, bool refresh = false);
+// Text in bold: dark on parchment, light on wood and on the blue card.
 void label(const Look* look, const char* text);
-
-// A few words in smaller dark ink, as under a setting's label on its strip
-// of parchment; ImGui's dimmed text without the look.
+// A few words in smaller, softer text.
 void small_text(const Look* look, const char* text);
+// The small capitals over what a card holds ("YOUR SAVE").
+void title(const Look* look, const char* text);
+// A bar of how far something is, 0 to 1; below 0, a bar that only moves.
+void progress(const Look* look, float fraction, float height);
+// A ◆ at `centre`.
+void diamond(ImDrawList* list, ImVec2 centre, float radius, ImU32 colour);
 
-// A line on a strip of parchment: what is drawn between begin_strip and
-// end_strip lies on one. Returns whether the line is hovered.
+// A card: what is drawn between begin_card and end_card lies on one, across
+// the width of the window it is in. Returns whether it is hovered.
+void begin_card(const Look* look, Card card);
+bool end_card(const Look* look);
+// A line of the settings: a card of its own.
 void begin_strip(const Look* look);
 bool end_strip(const Look* look);
+// Good or bad news, in a box of its own (in the look) or coloured.
+void result(const Look* look, bool good, const std::string& text);
 
+// The planks across `where`.
+void draw_wood(ImDrawList* list, const ImRect& where);
 // The message bar in `where`, with `text` (wrapped) on it.
 void message_bar(const Look* look, ImDrawList* list, const ImRect& where, const std::string& text);
 

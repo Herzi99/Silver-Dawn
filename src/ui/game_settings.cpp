@@ -364,10 +364,13 @@ std::vector<SettingDef> game_setting_definitions() {
   // The bindings: not in a chapter of their own, as the Controls page draws
   // them; their defaults are input's.
   const auto bound_by_default = [](const Control& c, bool keyboard) {
-    // Hotkeys: F9, and the right stick's button, which the DS has no use for;
-    // the debug ones on keys only.
+    // Hotkeys: F9 to F12, and the right stick's button, which the DS has no
+    // use for; the debug ones on keys only.
     switch (c.hotkey) {
       case Hotkey::BottomScreenOnly: return std::string(keyboard ? "F9" : "rightstick");
+      case Hotkey::TopScreenPicture: return std::string(keyboard ? "F10" : "");
+      case Hotkey::FullScreen: return std::string(keyboard ? "F11" : "");
+      case Hotkey::Scaling: return std::string(keyboard ? "F12" : "");
       case Hotkey::SpeedNormal: return std::string(keyboard ? "1" : "");
       case Hotkey::SpeedTwice: return std::string(keyboard ? "2" : "");
       case Hotkey::SpeedThrice: return std::string(keyboard ? "3" : "");
@@ -411,6 +414,12 @@ const std::vector<Control>& controls() {
     }
     list.push_back({"Bottom screen only", "controls.keyboard.bottom_screen_only",
                     "controls.controller.bottom_screen_only", input::DsButton::A, Hotkey::BottomScreenOnly});
+    list.push_back({"Top screen picture", "controls.keyboard.top_screen_picture", "controls.controller.top_screen_picture",
+                    input::DsButton::A, Hotkey::TopScreenPicture});
+    list.push_back({"Full screen", "controls.keyboard.full_screen", "controls.controller.full_screen", input::DsButton::A,
+                    Hotkey::FullScreen});
+    list.push_back({"Scaling", "controls.keyboard.scaling", "controls.controller.scaling", input::DsButton::A,
+                    Hotkey::Scaling});
     list.push_back({"Speed: normal", "controls.keyboard.speed_normal", "controls.controller.speed_normal",
                     input::DsButton::A, Hotkey::SpeedNormal});
     list.push_back({"Speed: twice as fast", "controls.keyboard.speed_twice", "controls.controller.speed_twice",

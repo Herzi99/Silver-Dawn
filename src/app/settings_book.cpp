@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -105,7 +106,7 @@ void SettingsBook::draw_group(const std::string& group) {
   if (group.empty()) return;
   ImGui::Spacing();
   if (look_ != nullptr) {
-    menu::label(look_, group.c_str());
+    menu::title(look_, group.c_str());
   } else {
     ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
     ImGui::TextUnformatted(i18n::tr(group.c_str()));
@@ -205,24 +206,23 @@ void SettingsBook::draw_setting(platform::Settings& settings, const SettingDef& 
   ImGui::PopID();
 }
 
-// The game's settings menu: the chapters as buttons in a row on the wooden
-// board, and each setting on a strip of parchment, its name in light
-// outlined letters with a few words in ink under it, and its choices as
-// buttons, the one taken yellow.
+// In the launcher's look: the chapters as ribbons in a row on the wood, and
+// each setting on a line of parchment of its own, its name in bold with a
+// few words under it, and its choices as pills, the one taken yellow.
 void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<std::string>& chapters,
                                 std::vector<std::string>& changed) {
   const float em = ImGui::GetFontSize();
   for (std::size_t i = 0; i < chapters.size(); ++i) {
     // Side by side while there is room.
     if (i != 0) {
-      const float width = ImGui::CalcTextSize(i18n::tr(chapters[i].c_str())).x + ImGui::GetStyle().FramePadding.x * 2;
+      const float width = ImGui::CalcTextSize(i18n::tr(chapters[i].c_str())).x + em * 2.0f;
       ImGui::SameLine();
       if (ImGui::GetContentRegionAvail().x < width) ImGui::NewLine();
     }
-    if (menu::choice_button(look_, chapters[i].c_str(), i == chapter_, ImVec2(0.0f, em * 1.6f))) chapter_ = i;
+    if (menu::ribbon_button(look_, chapters[i].c_str(), i == chapter_, ImVec2(0.0f, std::floor(em * 2.1f)))) chapter_ = i;
   }
   ImGui::Dummy(ImVec2(0, em * 0.2f));
-  ImGui::BeginChild("page", ImVec2(0, 0));
+  ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened);
   const std::string& chapter = chapters[chapter_];
   std::string group;
   for (const SettingDef& def : settings.definitions()) {

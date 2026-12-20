@@ -111,6 +111,9 @@ inline constexpr std::string_view kAdvancedChapter = "Advanced";
 enum class Hotkey {
   None,              // A DS button.
   BottomScreenOnly,  // The touch screen alone, or back to the screens before.
+  FullScreen,        // Full screen or a window (Alt+Enter too).
+  TopScreenPicture,  // The top screen's picture in the corner, on or off.
+  Scaling,           // Whole-number scaling or filling the window.
   // Fast forward: the game at its own speed, twice or three times as fast;
   // the speed stays until another is chosen.
   SpeedNormal,

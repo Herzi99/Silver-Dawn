@@ -101,6 +101,36 @@ TEST(build_tools_takes_over_a_save_only_where_there_is_none) {
   CHECK(!bd::app::take_over_save_file(dir.path / "none.sav", dir.path / "new.sav", error));
 }
 
+TEST(build_tools_knows_the_code_a_rom_had_before_it_changed) {
+  using bd::app::KnownGame;
+  const std::vector<KnownGame> games = {{"mod.nds", "BO5P", 0x11111111u, true}, {"original.nds", "BO5P", 0xa7765a6au, false}};
+  CHECK(bd::app::code_before(games, {"mod.nds", "BO5P", 0x22222222u, true}) == std::optional<std::uint32_t>(0x11111111u));
+  CHECK(!bd::app::code_before(games, {"mod.nds", "BO5P", 0x11111111u, true}));
+  CHECK(!bd::app::code_before(games, {"other.nds", "BO5P", 0x22222222u, true}));
+}
+
+TEST(build_tools_backs_up_the_saves_before_an_update_and_overwrites_nothing) {
+  TempDir dir;
+  const fs::path saves = dir.path / "saves";
+  fs::create_directories(saves);
+  write(saves / "BO5P.sav", "the original");
+  write(saves / "BO5P-11111111.sav", "a mod");
+  write(saves / "BO5P.sav.backup", "the run before");
+  write(saves / "notes.txt", "not a save");
+  std::string error;
+  CHECK(bd::app::back_up_saves(dir.path, "v0.1.1-pre.71", error) == 3);
+  CHECK(error.empty());
+  const fs::path into = saves / "before-v0.1.1-pre.71";
+  CHECK(read(into / "BO5P.sav") == "the original");
+  CHECK(read(into / "BO5P-11111111.sav") == "a mod");
+  CHECK(!fs::exists(into / "notes.txt"));
+  // Again: what is there already is kept as it was.
+  write(saves / "BO5P.sav", "played on");
+  CHECK(bd::app::back_up_saves(dir.path, "v0.1.1-pre.71", error) == 0);
+  CHECK(read(into / "BO5P.sav") == "the original");
+  CHECK(read(saves / "BO5P.sav") == "played on");
+}
+
 TEST(build_tools_finds_the_rom_the_town_builder_wrote_once_written_whole) {
   TempDir dir;
   const auto now = fs::file_time_type::clock::now();

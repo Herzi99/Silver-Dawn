@@ -9,7 +9,10 @@ The description is, in this order:
    commits between that pre-release's tag and the commit being released:
    - each `Release-Note:` trailer of a commit is one entry;
    - a commit without one is listed by its subject;
-   - a commit with `Release-Note: none` is left out (small fixes, tidying).
+   - a commit with `Release-Note: none` is left out (small fixes, tidying);
+   - a `Release-Note-Withdrawn:` trailer names an entry of an earlier commit
+     that is not to be listed (something added and taken out again before a
+     release): that entry, by its text, or the commit by its subject.
 3. How to download and start it (.github/prerelease-notes.md).
 
 Only the standard library and git are used.
@@ -25,6 +28,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 TRAILER = "Release-Note"
+WITHDRAWN = "Release-Note-Withdrawn"
 TAG_PATTERN = re.compile(r"^v\d+(?:\.\d+)*-pre\.(\d+)$")
 
 
@@ -89,15 +93,19 @@ def changes(repo: Path, since: str | None, head: str) -> list[str]:
         repo,
         "log",
         "--no-merges",
-        f"--format=%s%x1f%(trailers:key={TRAILER},valueonly,separator=%x1f)%x1e",
+        f"--format=%s%x1f%(trailers:key={TRAILER},valueonly,separator=%x1f)"
+        f"%x1d%(trailers:key={WITHDRAWN},valueonly,separator=%x1f)%x1e",
         span,
     )
     entries: list[str] = []
+    withdrawn: set[str] = set()
     for record in log.split("\x1e"):
         record = record.strip("\n")
         if not record:
             continue
-        subject, *notes = record.split("\x1f")
+        listed, _, taken_back = record.partition("\x1d")
+        withdrawn.update(w.strip() for w in taken_back.split("\x1f") if w.strip())
+        subject, *notes = listed.split("\x1f")
         notes = [n.strip() for n in notes if n.strip()]
         if not notes:
             notes = [subject.strip()]
@@ -105,7 +113,7 @@ def changes(repo: Path, since: str | None, head: str) -> list[str]:
             if note.lower() == "none" or note in entries:
                 continue
             entries.append(note)
-    return entries
+    return [e for e in entries if e not in withdrawn]
 
 
 def compose(state: str, body: str, tag: str, since: Previous | None,

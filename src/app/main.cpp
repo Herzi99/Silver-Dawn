@@ -122,8 +122,8 @@ constexpr const char* kUsage =
     "                        1x and in widescreen: off (the default), msaa2, msaa4\n"
     "                        or msaa8\n"
     "  --edge-marking MODE   outlines the game draws around 3D models: original (as\n"
-    "                        wide as a DS pixel; the default), pixel (one pixel of\n"
-    "                        the 3D resolution) or off\n"
+    "                        wide as a DS pixel), pixel (one pixel of the 3D\n"
+    "                        resolution) or off (the default)\n"
     "  --widescreen [ASPECT] the 3D scene on the main screen wider, with the graphics\n"
     "                        hardware: 16:9 (a third wider; the default) or 16:10\n"
     "                        (a fifth wider, as the Steam Deck's screen); off for none\n"
@@ -487,15 +487,40 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
               variant.empty() ? "the release" : "changed: its own game library and save");
   runtime::GameLibrary library;
   const TranslatedEntry* translation = kNoTranslations;
+  // The release's code: kept when the release is played; with it, a mod
+  // without a game library of its own runs with the release's (below).
+  std::optional<nds::Program> reference;
+  if (!a.user_data.empty() && game_code == "BO5P") {
+    const std::filesystem::path code_path = app::release_code_path(a.user_data);
+    if (variant.empty()) {
+      if (!std::filesystem::is_regular_file(code_path, ec)) {
+        if (app::save_program_code(code_path, loaded.value())) log::info("game", "the release's code is kept for mods");
+        else log::warning("game", "the release's code could not be kept for mods");
+      }
+    }
+  }
   if (!a.options.interpret_only) {
     if (a.translated_build) {
       translation = a.translation;
     } else if (a.settings.toggle(ui::key::kPlayBuilt) && !a.user_data.empty()) {
       const std::filesystem::path path = app::game_library_path(a.user_data, code_id, game_code);
-      if (std::filesystem::is_regular_file(path, ec)) {
+      // A mod without a game library of its own gets the release's: its
+      // translations were made from the release's code, so that code is what
+      // memory is compared with (not the mod's, which would let a
+      // translation run where the mod changed the code). Without the
+      // release's code kept, the mod is interpreted.
+      const bool borrowed = !variant.empty() && path == app::game_library_path(a.user_data);
+      if (borrowed) {
+        reference = app::load_program_code(app::release_code_path(a.user_data));
+        if (!reference)
+          log::info("game", "a mod with the release's game library, but the release's code is not kept yet "
+                            "(play the original game once): everything is interpreted");
+      }
+      if ((!borrowed || reference) && std::filesystem::is_regular_file(path, ec)) {
         if (library.open(path, BD_GAME_KEY)) {
           translation = library.table();
-          log::info("game", "the game library " + app::utf8(path) + ", built for " + library.built_for());
+          log::info("game", "the game library " + app::utf8(path) + ", built for " + library.built_for() +
+                                (borrowed ? "; the release's, for what this mod did not change" : ""));
         } else {
           log::warning("game", "the game library " + app::utf8(path) + " is not used: " + library.error());
         }
@@ -520,6 +545,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
   bool reset = false;
   for (;;) {
     nds::Console console(loaded.value(), translation);
+    if (reference) console.set_code_reference(&*reference);
     if (rom) console.insert_cartridge(rom.value().bytes());
     nds::UserSettings user = console.user_settings();
     user.language = ui::game_language(a.settings);

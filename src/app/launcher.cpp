@@ -31,11 +31,9 @@ namespace {
 
 constexpr std::size_t kMostOutputLines = 5000;
 
-// Good and bad news: on the program's dark pages, and on parchment.
+// Good and bad news on the program's dark pages.
 const ImVec4 kGood(0.55f, 0.82f, 0.45f, 1.0f);
 const ImVec4 kBad(0.93f, 0.45f, 0.38f, 1.0f);
-const ImVec4 kGoodOnPaper(0.12f, 0.40f, 0.08f, 1.0f);
-const ImVec4 kBadOnPaper(0.66f, 0.12f, 0.06f, 1.0f);
 
 constexpr ImGuiWindowFlags kWholeWindow = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus;
@@ -78,12 +76,11 @@ Launcher::Launcher(App& app) : app_(app) {
       log::info("launcher", "removed " + std::to_string(removed) + " files of games set up before that are no longer known");
   }
   // A newer version: asked of GitHub once a start, when the launcher first
-  // shows, for a release only (a build from the source tree is no release
-  // to compare). curl asks in a process of its own: the launcher does not
-  // wait for it, and without a network the check fails with a line in the
-  // log only.
-  if (app_.update.state() == UpdateCheck::State::Idle && app_.settings.toggle(ui::key::kCheckUpdates) &&
-      ui::parse_release_version(BD_VERSION))
+  // shows (a test build learns the newest release, to update to it if
+  // asked). curl asks in a process of its own: the launcher does not wait
+  // for it, and without a network the check fails with a line in the log
+  // only.
+  if (app_.update.state() == UpdateCheck::State::Idle && app_.settings.toggle(ui::key::kCheckUpdates))
     app_.update.start();
   if (const std::string& wanted = app_.options.launcher_page; !wanted.empty()) {
     setup_ = false;
@@ -94,14 +91,24 @@ Launcher::Launcher(App& app) : app_(app) {
             : wanted == "debug"    ? Page::Debug
                                    : Page::Play;
   }
-  if (setup_) {
+  if (setup_) check_tools();
+  // After an update the game set up before is of the older version: it is
+  // set up again by itself, on the first page with its bar, not on the
+  // setup's page; the saves, settings and mods stay as they were.
+  if (setup_ && built_state_ == BuiltState::OtherVersion && can_build() && app_.options.launcher_page.empty()) {
+    log::info("launcher", "the game set up before is of another version: it is set up again by itself");
+    setup_ = false;
+    page_ = Page::Play;
+    start_build();
+  }
+  if (setup_)
     log::info("launcher", built_state_ == BuiltState::None ? "the setup: the game is not built yet"
                                                            : "the setup: the game built before cannot be used");
-    check_tools();
-  }
 }
 
-bool Launcher::needs_setup() const { return !app_.translated_build && built_state_ != BuiltState::Ready; }
+bool Launcher::needs_setup() const {
+  return !app_.translated_build && built_state_ != BuiltState::Ready && !release_ready_;
+}
 
 Launcher::~Launcher() {
   fetch_.reset();
@@ -166,7 +173,6 @@ void Launcher::choose_rom(const std::filesystem::path& path) {
     }
   }
   check_town_rom();
-  if (rom_check_.ok) read_menu_art(rom.value());
   log::writef(rom_check_.ok ? log::Level::Info : log::Level::Warning, "launcher", "ROM %s: %s", utf8(path).c_str(),
               rom_check_.text.c_str());
   if (rom_check_.ok && app_.settings.value(ui::key::kRom) != utf8(path)) app_.set_setting(ui::key::kRom, utf8(path));
@@ -178,8 +184,15 @@ void Launcher::remember_game() {
   if (!games_.empty() && games_.front().rom == game.rom && games_.front().code_id == game.code_id &&
       games_.front().mod == game.mod)
     return;
+  // The ROM changed since it was chosen last (a mod built again by Silver
+  // Dusk): its save goes on with it, a copy, the one of before kept.
+  const std::optional<std::uint32_t> before = code_before(games_, game);
   games_ = with_known_game(games_, game);
   games_read_ = false;
+  if (before) {
+    log::info("launcher", utf8(rom_) + " has changed since it was chosen last: its save goes on with it");
+    take_over_save(*before, utf8(rom_.filename()));
+  }
   if (!write_known_games(known_games_file(app_.user_data), games_))
     log::warning("launcher", "the list of games could not be written");
 }
@@ -197,7 +210,9 @@ void Launcher::take_file(const std::filesystem::path& path) {
 }
 
 void Launcher::build_if_needed() {
-  if (app_.translated_build || !rom_check_.ok || built_state_ == BuiltState::Ready || building()) return;
+  // A mod plays with the release's game library: its own is set up only
+  // when asked for (Translate the mod fully).
+  if (app_.translated_build || !rom_check_.ok || built_state_ == BuiltState::Ready || release_ready_ || building()) return;
   if (!tools_checked_) check_tools();
   if (!can_build()) {
     page_ = Page::Setup;  // Where it says what is missing.
@@ -278,11 +293,6 @@ void Launcher::read_save(std::string_view game_code) {
                               : "the save file holds no saved game yet");
 }
 
-void Launcher::read_menu_art(const rom::Rom& rom) {
-  skin_.read(rom);
-  skin_changed_ = true;
-}
-
 void Launcher::check_tools() {
   python_ = find_python();
   builder_ = find_builder();
@@ -310,6 +320,34 @@ void Launcher::check_built_game() {
   }
   log::info("launcher", "game library " + utf8(library_) + ": " +
                             (built_state_ == BuiltState::Ready ? "ready, " : "not usable: ") + built_detail_);
+  release_ready_ = borrowed_ = false;
+  if (built_state_ == BuiltState::Ready || !rom_check_.ok || code_id_ == kReleaseCode || game_code_ != "BO5P" ||
+      app_.user_data.empty())
+    return;
+  const std::filesystem::path release = game_library_path(app_.user_data);
+  if (!std::filesystem::is_regular_file(release, ec)) return;
+  runtime::GameLibrary release_library;
+  if (!release_library.open(release, BD_GAME_KEY)) return;
+  release_ready_ = true;
+  if (!std::filesystem::is_regular_file(release_code_path(app_.user_data), ec)) keep_release_code();
+  borrowed_ = std::filesystem::is_regular_file(release_code_path(app_.user_data), ec);
+  log::info("launcher", borrowed_ ? "the mod plays with the release's game library, what it changed interpreted"
+                                  : "the mod plays with the release's game library once the original has been played");
+}
+
+void Launcher::keep_release_code() {
+  for (const KnownGame& game : games_) {
+    std::error_code ec;
+    if (game.code_id != kReleaseCode || game.game_code != "BO5P" || !std::filesystem::is_regular_file(game.rom, ec)) continue;
+    Result<rom::Rom> rom = rom::Rom::open(game.rom);
+    if (!rom) continue;
+    Result<nds::Program> program = nds::program_from_rom(rom.value());
+    if (!program || program_code_id(program.value()) != kReleaseCode) continue;
+    if (save_program_code(release_code_path(app_.user_data), program.value())) {
+      log::info("launcher", "the release's code is kept for mods, from " + utf8(game.rom));
+      return;
+    }
+  }
 }
 
 void Launcher::begin_build_output() {
@@ -501,7 +539,8 @@ LauncherChoice Launcher::run() {
     // A newer version: downloaded by itself when the player wants that
     // (once a run), and, once it is ready, put in place and started, when
     // asked or, by itself, while the first page is shown and nothing runs.
-    if (can_update() && app_.self_update.state() == SelfUpdate::State::Idle && app_.settings.toggle(ui::key::kAutoUpdate) &&
+    if (update_found() && can_update() && app_.self_update.state() == SelfUpdate::State::Idle &&
+        app_.settings.toggle(ui::key::kAutoUpdate) &&
         !ui::skipped(app_.update.result().latest, app_.settings.value(ui::key::kSkippedVersion))) {
       log::info("update", "updating by itself to " + app_.update.result().latest.tag);
       app_.self_update.start(app_.update.result().latest, program_);
@@ -509,6 +548,10 @@ LauncherChoice Launcher::run() {
     if (app_.self_update.state() == SelfUpdate::State::Ready &&
         (update_asked_ || (page_ == Page::Play && !setup_ && !building() && !rebuilding() && !update_popup_)) &&
         !building() && !(town_process_ && town_process_->running())) {
+      // The saves as they are, kept aside first (saves/before-<version>/).
+      std::string error;
+      const std::size_t copied = back_up_saves(app_.user_data, app_.self_update.tag(), error);
+      log::info("update", std::to_string(copied) + " saves backed up before the update" + (error.empty() ? "" : ": " + error));
       if (app_.self_update.install_and_start()) {
         log::info("launcher", "closed for the new version");
         choice.kind = LauncherChoice::Quit;
@@ -517,19 +560,10 @@ LauncherChoice Launcher::run() {
       update_asked_ = false;
     }
     if (done) break;
-    // The game's menus, read from a ROM just chosen: their font from now on,
-    // once the setup is done (the setup shows nothing of the game).
-    const bool dressed = skin_.ready() && !setup_;
-    if (skin_changed_ || dressed != font_dressed_) {
-      skin_changed_ = false;
-      font_dressed_ = dressed;
-      app_.gui.set_game_font(dressed ? skin_.font() : nullptr);
-    }
     app_.gui.set_game_look(look() != nullptr);
     book_.set_look(look());
     SDL_SetRenderDrawColor(app_.renderer, 0, 0, 0, 255);
     SDL_RenderClear(app_.renderer);
-    if (look() != nullptr) skin_.draw_background(app_.renderer);
     app_.gui.begin_frame();
     draw(choice, done);
     app_.gui.end_frame();
@@ -552,8 +586,6 @@ LauncherChoice Launcher::run() {
   // The game's screens are in the program's own look.
   book_.set_look(nullptr);
   app_.gui.set_game_look(false);
-  app_.gui.set_game_font(nullptr);
-  skin_.release();
   return choice;
 }
 
@@ -644,8 +676,19 @@ void Launcher::draw_setup() {
 }
 
 void Launcher::draw_dressed(LauncherChoice& choice, bool& done) {
-  SDL_Renderer* renderer = app_.renderer;
+  namespace colour = menu::colour;
   const ImGuiViewport* view = ImGui::GetMainViewport();
+  const float em = ImGui::GetFontSize();
+  const ImVec2 top = view->Pos, bottom(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y);
+  // The planks behind everything, and the column of pages in darker wood
+  // with a gold edge.
+  ImDrawList* back = ImGui::GetBackgroundDrawList();
+  menu::draw_wood(back, ImRect(top, bottom));
+  const float column = std::floor(std::clamp(view->Size.x * 0.26f, em * 12.0f, em * 17.0f));
+  const float edge = std::max(2.0f, std::floor(em / 6));
+  back->AddRectFilled(top, ImVec2(top.x + column, bottom.y), ImGui::GetColorU32(colour::kDarkWood));
+  back->AddRectFilled(ImVec2(top.x + column - edge, top.y), ImVec2(top.x + column, bottom.y), ImGui::GetColorU32(colour::kGold));
+
   ImGui::SetNextWindowPos(view->Pos);
   ImGui::SetNextWindowSize(view->Size);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
@@ -653,57 +696,67 @@ void Launcher::draw_dressed(LauncherChoice& choice, bool& done) {
                kWholeWindow | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar |
                    ImGuiWindowFlags_NoScrollWithMouse);
   ImGui::PopStyleVar();
-  ImDrawList* list = ImGui::GetWindowDrawList();
-  const float em = ImGui::GetFontSize();
-  const float scale = skin_.picture_scale(renderer);
-
-  // The title on its ribbon, in the sky between the upper gears.
-  const char* title = "Silver Dawn";
-  const float ribbon_height = 20.0f * scale;
-  ImFont* outlined = app_.gui.outlined_font();
-  const float title_size = app_.gui.sharp_size(std::max(em, ribbon_height * 0.5f));
-  const ImVec2 title_extent = outlined->CalcTextSizeA(title_size, FLT_MAX, 0.0f, title);
-  const ImRect band = skin_.draw_ribbon(list, renderer, skin_.at(renderer, 128.0f, skin::kTitleY), ribbon_height,
-                                        title_extent.x);
-  list->AddText(outlined, title_size,
-                ImVec2(std::floor(band.GetCenter().x - title_extent.x / 2),
-                       std::floor(band.GetCenter().y - title_extent.y / 2)),
-                ImGui::GetColorU32(skin::kText), title);
-
-  // The list of pages and the page chosen, on the board. The keys and a
-  // controller go between the list, the page and the message bar as if they
-  // were one window.
-  const ImRect board = skin_.board(renderer);
-  const float inset = std::max(em * 0.5f, 5.0f * scale);
   if (page_ != Page::Play) play_shown_ = false;
-  ImGui::SetCursorScreenPos(ImVec2(board.Min.x + inset, board.Min.y + inset));
-  ImGui::BeginChild("board", ImVec2(std::max(1.0f, board.GetWidth() - 2 * inset), std::max(1.0f, board.GetHeight() - 2 * inset)),
-                    ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
-  ImGui::BeginChild("pages", ImVec2(em * 8.5f, 0), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
+  // The column and the page: the keys and a controller go between them as
+  // if they were one window.
+  ImGui::SetCursorScreenPos(top);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(em * 0.9f, em * 1.2f));
+  ImGui::BeginChild("pages", ImVec2(column - edge, view->Size.y),
+                    ImGuiChildFlags_NavFlattened | ImGuiChildFlags_AlwaysUseWindowPadding,
+                    ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  ImGui::PopStyleVar();
   draw_page_list();
   ImGui::EndChild();
-  ImGui::SameLine(0.0f, em * 0.6f);
+
+  // The page; below it, but on the first page, the message bar: what is
+  // under the pointer, or what to do.
+  const bool bar = page_ != Page::Play;
+  const ImVec2 margin(em * 1.4f, em * 1.2f);
+  const float bar_height = bar ? std::floor(em * 2.7f) : 0.0f;
+  const ImVec2 page_min(top.x + column + margin.x, top.y + margin.y);
+  const ImVec2 page_max(bottom.x - margin.x, bottom.y - margin.y - (bar ? bar_height + em * 0.6f : 0.0f));
+  ImGui::SetCursorScreenPos(page_min);
+  ImGui::BeginChild("page area", ImVec2(std::max(1.0f, page_max.x - page_min.x), std::max(1.0f, page_max.y - page_min.y)),
+                    ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
   draw_page(choice, done);
   ImGui::EndChild();
-
-  // The message bar: what is under the pointer, or what to do. On the first
-  // page, a click on it goes to Help & Info when a newer version is out,
-  // else to the settings.
-  const ImRect bar = skin_.area(renderer, skin::kMessageLeft, skin::kMessageTop, skin::kMessageRight, skin::kMessageBottom);
-  if (page_ == Page::Play) {
-    ImGui::SetCursorScreenPos(bar.Min);
-    if (ImGui::InvisibleButton("other pages", bar.GetSize(), ImGuiButtonFlags_EnableNav))
-      page_ = update_found() ? Page::Help : Page::Settings;
-    if (ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-    explain(update_found() ? "Help & Info: what is new, and where to download it." : "The settings.");
-    draw_update_popup();
-  }
-  menu::message_bar(look(), list, bar, hint_.empty() ? standing_hint() : hint_);
+  if (bar)
+    menu::message_bar(look(), ImGui::GetWindowDrawList(),
+                      ImRect(page_min.x, bottom.y - margin.y - bar_height, page_max.x, bottom.y - margin.y),
+                      hint_.empty() ? standing_hint() : hint_);
+  if (page_ == Page::Play) draw_update_popup();
   ImGui::End();
 }
 
 void Launcher::draw_page_list() {
+  namespace colour = menu::colour;
   const float em = ImGui::GetFontSize();
+  if (look() != nullptr) {
+    // The sun and the name, as the mod kit has its own.
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const ImVec2 sun(at.x + em * 0.95f, at.y + em * 1.0f);
+    const ImU32 gold = ImGui::GetColorU32(colour::kBrightGold);
+    list->AddCircleFilled(sun, em * 0.42f, gold);
+    for (int i = 0; i < 8; ++i) {
+      const float a = IM_PI * 0.25f * static_cast<float>(i);
+      list->AddLine(ImVec2(sun.x + std::cos(a) * em * 0.62f, sun.y + std::sin(a) * em * 0.62f),
+                    ImVec2(sun.x + std::cos(a) * em * 0.92f, sun.y + std::sin(a) * em * 0.92f), gold,
+                    std::max(1.5f, em / 7));
+    }
+    ImGui::SetCursorScreenPos(ImVec2(at.x + em * 2.2f, at.y));
+    ImGui::BeginGroup();
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::PushFont(app_.gui.outlined_font(), em * 1.3f);
+    ImGui::PushStyleColor(ImGuiCol_Text, colour::kLight);
+    ImGui::TextUnformatted("Silver Dawn");
+    ImGui::PopStyleColor();
+    ImGui::PopFont();
+    menu::small_text(look(), "Golden Sun: Dark Dawn");
+    ImGui::PopTextWrapPos();
+    ImGui::EndGroup();
+    ImGui::SetCursorScreenPos(ImVec2(at.x, std::max(ImGui::GetCursorScreenPos().y, at.y + em * 2.2f) + em * 0.7f));
+  }
   const struct {
     Page page;
     const char* name;
@@ -713,113 +766,158 @@ void Launcher::draw_page_list() {
                {Page::Settings, "Settings", "How the game is shown, sounds and is played."},
                {Page::Help, "Help & Info", "The version and updates, reporting a problem, and the game's setup."}};
   for (const auto& p : pages) {
-    const bool chosen = listed(page_) == p.page;
-    const bool clicked = look() != nullptr ? menu::choice_button(look(), p.name, chosen, ImVec2(-1.0f, em * 1.7f))
-                                           : ImGui::Selectable(i18n::tr(p.name), chosen);
-    if (clicked) page_ = p.page;
+    if (menu::ribbon_button(look(), p.name, listed(page_) == p.page, ImVec2(-1.0f, std::floor(em * 2.5f)), true))
+      page_ = p.page;
     explain(p.hint);
   }
-  // A newer version: its card, with the button that updates.
-  if (update_found()) {
-    ImGui::Dummy(ImVec2(0, em * 0.4f));
-    draw_update_card(true);
-  }
-  // The version at the bottom of the list; a click on it opens Help & Info.
+  // The card of updates, always.
+  ImGui::Dummy(ImVec2(0, em * 0.3f));
+  draw_update_card();
+  // The version at the foot of the column; a click on it opens Help & Info.
   std::string version = i18n::trf("Version {0}", {BD_VERSION});
-  if (update_found()) version += i18n::tr(": update available");
-  else if (app_.update.state() == UpdateCheck::State::Done && app_.update.result().kind == ui::UpdateResult::UpToDate)
-    version += i18n::tr(": up to date");
   if (app_.translated_build) version += i18n::tr(", the built game");
+  const UpdateCheck::State state = app_.update.state();
+  const ui::UpdateResult::Kind kind = app_.update.result().kind;
+  if (update_found()) version += std::string(" · ") + i18n::tr("update available");
+  else if (state == UpdateCheck::State::Done && kind == ui::UpdateResult::UpToDate) version += std::string(" · ") + i18n::tr("up to date");
+  else if (state == UpdateCheck::State::Done && kind == ui::UpdateResult::NotRelease) version += std::string(" · ") + i18n::tr("test build");
   // As far down as its lines (wrapped) leave room for.
+  const float size = em * 0.85f;
+  ImGui::PushFont(nullptr, size);
   const float height = ImGui::CalcTextSize(version.c_str(), nullptr, false, ImGui::GetContentRegionAvail().x).y +
-                       ImGui::GetStyle().WindowPadding.y + ImGui::GetStyle().ItemSpacing.y;
-  ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY() + em, ImGui::GetWindowHeight() - height));
+                       ImGui::GetStyle().WindowPadding.y;
+  ImGui::PopFont();
+  ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY() + em * 0.5f, ImGui::GetWindowHeight() - height));
   ImGui::PushTextWrapPos(0.0f);
-  menu::label(look(), version.c_str());
+  ImGui::PushFont(nullptr, size);
+  ImGui::PushStyleColor(ImGuiCol_Text, look() != nullptr ? colour::kNavyText : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+  ImGui::TextUnformatted(version.c_str());
+  ImGui::PopStyleColor();
+  ImGui::PopFont();
   ImGui::PopTextWrapPos();
   if (ImGui::IsItemClicked()) page_ = Page::Help;
   explain(update_found() ? "A newer version is out: Help & Info tells more." : "The version of Silver Dawn you have.");
 }
 
 void Launcher::draw_page(LauncherChoice& choice, bool& done) {
-  if (page_ == Page::Play) {
-    // Its strips of parchment on the wood itself, as the settings' are.
-    ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
-    draw_play(choice, done);
-    ImGui::EndChild();
-    return;
-  }
   if (page_ == Page::Settings) {
-    // The settings book lays its strips of parchment on the wood itself.
-    ImGui::BeginChild("page", ImVec2(0, 0));
+    // The settings book lays its lines of parchment on the wood itself.
+    ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
     app_.settings_changed(book_.draw(app_.settings));
     ImGui::EndChild();
     if (!book_.hovered_help().empty()) hint_ = book_.hovered_help();
     return;
   }
-  begin_paper("page");
-  switch (page_) {
-    case Page::Play: break;
-    case Page::Settings: break;
-    case Page::Mods: draw_mods(); break;
-    case Page::Help: draw_help(); break;
-    case Page::Setup: draw_game_setup(); break;
-    case Page::Debug: draw_debug(); break;
+  if (page_ == Page::Play) {
+    ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+    draw_play(choice, done);
+    ImGui::EndChild();
+    return;
   }
-  end_paper();
+  // The other pages: their cards on the wood, scrolled where they are
+  // longer than the window.
+  if (page_ == Page::Setup || page_ == Page::Debug) {
+    begin_paper("page");
+    if (page_ == Page::Setup) draw_game_setup();
+    else draw_debug();
+    end_paper();
+    return;
+  }
+  ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+  if (page_ == Page::Mods) draw_mods();
+  else draw_help();
+  ImGui::EndChild();
 }
 
 void Launcher::draw_play(LauncherChoice& choice, bool& done) {
+  namespace colour = menu::colour;
   const float em = ImGui::GetFontSize();
   const ImVec2 room = ImGui::GetContentRegionAvail();
-  const float button_height = em * 2.6f;
+  const float button_height = std::floor(em * 3.0f);
   // What is above the Play button scrolls, where there is not room for it.
   ImGui::BeginChild("above", ImVec2(0, std::max(em * 4, room.y - button_height - ImGui::GetStyle().ItemSpacing.y * 2)),
                     ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
   // The save, as the game's list of saves shows one: whose game and how
-  // far, then how long played and the coins.
-  ImGui::PushTextWrapPos(0.0f);
-  menu::label(look(), "Your save");
-  menu::begin_strip(look());
-  if (!rom_check_.ok) {
-    menu::label(look(), "No game chosen yet");
-    menu::small_text(look(), "Choose your ROM below: your own copy of Golden Sun: Dark Dawn.");
-  } else if (!save_) {
-    menu::label(look(), "No saved game yet");
-    menu::small_text(look(), "Play starts a new game.");
-  } else {
-    menu::label(look(), (save_->name + "   " + i18n::trf("Lv. {0}", {std::to_string(save_->level)})).c_str());
-    menu::small_text(look(), (i18n::trf("{0} played", {ui::play_time(save_->frames_played)}) + "   " +
+  // far, then how long played and the coins; the leader's letter before it.
+  menu::begin_card(look(), menu::Card::Paper);
+  if (look() != nullptr) {
+    const float tile = std::floor(em * 3.4f);
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    list->AddRectFilled(at, ImVec2(at.x + tile, at.y + tile), ImGui::GetColorU32(save_ ? colour::kBlue : colour::kPaperLine), em * 0.5f);
+    list->AddRect(at, ImVec2(at.x + tile, at.y + tile), ImGui::GetColorU32(colour::kBrightGold), em * 0.5f, 0,
+                  std::max(2.0f, std::floor(em / 8)));
+    std::string letter = save_ && !save_->name.empty() ? save_->name.substr(0, 1) : std::string("?");
+    if (save_ && !save_->name.empty() && (static_cast<unsigned char>(letter[0]) & 0x80) != 0) {
+      // A letter of more than one byte, whole.
+      std::size_t n = 1;
+      while (n < save_->name.size() && (static_cast<unsigned char>(save_->name[n]) & 0xC0) == 0x80) ++n;
+      letter = save_->name.substr(0, n);
+    }
+    ImFont* bold = app_.gui.outlined_font();
+    const ImVec2 size = bold->CalcTextSizeA(em * 1.6f, FLT_MAX, 0.0f, letter.c_str());
+    list->AddText(bold, em * 1.6f, ImVec2(std::floor(at.x + (tile - size.x) / 2), std::floor(at.y + (tile - size.y) / 2)),
+                  save_ ? IM_COL32(255, 255, 255, 255) : ImGui::GetColorU32(colour::kInkSoft), letter.c_str());
+    ImGui::Dummy(ImVec2(tile, tile));
+    ImGui::SameLine(0.0f, em * 1.1f);
+  }
+  ImGui::BeginGroup();
+  menu::title(look(), "Your save");
+  ImGui::PushFont(nullptr, em * 1.45f);
+  if (!rom_check_.ok) menu::label(look(), "No game chosen yet");
+  else if (!save_) menu::label(look(), "No saved game yet");
+  else menu::label(look(), (save_->name + " · " + i18n::trf("Level {0}", {std::to_string(save_->level)})).c_str());
+  ImGui::PopFont();
+  if (!rom_check_.ok) menu::small_text(look(), "Choose your ROM below: your own copy of Golden Sun: Dark Dawn.");
+  else if (!save_) menu::small_text(look(), "Play starts a new game.");
+  else
+    menu::small_text(look(), (i18n::trf("{0} played", {ui::play_time(save_->frames_played)}) + "     " +
                               i18n::trf("{0} coins", {std::to_string(save_->coins)}))
                                  .c_str());
-  }
-  if (menu::end_strip(look()))
+  ImGui::EndGroup();
+  if (menu::end_card(look()))
     hint_ = i18n::tr(save_ ? "Your saved game, as the game's own list of saves shows it."
                            : "Your saved game shows here once the game has saved.");
-  ImGui::Spacing();
 
   // The game chosen: the original or a mod, and the ways to another.
-  menu::label(look(), "Chosen game");
-  menu::begin_strip(look());
-  if (rom_check_.ok) {
-    menu::label(look(), game_name({rom_, game_code_, code_id_, mod_}).c_str());
-    menu::small_text(look(), rom_check_.shown.c_str());
-  } else {
-    menu::label(look(), "None chosen yet");
-    if (!rom_.empty()) coloured(false, rom_check_.shown);
-  }
+  menu::begin_card(look(), menu::Card::Blue);
+  menu::title(look(), "Chosen game");
+  ImGui::PushFont(nullptr, em * 1.2f);
+  menu::label(look(), rom_check_.ok ? game_name({rom_, game_code_, code_id_, mod_}).c_str() : "None chosen yet");
+  ImGui::PopFont();
+  if (rom_check_.ok || !rom_.empty()) menu::small_text(look(), rom_check_.shown.c_str());
+  // A mod with the release's game library: ready without a setup of its own.
+  const bool borrowing = rom_check_.ok && release_ready_ && built_state_ != BuiltState::Ready && !building();
+  if (borrowing)
+    menu::label(look(), borrowed_ ? "Mod ready · runs with the original's translation"
+                                  : "Start the original game once; then mods start without a setup.");
+  ImGui::Dummy(ImVec2(0, em * 0.2f));
   ImGui::BeginDisabled(dialog_open() || building() || rebuilding());
   if (button(rom_check_.ok ? "Choose another game..." : "Choose your ROM...")) choose_file(false);
   explain("Choose your own copy of Golden Sun: Dark Dawn, or a mod's ROM: a .nds file. It can also be dropped on "
           "this window.");
-  ImGui::SameLine();
+  {
+    const char* text = i18n::tr("Add a mod (patch)...");
+    const float width = ImGui::CalcTextSize(text).x + em * 2.2f;
+    ImGui::SameLine();
+    if (ImGui::GetContentRegionAvail().x < width) ImGui::NewLine();
+  }
   ImGui::BeginDisabled(!rom_check_.ok);
   if (button("Add a mod (patch)...")) choose_file(true);
   explain("Choose a mod's patch (.xdelta): the mod is made from your ROM, set up and played.");
   ImGui::EndDisabled();
+  if (borrowing && borrowed_) {
+    const float width = ImGui::CalcTextSize(i18n::tr("Translate the mod fully (faster)")).x + em * 2.2f;
+    ImGui::SameLine();
+    if (ImGui::GetContentRegionAvail().x < width) ImGui::NewLine();
+    if (button("Translate the mod fully (faster)")) {
+      if (!tools_checked_) check_tools();
+      if (can_build()) start_build();
+      else page_ = Page::Setup;
+    }
+    explain("Sets this mod up for this computer as the original is: some minutes, once. It then runs faster.");
+  }
   ImGui::EndDisabled();
-  if (!patch_result_.empty()) coloured(!patch_failed_, patch_result_);
-  if (!save_result_.empty()) coloured(!save_failed_, save_result_);
   // A game with no save yet can take over the one of the game played before
   // (a mod changed again, a newer version of a mod).
   {
@@ -833,21 +931,30 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
       explain("This game has no save yet: go on with the save of the game chosen before. That game keeps its own.");
     }
   }
-  menu::end_strip(look());
-  ImGui::Spacing();
+  menu::end_card(look());
+  if (!patch_result_.empty()) menu::result(look(), !patch_failed_, patch_result_);
+  if (!save_result_.empty()) menu::result(look(), !save_failed_, save_result_);
   draw_status();
-  ImGui::PopTextWrapPos();
   ImGui::EndChild();
 
   // The Play button at the bottom right, and how the settings are reached;
-  // the keys and a controller start on it.
-  const float width = std::max(em * 10, room.x * 0.42f);
-  const char* escape = i18n::tr("Escape: settings");
+  // the keys and a controller start on it. While it cannot be pressed, why
+  // in its place.
+  const float width = std::max(em * 11, room.x * 0.36f);
+  const std::string blocked = play_blocked();
+  const std::string beside = blocked.empty() ? std::string(i18n::tr("Escape: settings")) : blocked;
   ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ImGui::GetStyle().ItemSpacing.y);
   const float row_y = ImGui::GetCursorPosY();
-  ImGui::SetCursorPos(ImVec2(std::max(0.0f, room.x - width - ImGui::CalcTextSize(escape).x - em),
-                             row_y + (button_height - ImGui::GetTextLineHeight()) / 2));
-  menu::label(look(), escape);
+  const float text_room = std::max(em * 4, room.x - width - em);
+  ImGui::PushFont(nullptr, em * 0.92f);
+  const ImVec2 text_size = ImGui::CalcTextSize(beside.c_str(), nullptr, false, text_room);
+  ImGui::SetCursorPos(ImVec2(std::max(0.0f, room.x - width - em - text_size.x), row_y + std::max(0.0f, (button_height - text_size.y) / 2)));
+  ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + text_room);
+  ImGui::PushStyleColor(ImGuiCol_Text, look() != nullptr ? colour::kPaper : ImGui::GetStyleColorVec4(ImGuiCol_Text));
+  ImGui::TextUnformatted(beside.c_str());
+  ImGui::PopStyleColor();
+  ImGui::PopTextWrapPos();
+  ImGui::PopFont();
   ImGui::SetCursorPos(ImVec2(std::max(0.0f, room.x - width), row_y));
   play_button(choice, done, ImVec2(width, button_height));
   ImGui::SetItemDefaultFocus();
@@ -858,8 +965,14 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
   ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
 }
 
+bool Launcher::update_offered() const {
+  const ui::UpdateResult& result = app_.update.result();
+  return app_.update.state() == UpdateCheck::State::Done && !result.latest.tag.empty() &&
+         (result.kind == ui::UpdateResult::Newer || result.kind == ui::UpdateResult::NotRelease);
+}
+
 bool Launcher::can_update() const {
-  return !app_.translated_build && update_found() && !program_.empty() &&
+  return !app_.translated_build && update_offered() && !program_.empty() &&
          ui::package_for(app_.update.result().latest, kPackageSystem) != nullptr;
 }
 
@@ -869,34 +982,69 @@ void Launcher::start_update() {
   app_.self_update.start(app_.update.result().latest, program_);
 }
 
-void Launcher::draw_update_card(bool narrow) {
+void Launcher::draw_update_card() {
   const SelfUpdate& update = app_.self_update;
-  const ui::Release& latest = app_.update.result().latest;
+  const ui::UpdateResult& result = app_.update.result();
+  const ui::Release& latest = result.latest;
+  const UpdateCheck::State state = app_.update.state();
   const float em = ImGui::GetFontSize();
   ImGui::PushID("update");
-  menu::begin_strip(look());
-  ImGui::PushTextWrapPos(0.0f);
-  menu::small_text(look(), "NEW VERSION");
-  menu::label(look(), i18n::trf("Silver Dawn {0}", {latest.tag}).c_str());
-  if (update.busy() || (update.state() == SelfUpdate::State::Ready && update.tag() == latest.tag)) {
+  // A little smaller than the pages' names, as the mod kit's.
+  ImGui::PushFont(nullptr, em * 0.88f);
+  const float line = ImGui::GetFontSize();
+  const ImVec2 wide(-FLT_MIN, 0.0f);
+  menu::begin_card(look(), menu::Card::Paper);
+  const bool updating = update.busy() || (update.state() == SelfUpdate::State::Ready && update.tag() == latest.tag);
+  if (updating) {
+    menu::title(look(), "Updating");
+    menu::label(look(), i18n::trf("Silver Dawn {0}", {latest.tag}).c_str());
     const bool unpacking = update.state() != SelfUpdate::State::Downloading;
-    ImGui::ProgressBar(unpacking ? -0.3f * static_cast<float>(ImGui::GetTime()) : update.fraction(),
-                       ImVec2(narrow ? -1.0f : em * 14, em * 0.7f), "");
+    menu::progress(look(), unpacking ? -1.0f : update.fraction(), std::floor(line * 0.6f));
     menu::small_text(look(), unpacking ? "Unpacking..." : "Downloading...");
-  } else if (can_update()) {
-    if (menu::choice_button(look(), "Update now", true, ImVec2(narrow ? -1.0f : 0.0f, em * 1.6f))) start_update();
-    explain("Downloads the new version from GitHub, puts it in place of this one and starts it. Your saves, settings "
-            "and the game set up stay.");
-    menu::small_text(look(), "Downloads the new version from GitHub and starts again. Saves stay.");
-    if (update.state() == SelfUpdate::State::Failed && update.tag() == latest.tag)
-      coloured(false, i18n::trf("The update failed: {0}.", {update.error()}));
+  } else if (update_offered()) {
+    const bool newer = result.kind == ui::UpdateResult::Newer;
+    menu::title(look(), newer ? "NEW VERSION" : "Test build");
+    if (!newer) menu::small_text(look(), "A test build cannot be compared with the releases. The newest release:");
+    menu::label(look(), i18n::trf("Silver Dawn {0}", {latest.tag}).c_str());
+    if (can_update()) {
+      if (menu::gold_button(look(), newer ? "Update now" : "Update to it", ImVec2(-FLT_MIN, std::floor(line * 2.3f)), false, true))
+        start_update();
+      explain("Downloads the new version from GitHub, puts it in place of this one and starts it. Your saves, settings "
+              "and the game set up stay.");
+      menu::small_text(look(), "Downloads the new version from GitHub and starts again. Saves stay.");
+      if (update.state() == SelfUpdate::State::Failed && update.tag() == latest.tag)
+        menu::result(look(), false, i18n::trf("The update failed: {0}.", {update.error()}));
+    } else {
+      if (button("Open its page", wide) && !SDL_OpenURL(latest.page.c_str()))
+        log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
+      explain("Open the release's page on GitHub, with its notes and its downloads.");
+    }
   } else {
-    if (button("Open its page") && !SDL_OpenURL(latest.page.c_str()))
-      log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
-    explain("Open the release's page on GitHub, with its notes and its downloads.");
+    menu::title(look(), "Updates");
+    switch (state) {
+      case UpdateCheck::State::Idle: menu::small_text(look(), "Not checked yet."); break;
+      case UpdateCheck::State::Checking:
+        menu::small_text(look(), "Asking GitHub...");
+        menu::progress(look(), -1.0f, std::floor(line * 0.6f));
+        break;
+      case UpdateCheck::State::Failed:
+        menu::small_text(look(), i18n::trf("The check failed: {0}.", {app_.update.error()}).c_str());
+        break;
+      case UpdateCheck::State::Done:
+        switch (result.kind) {
+          case ui::UpdateResult::UpToDate: menu::label(look(), "Up to date"); break;
+          case ui::UpdateResult::NoRelease: menu::small_text(look(), "No release is out yet."); break;
+          default: menu::small_text(look(), "GitHub's answer could not be read."); break;
+        }
+        break;
+    }
+    if (state != UpdateCheck::State::Checking) {
+      if (button("Check for updates", wide)) app_.update.start();
+      explain("Ask GitHub now whether a newer version is out.");
+    }
   }
-  ImGui::PopTextWrapPos();
-  menu::end_strip(look());
+  menu::end_card(look());
+  ImGui::PopFont();
   ImGui::PopID();
 }
 
@@ -906,36 +1054,39 @@ bool Launcher::draw_status() {
   const bool adapting = rebuilding();
   const bool failed = !setting_up && build_failed_ && !build_result_.empty();
   if (!setting_up && !adapting && !failed && rebuild_result_.empty()) return false;
-  menu::begin_strip(look());
+  if (!setting_up && !adapting) {
+    if (failed) {
+      menu::result(look(), false, build_result_);
+      if (small_button("Details")) page_ = Page::Setup;
+      explain("The game's setup, under Help & Info: what it needs, and what it printed.");
+    }
+    if (!rebuild_result_.empty()) menu::result(look(), !rebuild_failed_, rebuild_result_);
+    return true;
+  }
+  menu::begin_card(look(), menu::Card::Paper);
   if (setting_up) {
     // How far it is: the bar and the share done.
     const bool fetching = fetch_ != nullptr && build_ == nullptr;
     const float fraction = fetching ? 0.0f : static_cast<float>(progress_.fraction());
-    menu::label(look(), fetching ? "Setting up the game: getting Python..." : "Setting up the game...");
     char percent[16];
     std::snprintf(percent, sizeof percent, "%d %%", static_cast<int>(fraction * 100.0f + 0.5f));
-    ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(percent).x - em));
+    const float percent_width = ImGui::CalcTextSize(percent).x + em;
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::max(em * 4, ImGui::GetContentRegionAvail().x - percent_width));
+    menu::label(look(), fetching ? "Setting up the game: getting Python..." : "Setting up the game...");
+    ImGui::PopTextWrapPos();
+    ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - percent_width + em * 0.2f));
     menu::label(look(), percent);
-    ImGui::ProgressBar(fraction, ImVec2(-em * 0.6f, em * 0.6f), "");
+    menu::progress(look(), fetching ? -1.0f : fraction, std::floor(em * 0.65f));
     menu::small_text(look(), "Play is possible once it is done. It takes some minutes, once.");
     if (small_button("Details")) page_ = Page::Setup;
     explain("The game's setup, under Help & Info: what it needs, and what it prints.");
-  } else if (adapting) {
+  } else {
     menu::label(look(), "The mod is being adapted to the new version of Silver Dusk...");
     // How long it takes, the mod kit does not say: the bar only moves.
-    ImGui::ProgressBar(-0.3f * static_cast<float>(ImGui::GetTime()), ImVec2(-em * 0.6f, em * 0.6f), "");
+    menu::progress(look(), -1.0f, std::floor(em * 0.65f));
     menu::small_text(look(), "Play is possible once it is done: about half a minute. Your save goes on with it.");
-  } else {
-    ImGui::PushTextWrapPos(0.0f);
-    if (failed) coloured(false, build_result_);
-    if (!rebuild_result_.empty()) coloured(!rebuild_failed_, rebuild_result_);
-    ImGui::PopTextWrapPos();
-    if (failed) {
-      if (small_button("Details")) page_ = Page::Setup;
-      explain("The game's setup, under Help & Info: what it needs, and what it printed.");
-    }
   }
-  menu::end_strip(look());
+  menu::end_card(look());
   return true;
 }
 
@@ -954,7 +1105,7 @@ void Launcher::draw_update_popup() {
   ImGui::SetNextWindowPos(view->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, view->Size.y * 0.9f));
   ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0.0f, 0.0f, 0.0f, 0.45f));
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(em * 1.2f, em));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(em * 1.3f, em * 1.1f));
   const bool open = ImGui::BeginPopupModal("newer version", nullptr,
                                            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
                                                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
@@ -963,47 +1114,57 @@ void Launcher::draw_update_popup() {
   ImGui::PopStyleColor();
   if (!open) return;
   if (look() != nullptr) {
-    // On the journal's parchment, in the message bar's brown frame, as the
-    // other pages are.
+    // A card of parchment in its brown frame, as the pages' are.
     const ImVec2 min = ImGui::GetWindowPos();
     const ImVec2 max(min.x + ImGui::GetWindowSize().x, min.y + ImGui::GetWindowSize().y);
     ImDrawList* list = ImGui::GetWindowDrawList();
     const float edge = std::max(2.0f, std::floor(em / 6));
     list->PushClipRectFullScreen();
-    skin_.draw_paper(list, app_.renderer, min, max);
+    list->AddRectFilled(min, max, ImGui::GetColorU32(menu::colour::kPaper), em * 0.8f);
     list->AddRect(ImVec2(min.x + edge / 2, min.y + edge / 2), ImVec2(max.x - edge / 2, max.y - edge / 2),
-                  ImGui::GetColorU32(skin::kMessageEdge), 0.0f, 0, edge);
+                  ImGui::GetColorU32(menu::colour::kPaperEdge), em * 0.8f, 0, edge);
     list->PopClipRect();
   }
-  heading(i18n::trf("Silver Dawn {0} is out", {latest.tag}).c_str());
+  menu::title(look(), "NEW VERSION");
+  ImGui::PushFont(nullptr, em * 1.3f);
+  menu::label(look(), i18n::trf("Silver Dawn {0} is out", {latest.tag}).c_str());
+  ImGui::PopFont();
   note(i18n::trf("You have {0}.", {BD_VERSION}));
   ImGui::Spacing();
   const std::string notes = ui::notes_start(latest.notes, 6, 64);
   if (!notes.empty()) {
-    ImGui::PushStyleColor(ImGuiCol_Text, look() != nullptr ? skin::kInk : ImGui::GetStyleColorVec4(ImGuiCol_Text));
     ImGui::TextWrapped("%s", notes.c_str());
-    ImGui::PopStyleColor();
   } else {
     note("Its page tells what is new.");
   }
   ImGui::Spacing();
   ImGui::Spacing();
-  enum class Answer { None, Open, Later, Skip } answer = Answer::None;
-  const float height = em * 1.9f;
-  if (button("Open the download page", ImVec2(0, height))) answer = Answer::Open;
-  ImGui::SetItemDefaultFocus();
+  enum class Answer { None, Update, Open, Later, Skip } answer = Answer::None;
+  if (can_update()) {
+    if (menu::gold_button(look(), "Update now", ImVec2(0, 0), false, true)) answer = Answer::Update;
+    ImGui::SetItemDefaultFocus();
+    explain("Downloads the new version from GitHub, puts it in place of this one and starts it. Your saves, settings "
+            "and the game set up stay.");
+    ImGui::SameLine();
+  }
+  if (button("Open the download page")) answer = Answer::Open;
+  if (!can_update()) ImGui::SetItemDefaultFocus();
   explain("Opens the new version's page on GitHub in your browser, to download it.");
   ImGui::SameLine();
-  if (button("Later", ImVec2(0, height))) answer = Answer::Later;
+  if (button("Later")) answer = Answer::Later;
   explain("Closes this. The next start asks again.");
   ImGui::SameLine();
-  if (button("Skip this version", ImVec2(0, height))) answer = Answer::Skip;
+  if (button("Skip this version")) answer = Answer::Skip;
   explain("Does not show this again for this version; a newer one is shown.");
   // Escape, or a controller's back button: later.
   if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
     answer = Answer::Later;
   switch (answer) {
     case Answer::None: break;
+    case Answer::Update:
+      log::info("update", "the popup: update now");
+      start_update();
+      break;
     case Answer::Open:
       log::info("update", "the popup: the download page is opened");
       if (!SDL_OpenURL(latest.page.c_str())) log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
@@ -1023,25 +1184,39 @@ void Launcher::draw_update_popup() {
 
 
 void Launcher::begin_paper(const char* id) {
-  const float em = ImGui::GetFontSize();
   const ImVec2 size = ImGui::GetContentRegionAvail();
   if (look() == nullptr) {
     ImGui::BeginChild(id, size, ImGuiChildFlags_Borders);
     return;
   }
+  // One card of parchment, the page scrolled within it where it is longer.
+  const float em = ImGui::GetFontSize();
   const ImVec2 min = ImGui::GetCursorScreenPos();
   const ImVec2 max(min.x + size.x, min.y + size.y);
   ImDrawList* list = ImGui::GetWindowDrawList();
-  skin_.draw_paper(list, app_.renderer, min, max);
-  list->AddRect(min, max, ImGui::GetColorU32(skin::kMessageEdge), 0.0f, 0, std::max(2.0f, em / 10));
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(em, em * 0.8f));
-  ImGui::BeginChild(id, size, ImGuiChildFlags_AlwaysUseWindowPadding);
+  const float edge = std::max(2.0f, std::floor(em / 6));
+  list->AddRectFilled(min, max, ImGui::GetColorU32(menu::colour::kPaper), em * 0.8f);
+  list->AddRect(ImVec2(min.x + edge / 2, min.y + edge / 2), ImVec2(max.x - edge / 2, max.y - edge / 2),
+                ImGui::GetColorU32(menu::colour::kPaperEdge), em * 0.8f, 0, edge);
+  list->AddRect(ImVec2(min.x + edge * 2, min.y + edge * 2), ImVec2(max.x - edge * 2, max.y - edge * 2),
+                ImGui::GetColorU32(menu::colour::kPaperLine), em * 0.65f, 0, std::max(1.0f, edge / 2));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(em * 1.1f, em * 0.9f));
+  ImGui::BeginChild(id, size, ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_NavFlattened);
   ImGui::PopStyleVar();
+  menu::begin_card(look(), menu::Card::Inside);
 }
 
-void Launcher::end_paper() { ImGui::EndChild(); }
+void Launcher::end_paper() {
+  if (look() != nullptr) menu::end_card(look());
+  ImGui::EndChild();
+}
 
 void Launcher::heading(const char* text) const {
+  if (look() != nullptr) {
+    ImGui::Dummy(ImVec2(0, ImGui::GetFontSize() * 0.15f));
+    menu::title(look(), text);
+    return;
+  }
   text = i18n::tr(text);
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
   ImGui::PushFont(nullptr, app_.gui.sharp_size(ImGui::GetStyle().FontSizeBase * 1.4f));
@@ -1057,7 +1232,7 @@ void Launcher::note(const std::string& text) const {
 }
 
 ImVec4 Launcher::colour(bool good) const {
-  if (look() != nullptr) return good ? kGoodOnPaper : kBadOnPaper;
+  if (look() != nullptr) return good ? menu::colour::kGood : menu::colour::kBad;
   return good ? kGood : kBad;
 }
 
@@ -1138,7 +1313,7 @@ void Launcher::draw_rom_chooser() {
 bool Launcher::play_button(LauncherChoice& choice, bool& done, ImVec2 size) {
   const std::string blocked = play_blocked();
   ImGui::BeginDisabled(!blocked.empty());
-  const bool pressed = button("Play", size);
+  const bool pressed = look() != nullptr ? menu::gold_button(look(), "Play", size, true) : button("Play", size);
   ImGui::EndDisabled();
   if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
     hint_ = blocked.empty() ? std::string(i18n::tr("Play the game chosen.")) : blocked;
@@ -1451,49 +1626,73 @@ void Launcher::poll_town_builder() {
 
 void Launcher::draw_mods() {
   const float em = ImGui::GetFontSize();
-  const ImVec2 big(em * 12, em * 2.2f);
-  rom_line();
-  heading("Play a mod");
-  note("Choose a patch (.xdelta), or drop it on this window: Silver Dawn makes the mod from your ROM with it, "
-       "sets it up and plays it.");
+  if (!rom_check_.ok) {
+    menu::begin_card(look(), menu::Card::Paper);
+    rom_line();
+    menu::end_card(look());
+  }
+  // Playing a mod and making one side by side, where there is room.
+  const float room = ImGui::GetContentRegionAvail().x;
+  const bool beside = look() != nullptr && room >= em * 30;
+  const float width = beside ? std::floor((room - em) / 2) : room;
+  const ImGuiChildFlags flags = ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_NavFlattened;
+  const ImGuiWindowFlags window = ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar;
+  ImGui::BeginChild("play a mod", ImVec2(width, 0), flags, window);
+  menu::begin_card(look(), menu::Card::Paper);
+  menu::title(look(), "Play a mod");
+  ImGui::TextWrapped("%s", i18n::tr("Choose a patch (.xdelta), or drop it on this window: Silver Dawn makes the mod "
+                                    "from your ROM with it, sets it up and plays it."));
   ImGui::BeginDisabled(!rom_check_.ok || dialog_open() || building() || rebuilding());
-  if (button("Choose a patch...", big)) choose_file(true);
+  if (button("Choose a patch...")) choose_file(true);
   ImGui::EndDisabled();
   explain("Choose a mod's patch: an .xdelta file, made by Silver Dusk from the European or American ROM.");
-  if (!patch_result_.empty()) coloured(!patch_failed_, patch_result_);
+  if (!patch_result_.empty()) menu::result(look(), !patch_failed_, patch_result_);
+  menu::end_card(look());
+  ImGui::EndChild();
+  if (beside) ImGui::SameLine(0.0f, em);
 
-  ImGui::Spacing();
-  heading("Make a mod");
-  note("Opens Silver Dusk's mod kit with your ROM: towns, places, people, missions. The ROM of the finished mod is "
-       "taken here by itself, set up and played.");
+  ImGui::BeginChild("make a mod", ImVec2(width, 0), flags, window);
+  menu::begin_card(look(), menu::Card::Paper);
+  menu::title(look(), "Make a mod");
+  ImGui::TextWrapped("%s", i18n::tr("Opens Silver Dusk's mod kit with your ROM: towns, places, people, missions. The ROM "
+                                    "of the finished mod is taken here by itself, set up and played."));
   if (!town_builder_) {
     if (program_.empty())
-      coloured(false, "Silver Dusk's mod kit was not found: put SilverDusk.exe next to the program.");
+      menu::result(look(), false, "Silver Dusk's mod kit was not found: put SilverDusk.exe next to the program.");
     else
-      coloured(false, i18n::trf("Silver Dusk's mod kit was not found: put SilverDusk.exe next to the program ({0}).",
-                                {utf8(program_.parent_path())}));
+      menu::result(look(), false,
+                   i18n::trf("Silver Dusk's mod kit was not found: put SilverDusk.exe next to the program ({0}).",
+                             {utf8(program_.parent_path())}));
   } else {
     const bool running = town_process_ && town_process_->running();
     ImGui::BeginDisabled(!rom_check_.ok || running || building() || rebuilding());
-    if (button(running ? "Silver Dusk is open" : "Open in the mod kit", big)) start_town_builder(false);
+    if (button(running ? "Silver Dusk is open" : "Open in the mod kit")) start_town_builder(false);
     explain("Open this ROM in Silver Dusk's mod kit. The ROM it writes is taken here, set up for this computer, "
             "and then played.");
-    ImGui::SameLine();
-    if (button("Open the editors", big)) start_town_builder(true);
+    {
+      const float next = ImGui::CalcTextSize(i18n::tr("Open the editors")).x + em * 2.2f;
+      ImGui::SameLine();
+      if (ImGui::GetContentRegionAvail().x < next) ImGui::NewLine();
+    }
+    if (button("Open the editors")) start_town_builder(true);
     explain("Open this ROM straight in Silver Dusk's editors. The ROM they write is taken here as the mod kit's is.");
     ImGui::EndDisabled();
     if (town_rom_)
-      coloured(true, i18n::trf("The mod kit wrote {0}: it is the chosen game now.", {utf8(town_rom_->filename())}));
-    note("The mod's ROM is looked for in your downloads, next to the ROM and next to Silver Dusk. One saved anywhere "
-         "else can be dropped on this window instead.");
+      menu::result(look(), true, i18n::trf("The mod kit wrote {0}: it is the chosen game now.", {utf8(town_rom_->filename())}));
+    menu::small_text(look(), "The mod's ROM is looked for in your downloads, next to the ROM and next to Silver Dusk. "
+                             "One saved anywhere else can be dropped on this window instead.");
   }
+  menu::end_card(look());
+  ImGui::EndChild();
 
-  ImGui::Spacing();
-  heading("My games");
+  menu::begin_card(look(), menu::Card::Paper);
+  menu::title(look(), "My games");
   draw_known_games();
+  menu::end_card(look());
 }
 
 void Launcher::draw_known_games() {
+  namespace colour = menu::colour;
   // The saves, read again when the page is opened and after a change.
   if (!games_read_) {
     game_saves_.clear();
@@ -1521,7 +1720,7 @@ void Launcher::draw_known_games() {
     return found != game_saves_.end() && found->second.has_value();
   };
   if (game_saves_.empty()) {
-    note("The games you choose are listed here, the original and each mod, each with a save of its own.");
+    menu::small_text(look(), "The games you choose are listed here, the original and each mod, each with a save of its own.");
     return;
   }
   const float em = ImGui::GetFontSize();
@@ -1529,57 +1728,78 @@ void Launcher::draw_known_games() {
     const KnownGame game = games_[i];
     if (!game_saves_.contains(game.rom)) continue;  // Its file is gone.
     ImGui::PushID(static_cast<int>(i));
-    menu::begin_strip(look());
+    const bool chosen = rom_check_.ok && game.rom == rom_;
+    menu::begin_card(look(), chosen ? menu::Card::ListChosen : menu::Card::List);
+    // What can be done with it, on the right: taking a save over, choosing it.
+    std::vector<const KnownGame*> others;
+    if (!has_save(game))
+      for (const KnownGame& other : games_)
+        if (other.rom != game.rom && other.game_code == game.game_code && has_save(other)) others.push_back(&other);
+    const char* take = i18n::tr("Take over a save from...");
+    const char* choose = i18n::tr(chosen ? "chosen" : "Choose");
+    const float pad = ImGui::GetStyle().FramePadding.x * 2 + em * 1.6f;
+    const float buttons = ImGui::CalcTextSize(choose).x + pad + (others.empty() ? 0.0f : ImGui::CalcTextSize(take).x + pad + em * 0.5f);
+    const float right = ImGui::GetContentRegionMax().x;
+    const float text_room = std::max(em * 6, right - ImGui::GetCursorPosX() - buttons - em * 1.6f);
+    if (look() != nullptr) {
+      const ImVec2 at = ImGui::GetCursorScreenPos();
+      menu::diamond(ImGui::GetWindowDrawList(), ImVec2(at.x + em * 0.4f, at.y + ImGui::GetTextLineHeight() * 0.75f),
+                    em * 0.3f, ImGui::GetColorU32(chosen ? colour::kGold : colour::kPaperEdge));
+      ImGui::Dummy(ImVec2(em * 0.8f, 0));
+      ImGui::SameLine(0.0f, em * 0.6f);
+    }
     ImGui::BeginGroup();
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + text_room);
     menu::label(look(), game_name(game).c_str());
     menu::small_text(look(), (save_line(game) + "   " + utf8(game.rom.filename())).c_str());
+    ImGui::PopTextWrapPos();
     ImGui::EndGroup();
-    const bool chosen = rom_check_.ok && game.rom == rom_;
-    const char* choose = chosen ? "Chosen" : "Choose";
-    ImGui::SameLine(std::max(ImGui::GetCursorPosX() + em,
-                             ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(i18n::tr(choose)).x - em * 1.6f));
+    const float row_middle = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) / 2;
+    ImGui::SameLine(std::max(ImGui::GetCursorPosX() + em, right - buttons));
+    ImGui::SetCursorScreenPos(ImVec2(ImGui::GetCursorScreenPos().x, row_middle - ImGui::GetFrameHeight() / 2));
     ImGui::BeginDisabled(building() || rebuilding());
-    if (menu::choice_button(look(), choose, chosen) && !chosen) {
+    // A game with no save yet can take one over from another of the same
+    // game (a copy: that one keeps its own).
+    if (!others.empty()) {
+      if (menu::choice_button(look(), "Take over a save from...", false)) ImGui::OpenPopup("take over");
+      explain("This game has no save yet: start it with a copy of another game's save. That game keeps its own.");
+      if (ImGui::BeginPopup("take over")) {
+        for (const KnownGame* other : others) {
+          if (!ImGui::Selectable((game_name(*other) + ": " + save_line(*other)).c_str())) continue;
+          std::string error;
+          const std::string from = game_name(*other);
+          if (take_over_save_file(save_of(*other), save_of(game), error)) {
+            save_failed_ = false;
+            save_result_ = i18n::trf("The save of {0} is taken over; that game keeps its own as it was.", {from});
+            log::info("launcher", "save taken over: " + utf8(save_of(*other)) + " to " + utf8(save_of(game)));
+            if (game.rom == rom_) read_save(game_code_);
+          } else {
+            save_failed_ = true;
+            save_result_ = i18n::trf("The save of {0} could not be taken over: {1}.", {from, error});
+            log::warning("launcher", "save not taken over: " + error);
+          }
+          games_read_ = false;
+        }
+        ImGui::EndPopup();
+      }
+      ImGui::SameLine(0.0f, em * 0.5f);
+    }
+    if (chosen) {
+      ImGui::AlignTextToFramePadding();
+      ImGui::PushFont(app_.gui.outlined_font(), 0.0f);
+      ImGui::TextColored(look() != nullptr ? colour::kBlue : ImGui::GetStyleColorVec4(ImGuiCol_Text), "%s", choose);
+      ImGui::PopFont();
+    } else if (menu::choice_button(look(), "Choose", false)) {
       log::info("launcher", "chosen from the games known: " + utf8(game.rom));
       rom_asked_ = game.rom;
       games_read_ = false;
     }
     ImGui::EndDisabled();
     explain(chosen ? "The game chosen: Play starts it." : "Choose this game: Play then starts it, with its own save.");
-    // A game with no save yet can take one over from another of the same
-    // game (a copy: that one keeps its own).
-    if (!has_save(game)) {
-      std::vector<const KnownGame*> others;
-      for (const KnownGame& other : games_)
-        if (other.rom != game.rom && other.game_code == game.game_code && has_save(other)) others.push_back(&other);
-      if (!others.empty()) {
-        if (small_button("Take over a save from...")) ImGui::OpenPopup("take over");
-        explain("This game has no save yet: start it with a copy of another game's save. That game keeps its own.");
-        if (ImGui::BeginPopup("take over")) {
-          for (const KnownGame* other : others) {
-            if (!ImGui::Selectable((game_name(*other) + ": " + save_line(*other)).c_str())) continue;
-            std::string error;
-            const std::string from = game_name(*other);
-            if (take_over_save_file(save_of(*other), save_of(game), error)) {
-              save_failed_ = false;
-              save_result_ = i18n::trf("The save of {0} is taken over; that game keeps its own as it was.", {from});
-              log::info("launcher", "save taken over: " + utf8(save_of(*other)) + " to " + utf8(save_of(game)));
-              if (game.rom == rom_) read_save(game_code_);
-            } else {
-              save_failed_ = true;
-              save_result_ = i18n::trf("The save of {0} could not be taken over: {1}.", {from, error});
-              log::warning("launcher", "save not taken over: " + error);
-            }
-            games_read_ = false;
-          }
-          ImGui::EndPopup();
-        }
-      }
-    }
-    menu::end_strip(look());
+    menu::end_card(look());
     ImGui::PopID();
   }
-  if (!save_result_.empty()) coloured(!save_failed_, save_result_);
+  if (!save_result_.empty()) menu::result(look(), !save_failed_, save_result_);
 }
 
 namespace {
@@ -1670,6 +1890,7 @@ bool Launcher::update_found() const {
 }
 
 void Launcher::draw_help() {
+  menu::begin_card(look(), menu::Card::Paper);
   heading("Version and updates");
   ImGui::TextWrapped(i18n::tr("This version: %s"), BD_VERSION);
   const ui::UpdateResult& result = app_.update.result();
@@ -1691,7 +1912,7 @@ void Launcher::draw_help() {
       }
       break;
   }
-  if (update_found()) draw_update_card(false);
+  note("Updating: the card under the pages, on the left.");
   const bool found = app_.update.state() == UpdateCheck::State::Done && result.kind != ui::UpdateResult::NoRelease &&
                      result.kind != ui::UpdateResult::Unreadable;
   if (found && result.kind != ui::UpdateResult::UpToDate) {
@@ -1713,8 +1934,9 @@ void Launcher::draw_help() {
   }
   explain("Open the list of Silver Dawn's releases on GitHub.");
   note("Whether it is asked at each start: Settings, Program, Check for updates.");
+  menu::end_card(look());
 
-  ImGui::Spacing();
+  menu::begin_card(look(), menu::Card::Paper);
   heading("Problems");
   note("Each run writes a log of what happened; attach it when you report a problem.");
   if (button("Report a problem")) {
@@ -1734,8 +1956,9 @@ void Launcher::draw_help() {
   } else {
     coloured(false, "This run has no log file.");
   }
+  menu::end_card(look());
 
-  ImGui::Spacing();
+  menu::begin_card(look(), menu::Card::Paper);
   heading("Advanced");
   note("How the game is set up on this computer, and tools to find out what is slow or wrong.");
   if (!app_.translated_build) {
@@ -1745,6 +1968,7 @@ void Launcher::draw_help() {
   }
   if (button("Debug")) page_ = Page::Debug;
   explain("The frame log, the frame overlay and other tools to find out what is slow or wrong.");
+  menu::end_card(look());
 }
 
 void Launcher::draw_toggle(std::string_view key, std::initializer_list<std::string_view> columns) {
