@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "input/bindings.h"
 #include "platform/settings.h"
 #include "ui/problem_report.h"
+#include "ui/recommended_settings.h"
 #include "ui/whats_new.h"
 #include "translated_table.h"
 
@@ -112,10 +114,21 @@ struct App {
     bool dismissed = false;
   } whats_new;
 
+  // What the recommended settings go by (ui/recommended_settings.h): found
+  // when first asked (the graphics device's type asks a Vulkan instance of
+  // its own), then kept.
+  std::optional<ui::Machine> machine_found;
+  // The settings set anew at this start (recommended or new defaults), as
+  // a note the game shows once at its foot; empty for none.
+  std::string settings_note;
+
   explicit App(platform::Settings s) : settings(std::move(s)) {}
 
-  // The player changed these settings: saved, and logged.
-  void settings_changed(const std::vector<std::string>& keys);
+  const ui::Machine& machine();
+
+  // The player changed these settings (or the program, with `by_player`
+  // false: ui::recommended keeps which): saved, and logged.
+  void settings_changed(const std::vector<std::string>& keys, bool by_player = true);
   void set_setting(std::string_view key, std::string_view value);
 };
 

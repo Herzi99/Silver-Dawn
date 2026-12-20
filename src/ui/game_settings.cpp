@@ -57,7 +57,7 @@ std::vector<SettingDef> game_setting_definitions() {
                          {"stacked_main", "One above the other, touch screen larger"},
                          {"stacked", "One above the other"}, {"side_by_side", "Side by side"},
                          {"bottom_only", "Bottom screen only"}},
-                        "main_screen"));
+                        "side_column"));  // Silver Dawn: main_screen before (a display narrower than 1.5 to 1 still gets it).
   // The arrangement to go back to from the touch screen alone (Controls,
   // Bottom screen only).
   SettingDef previous;
@@ -85,13 +85,16 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.back().note = "between the screens";
   defs.push_back(choice(key::kScaling, "Picture", "Scaling",
                         "Scales the screens by whole numbers, or to fill the window.",
-                        {{"whole", "Whole numbers"}, {"fill", "Fill the window"}}, "whole"));
+                        {{"whole", "Whole numbers"}, {"fill", "Fill the window"}}, "fill"));
   defs.push_back(choice(key::kScreenFilter, "Picture", "Screen filtering",
-                        "Sets how the screens' pixels are smoothed when scaled.",
-                        {{"sharp_smooth_edges", "Sharp pixels, smooth edges"},
+                        "Sets how the screens' pixels are smoothed when scaled. Smooth pixel art draws the "
+                        "slopes and curves of the text, the menus and the figures as smooth lines, and keeps their "
+                        "straight edges sharp; the 3D drawn by the graphics hardware stays as it is.",
+                        {{"smooth_pixel_art", "Smooth pixel art (xBR)"},
+                         {"sharp_smooth_edges", "Sharp pixels, smooth edges"},
                          {"smooth", "Smooth (bilinear)"},
                          {"sharp", "Sharp (nearest)"}},
-                        "sharp_smooth_edges"));
+                        "smooth_pixel_art"));
   defs.push_back(choice(key::kScreenEffect, "Picture", "Screen effect",
                         "Draws over the screens the dark lines of an old television's picture, or the fine grid "
                         "between the pixels of the DS's own screens. Only where the screens are shown at twice "
@@ -131,7 +134,7 @@ std::vector<SettingDef> game_setting_definitions() {
                         "refreshes; Screen draws as many as it refreshes (144 on a 144 Hz screen), the smoothest. "
                         "The 3D is shown about 25 ms later than with Original.",
                         {{"original", "Original"}, {"60", "60"}, {"90", "90"}, {"120", "120"}, {"screen", "Screen"}},
-                        "original"));
+                        "screen"));
   defs.push_back(toggle(key::kVsync, "Graphics", "Wait for the screen's refresh",
                         "Shows each picture when the screen refreshes, without tearing.", true));
   // Once a toggle: an older file's "on" is 16:9.
@@ -161,7 +164,7 @@ std::vector<SettingDef> game_setting_definitions() {
                         "widescreen, where the DS's own smoothing is not drawn. MSAA draws each edge pixel from "
                         "several points of it: more points give smoother edges and cost more. The 2D stays sharp.",
                         {{"off", "Off"}, {"msaa2", "MSAA 2x"}, {"msaa4", "MSAA 4x"}, {"msaa8", "MSAA 8x"}},
-                        "off"));
+                        "msaa4"));
   defs.push_back(choice(key::kEdgeMarking, "Graphics", "Outlines",
                         "Sets the outlines the game draws around 3D models (edge marking): none, as wide as a DS "
                         "pixel at any resolution, or one pixel wide.",
@@ -340,6 +343,28 @@ std::vector<SettingDef> game_setting_definitions() {
   skipped.help = "Holds the version that the launcher does not offer again (Skip this version); empty for none.";
   skipped.kind = SettingKind::Text;
   defs.push_back(skipped);
+  SettingDef recommended;
+  recommended.key = std::string(key::kRecommended);
+  recommended.label = "Recommended settings applied";
+  recommended.help = "Holds which version of the recommended settings was applied at a start; 0 for none yet.";
+  recommended.kind = SettingKind::Number;
+  recommended.low = 0;
+  recommended.high = 1000;
+  recommended.default_value = "0";
+  defs.push_back(recommended);
+  SettingDef by_program;
+  by_program.key = std::string(key::kSetByProgram);
+  by_program.label = "Set by the program";
+  by_program.help = "Holds the settings the program set itself, which it may set again until you change them.";
+  by_program.kind = SettingKind::Text;
+  defs.push_back(by_program);
+  SettingDef noted;
+  noted.key = std::string(key::kLoweredNoted);
+  noted.label = "Lowered graphics noted";
+  noted.help = "Holds whether the note that the graphics were lowered for a smooth game was shown.";
+  noted.kind = SettingKind::Toggle;
+  noted.default_value = "off";
+  defs.push_back(noted);
   SettingDef seen;
   seen.key = std::string(key::kSeenVersion);
   seen.label = "Version seen";
@@ -565,6 +590,7 @@ gfx::ScreenFilter screen_filter(const platform::Settings& settings) {
   const std::string& v = settings.choice(key::kScreenFilter);
   if (v == "smooth") return gfx::ScreenFilter::Smooth;
   if (v == "sharp") return gfx::ScreenFilter::Sharp;
+  if (v == "smooth_pixel_art") return gfx::ScreenFilter::SmoothPixelArt;
   return gfx::ScreenFilter::SharpSmoothEdges;
 }
 

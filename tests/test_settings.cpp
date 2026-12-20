@@ -159,10 +159,12 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
   }
   CHECK((s.chapters() ==
          std::vector<std::string>{"Picture", "Graphics", "Sound", "Game", "Controls", "Program", "Advanced"}));
-  // Sharp pixels with smooth edges, the look of melonDS's display, by
-  // default; 3D textures as on the DS.
-  CHECK(bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::SharpSmoothEdges &&
+  // Smooth pixel art by default (Silver Dawn; sharp pixels with smooth
+  // edges, the look of melonDS's display, before); 3D textures as on the DS.
+  CHECK(bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::SmoothPixelArt &&
         bd::ui::texture_filter(s) == bd::ui::TextureFilter::Sharp);
+  CHECK(s.set(bd::ui::key::kScreenFilter, "sharp_smooth_edges").ok() &&
+        bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::SharpSmoothEdges);
   CHECK(s.set(bd::ui::key::kScreenFilter, "sharp").ok() && bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::Sharp);
   CHECK(s.set(bd::ui::key::kScreenFilter, "smooth").ok() && bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::Smooth);
   CHECK(s.set(bd::ui::key::kTextures, "smooth").ok() && bd::ui::texture_filter(s) == bd::ui::TextureFilter::Smooth);
@@ -210,8 +212,9 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
   for (const auto& [name, language] : programs)
     CHECK(s.set(bd::ui::key::kProgramLanguage, name).ok() && bd::ui::program_language(s) == language);
   const bd::gfx::LayoutOptions defaults = bd::ui::layout_options(s);
-  // Silver Dawn: the large touch screen by default, its top screen's picture on.
-  CHECK(defaults.arrangement == bd::gfx::Arrangement::MainScreen && defaults.scaling == bd::gfx::Scaling::WholeNumbers);
+  // Silver Dawn: the side column by default (the large touch screen where
+  // the display is narrower: ui/recommended_settings.h), filling the window.
+  CHECK(defaults.arrangement == bd::gfx::Arrangement::SideColumn && defaults.scaling == bd::gfx::Scaling::Fit);
   CHECK(defaults.top_overlay && defaults.top_overlay_at == 0);
   CHECK(defaults.gap == 0 && !defaults.bottom_first);
   CHECK(s.set(bd::ui::key::kArrangement, "side_by_side").ok() && s.set(bd::ui::key::kScaling, "fill").ok());
@@ -423,7 +426,9 @@ TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
 
 TEST(frame_rate_screen_asks_for_as_many_as_the_screen_refreshes) {
   Settings s(bd::ui::game_setting_definitions());
-  CHECK(bd::ui::frame_rate(s) == 0);
+  // Screen by default (Silver Dawn; Original before).
+  CHECK(bd::ui::frame_rate(s) == bd::ui::kMostFrameRate);
+  CHECK(s.from_text("graphics.frame_rate = original\n").empty() && bd::ui::frame_rate(s) == 0);
   CHECK(s.from_text("graphics.frame_rate = 120\n").empty() && bd::ui::frame_rate(s) == 120);
   // Capped by the screen's refresh where the pictures are shown (vsync).
   CHECK(s.from_text("graphics.frame_rate = screen\n").empty() && bd::ui::frame_rate(s) == bd::ui::kMostFrameRate);

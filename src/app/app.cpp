@@ -5,18 +5,25 @@
 #include "core/i18n.h"
 #include "core/log.h"
 #include "app/build_tools.h"
+#include "app/system_info.h"
 #include "ui/game_settings.h"
 
 namespace bd::app {
 
-void App::settings_changed(const std::vector<std::string>& keys) {
+void App::settings_changed(const std::vector<std::string>& keys, bool by_player) {
   if (keys.empty()) return;
+  if (by_player) ui::recommended::chosen_by_player(settings, keys);
   for (const std::string& key : keys) {
     log::info("settings", key + " = " + settings.value(key));
     if (key == ui::key::kProgramLanguage) i18n::set_language(ui::program_language(settings));
   }
   if (settings_path.empty()) return;
   if (Status saved = settings.save(settings_path); !saved) log::warning("settings", saved.error().message);
+}
+
+const ui::Machine& App::machine() {
+  if (!machine_found) machine_found = describe_machine(window, gpu);
+  return *machine_found;
 }
 
 void App::set_setting(std::string_view key, std::string_view value) {

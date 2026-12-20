@@ -50,6 +50,8 @@ add_executable(bd_tests
   test_workers.cpp
   test_frame_pipe.cpp
   test_pixel_kernels.cpp
+  test_pixel_art.cpp
+  test_recommended_settings.cpp
   ${PROJECT_SOURCE_DIR}/src/app/frame_packet.cpp
   ${PROJECT_SOURCE_DIR}/src/app/texture_pack.cpp
   test_texture_pack.cpp

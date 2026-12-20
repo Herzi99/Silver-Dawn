@@ -57,6 +57,7 @@
 #include "rom/sdat.h"
 #include "translated_table.h"
 #include "ui/game_settings.h"
+#include "ui/recommended_settings.h"
 
 namespace {
 
@@ -106,13 +107,16 @@ constexpr const char* kUsage =
     "  --bottom-only         the touch screen alone\n"
     "  --gap N               N DS pixels between the screens (0 to 96)\n"
     "  --touch-screen-first  the touch screen above (or left of) the other\n"
-    "  --fit                 fill the window instead of scaling by whole numbers\n"
+    "  --fit                 fill the window (the default)\n"
+    "  --whole               scale the screens by whole numbers instead of filling the\n"
+    "                        window\n"
     "  --fullscreen          start full screen\n"
     "  --window-size WxH     open the window W by H pixels, not at the scale's size\n"
     "  --no-vsync            do not wait for the screen's refresh to show a picture\n"
-    "  --screen-filter MODE  scaling the screens: sharp_smooth_edges (sharp pixels,\n"
-    "                        smooth edges; the default), smooth (bilinear) or\n"
-    "                        sharp (nearest)\n"
+    "  --screen-filter MODE  scaling the screens: smooth_pixel_art (the 2D's slopes\n"
+    "                        and curves smooth, its straight edges sharp; the\n"
+    "                        default), sharp_smooth_edges (sharp pixels, smooth\n"
+    "                        edges), smooth (bilinear) or sharp (nearest)\n"
     "  --textures MODE       3D scenes' textures: sharp (nearest, as on the DS),\n"
     "                        smooth (bilinear) or n64 (the N64's three-point)\n"
     "  --3d WAY              drawing 3D scenes: hardware (the graphics hardware; the\n"
@@ -120,7 +124,7 @@ constexpr const char* kUsage =
     "  --3d-resolution N     the graphics hardware's 3D at N times the DS's\n"
     "                        resolution (1 to 8), or auto (to fit the window)\n"
     "  --anti-aliasing MODE  smoothing of 3D edges with the graphics hardware above\n"
-    "                        1x and in widescreen: off (the default), msaa2, msaa4\n"
+    "                        1x and in widescreen: off, msaa2, msaa4 (the default)\n"
     "                        or msaa8\n"
     "  --edge-marking MODE   outlines the game draws around 3D models: original (as\n"
     "                        wide as a DS pixel), pixel (one pixel of the 3D\n"
@@ -131,7 +135,8 @@ constexpr const char* kUsage =
     "                        (as wide as the window lets it be); off for none\n"
     "  --frame-rate RATE     the bottom screen's 3D drawn at 60, 90 or 120 pictures a\n"
     "                        second, blended between the game's (with the graphics\n"
-    "                        hardware), or original (the default)\n"
+    "                        hardware), screen (as many as the display shows; the\n"
+    "                        default) or original (as the game draws them)\n"
     "  --threads N           worker threads: auto (the default), off (everything on one\n"
     "                        thread), 2, 4 or 8\n"
     "  --mute                no sound\n"
@@ -875,6 +880,39 @@ int run(CommandLine& cl, int argc, char** argv) {
     }
     SDL_SetWindowMinimumSize(a.window, gfx::kScreenWidth / 2, gfx::kScreenHeight / 2);
     log_system(a.renderer);
+    // The recommended settings (ui/recommended_settings.h), at the first
+    // start of a version that recommends anew: for the settings still as
+    // the program had them.
+    if (!a.settings_path.empty() && ui::recommended::due(a.settings)) {
+      const ui::Machine& m = a.machine();
+      log::writef(log::Level::Info, "settings",
+                  "recommended settings for a display of %d by %d, %s, MSAA up to %dx, device %s, %llu MB",
+                  m.display_width, m.display_height,
+                  m.graphics_hardware ? "the graphics hardware" : "no graphics hardware", m.most_msaa,
+                  m.device_type.empty() ? "unknown" : m.device_type.c_str(),
+                  static_cast<unsigned long long>(m.vram_bytes >> 20));
+      const std::vector<ui::Recommendation> taken = ui::recommended::apply_at_start(a.settings, m);
+      for (const ui::Recommendation& r : taken)
+        log::info("settings", "recommended: " + r.key + " = " + r.value + " (" + r.why + ")");
+      if (taken.empty()) log::info("settings", "recommended: nothing to change");
+      // Said once, when the game starts: which were set anew.
+      std::string names;
+      for (const ui::Recommendation& r : taken)
+        if (const platform::SettingDef* def = a.settings.find(r.key); def != nullptr && !def->chapter.empty())
+          names += (names.empty() ? "" : ", ") + std::string(i18n::tr(def->label.c_str()));
+      if (!names.empty())
+        a.settings_note = i18n::trf("Silver Dawn has set these settings to what suits this computer best: {0}. You "
+                                    "can change them in the settings.",
+                                    {names});
+      if (Status saved = a.settings.save(a.settings_path); !saved) log::warning("settings", saved.error().message);
+      // The window as the settings now have it, for a game started from
+      // the command line.
+      if (cl.have_source) {
+        const gfx::Point window =
+            gfx::window_size(static_cast<int>(a.settings.number(ui::key::kScale)), ui::layout_options(a.settings));
+        SDL_SetWindowSize(a.window, window.x, window.y);
+      }
+    }
     a.report.version = BD_VERSION;
     a.report.os = SDL_GetPlatform();
     if (const char* name = SDL_GetRendererName(a.renderer); name != nullptr) a.report.renderer = name;
@@ -1101,6 +1139,8 @@ int main(int argc, char** argv) {
       cl.overrides.emplace_back(ui::key::kTouchScreenFirst, "on");
     } else if (arg == "--fit") {
       cl.overrides.emplace_back(ui::key::kScaling, "fill");
+    } else if (arg == "--whole") {
+      cl.overrides.emplace_back(ui::key::kScaling, "whole");
     } else if (arg == "--fullscreen") {
       cl.overrides.emplace_back(ui::key::kFullscreen, "on");
     } else if (arg == "--window-size" && has_value) {

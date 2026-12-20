@@ -83,6 +83,16 @@ inline constexpr std::string_view kAutoUpdate = "updates.auto";
 // The version turned down in the launcher's popup ("Skip this version"): a
 // tag, such as "v0.2.0"; empty for none.
 inline constexpr std::string_view kSkippedVersion = "updates.skipped_version";
+// The recommended settings' version last applied at a start
+// (ui/recommended_settings.h); 0 for none yet. Not in the settings book.
+inline constexpr std::string_view kRecommended = "program.recommended";
+// The settings whose value the program set itself (the recommendations,
+// the graphics lowered on a slow computer), comma-separated: until the
+// player sets one, the program may set it again. Not in the settings book.
+inline constexpr std::string_view kSetByProgram = "program.set_by_program";
+// Whether the note that the graphics were lowered was shown. Not in the
+// settings book.
+inline constexpr std::string_view kLoweredNoted = "program.lowered_noted";
 // The version the last run was (BD_VERSION): after an update, the launcher
 // shows once what is new since it (ui/whats_new.h).
 inline constexpr std::string_view kSeenVersion = "updates.seen_version";

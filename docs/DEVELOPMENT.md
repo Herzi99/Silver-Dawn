@@ -158,7 +158,20 @@ shows the game's frames a second (the console's rate is 59.83) and the
 pictures shown a second.
 
 *Screen filtering* (Settings, Picture) says how the screens are scaled to the
-window. By default each DS pixel stays a crisp block, every one the same size,
+window. By default (*Smooth pixel art*, Silver Dawn) the 2D pictures are made
+larger in the way of xBR level 2 (`gfx/pixel_art_scale.h`; Hyllian's, MIT,
+`third_party/xbr/NOTICE.txt`): for each corner of each DS pixel its
+neighbours decide whether an edge runs across it, at 45 degrees or at half
+or twice that slope, and the part of the pixel past the edge's line takes the
+neighbour's colour, mixed over one output pixel; straight edges and flat
+areas stay as they are, and no colour is made that is not a mix of two
+neighbours. With the graphics hardware it is done as the screen is put
+together with the 3D, at the 3D's resolution (`compose.frag`,
+`smooth_2d()`): the pixels that show the scene all count as one colour, so
+the 3D is never smoothed, but the 2D's edges over it are; with the processor
+(or the system's own renderer) the processor makes each screen 2 to 4 times
+as large, and the rest is as for sharp pixels with smooth edges. With *Sharp
+pixels, smooth edges* each DS pixel stays a crisp block, every one the same size,
 with the edges between them softened over one window pixel: the look of
 melonDS's display. The screen is enlarged without smoothing to the next whole
 multiple of its size, then smoothed (bilinear) down to the window, both by the
@@ -173,6 +186,37 @@ the graphics hardware, each texture wrapped as it asks and never mixed with
 its neighbours in the atlas, nor across a polygon's seam (below); polygons
 drawn without perspective, as a game draws its HUD in 3D, keep their texels
 either way.
+
+*Recommended settings* (`ui/recommended_settings.h`): at the first start of
+a version that recommends anew (`program.recommended` below
+`recommended::kVersion`), the program looks at the display the window is on
+(its desktop mode), the Vulkan device (the MSAA it takes, its type and its
+memory) and vsync, and sets what suits them, for each setting still at its
+default or at an earlier version's default (never one the player changed,
+nor one the command line sets for the run): Smooth pixel art; on a display
+1.5 times as wide as high or wider the side column, else the large touch
+screen; widescreen as wide as the room the touch screen has (beside the
+column: a 16:9 display has none, 21:9 has 16:9); the Widescreen HUD wide;
+filling the window; the window as large as fits nine tenths of the display's
+width and 85 hundredths of its height, in whole times the DS's size; MSAA
+4x, 2x on an integrated device or one with less than 2 GB, none on llvmpipe,
+at most what the device takes; the frame rate Screen with vsync. The log
+says what was chosen and why. The settings the program set itself are kept
+in `program.set_by_program` until the player sets one. On a computer too
+slow for them (`recommended::StepDown`: below 57 frames a second for five
+seconds of play in a row, not the first ten seconds, not with the menu open,
+held or fast), it turns off the frame rate above the game's and MSAA, then,
+the next times, lowers the 3D resolution a step (To fit the window: to the
+step below the one in use, at most 3x; then down to 2x), ten seconds apart,
+only where the program set them or they are at their defaults, and says so
+once at the foot of the window. Settings, Picture, *Recommended settings* sets
+every picture and graphics setting anew (the rest to their defaults; full
+screen stays), after asking. With the large touch screen, the top screen's
+small picture never covers a touch screen that shows neither the field nor
+a battle (the name entry, the menus, the story's pages, as the game's own
+scene tells them, `game::MenuWheel::shown`): it goes
+beside it where the window has room, else the two are laid out one above the
+other (`gfx::LayoutOptions::bottom_2d`).
 
 The settings are kept in `settings.txt` in the per-user data directory
 (`%LOCALAPPDATA%\SilverDawn` on Windows, `~/.local/share/silver-dawn` on
