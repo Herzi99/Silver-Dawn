@@ -622,12 +622,14 @@ void Display::set_blending(bool on) {
 }
 
 const HardwareScene* Display::scene_between(double at) {
-  return scene_between(between_inputs(), hud_, at, renderer_, video_, between_, between_hud_frame_, between_stats_);
+  return scene_between(between_inputs(), hud_, at, renderer_, video_, between_, between_hud_frame_, between_stats_,
+                       have_scene_ ? &renderer_.scene() : nullptr);
 }
 
 const HardwareScene* Display::scene_between(const BetweenInputs& in, const WideHud& hud, double at,
                                             PolygonRenderer& renderer, const VideoMemory& video, HardwareScene& into,
-                                            GeometryEngine::Frame& hud_frame, BetweenStats& stats) {
+                                            GeometryEngine::Frame& hud_frame, BetweenStats& stats,
+                                            const HardwareScene* textures_of) {
   stats = {};
   const Kept3D& a = in.scenes[0];
   const Kept3D& b = in.scenes[1];
@@ -652,11 +654,11 @@ const HardwareScene* Display::scene_between(const BetweenInputs& in, const WideH
     // On a copy: what the HUD found stays the game's scene's.
     WideHud moved = hud;
     moved.apply_3d(replayed.wide, hud_frame);
-    renderer.build_between(into, hud_frame, video, true);
+    renderer.build_between(into, hud_frame, video, true, textures_of);
   } else if (b.wide) {
-    renderer.build_between(into, replayed.wide, video, true);
+    renderer.build_between(into, replayed.wide, video, true, textures_of);
   } else {
-    renderer.build_between(into, replayed.frame, video);
+    renderer.build_between(into, replayed.frame, video, false, textures_of);
   }
   return &into;
 }

@@ -757,7 +757,13 @@ recompilations): the game's matrices are blended, not its pictures.
   place in a straight line. The projection (on the field it holds the
   camera) is blended part by part. The scene is then made again by the
   geometry engine's copy with the blended clip matrices and drawn by the
-  graphics hardware like any other. A matrix with shear is blended too:
+  graphics hardware like any other. Its textures are the newest scene's,
+  by each polygon's texture and palette words
+  (`PolygonRenderer::build_between`), not video memory as it is when the
+  picture is made: the game changes the textures and palettes of its next
+  scene (the people's steps, their faces) during the frames between, and
+  pictures between made from video memory then showed the next scene's
+  textures on this one's people, flickering. A matrix with shear is blended too:
   the battle's characters are made of bones, and their vertices held by
   one bone under an unevenly scaled parent have shear of up to 11°;
   without a blend for them, those parts stepped at 30 a second while the

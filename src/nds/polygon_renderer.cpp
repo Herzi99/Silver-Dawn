@@ -246,6 +246,14 @@ std::uint32_t PolygonRenderer::scene_texture(const Shape& shape) {
   const u32 word = shape.polygon->texture & ~0x000F0000u;
   const u64 words = u64{word} << 32 | shape.polygon->palette;
   if (const auto it = scene_textures_.find(words); it != scene_textures_.end()) return it->second;
+  // Between two of the game's scenes: the newer one's texture (build_between).
+  if (const auto it = textures_of_words_.find(words); it != textures_of_words_.end()) {
+    building_->textures.push_back(textures_of_->textures[it->second]);
+    building_->texture_words.push_back(words);
+    const auto index = static_cast<std::uint32_t>(building_->textures.size() - 1);
+    scene_textures_.emplace(words, index);
+    return index;
+  }
 
   // What the texture is made of: its bytes and its palette's, hashed.
   const VideoMemory& video = *video_;
@@ -305,6 +313,7 @@ std::uint32_t PolygonRenderer::scene_texture(const Shape& shape) {
   texture.pixels = found->second.pixels;
   texture.pack_hash = found->second.pack_hash;
   building_->textures.push_back(std::move(texture));
+  building_->texture_words.push_back(words);
   if (found->second.replacement.pixels != nullptr) {
     building_->textures.back().hd_scale = found->second.replacement.scale;
     building_->textures.back().hd_pixels = found->second.replacement.pixels;
@@ -340,7 +349,12 @@ const HardwareScene& PolygonRenderer::build_into(HardwareScene& scene, const Geo
   pair_.clear();
   pair_runs_ = static_cast<std::size_t>(-1);
   scene.textures.clear();
+  scene.texture_words.clear();
   scene_textures_.clear();
+  textures_of_words_.clear();
+  if (textures_of_ != nullptr)
+    for (std::size_t i = 0; i < textures_of_->texture_words.size() && i < textures_of_->textures.size(); ++i)
+      textures_of_words_.emplace(textures_of_->texture_words[i], static_cast<std::uint32_t>(i));
 
   for (unsigned i = 0; i < 3; ++i) scene.clear_colour[i] = fraction_of_31(clear_colour_ >> (5 * i));
   scene.clear_colour[3] = fraction_of_31(clear_colour_ >> 16);

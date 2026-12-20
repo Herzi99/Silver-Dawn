@@ -1990,7 +1990,7 @@ bool GameScreen::draw_between(double at, bool first) {
       if (p->between) {
         between_renderer_.set_registers(p->registers);
         between.scene = nds::Display::scene_between(p->between_inputs, p->hud, at, between_renderer_, p->video,
-                                                    between_scene_, between_hud_frame_, between_stats_);
+                                                    between_scene_, between_hud_frame_, between_stats_, &p->scene);
         between_renderer_.forget_textures_if_many();
       } else {
         between_stats_ = {};

@@ -1244,3 +1244,39 @@ TEST(renderer_frame_dumped_and_read_back_draws_the_same) {
   dir.write("other", "not a scene");
   CHECK(!bd::nds::read_scene_dump(dir.path() / "other", back, error));
 }
+
+TEST(renderer_scene_between_takes_the_newer_scenes_textures) {
+  // The game changes a texture for its next scene (a person's next step)
+  // before the pictures between two of its scenes are made: a scene between
+  // made with the newer scene's textures keeps that scene's texels; made
+  // from video memory as it is now, it would have the next scene's.
+  Fixture f;
+  f.control(PolygonRenderer::kTextures);
+  f.fill_textures();
+  for (u32 i = 0; i < 64; ++i) f.texture_word(i * 2, 0x8000 | 31);  // Red.
+  f.hand_over_textures();
+  f.textured_square(8, format(7));
+  const bd::nds::HardwareScene& game = f.r.build_scene(f.frame, f.video);
+  REQUIRE(game.textures.size() == 1 && game.texture_words.size() == 1);
+  const bd::nds::HardwareScene newer = game;
+  const std::uint32_t red = (*newer.textures[0].pixels)[0];
+  // The next step's texels: blue.
+  f.fill_textures();
+  for (u32 i = 0; i < 64; ++i) f.texture_word(i * 2, 0x8000 | 31u << 10);
+  f.hand_over_textures();
+  bd::nds::HardwareScene between;
+  f.r.build_between(between, f.frame, f.video, false, &newer);
+  REQUIRE(between.textures.size() == 1);
+  CHECK((*between.textures[0].pixels)[0] == red);
+  CHECK(between.textures[0].pixels == newer.textures[0].pixels);
+  // Without it, from video memory as it is now.
+  f.r.build_between(between, f.frame, f.video);
+  REQUIRE(between.textures.size() == 1);
+  CHECK((*between.textures[0].pixels)[0] != red);
+  // A texture the newer scene did not have (other words): from video memory.
+  f.clear();
+  f.textured_square(8, format(7) | 1u << 20);  // 16 texels across.
+  f.r.build_between(between, f.frame, f.video, false, &newer);
+  REQUIRE(between.textures.size() == 1);
+  CHECK(between.textures[0].pixels != newer.textures[0].pixels && between.textures[0].width == 16);
+}

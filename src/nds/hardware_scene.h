@@ -162,6 +162,10 @@ struct HardwareScene {
   std::vector<Vertex> vertices;
   std::vector<Run> runs;
   std::vector<Texture> textures;
+  // For each texture, the polygons' texture and palette words it was made
+  // for (as PolygonRenderer looks it up): a scene made between two of the
+  // game's takes the newer one's textures by them (build_between).
+  std::vector<std::uint64_t> texture_words;
 
   // What is behind every polygon: the clear colour (0 to 1 each, with its
   // alpha) at the clear depth (0 to 1).
