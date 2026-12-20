@@ -211,6 +211,10 @@ jobs:
         run: |
           python3 -m unittest discover -s tools/status -v
           python3 tools/status/render_map.py --check
+      # Every text the program shows has its German, Italian, French and
+      # Spanish (tools/check_translations.py).
+      - name: Check the translations
+        run: python3 tools/check_translations.py
       # Players bring their own ROM: nothing taken or made from it may be in
       # the repository, whatever its name (tools/ci/check_no_game_data.py).
       - name: Check the repository holds no game data

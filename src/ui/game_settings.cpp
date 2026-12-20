@@ -251,7 +251,12 @@ std::vector<SettingDef> game_setting_definitions() {
                         true));
   defs.push_back(choice(key::kProgramLanguage, "Program", "Program language",
                         "The language of the launcher, the settings and the menus. Automatic: as the computer is set.",
-                        {{"auto", "Automatic"}, {"german", "German (Deutsch)"}, {"english", "English"}, {"italian", "Italian (Italiano)"}},
+                        {{"auto", "Automatic"},
+                         {"german", "German (Deutsch)"},
+                         {"english", "English"},
+                         {"italian", "Italian (Italiano)"},
+                         {"french", "French (Fran\u00e7ais)"},
+                         {"spanish", "Spanish (Espa\u00f1ol)"}},
                         "auto"));
   defs.back().note = "Menus of this program";
   defs.push_back(toggle(key::kCheckUpdates, "Program", "Check for updates",
@@ -562,6 +567,8 @@ i18n::Language program_language(const platform::Settings& settings) {
   if (chosen == "german") return i18n::Language::German;
   if (chosen == "english") return i18n::Language::English;
   if (chosen == "italian") return i18n::Language::Italian;
+  if (chosen == "french") return i18n::Language::French;
+  if (chosen == "spanish") return i18n::Language::Spanish;
   return i18n::system_language();
 }
 

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Checks that every text the program shows has a German translation.
+"""Checks that every text the program shows has a translation in each language.
 
 It reads the program's sources for the texts given to i18n::tr, trf and the
 launcher's and menus' helpers that translate what they are given, and the
-German table (src/core/i18n_de.cpp). A text with no German entry, or an entry
-whose {0} … or %s … differ from its English, is a failure.
+tables of German, Italian, French and Spanish (src/core/i18n_de.cpp,
+i18n_it.cpp, i18n_fr.cpp, i18n_es.cpp). A text with no entry in one of them,
+an entry whose {0} … or %s … differ from its English, or a character the
+program's own font lacks (it has Latin-1, but no non-breaking space), is a
+failure.
 
   python tools/check_translations.py            check (exit 1 on a failure)
   python tools/check_translations.py --missing  print the texts with no entry
@@ -18,6 +21,9 @@ SOURCES = ["src/app/launcher.cpp", "src/app/settings_book.cpp", "src/app/control
            "src/app/game_screen.cpp", "src/app/menu_widgets.cpp"]
 TABLE = ROOT / "src/core/i18n_de.cpp"
 TABLE_IT = ROOT / "src/core/i18n_it.cpp"
+# Every language's table, by the language's name.
+TABLES = {"German": TABLE, "Italian": TABLE_IT, "French": ROOT / "src/core/i18n_fr.cpp",
+          "Spanish": ROOT / "src/core/i18n_es.cpp"}
 
 # Call name -> the arguments (from 0) whose literals are shown translated.
 CALLS = {
@@ -141,15 +147,21 @@ def main():
     if "--missing" in sys.argv:
         for t in missing: print(t)
         return 0
-    problems = [f"no German for: {t!r}" for t in missing]
-    italian = table(TABLE_IT)
-    problems += [f"no Italian for: {t!r}" for t in sorted({label(t) for t in texts if label(t) not in italian and label(t).strip()})]
-    for name, entries in (("German", german), ("Italian", italian)):
+    problems, sizes = [], []
+    for name, path in TABLES.items():
+        entries = table(path)
+        sizes.append(f"{len(entries)} {name}")
+        problems += [f"no {name} for: {t!r}" for t in sorted({label(t) for t in texts if label(t) not in entries and label(t).strip()})]
+        problems += [f"{e!r}: the {name} has entries the German has not" for e in entries if e not in german]
+        problems += [f"{e!r}: no {name} for this German entry" for e in german if e not in entries]
         for english, translated in entries.items():
             if marks(english) != marks(translated):
                 problems.append(f"{english!r}: the {name} has other places for arguments")
+            odd = sorted({c for c in translated if ord(c) > 0xFF or c == "\xa0"})
+            if odd:
+                problems.append(f"{english!r}: the {name} has characters the program's font lacks: {odd}")
     for p in problems: print(p)
-    print(f"{len(texts)} texts, {len(german)} in the German table, {len(italian)} in the Italian, {len(problems)} problems")
+    print(f"{len(texts)} texts; in the tables: {', '.join(sizes)}; {len(problems)} problems")
     return 1 if problems else 0
 
 
