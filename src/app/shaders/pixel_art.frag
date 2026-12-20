@@ -76,10 +76,12 @@ uint corner_edges(ivec2 e, ivec2 d) {
   const float across = apart(E, C) + apart(E, G) + apart(I, F4) + apart(I, H5) + 4.0 * apart(H, F);
   const float through = apart(H, D) + apart(H, I5) + apart(F, I4) + apart(F, B) + 4.0 * apart(E, I);
   if (!(across < through)) return 0u;
-  const bool takes = (!same(F, B) && !same(F, C)) || (!same(H, D) && !same(H, G)) ||
-                     (same(E, I) && ((!same(F, F4) && !same(F, I4)) || (!same(H, H5) && !same(H, I5)))) ||
+  const bool takes = (!same(F, B) && !same(H, D)) || (same(E, I) && !same(F, I4) && !same(H, I5)) ||
                      same(E, G) || same(E, C);
   if (!takes) return 0u;
+  // Nor the corner of a block two pixels or more each way whose two sides
+  // go on straight past it (a box's, a window's): it stays square.
+  if (same(E, B) && same(E, D) && same(E, key_at(e - d)) && same(F, C) && same(H, G)) return 0u;
   uint edges = 1u;
   const float fg = apart(F, G), hc = apart(H, C);
   if (2.0 * fg <= hc && !same(E, G) && !same(D, G)) edges |= 2u;

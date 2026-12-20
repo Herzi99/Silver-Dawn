@@ -46,10 +46,12 @@ std::uint32_t corner_edges(const Apart& d) {
   // square's corner, the end of a line), unless the pixels around say it is
   // part of a longer diagonal.
   const bool ei = same(0, 0, 1, 1);
-  const bool takes = (!same(1, 0, 0, -1) && !same(1, 0, 1, -1)) || (!same(0, 1, -1, 0) && !same(0, 1, -1, 1)) ||
-                     (ei && ((!same(1, 0, 2, 0) && !same(1, 0, 2, 1)) || (!same(0, 1, 0, 2) && !same(0, 1, 1, 2)))) ||
-                     same(0, 0, -1, 1) || same(0, 0, 1, -1);
+  const bool takes = (!same(1, 0, 0, -1) && !same(0, 1, -1, 0)) ||
+                     (ei && !same(1, 0, 2, 1) && !same(0, 1, 1, 2)) || same(0, 0, -1, 1) || same(0, 0, 1, -1);
   if (!takes) return 0;
+  // Nor the corner of a block two pixels or more each way whose two sides
+  // go on straight past it (a box's, a window's): it stays square.
+  if (same(0, 0, 0, -1) && same(0, 0, -1, 0) && same(0, 0, -1, -1) && same(1, 0, 1, -1) && same(0, 1, -1, 1)) return 0;
   std::uint32_t edges = kEdge45;
   const float fg = d(1, 0, -1, 1), hc = d(0, 1, 1, -1);
   if (2 * fg <= hc && !same(0, 0, -1, 1) && !same(-1, 0, -1, 1)) edges |= kShallow;
