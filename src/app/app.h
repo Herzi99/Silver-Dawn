@@ -56,7 +56,7 @@ struct Options {
   // The game's own menu (Escape) opened at the last of --frames on these
   // pages in turn, comma-separated, each one's picture written to
   // --capture (FILE-N.bmp for more than one) once it is drawn: each
-  // [de:|en:|it:]PAGE[@WIDTHxHEIGHT], PAGE main, settings (settings-N for
+  // [de:|en:|it:|fr:|es:]PAGE[@WIDTHxHEIGHT], PAGE main, settings (settings-N for
   // its Nth chapter, from 1), djinn, treasure or practice. For looking at
   // its pages.
   std::string menu_page;  // Also write a frame every so many, named FILE-frame.bmp.

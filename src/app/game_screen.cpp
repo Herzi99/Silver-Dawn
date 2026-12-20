@@ -1244,13 +1244,15 @@ void GameScreen::window_hotkey(ui::Hotkey hotkey) {
 }
 
 // --menu-page: one of its pages, [language:]page[@WIDTHxHEIGHT] (de, en,
-// it; main, settings or settings-N, djinn, treasure, practice), shown.
+// it, fr, es; main, settings or settings-N, djinn, treasure, practice), shown.
 void GameScreen::start_menu_shot() {
   std::string item = menu_shots_[menu_shot_index_];
   if (const std::size_t colon = item.find(':'); colon != std::string::npos) {
     const std::string language = item.substr(0, colon);
-    i18n::set_language(language == "de" ? i18n::Language::German
+    i18n::set_language(language == "de"   ? i18n::Language::German
                        : language == "it" ? i18n::Language::Italian
+                       : language == "fr" ? i18n::Language::French
+                       : language == "es" ? i18n::Language::Spanish
                                           : i18n::Language::English);
     item = item.substr(colon + 1);
   }
@@ -2733,7 +2735,8 @@ void GameScreen::draw_main_menu(ImGuiWindowFlags flags) {
   menu::begin_card(look, menu::Card::Paper);
   menu::heading(look, "Paused");
   ImGui::Dummy(ImVec2(0, std::floor(em * 0.1f)));
-  const ImVec2 ribbon(-1.0f, std::floor(em * 2.6f));
+  // Lower ribbons where the window is short, so that all of it shows.
+  const ImVec2 ribbon(-1.0f, std::floor(em * (view->Size.y < em * 34 ? 2.1f : 2.6f)));
   if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
   if (menu::ribbon_button(look, "Continue", true, ribbon, true)) menu_open_ = false;
   if (djinn_known_.load()) {
