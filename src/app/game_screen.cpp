@@ -404,6 +404,12 @@ void GameScreen::apply_settings(bool first) {
   bottom_only_key_ = bottom_key.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(bottom_key.c_str());
   bottom_only_button_ =
       bottom_button.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(bottom_button.c_str());
+  window_keys_.clear();
+  for (const ui::Hotkey h : {ui::Hotkey::FullScreen, ui::Hotkey::TopScreenPicture, ui::Hotkey::Scaling}) {
+    const std::string k = ui::hotkey_binding(s, h, true), b = ui::hotkey_binding(s, h, false);
+    window_keys_.push_back({h, k.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(k.c_str()),
+                            b.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(b.c_str())});
+  }
   // The debug hotkeys (launcher, Debug page), each while its setting is on.
   pause_step_ = s.toggle(key::kPauseStep) || app_.options.pause_at != 0;
   overlay_allowed_ = s.toggle(key::kFrameOverlay);
@@ -1189,9 +1195,16 @@ bool GameScreen::handle_window_key(const SDL_KeyboardEvent& k) {
     switch_bottom_screen_only();
     return true;
   }
-  if (k.scancode == SDL_SCANCODE_F11 || (k.scancode == SDL_SCANCODE_RETURN && (k.mod & SDL_KMOD_ALT) != 0)) {
-    app_.set_setting(key::kFullscreen, app_.settings.toggle(key::kFullscreen) ? "off" : "on");
+  // Alt+Enter: full screen, whatever is bound to it.
+  if (k.scancode == SDL_SCANCODE_RETURN && (k.mod & SDL_KMOD_ALT) != 0) {
+    window_hotkey(ui::Hotkey::FullScreen);
     return true;
+  }
+  for (const WindowKey& w : window_keys_) {
+    if (k.scancode != SDL_SCANCODE_UNKNOWN && k.scancode == w.key) {
+      window_hotkey(w.hotkey);
+      return true;
+    }
   }
   if (k.scancode == SDL_SCANCODE_TAB) {
     // Large touch screen, one above the other with the touch screen larger,
@@ -1204,15 +1217,22 @@ bool GameScreen::handle_window_key(const SDL_KeyboardEvent& k) {
                                                                 : "side_column");
     return true;
   }
-  if (k.scancode == SDL_SCANCODE_F10) {
-    app_.set_setting(key::kTopOverlay, app_.settings.toggle(key::kTopOverlay) ? "off" : "on");
-    return true;
-  }
-  if (k.scancode == SDL_SCANCODE_F12) {
-    app_.set_setting(key::kScaling, app_.settings.choice(key::kScaling) == "whole" ? "fill" : "whole");
-    return true;
-  }
   return false;
+}
+
+void GameScreen::window_hotkey(ui::Hotkey hotkey) {
+  switch (hotkey) {
+    case ui::Hotkey::FullScreen:
+      app_.set_setting(key::kFullscreen, app_.settings.toggle(key::kFullscreen) ? "off" : "on");
+      break;
+    case ui::Hotkey::TopScreenPicture:
+      app_.set_setting(key::kTopOverlay, app_.settings.toggle(key::kTopOverlay) ? "off" : "on");
+      break;
+    case ui::Hotkey::Scaling:
+      app_.set_setting(key::kScaling, app_.settings.choice(key::kScaling) == "whole" ? "fill" : "whole");
+      break;
+    default: break;
+  }
 }
 
 bool GameScreen::handle_events() {
@@ -1242,6 +1262,9 @@ bool GameScreen::handle_events() {
         else if (debug_hotkey(SDL_SCANCODE_UNKNOWN, static_cast<SDL_GamepadButton>(event.gbutton.button))) break;
         else if (bottom_only_button_ != SDL_GAMEPAD_BUTTON_INVALID && event.gbutton.button == bottom_only_button_)
           switch_bottom_screen_only();
+        else
+          for (const WindowKey& w : window_keys_)
+            if (w.button != SDL_GAMEPAD_BUTTON_INVALID && event.gbutton.button == w.button) window_hotkey(w.hotkey);
         break;
       case SDL_EVENT_MOUSE_MOTION:
         break;

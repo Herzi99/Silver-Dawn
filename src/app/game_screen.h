@@ -468,6 +468,16 @@ class GameScreen {
   std::set<std::string> unknown_controls_;  // Reported in the log already.
   SDL_Scancode bottom_only_key_ = SDL_SCANCODE_UNKNOWN;
   SDL_GamepadButton bottom_only_button_ = SDL_GAMEPAD_BUTTON_INVALID;
+  // The window's other hotkeys (Settings, Controls): full screen, the top
+  // screen's picture, scaling; by default F11, F10, F12 on keys only.
+  struct WindowKey {
+    ui::Hotkey hotkey;
+    SDL_Scancode key;
+    SDL_GamepadButton button;
+  };
+  std::vector<WindowKey> window_keys_;
+  // Does what a window hotkey does.
+  void window_hotkey(ui::Hotkey hotkey);
   std::array<std::uint8_t, gfx::kScreenWidth * gfx::kScreenHeight * 4> pixels_{};
   bool touching_ = false;
   gfx::Point touch_at_;
