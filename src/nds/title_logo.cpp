@@ -279,10 +279,16 @@ LogoPlace place_title_logo(const TitleLogo& logo, int text_top) {
   return place;
 }
 
-void TitleCheck::frame(int main_screen, std::uint64_t capture, bool scene_has_logo, std::uint64_t top_shows) {
-  turns_ = last_main_ >= 0 && main_screen != last_main_ ? std::min(turns_ + 1, kTurns) : 0;
+void TitleCheck::frame(int main_screen, std::uint64_t capture, bool scene_has_logo, std::uint64_t top_shows,
+                       std::uint64_t number) {
+  if (number == 0) number = last_number_ + 1;
+  const std::uint64_t gap = number > last_number_ ? number - last_number_ : 0;
+  // In turn: on the other screen after an odd number of frames.
+  const bool in_turn = last_main_ >= 0 && gap >= 1 && gap <= kMostMissed + 1 && (main_screen != last_main_) == (gap % 2 == 1);
+  turns_ = in_turn ? std::min(turns_ + 1, kTurns) : 0;
   last_main_ = main_screen;
-  if (logo_frames_ > 0) --logo_frames_;
+  last_number_ = number;
+  logo_frames_ = static_cast<int>(std::max<std::int64_t>(0, logo_frames_ - static_cast<std::int64_t>(std::max<std::uint64_t>(gap, 1))));
   // Not this frame's capture: it is shown from the next.
   if (top_shows != 0 && (top_shows == logo_captures_[0] || top_shows == logo_captures_[1])) logo_frames_ = kLogoFrames;
   if (scene_has_logo && capture != 0) {

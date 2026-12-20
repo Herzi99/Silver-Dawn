@@ -2309,7 +2309,7 @@ void GameScreen::update_title() {
     }
   }
   const nds::Display::ScreenFill* top = view_.fills[0];
-  title_check_.frame(main, view_.capture, has_logo, top != nullptr ? top->capture : 0);
+  title_check_.frame(main, view_.capture, has_logo, top != nullptr ? top->capture : 0, view_.frame + 1);
   const bool shown = title_check_.title() && !logo_.empty();
   if (shown != title_shown_) {
     title_shown_ = shown;

@@ -226,6 +226,38 @@ TEST(title_check_needs_the_3d_in_turn_and_the_logo_on_the_top_screen) {
   CHECK(!early.title());
 }
 
+TEST(title_check_stays_through_frames_missed) {
+  // The title on a slow computer: one frame in three run but not shown, so
+  // its capture is never looked at. The main engine is on the other screen
+  // after an odd number of frames, on the same after an even one: the
+  // title stays shown, once found, in every frame looked at.
+  TitleCheck title;
+  int shown = 0, looked = 0;
+  for (std::uint64_t number = 1; number <= 300; ++number) {
+    if (number % 3 == 0) continue;  // Missed.
+    const std::uint64_t capture = number;
+    const bool logo = number % 2 == 1;
+    const std::uint64_t top = number <= 1 ? 0 : (number % 2 == 0 ? number - 1 : number - 2);
+    title.frame(static_cast<int>(number % 2), capture, logo, top, number);
+    if (number > 40) {
+      ++looked;
+      shown += title.title() ? 1 : 0;
+    }
+  }
+  CHECK(looked > 0 && shown == looked);
+  // The same screen after one frame: no longer in turn, at once.
+  title.frame(0, 302, false, 0, 302);
+  title.frame(0, 303, false, 0, 303);
+  CHECK(!title.turning() && !title.title());
+  // The same screen after two frames (one missed) is in turn; after many
+  // missed, the turns start again.
+  TitleCheck gaps;
+  for (std::uint64_t number = 1; number <= 40; number += 2) gaps.frame(0, number, true, 0, number);
+  CHECK(gaps.turning());
+  gaps.frame(1, 60, true, 0, 60);
+  CHECK(!gaps.turning());
+}
+
 TEST(layout_makes_both_screens_wide_with_touches_in_the_middle) {
   using namespace bd::gfx;
   // Both wide (the layout can; the game shows only the touch screen wide),
