@@ -22,9 +22,12 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
   began_ = 0;
   if (close && allowed) closing_ = true;
   if (!allowed) {
-    waiting_ = 0;
-    turns = 0;
+    closing_ = false;
+    opening_left_ = 0;
+  } else if (in_battle_) {
+    waiting_ = 0;  // Turns left from the battle do not open the menu after it.
   }
+  in_battle_ = !allowed;
   waiting_ = std::clamp(waiting_ + turns, -kMostWaiting, kMostWaiting);
   // A press under way goes on to its end, and is let go before the next.
   if (press_left_ > 0) {
@@ -42,6 +45,18 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
     gap_left_ = kGapFrames;
     return held | button;
   };
+  if (!allowed) {
+    // A battle: the turns go through its commands, one press at a time.
+    if (waiting_ > 0) {
+      --waiting_;
+      return press(kRight);
+    }
+    if (waiting_ < 0) {
+      ++waiting_;
+      return press(kLeft);
+    }
+    return held;
+  }
   switch (shown(memory)) {
     case Shown::Page:
       opening_left_ = 0;

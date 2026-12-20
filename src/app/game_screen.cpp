@@ -1488,15 +1488,15 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
   // The mouse wheel's turns as presses for the game's own menu (opened on
-  // the field, its pages turned); none while a battle runs.
+  // the field, its pages turned), and in a battle through its commands.
   {
     const int turns = wheel_turns_.exchange(0) + input::scripted_wheel(app_.options.wheel, frames_run_);
     held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty(), wheel_pressed_.exchange(false));
     if (const std::uint32_t began = menu_wheel_.began(); began != 0)
       log::info("input", began == game::MenuWheel::kB   ? "a press of the mouse wheel closes the game's menu"
                          : began == game::MenuWheel::kX ? "the mouse wheel opens the game's menu"
-                         : began == game::MenuWheel::kRight ? "the mouse wheel goes to the menu's next page"
-                                                            : "the mouse wheel goes to the menu's page before");
+                         : began == game::MenuWheel::kRight ? "the mouse wheel goes to the next page or command"
+                                                            : "the mouse wheel goes to the page or command before");
   }
   encounter_rate_.frame(memory, config.encounter_rate);
   {

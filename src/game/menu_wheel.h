@@ -3,7 +3,9 @@
 // X does; in the menu, a turn down goes to the next page of its bar
 // (Psynergy, Djinn, Items, Status, ...), as Right does, and a turn up to
 // the one before, as Left does. A press of the wheel (the middle button)
-// closes the menu, as B does on the bar. Everywhere else (battles, the title, the
+// closes the menu, as B does on the bar. In a battle a turn goes through
+// the battle's commands (down: the next, as Right does; up: as Left), and a
+// press does nothing: that menu is not to be closed. Everywhere else (battles, the title, the
 // save files' screen, the pages opened from the bar) a turn does nothing:
 // on the save files' screen X would delete one.
 //
@@ -57,7 +59,8 @@ class MenuWheel {
   // Once a frame, before the game's next one: `turns` are the notches the
   // wheel was turned since the last frame (down positive), `held` what the
   // player holds; returns what the game is to be given. `allowed`: false
-  // while a battle runs, and turns are then dropped. `close`: the wheel was
+  // while a battle runs: turns then press Right and Left for the battle's
+  // commands, and a press of the wheel is dropped. `close`: the wheel was
   // pressed, which closes the menu if a page of its bar is shown (or once
   // the bar has turned to one); elsewhere it does nothing.
   std::uint32_t frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed, bool close = false);
@@ -74,7 +77,8 @@ class MenuWheel {
 
  private:
   int waiting_ = 0;
-  bool closing_ = false;  // The wheel was pressed while the bar was turning.
+  bool closing_ = false;
+  bool in_battle_ = false;  // The last frame() was in a battle.  // The wheel was pressed while the bar was turning.
   std::uint32_t pressing_ = 0, began_ = 0;  // The button being pressed, or let go.
   std::uint32_t press_left_ = 0, gap_left_ = 0, opening_left_ = 0;
 };

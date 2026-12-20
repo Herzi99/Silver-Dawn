@@ -127,20 +127,43 @@ TEST(menu_wheel_closes_the_menu_when_pressed) {
   // kept for the next time the menu opens.
   show(m, MenuWheel::kFieldTables[0]);
   CHECK(wheel.frame(m, 0, 0, true, true) == 0);
-  CHECK(wheel.frame(m, 0, 0, false, true) == 0);
   show(m, 0x02123456);
   CHECK(wheel.frame(m, 0, 0, true, true) == 0);
   show(m, MenuWheel::kPageTables[0]);
   CHECK(run(wheel, m, 0, 10) == 0);
 }
 
-TEST(menu_wheel_does_nothing_in_battles_and_elsewhere) {
+TEST(menu_wheel_goes_through_the_battle_commands) {
+  Memory m;
+  show(m, 0x02123456);  // A battle's scene: none of the field's or the menu's.
+  MenuWheel wheel;
+  // Down: Right, up: Left, a press each; no X, and the wheel's press is dropped.
+  std::uint32_t all = 0;
+  unsigned pressed = 0;
+  for (unsigned f = 0; f < 2 * (MenuWheel::kPressFrames + MenuWheel::kGapFrames); ++f) {
+    const std::uint32_t held = wheel.frame(m, 0, f == 0 ? 2 : 0, false, f == 0);
+    all |= held;
+    if (held != 0) ++pressed;
+  }
+  CHECK(all == MenuWheel::kRight);
+  CHECK(pressed == 2 * MenuWheel::kPressFrames);
+  all = 0;
+  for (unsigned f = 0; f < 10; ++f) all |= wheel.frame(m, 0, f == 0 ? -1 : 0, false);
+  CHECK(all == MenuWheel::kLeft);
+  // Even where the field is still behind the battle.
+  show(m, MenuWheel::kFieldTables[0]);
+  all = 0;
+  for (unsigned f = 0; f < 10; ++f) all |= wheel.frame(m, 0, f == 0 ? 1 : 0, false, true);
+  CHECK(all == MenuWheel::kRight);
+  // Turns still waiting when it ends do not open the menu.
+  CHECK(wheel.frame(m, 0, 3, false) == MenuWheel::kRight);
+  CHECK((run(wheel, m, 0, 80) & MenuWheel::kX) == 0);
+}
+
+TEST(menu_wheel_does_nothing_elsewhere) {
   Memory m;
   show(m, MenuWheel::kFieldTables[0]);
   MenuWheel wheel;
-  // A battle: dropped, also once it is over.
-  for (int f = 0; f < 10; ++f) CHECK(wheel.frame(m, 0, f == 0 ? 1 : 0, false) == 0);
-  CHECK(run(wheel, m, 0, 10) == 0);
   // The save files' screen, or a page opened from the bar.
   show(m, 0x021FF860);
   CHECK(run(wheel, m, 2, 30) == 0);
