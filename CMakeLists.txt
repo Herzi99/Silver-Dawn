@@ -214,6 +214,7 @@ add_library(bd_audio STATIC
   src/audio/music_pack.cpp
   src/audio/music_replacer.cpp
   src/audio/music_voice.cpp
+  src/audio/rate_control.cpp
   src/audio/ogg_writer.cpp
   src/audio/resampler.cpp
   src/audio/vorbis_file.cpp
@@ -313,9 +314,31 @@ add_library(bd_game STATIC src/game/menu_wheel.cpp src/game/opening_skip.cpp src
 target_link_libraries(bd_game PUBLIC bd_core bd_runtime bd_rom)
 # What the window program's own screens show and keep, without the screens:
 # the settings and their descriptions, and following the game builder.
+# What is new in this version, for the launcher's page shown after an
+# update (ui/whats_new.h): made from the commits' release notes by
+# tools/release/whats_new.py at every build, which writes the file only when
+# it changed. Without Python, or outside a git checkout, the list is empty.
+set(bd_whats_new ${CMAKE_BINARY_DIR}/generated/ui/whats_new_notes.cpp)
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+  add_custom_target(bd_whats_new_notes
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/release/whats_new.py --repo ${CMAKE_SOURCE_DIR}
+            --version ${PROJECT_VERSION} --build-id ${BD_BUILD_ID} --out ${bd_whats_new}
+    BYPRODUCTS ${bd_whats_new}
+    COMMENT "Listing what is new in this version"
+    VERBATIM)
+endif()
+if(NOT EXISTS ${bd_whats_new})
+  file(WRITE ${bd_whats_new} "#include \"ui/whats_new.h\"\nnamespace bd::ui {\n"
+       "std::span<const NotesSection> embedded_release_notes() { return {}; }\n}  // namespace bd::ui\n")
+endif()
 add_library(bd_ui STATIC src/ui/build_progress.cpp src/ui/game_settings.cpp src/ui/problem_report.cpp
-            src/ui/save_summary.cpp src/ui/party_view.cpp src/ui/update_check.cpp src/ui/music_download.cpp)
+            src/ui/save_summary.cpp src/ui/party_view.cpp src/ui/update_check.cpp src/ui/music_download.cpp
+            src/ui/whats_new.cpp ${bd_whats_new})
 target_link_libraries(bd_ui PUBLIC bd_platform bd_gfx bd_input bd_assets)
+if(TARGET bd_whats_new_notes)
+  add_dependencies(bd_ui bd_whats_new_notes)
+endif()
 
 add_executable(bdtool tools/bdtool/main.cpp tools/bdtool/boot.cpp)
 target_link_libraries(bdtool PRIVATE bd_rom bd_platform bd_nds)

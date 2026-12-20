@@ -165,3 +165,22 @@ TEST(a_leg_up_a_wall_is_steep_and_a_slope_is_not) {
   // A step up a stair is not.
   CHECK(!bd::game::steep(FieldPoint{0, 0, 0}, FieldPoint{0x100, 0x400, 0}));
 }
+
+TEST(the_downed_are_left_out_and_the_row_closes_up) {
+  const std::array<std::uint8_t, 4> order{0, 1, 2, 6};
+  std::array<bool, 8> downed{};
+  auto wanted = bd::game::following(order, 0, 3, downed);
+  CHECK(wanted[0] == 1 && wanted[1] == 2 && wanted[2] == 6);
+  downed[1] = true;
+  wanted = bd::game::following(order, 0, 3, downed);
+  CHECK(wanted[0] == 2 && wanted[1] == 6 && wanted[2] == 0xFF);
+  // Fewer wanted, and a short row.
+  wanted = bd::game::following(order, 0, 1, downed);
+  CHECK(wanted[0] == 2 && wanted[1] == 0xFF);
+  wanted = bd::game::following({2, 0, 0xFF, 0xFF}, 0, 3, downed);
+  CHECK(wanted[0] == 2 && wanted[1] == 0xFF);
+  // Revived: back in its place.
+  downed[1] = false;
+  wanted = bd::game::following(order, 2, 3, downed);
+  CHECK(wanted[0] == 0 && wanted[1] == 1 && wanted[2] == 6);
+}

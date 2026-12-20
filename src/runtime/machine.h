@@ -51,6 +51,14 @@ class Bus {
     (void)address;
     return true;
   }
+  // The `length` bytes from `address` where they lie in plain memory, one
+  // piece of it (to compare code with a translation's at once), else
+  // nullptr: then they are read a byte at a time.
+  virtual const std::uint8_t* plain_bytes(std::uint32_t address, std::uint32_t length) {
+    (void)address;
+    (void)length;
+    return nullptr;
+  }
 };
 
 // What lies outside the processor. Handlers receive the processor model;
@@ -93,6 +101,7 @@ struct Statistics {
   std::uint64_t native_calls_from_interpreter = 0;
   std::uint64_t native_jumps_from_interpreter = 0;
   std::uint64_t branches_taken_natively = 0;  // Plain ARM branches into translated code, not interpreted (run_from).
+  std::uint64_t interrupts_before_branches = 0;  // Interrupts taken there, before such a branch, not in the interpreter.
   // Computed jumps that turned out to be returns to a waiting call site.
   std::uint64_t returns_through_jumps = 0;
   // Translated functions that returned somewhere other than to the call site

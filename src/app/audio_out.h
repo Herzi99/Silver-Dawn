@@ -4,12 +4,19 @@
 // point, 48,000 samples a second. It goes into an SDL audio stream, which
 // converts it to the device's format and rate where they differ. The stream
 // is played a little faster or slower as its queue grows or shrinks, so
-// sound stays in step with the frame clock.
+// sound stays in step with the frame clock, and stretched when the game
+// runs much slower than the console (audio/rate_control.h). The device
+// starts once the queue holds its target (Mixer::kTargetQueued), and again
+// so after it ran empty, so that it never starts on a nearly empty queue.
 #pragma once
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <vector>
+
+#include "audio/mixer.h"
+#include "audio/rate_control.h"
 
 namespace bd::app {
 
@@ -32,6 +39,11 @@ class AudioOut {
   SDL_AudioStream* stream_ = nullptr;
   bool tried_ = false;
   bool on_ = false;
+  bool playing_ = false;  // The device is running (it waits for the queue to fill first).
+  audio::RateControl rate_{audio::Mixer::kTargetQueued};
+  std::uint64_t last_ns_ = 0;  // When the frame before came (SDL_GetTicksNS), 0 before any.
+  bool told_stretching_ = false;
+  int stretch_notes_ = 0;
 };
 
 }  // namespace bd::app

@@ -81,6 +81,13 @@ double edge(const Point& a, const Point& b, double px, double py) {
   return (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
 }
 
+// FNV-1a over `size` bytes, on from `hash`.
+std::uint64_t hashed(std::uint64_t hash, const void* data, std::size_t size) {
+  const auto* bytes = static_cast<const std::uint8_t*>(data);
+  for (std::size_t i = 0; i < size; ++i) hash = (hash ^ bytes[i]) * 0x100000001B3ull;
+  return hash;
+}
+
 }  // namespace
 
 bool find_title_logo(const HardwareScene& scene, TitleLogo& logo) {
@@ -126,6 +133,34 @@ bool find_title_logo(const HardwareScene& scene, TitleLogo& logo) {
     return !(x0 <= 0.5 && y0 <= 0.5 && x1 >= TitleLogo::kWidth - 1.5 && y1 >= TitleLogo::kHeight - 1.5);
   });
   if (layers.empty()) return false;
+
+  // The same polygons and textures as the logo last put together: it is.
+  std::uint64_t source = 0xCBF29CE484222325ull;
+  std::vector<std::shared_ptr<const std::vector<std::uint32_t>>> textures;
+  source = hashed(source, &scene.alpha_threshold, sizeof scene.alpha_threshold);
+  source = hashed(source, &scene.highlight, sizeof scene.highlight);
+  source = hashed(source, scene.toon.data(), sizeof scene.toon);
+  for (const Layer& layer : layers) {
+    source = hashed(source, &layer.kind, sizeof layer.kind);
+    source = hashed(source, &layer.depth_equal, sizeof layer.depth_equal);
+    for (std::size_t t : layer.triangles) {
+      source = hashed(source, &scene.vertices[t], 3 * sizeof(Vertex));
+      const std::uint32_t index = scene.vertices[t].info[0];
+      if (index < scene.textures.size()) {
+        const HardwareScene::Texture& texture = scene.textures[index];
+        const std::uintptr_t at = reinterpret_cast<std::uintptr_t>(texture.pixels.get());
+        source = hashed(source, &at, sizeof at);
+        source = hashed(source, &texture.width, sizeof texture.width);
+        source = hashed(source, &texture.height, sizeof texture.height);
+        if (texture.pixels && std::find(textures.begin(), textures.end(), texture.pixels) == textures.end())
+          textures.push_back(texture.pixels);
+      }
+    }
+  }
+  if (source == 0) source = 1;
+  if (logo.source == source && logo.textures == textures) return !logo.empty();
+  logo.source = source;
+  logo.textures = std::move(textures);
 
   constexpr int kW = TitleLogo::kWidth, kH = TitleLogo::kHeight;
   // Premultiplied colour, 0 to 1, and where a layer keeps its depth.
@@ -244,10 +279,16 @@ LogoPlace place_title_logo(const TitleLogo& logo, int text_top) {
   return place;
 }
 
-void TitleCheck::frame(int main_screen, std::uint64_t capture, bool scene_has_logo, std::uint64_t top_shows) {
-  turns_ = last_main_ >= 0 && main_screen != last_main_ ? std::min(turns_ + 1, kTurns) : 0;
+void TitleCheck::frame(int main_screen, std::uint64_t capture, bool scene_has_logo, std::uint64_t top_shows,
+                       std::uint64_t number) {
+  if (number == 0) number = last_number_ + 1;
+  const std::uint64_t gap = number > last_number_ ? number - last_number_ : 0;
+  // In turn: on the other screen after an odd number of frames.
+  const bool in_turn = last_main_ >= 0 && gap >= 1 && gap <= kMostMissed + 1 && (main_screen != last_main_) == (gap % 2 == 1);
+  turns_ = in_turn ? std::min(turns_ + 1, kTurns) : 0;
   last_main_ = main_screen;
-  if (logo_frames_ > 0) --logo_frames_;
+  last_number_ = number;
+  logo_frames_ = static_cast<int>(std::max<std::int64_t>(0, logo_frames_ - static_cast<std::int64_t>(std::max<std::uint64_t>(gap, 1))));
   // Not this frame's capture: it is shown from the next.
   if (top_shows != 0 && (top_shows == logo_captures_[0] || top_shows == logo_captures_[1])) logo_frames_ = kLogoFrames;
   if (scene_has_logo && capture != 0) {

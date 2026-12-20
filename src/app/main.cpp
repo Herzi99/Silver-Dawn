@@ -807,6 +807,25 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
   return played;
 }
 
+// What is new since the last run's version (ui/whats_new.h): decided here,
+// shown by the launcher. This version is written down at once, so that the
+// list is shown at one start only, however the run ends. Only a run with the
+// launcher counts (a ROM on the command line, or settings not kept, leave it
+// for the next).
+void note_whats_new(app::App& a, bool settings_existed) {
+  if (a.settings_path.empty() || !a.options.source.empty()) return;
+  const std::string seen = a.settings.value(ui::key::kSeenVersion);
+  a.whats_new.before = seen;
+  a.whats_new.plan = ui::plan_whats_new(seen, settings_existed, BD_VERSION, ui::embedded_release_notes());
+  if (a.whats_new.plan.show) {
+    std::size_t count = 0;
+    for (const ui::NotesSection* s : a.whats_new.plan.sections) count += s->count;
+    log::info("whats new", "since " + (seen.empty() ? std::string("a version of before the list") : seen) + ": " +
+                               std::to_string(count) + " changes, shown once");
+  }
+  if (seen != BD_VERSION) a.set_setting(ui::key::kSeenVersion, BD_VERSION);
+}
+
 int run(CommandLine& cl, int argc, char** argv) {
   App a{platform::Settings(ui::game_setting_definitions())};
   a.options = cl.options;
@@ -817,8 +836,11 @@ int run(CommandLine& cl, int argc, char** argv) {
   if (Result<std::filesystem::path> data = platform::user_data_dir(); data) a.user_data = data.value();
   else data_problem = data.error().message;
   std::vector<std::string> settings_problems;
+  bool settings_existed = false;
   if (!cl.no_settings && !a.user_data.empty()) {
     a.settings_path = ui::settings_file(a.user_data);
+    std::error_code ec;
+    settings_existed = std::filesystem::exists(a.settings_path, ec);
     Result<std::vector<std::string>> loaded = a.settings.load(a.settings_path);
     if (loaded) settings_problems = loaded.value();
     else settings_problems.push_back(loaded.error().message);
@@ -831,6 +853,7 @@ int run(CommandLine& cl, int argc, char** argv) {
   }
   i18n::set_language(ui::program_language(a.settings));
   start_log(a, cl, argc, argv, settings_problems, data_problem);
+  note_whats_new(a, settings_existed);
 
   SDL_SetAppMetadata("Silver Dawn", BD_VERSION, nullptr);
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {

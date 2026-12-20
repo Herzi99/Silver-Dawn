@@ -987,6 +987,9 @@ void GameScreen::show_packet(FramePacket& packet, bool unthrottled) {
 // pictures) faster than a slow one does it; without a wait, the work and what
 // it holds would pile up without end. Only the main thread waits here.
 void GameScreen::wait_for_swapchain() {
+  // The picture's passes are all handed over: the GPU's backlog is counted
+  // by pictures (Hardware3D::set_most_in_flight).
+  hardware_.picture_done();
   if (app_.gpu == nullptr) return;
   frame_log::Scope frame_log_scope(frame_log::kVsyncWait);
   SDL_WaitForGPUSwapchain(app_.gpu, app_.window);
@@ -1805,8 +1808,12 @@ bool GameScreen::draw_between(double at, bool first) {
   const double step_ns = 1e9 * static_cast<double>(platform::FrameClock::kCyclesPerFrame) /
                          static_cast<double>(platform::FrameClock::kCyclesPerSecond);
   // The screen shows the game's newest capture, or (in the frame that makes
-  // it) the one before.
-  if (fill.fill == nds::Display::Fill::kCapture && chain_.number != 0 &&
+  // it) the one before. Only of the touch screen's own scene: not where the
+  // newest scene is the top screen's (the title, its 3D on both screens in
+  // turn: the touch screen showed the top screen's logo in every other
+  // picture).
+  const bool own_scene = main_screen() == 1 && !title_check_.turning();
+  if (own_scene && fill.fill == nds::Display::Fill::kCapture && chain_.number != 0 &&
       (fill.capture == chain_.number || fill.capture == chain_.before) && chain_.recipe.source != 1) {
     const bool go_on = chain_.made_ns != 0 && now > chain_.made_ns &&
                        static_cast<double>(now - chain_.made_ns) < 3 * step_ns;
@@ -1962,8 +1969,8 @@ void GameScreen::begin_pipelined() {
   emulation_clock_ = platform::FrameClock{};
   emulation_drops_ = 0;
   // The main thread hands the GPU work without doing any of the emulation's:
-  // at most a few passes ahead of it (Hardware3D::set_most_in_flight).
-  hardware_.set_most_in_flight(kGpuPassesAhead);
+  // at most a few pictures ahead of it (Hardware3D::set_most_in_flight).
+  hardware_.set_most_in_flight(kGpuPicturesAhead);
   publish_config();
 }
 
@@ -2349,20 +2356,22 @@ void GameScreen::update_title() {
   const int main = main_screen();
   bool has_logo = false;
   if (title_check_.turning() && view_.scene != nullptr && (title_logo_ || wide_)) {
-    nds::TitleLogo found;
-    has_logo = nds::find_title_logo(*view_.scene, found);
+    // Put together again only where its polygons or textures changed.
+    has_logo = nds::find_title_logo(*view_.scene, found_logo_);
     if (has_logo) {
-      if (found.pixels != logo_.pixels || found.x0 != logo_.x0 || found.y0 != logo_.y0 || found.x1 != logo_.x1 ||
-          found.y1 != logo_.y1) {
-        logo_ = std::move(found);
+      if (found_logo_.source != logo_.source &&
+          (found_logo_.pixels != logo_.pixels || found_logo_.x0 != logo_.x0 || found_logo_.y0 != logo_.y0 ||
+           found_logo_.x1 != logo_.x1 || found_logo_.y1 != logo_.y1)) {
+        logo_ = found_logo_;
         logo_stale_ = true;
       }
+      logo_.source = found_logo_.source;
     } else {
       text_top_ = nds::text_top(*view_.scene);
     }
   }
   const nds::Display::ScreenFill* top = view_.fills[0];
-  title_check_.frame(main, view_.capture, has_logo, top != nullptr ? top->capture : 0);
+  title_check_.frame(main, view_.capture, has_logo, top != nullptr ? top->capture : 0, view_.frame + 1);
   const bool shown = title_check_.title() && !logo_.empty();
   if (shown != title_shown_) {
     title_shown_ = shown;
@@ -2505,8 +2514,43 @@ void GameScreen::count_rates(bool new_frame, bool shown) {
   ++rates_logged_;
   const log::Level level = rates_logged_ % 60 == 0 ? log::Level::Info : log::Level::Debug;
   log::writef(level, "game", "frame %" PRIu64 ": %.1f frames/s, %.1f pictures/s", view_.frame, frames, pictures);
+  // Slower than the console for kSlowSeconds seconds in a row (not after a
+  // pause, a menu, or while fast or unthrottled): told once, with the
+  // settings that cost most.
+  const bool normal = !app_.options.unthrottled && clock_.speed() == 1 && emulation_clock_.speed() == 1;
+  slow_seconds_ = normal && seconds < 1.5 && frames > 1 && frames < kSlowFrames ? slow_seconds_ + 1 : 0;
+  if (slow_seconds_ == kSlowSeconds && !slow_told_) {
+    slow_told_ = true;
+    log::writef(log::Level::Warning, "game",
+                "the game runs slower than the console (%.1f of 59.8 frames a second for %d seconds); "
+                "its sound is stretched. Settings that cost most here: %s",
+                frames, kSlowSeconds, heavy_settings().c_str());
+  }
   second_started_ = now;
   frames_this_second_ = pictures_this_second_ = 0;
+}
+
+std::string GameScreen::heavy_settings() const {
+  const platform::Settings& s = app_.settings;
+  const bool hardware = hardware_.is_open() && !hardware_failed_ && ui::hardware_3d(s);
+  std::string out;
+  const auto add = [&out](const std::string& what) { out += (out.empty() ? "" : "; ") + what; };
+  if (!hardware) {
+    add("3D drawn by the processor (Graphics, 3D drawing: the graphics hardware is faster)");
+  } else {
+    if (scale_3d() > 2)
+      add("3D resolution " + std::to_string(scale_3d()) + " times (" + s.choice(key::k3DResolution) + ")");
+    if (ui::msaa_samples(s) > 1) add("anti-aliasing " + std::to_string(ui::msaa_samples(s)) + " times");
+    if (frame_rate_ != 0) add("frame rate above the game's");
+    if (wide_) add("widescreen");
+    if (side_camera_) add("the side column's second camera");
+  }
+  if (title_shown_ && title_logo_) add("the title logo on the touch screen (on the title)");
+  if (texture_pack_.size() != 0) add("a texture pack");
+  if (ui::texture_filter(s) != ui::TextureFilter::Sharp) add("smoothed 3D textures");
+  if (s.choice(key::kWorkerThreads) == "off") add("worker threads off");
+  if (out.empty()) out = "none in particular (the computer may be busy, or too slow for the game)";
+  return out;
 }
 
 bool GameScreen::run_menu() {

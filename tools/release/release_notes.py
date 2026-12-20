@@ -12,7 +12,10 @@ The description is, in this order:
    - a commit with `Release-Note: none` is left out (small fixes, tidying);
    - a `Release-Note-Withdrawn:` trailer names an entry of an earlier commit
      that is not to be listed (something added and taken out again before a
-     release): that entry, by its text, or the commit by its subject.
+     release): that entry, by its text, or the commit by its subject;
+   - an entry may start with the kind of change it is, "New:", "Better:" or
+     "Fixed:", for the launcher's list of what is new (whats_new.py), which
+     groups the entries by it; the description leaves that word out.
 3. How to download and start it (.github/prerelease-notes.md).
 
 Only the standard library and git are used.
@@ -30,6 +33,16 @@ from typing import NamedTuple
 TRAILER = "Release-Note"
 WITHDRAWN = "Release-Note-Withdrawn"
 TAG_PATTERN = re.compile(r"^v\d+(?:\.\d+)*-pre\.(\d+)$")
+KIND_PATTERN = re.compile(r"^(New|Better|Fixed):\s*(.+)$", re.IGNORECASE | re.DOTALL)
+
+
+def split_kind(entry: str) -> tuple[str | None, str]:
+    """The kind an entry names itself ("new", "better", "fixed", or None)
+    and its text without it."""
+    match = KIND_PATTERN.match(entry.strip())
+    if not match:
+        return None, entry.strip()
+    return match.group(1).lower(), match.group(2).strip()
 
 
 def git(repo: Path, *args: str) -> str:
@@ -121,7 +134,7 @@ def compose(state: str, body: str, tag: str, since: Previous | None,
     parts = [state.strip()]
     if since:
         lines = [f"## Changes since {since.tag}", ""]
-        lines += [f"- {e}" for e in entries] or ["- Nothing that changes what the program does."]
+        lines += [f"- {split_kind(e)[1]}" for e in entries] or ["- Nothing that changes what the program does."]
         if repository:
             lines += ["", f"Every commit: https://github.com/{repository}/compare/{since.commit}...{tag}"]
     else:
