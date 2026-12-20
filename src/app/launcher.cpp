@@ -745,10 +745,18 @@ void Launcher::draw_dressed(LauncherChoice& choice, bool& done) {
                     ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
   draw_page(choice, done);
   ImGui::EndChild();
-  if (bar)
-    menu::message_bar(look(), ImGui::GetWindowDrawList(),
-                      ImRect(page_min.x, bottom.y - margin.y - bar_height, page_max.x, bottom.y - margin.y),
+  if (bar) {
+    // On the settings page as wide as the book's column, and in the middle
+    // with it.
+    float left = page_min.x, right = page_max.x;
+    if (page_ == Page::Settings) {
+      const float width = std::min(right - left, std::floor(em * SettingsBook::kLineWidth));
+      left = std::floor(left + (right - left - width) / 2);
+      right = left + width;
+    }
+    menu::message_bar(look(), ImGui::GetWindowDrawList(), ImRect(left, bottom.y - margin.y - bar_height, right, bottom.y - margin.y),
                       hint_.empty() ? standing_hint() : hint_);
+  }
   if (page_ == Page::Play) draw_update_popup();
   ImGui::End();
 }
