@@ -590,7 +590,7 @@ void Launcher::draw(LauncherChoice& choice, bool& done) {
   ImGui::PopStyleColor();
   ImGui::PopFont();
   ImGui::EndChild();
-  ImGui::BeginChild("pages", ImVec2(ImGui::GetFontSize() * 11, 0), ImGuiChildFlags_Borders);
+  ImGui::BeginChild("pages", ImVec2(ImGui::GetFontSize() * 11, 0), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
   draw_page_list();
   ImGui::EndChild();
   ImGui::SameLine();
@@ -679,7 +679,7 @@ void Launcher::draw_dressed(LauncherChoice& choice, bool& done) {
   ImGui::SetCursorScreenPos(ImVec2(board.Min.x + inset, board.Min.y + inset));
   ImGui::BeginChild("board", ImVec2(std::max(1.0f, board.GetWidth() - 2 * inset), std::max(1.0f, board.GetHeight() - 2 * inset)),
                     ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
-  ImGui::BeginChild("pages", ImVec2(em * 8.5f, 0), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+  ImGui::BeginChild("pages", ImVec2(em * 8.5f, 0), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
   draw_page_list();
   ImGui::EndChild();
   ImGui::SameLine(0.0f, em * 0.6f);
@@ -730,7 +730,9 @@ void Launcher::draw_page_list() {
   else if (app_.update.state() == UpdateCheck::State::Done && app_.update.result().kind == ui::UpdateResult::UpToDate)
     version += i18n::tr(": up to date");
   if (app_.translated_build) version += i18n::tr(", the built game");
-  const float height = ImGui::GetTextLineHeightWithSpacing() * 2;
+  // As far down as its lines (wrapped) leave room for.
+  const float height = ImGui::CalcTextSize(version.c_str(), nullptr, false, ImGui::GetContentRegionAvail().x).y +
+                       ImGui::GetStyle().WindowPadding.y + ImGui::GetStyle().ItemSpacing.y;
   ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY() + em, ImGui::GetWindowHeight() - height));
   ImGui::PushTextWrapPos(0.0f);
   menu::label(look(), version.c_str());
@@ -776,6 +778,7 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
                     ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
   // The save, as the game's list of saves shows one: whose game and how
   // far, then how long played and the coins.
+  ImGui::PushTextWrapPos(0.0f);
   menu::label(look(), "Your save");
   menu::begin_strip(look());
   if (!rom_check_.ok) {
@@ -803,11 +806,7 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
     menu::small_text(look(), rom_check_.shown.c_str());
   } else {
     menu::label(look(), "None chosen yet");
-    if (!rom_.empty()) {
-      ImGui::PushTextWrapPos(0.0f);
-      coloured(false, rom_check_.shown);
-      ImGui::PopTextWrapPos();
-    }
+    if (!rom_.empty()) coloured(false, rom_check_.shown);
   }
   ImGui::BeginDisabled(dialog_open() || building() || rebuilding());
   if (button(rom_check_.ok ? "Choose another game..." : "Choose your ROM...")) choose_file(false);
@@ -819,10 +818,8 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
   explain("Choose a mod's patch (.xdelta): the mod is made from your ROM, set up and played.");
   ImGui::EndDisabled();
   ImGui::EndDisabled();
-  ImGui::PushTextWrapPos(0.0f);
   if (!patch_result_.empty()) coloured(!patch_failed_, patch_result_);
   if (!save_result_.empty()) coloured(!save_failed_, save_result_);
-  ImGui::PopTextWrapPos();
   // A game with no save yet can take over the one of the game played before
   // (a mod changed again, a newer version of a mod).
   {
@@ -839,6 +836,7 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
   menu::end_strip(look());
   ImGui::Spacing();
   draw_status();
+  ImGui::PopTextWrapPos();
   ImGui::EndChild();
 
   // The Play button at the bottom right, and how the settings are reached;

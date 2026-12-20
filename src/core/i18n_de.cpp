@@ -176,18 +176,18 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Der Bauer übersetzt den Code des Spiels aus deiner ROM für diesen Computer, damit das Spiel nativ "
        "läuft."},
       {"What it needs:",
-       "Was er braucht:"},
+       "Was sie braucht:"},
       {"Your ROM: choose it above",
        "Deine ROM: wähle sie oben"},
       {"The builder's files",
-       "Die Dateien des Bauers"},
+       "Die Dateien der Einrichtung"},
       {"The builder's files were not found",
-       "Die Dateien des Bauers wurden nicht gefunden"},
+       "Die Dateien der Einrichtung wurden nicht gefunden"},
       {"They come with Silver Dawn, in the folder \"builder\" next to the program.",
        "Sie gehören zu Silver Dawn, im Ordner \"builder\" neben dem Programm."},
       {"The builder's files were not found: they come with Silver Dawn, in the folder \"builder\" next to "
        "the program.",
-       "Die Dateien des Bauers wurden nicht gefunden: sie gehören zu Silver Dawn, im Ordner \"builder\" "
+       "Die Dateien der Einrichtung wurden nicht gefunden: sie gehören zu Silver Dawn, im Ordner \"builder\" "
        "neben dem Programm."},
       {"Python ",
        "Python "},
