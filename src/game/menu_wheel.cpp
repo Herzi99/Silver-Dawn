@@ -18,8 +18,9 @@ MenuWheel::Shown MenuWheel::shown(const GuestMemory& memory) {
   return Shown::Other;
 }
 
-std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed) {
+std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed, bool close) {
   began_ = 0;
+  if (close && allowed) closing_ = true;
   if (!allowed) {
     waiting_ = 0;
     turns = 0;
@@ -44,6 +45,12 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
   switch (shown(memory)) {
     case Shown::Page:
       opening_left_ = 0;
+      if (closing_) {
+        // B on the bar closes the menu; turns still waiting are dropped.
+        closing_ = false;
+        waiting_ = 0;
+        return press(kB);
+      }
       if (waiting_ > 0) {
         --waiting_;
         return press(kRight);
@@ -54,9 +61,10 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
       }
       return held;
     case Shown::Turning:
-      // The bar is going to the next page: the turns wait for it.
+      // The bar is going to the next page: the turns (and a press) wait for it.
       return held;
     case Shown::Field:
+      closing_ = false;  // Pressed on the field: nothing to close.
       if (opening_left_ > 0) break;
       if (waiting_ != 0) {
         waiting_ = 0;
@@ -71,6 +79,7 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
   // wheel does nothing: no turn is kept.
   if (opening_left_ > 0) --opening_left_;
   waiting_ = 0;
+  closing_ = false;
   return held;
 }
 

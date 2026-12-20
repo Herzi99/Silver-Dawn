@@ -2,7 +2,8 @@
 // (Silver Dawn). On the field a turn of the wheel opens the game's menu, as
 // X does; in the menu, a turn down goes to the next page of its bar
 // (Psynergy, Djinn, Items, Status, ...), as Right does, and a turn up to
-// the one before, as Left does. Everywhere else (battles, the title, the
+// the one before, as Left does. A press of the wheel (the middle button)
+// closes the menu, as B does on the bar. Everywhere else (battles, the title, the
 // save files' screen, the pages opened from the bar) a turn does nothing:
 // on the save files' screen X would delete one.
 //
@@ -30,7 +31,7 @@ namespace bd::game {
 class MenuWheel {
  public:
   // The buttons, as bits of the DS's button register (input::bit()).
-  static constexpr std::uint32_t kRight = 1u << 4, kLeft = 1u << 5, kX = 1u << 10;
+  static constexpr std::uint32_t kB = 1u << 1, kRight = 1u << 4, kLeft = 1u << 5, kX = 1u << 10;
 
   static constexpr std::uint32_t kScenePointer = 0x020792FC;
   // The field's scene: as a save is loaded, and as it is made again when
@@ -56,8 +57,10 @@ class MenuWheel {
   // Once a frame, before the game's next one: `turns` are the notches the
   // wheel was turned since the last frame (down positive), `held` what the
   // player holds; returns what the game is to be given. `allowed`: false
-  // while a battle runs, and turns are then dropped.
-  std::uint32_t frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed);
+  // while a battle runs, and turns are then dropped. `close`: the wheel was
+  // pressed, which closes the menu if a page of its bar is shown (or once
+  // the bar has turned to one); elsewhere it does nothing.
+  std::uint32_t frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed, bool close = false);
 
   // Whole notches from SDL's wheel amounts, which a touchpad gives in parts:
   // `rest` keeps what is left over between calls. `y` is up positive (as
@@ -71,6 +74,7 @@ class MenuWheel {
 
  private:
   int waiting_ = 0;
+  bool closing_ = false;  // The wheel was pressed while the bar was turning.
   std::uint32_t pressing_ = 0, began_ = 0;  // The button being pressed, or let go.
   std::uint32_t press_left_ = 0, gap_left_ = 0, opening_left_ = 0;
 };

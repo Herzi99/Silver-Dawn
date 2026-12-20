@@ -103,6 +103,37 @@ TEST(menu_wheel_turns_the_pages_one_press_at_a_time) {
   CHECK(wheel.waiting() == MenuWheel::kMostWaiting - 1);
 }
 
+TEST(menu_wheel_closes_the_menu_when_pressed) {
+  Memory m;
+  MenuWheel wheel;
+  // On a page of the bar: B, once, and turns still waiting are dropped.
+  show(m, MenuWheel::kPageTables[1]);
+  std::uint32_t all = 0;
+  unsigned pressed = 0;
+  for (unsigned f = 0; f < 20; ++f) {
+    const std::uint32_t held = wheel.frame(m, 0, f == 0 ? 2 : 0, true, f == 0);
+    all |= held;
+    if (held != 0) ++pressed;
+  }
+  CHECK(all == MenuWheel::kB);
+  CHECK(pressed == MenuWheel::kPressFrames);
+  CHECK(wheel.waiting() == 0);
+  // While the bar turns, the press waits for the page.
+  show(m, MenuWheel::kTurningTable);
+  CHECK(wheel.frame(m, 0, 0, true, true) == 0);
+  show(m, MenuWheel::kPageTables[2]);
+  CHECK(run(wheel, m, 0, 10) == MenuWheel::kB);
+  // On the field, in a battle and elsewhere it does nothing, and is not
+  // kept for the next time the menu opens.
+  show(m, MenuWheel::kFieldTables[0]);
+  CHECK(wheel.frame(m, 0, 0, true, true) == 0);
+  CHECK(wheel.frame(m, 0, 0, false, true) == 0);
+  show(m, 0x02123456);
+  CHECK(wheel.frame(m, 0, 0, true, true) == 0);
+  show(m, MenuWheel::kPageTables[0]);
+  CHECK(run(wheel, m, 0, 10) == 0);
+}
+
 TEST(menu_wheel_does_nothing_in_battles_and_elsewhere) {
   Memory m;
   show(m, MenuWheel::kFieldTables[0]);

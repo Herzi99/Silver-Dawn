@@ -492,6 +492,7 @@ class GameScreen {
   // touchpad has turned so far.
   game::MenuWheel menu_wheel_;
   std::atomic<int> wheel_turns_{0};
+  std::atomic<bool> wheel_pressed_{false};  // The middle button, for MenuWheel's close.
   float wheel_rest_ = 0;
   game::EncounterRate encounter_rate_;
   // The enemies this save has fought (for the training ground's own battles).

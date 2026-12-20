@@ -1258,8 +1258,12 @@ bool GameScreen::handle_events() {
           wheel_turns_.fetch_add(notches);
         break;
       case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-        // The middle button: the game's own camera again.
-        if (event.button.button == SDL_BUTTON_MIDDLE) camera_ = {};
+        // The middle button: the game's own camera again, and in the game's
+        // menu a press of the wheel closes it (game/menu_wheel.h).
+        if (event.button.button == SDL_BUTTON_MIDDLE) {
+          camera_ = {};
+          wheel_pressed_ = true;
+        }
         // The side column's Djinn line: the Djinn page.
         const SDL_FPoint at{event.button.x, event.button.y};
         if (event.button.button == SDL_BUTTON_LEFT && djinn_plate_.w > 0 && SDL_PointInRectFloat(&at, &djinn_plate_)) {
@@ -1487,9 +1491,10 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   // the field, its pages turned); none while a battle runs.
   {
     const int turns = wheel_turns_.exchange(0) + input::scripted_wheel(app_.options.wheel, frames_run_);
-    held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty());
+    held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty(), wheel_pressed_.exchange(false));
     if (const std::uint32_t began = menu_wheel_.began(); began != 0)
-      log::info("input", began == game::MenuWheel::kX ? "the mouse wheel opens the game's menu"
+      log::info("input", began == game::MenuWheel::kB   ? "a press of the mouse wheel closes the game's menu"
+                         : began == game::MenuWheel::kX ? "the mouse wheel opens the game's menu"
                          : began == game::MenuWheel::kRight ? "the mouse wheel goes to the menu's next page"
                                                             : "the mouse wheel goes to the menu's page before");
   }
