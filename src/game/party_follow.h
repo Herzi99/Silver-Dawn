@@ -14,7 +14,10 @@
 //   character in a party slot for the player; it is put behind the leader,
 //   standing, facing the leader's way; while the game has the character
 //   itself (a scene of the story puts it into its party slot), the companion
-//   is not drawn;
+//   is not drawn; it is made only while the field is the scene itself (the
+//   scene pointer's), not while it is still there under another one: when a
+//   file is chosen at the start, its party is read in while the title's
+//   field is still behind the loading screen;
 // - the leader's place is kept as a trail (a point every kTrailStep); each
 //   companion stands on the trail kSpacing further back than the one before,
 //   turns toward the way it goes, and walks (WALK, RUN when it goes fast)
@@ -226,6 +229,9 @@ class PartyFollow : public runtime::Machine::CallHook {
   // The field's control (the scene the people are in), or 0 when the field
   // is not there.
   std::uint32_t field_scene(runtime::Bus& bus) const;
+  // Whether the field is the scene itself (the scene pointer's), not only
+  // still there under another one (a menu, a message, the file select).
+  static bool field_in_front(runtime::Bus& bus);
   // Why on_field is false, for the log.
   const char* off_field_reason(runtime::Bus& bus) const;
   // Logs what the companions do when it changes (following, or why not).

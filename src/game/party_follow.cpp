@@ -137,6 +137,11 @@ std::uint32_t PartyFollow::field_scene(runtime::Bus& bus) const {
   return 0;
 }
 
+bool PartyFollow::field_in_front(runtime::Bus& bus) {
+  const std::uint32_t scene = bus.read32(kScenePointer);
+  return in_main_memory(scene) && is_field_table(bus.read32(scene));
+}
+
 bool PartyFollow::on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_t& leader) const {
   if (bus.read32(kGameCodeAddress) != kGameCode || ((bus.read32(kVersionWord) >> 16) & 0xFF) != 0) return false;
   // The hooked address holds the field's function only while the field's
@@ -489,6 +494,7 @@ void PartyFollow::after(runtime::Machine& machine) {
   }
 
   note("following");
+  const bool in_front = field_in_front(bus);
 
   // Who walks behind: the front row without the leader.
   const std::uint32_t leader_character =
@@ -547,8 +553,11 @@ void PartyFollow::after(runtime::Machine& machine) {
       if (wanted[k] == 0xFF || taken_[wanted[k] & 7]) continue;
       c.character = wanted[k];
       // Asked for, one at a time: the game makes it before its next field
-      // frame (before), and it is placed then (made).
-      if (ask_ < 0 && !machine.guest_first_waiting()) {
+      // frame (before), and it is placed then (made). Only while the field
+      // itself is the scene: not under another one (the file chosen at the
+      // start, whose party is read in while the title's field is still
+      // there, behind the loading screen).
+      if (ask_ < 0 && !machine.guest_first_waiting() && in_front) {
         c.making = true;
         ask_ = static_cast<int>(k);
       } else {
