@@ -1162,6 +1162,17 @@ TEST(display_widescreen_a_translucent_sheet_goes_on_with_its_edge) {
   CHECK((left(-1) & DisplayEngine::kMark3DBelow) == 0 && (left(-1) & DisplayEngine::kMark3D) != 0);
   CHECK(right(256) == marked);
   for (unsigned row = 0; row < 32; ++row) f.map(2, 0, row, 0x3003);
+  // The sheet a tile short at the right (its last column of tiles
+  // see-through, tile 0): it goes on there with its edge 8 columns in, as
+  // the graphics hardware is told in word 23 from bit 28.
+  for (unsigned row = 0; row < 32; ++row) f.map(2, 31, row, 0x0000);
+  f.draw();
+  CHECK(right(256) == marked && right(255 + kSide) == marked && left(-1) == marked);
+  f.engine.start_frame();
+  f.engine.start_line(0);
+  f.engine.record_line(0, frame, 0, 0);
+  CHECK(((frame.lines[23] >> 28) & 0xF) == 8 && ((frame.lines[23] >> 24) & 0xF) == 0);
+  for (unsigned row = 0; row < 32; ++row) f.map(2, 31, row, 0x3003);
   // Not blended: a box fixed to the screen, which has nothing at the sides.
   f.reg(DisplayEngine::kBlendControl, 2, 0);
   f.draw();
