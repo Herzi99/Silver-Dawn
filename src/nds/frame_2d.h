@@ -42,7 +42,9 @@ struct Frame2D {
   //        in the screen's 256 columns too; from bit 8
   //        (DisplayEngine::kPlainShift), widescreen: the backgrounds fixed
   //        to the screen that go on plain at the left side (a bit each),
-  //        then at the right (DisplayEngine::plain_beyond)
+  //        then at the right (DisplayEngine::plain_beyond); from bit 16,
+  //        the translucent sheets that go on with their edge, the same
+  //        (DisplayEngine::kEdgeLeft)
   static constexpr int kWords = 24;
   static constexpr std::uint32_t kCaptureMiddle = 1u << 2;
   static constexpr std::size_t kCopySize = 0x400;  // A palette or sprite attribute copy: 1 KiB.

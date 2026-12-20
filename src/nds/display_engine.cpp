@@ -212,6 +212,10 @@ void DisplayEngine::draw_background(unsigned n, int line) {
     // the screen's edge (find_side_covers()), none under it either; but
     // what the widescreen HUD moved there.
     if (!(hud_ != nullptr && hud_->moves(n, line))) {
+      if (edge_here(n)) {
+        draw_edge(n, line);
+        return;
+      }
       if (fixed_at_sides(n) && !plain_here(n)) return;
       const int cover = side_cover_[origin_ < 0 ? 0 : 1];
       if (cover >= 0) {
@@ -286,7 +290,8 @@ void DisplayEngine::find_side_covers(int line) {
         if (found[side] || top_[static_cast<std::size_t>(edge)].layer != n) continue;
         found[side] = true;
         const unsigned plain = side == 0 ? kPlainLeft : kPlainRight;
-        if (fixed_at_sides(n) && ((plain_ >> n) & plain) == 0) side_cover_[side] = static_cast<int>(n);
+        const unsigned sheet = side == 0 ? kEdgeLeft : kEdgeRight;
+        if (fixed_at_sides(n) && ((plain_ >> n) & (plain | sheet)) == 0) side_cover_[side] = static_cast<int>(n);
       }
     }
   origin_ = keep_origin;
@@ -348,9 +353,23 @@ unsigned DisplayEngine::plain_beyond(int line) {
   if (mode >= 6 || line < 0 || line >= kHeight) return 0;
   unsigned plain = 0;
   for (unsigned n = 0; n < 4; ++n) {
-    if ((control_ & (kShowBackground0 << n)) == 0 || (n == 0 && which_ == kMain && (control_ & kBackground0Is3D) != 0) ||
-        !fixed_at_sides(n))
+    if ((control_ & (kShowBackground0 << n)) == 0 || (n == 0 && which_ == kMain && (control_ & kBackground0Is3D) != 0))
       continue;
+    // A translucent sheet: its edge goes on (plain or not beyond).
+    const bool sheet = ((blend_control_ >> 6) & 3) == 1 && (blend_control_ & (1u << n)) != 0 && at_screen_place(n);
+    for (int side = 0; side < 2 && sheet; ++side) {
+      const int first = side == 0 ? 0 : kWidth - kEdgeColumns;
+      u32 want = 0, colour = 0;
+      bool same = fixed_pixel(n, line, side == 0 ? 0 : kWidth - 1, want);
+      for (int x = first; x < first + kEdgeColumns && same; ++x) {
+        same = fixed_pixel(n, line, x, colour);
+        for (unsigned shift = 0; shift < 18 && same; shift += 6)
+          same = std::max(part_of(colour, shift), part_of(want, shift)) - std::min(part_of(colour, shift), part_of(want, shift)) <=
+                 kPlainSlack;
+      }
+      if (same) plain |= (side == 0 ? kEdgeLeft : kEdgeRight) << n;
+    }
+    if (!fixed_at_sides(n)) continue;
     // At the left side the picture's last kSideColumns go on, at the right
     // its first: plain where they are all see-through as the screen's edge
     // pixel beside them is, or all solid and each part within kPlainSlack
@@ -370,7 +389,39 @@ unsigned DisplayEngine::plain_beyond(int line) {
       if (same) plain |= (side == 0 ? kPlainLeft : kPlainRight) << n;
     }
   }
+  // Where a sheet goes on plain, it is as it is there.
+  for (unsigned n = 0; n < 4; ++n) {
+    if ((plain & (kPlainLeft << n)) != 0) plain &= ~(kEdgeLeft << n);
+    if ((plain & (kPlainRight << n)) != 0) plain &= ~(kEdgeRight << n);
+  }
   return plain;
+}
+
+bool DisplayEngine::at_screen_place(unsigned n) {
+  if (fixed_at_sides(n)) return true;
+  const unsigned mode = control_ & 7;
+  // Through a matrix, not repeated (fixed_at_sides() takes those repeated),
+  // its row on the picture.
+  const bool matrix = n >= 2 && (matrix_backgrounds(control_) & (1u << (n - 2))) != 0;
+  if (!matrix || mode == 6) return false;
+  const unsigned m = n - 2;
+  const u32 bg_control = background_control_[n];
+  const bool extended = (n == 3 && mode >= 3) || (n == 2 && mode == 5);
+  const bool bitmap = extended && (bg_control & (1u << 7)) != 0;
+  const int across = bitmap ? kBitmapSizes[(bg_control >> 14) & 3][0] : 128 << ((bg_control >> 14) & 3);
+  const int down = bitmap ? kBitmapSizes[(bg_control >> 14) & 3][1] : across;
+  if ((bg_control & (1u << 13)) != 0 || across != kWidth || pa_[m] != 0x100 || pc_[m] != 0 || line_x_[m] != 0) return false;
+  // Not one that shows a display capture, which goes on with the capture's
+  // own sides (set_capture_sides()).
+  if (bitmap && capture_sides_[m].pixels != nullptr) return false;
+  const int row = line_y_[m] >> 8;
+  return row >= 0 && row < down && !(extended && !bitmap && streamed_source(m));
+}
+
+void DisplayEngine::draw_edge(unsigned n, int line) {
+  u32 colour = 0;
+  if (!fixed_pixel(n, line, origin_ < 0 ? 0 : kWidth - 1, colour)) return;
+  for (int x = 0; x < columns_; ++x) place(n, x, colour);
 }
 
 void DisplayEngine::draw_line(int line) {
