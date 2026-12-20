@@ -83,12 +83,19 @@ std::uint16_t facing_for(std::int32_t dx, std::int32_t dz) {
   return static_cast<std::uint16_t>(static_cast<std::int32_t>(std::lround(angle * 65536.0 / (2 * kPi))) & 0xFFFF);
 }
 
-FieldPoint point_back(const FieldPoint& from, const std::deque<FieldPoint>& trail, std::int64_t back) {
+double trail_length(const FieldPoint& a, const FieldPoint& b) {
+  return std::max(distance(a, b), std::abs(static_cast<double>(a.y) - b.y));
+}
+
+FieldPoint point_back(const FieldPoint& from, const std::deque<FieldPoint>& trail, std::int64_t back,
+                      std::size_t* leg) {
   FieldPoint here = from;
   double left = static_cast<double>(back);
+  if (leg) *leg = trail.size();
   for (auto it = trail.rbegin(); it != trail.rend(); ++it) {
-    const double step = distance(here, *it);
+    const double step = trail_length(here, *it);
     if (step >= left && step > 0) {
+      if (leg) *leg = static_cast<std::size_t>(trail.rend() - it) - 1;
       const double t = left / step;
       return {static_cast<std::int32_t>(std::lround(here.x + (it->x - here.x) * t)),
               static_cast<std::int32_t>(std::lround(here.y + (it->y - here.y) * t)),
@@ -98,6 +105,22 @@ FieldPoint point_back(const FieldPoint& from, const std::deque<FieldPoint>& trai
     here = *it;
   }
   return here;
+}
+
+const char* trail_move(const std::string& name) {
+  for (const char* move : PartyFollow::kMoves)
+    if (name == move) return move;
+  return nullptr;
+}
+
+bool in_air(const char* move) {
+  return move && std::any_of(PartyFollow::kAirMoves.begin(), PartyFollow::kAirMoves.end(),
+                             [move](const char* air) { return std::strcmp(move, air) == 0; });
+}
+
+bool walk_animation(const std::string& name) {
+  return std::any_of(PartyFollow::kWalks.begin(), PartyFollow::kWalks.end(),
+                     [&name](const char* walk) { return name == walk; });
 }
 
 std::uint32_t PartyFollow::field_scene(runtime::Bus& bus) const {
@@ -112,6 +135,11 @@ std::uint32_t PartyFollow::field_scene(runtime::Bus& bus) const {
   if (in_main_memory(field_) && is_field_table(bus.read32(field_))) return field_;
   field_ = 0;
   return 0;
+}
+
+bool PartyFollow::field_in_front(runtime::Bus& bus) {
+  const std::uint32_t scene = bus.read32(kScenePointer);
+  return in_main_memory(scene) && is_field_table(bus.read32(scene));
 }
 
 bool PartyFollow::on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_t& leader) const {
@@ -267,31 +295,62 @@ void PartyFollow::made(runtime::Machine& machine, std::size_t k, std::uint32_t a
   // last of them is out.
   if (std::none_of(companions_.begin(), companions_.end(), [](const Companion& o) { return o.making; })) {
     trail_.clear();
+    moves_.clear();
     for (std::size_t j = companions_.size(); j-- > 0;)
       if (companions_[j].actor != 0) trail_.push_back(companions_[j].place);
     trail_.push_back(place_of(bus, leader_));
+    moves_.resize(trail_.size(), nullptr);
   }
 }
 
-bool PartyFollow::playing(runtime::Bus& bus, std::uint32_t actor, const char* name) {
+std::string PartyFollow::playing(runtime::Bus& bus, std::uint32_t actor) {
   const std::uint32_t list = bus.read32(actor + kAnimationsOffset);
   const std::uint32_t count = bus.read32(actor + kAnimationCountOffset);
   const auto index = static_cast<std::int16_t>(read16(bus, actor + kAnimationPlayerOffset + kPlayingOffset));
-  if (!in_main_memory(list) || index < 0 || static_cast<std::uint32_t>(index) >= count || count > 256) return false;
+  if (!in_main_memory(list) || index < 0 || static_cast<std::uint32_t>(index) >= count || count > 256) return "";
   const std::uint32_t entry = bus.read32(list + 12 * static_cast<std::uint32_t>(index));
-  if (!in_main_memory(entry)) return false;
+  if (!in_main_memory(entry)) return "";
   const std::uint32_t text = bus.read32(entry + 4);
-  if (!in_main_memory(text)) return false;
-  for (std::size_t k = 0; k <= std::strlen(name); ++k)
-    if (read8(bus, text + static_cast<std::uint32_t>(k)) != static_cast<std::uint8_t>(name[k])) return false;
+  if (!in_main_memory(text)) return "";
+  std::string name;
+  for (std::uint32_t k = 0; k < 32; ++k) {
+    const std::uint32_t c = read8(bus, text + k);
+    if (c == 0) break;
+    name += static_cast<char>(c);
+  }
+  return name;
+}
+
+bool RideWatch::update(double step, bool walking) {
+  if (step > kMostStep) {
+    moved_frames_ = 0;
+    return true;
+  }
+  const bool moved = step > kStillStep;
+  if (moved && !walking) {
+    if (++moved_frames_ >= kCarriedFrames) riding_ = true;
+  } else {
+    moved_frames_ = 0;
+  }
+  if (!riding_) return false;
+  if (moved && !walking) {
+    still_ = 0;
+    return true;
+  }
+  // Off again: walking, or standing still long enough.
+  if ((moved && walking) || (!moved && ++still_ >= kRideEndFrames)) {
+    riding_ = false;
+    still_ = 0;
+    return false;
+  }
   return true;
 }
 
-void PartyFollow::play(runtime::Machine& machine, Companion& companion, const char* name) {
+bool PartyFollow::play(runtime::Machine& machine, Companion& companion, const char* name) {
   runtime::Bus& bus = machine.bus();
   const std::uint32_t list = bus.read32(companion.actor + kAnimationsOffset);
   const std::uint32_t count = bus.read32(companion.actor + kAnimationCountOffset);
-  if (!in_main_memory(list) || count > 256) return;
+  if (!in_main_memory(list) || count > 256) return false;
   for (std::uint32_t i = 0; i < count; ++i) {
     const std::uint32_t entry = bus.read32(list + 12 * i);
     if (!in_main_memory(entry)) continue;
@@ -316,8 +375,9 @@ void PartyFollow::play(runtime::Machine& machine, Companion& companion, const ch
     // have to read the animation from the cartridge, and wait for that.
     companion.start = playing != static_cast<int>(i) ? static_cast<int>(i) : -1;
     companion.animation = static_cast<int>(i);
-    return;
+    return true;
   }
+  return false;
 }
 
 bool PartyFollow::present(runtime::Bus& bus, const Companion& c) const {
@@ -386,6 +446,8 @@ void PartyFollow::after(runtime::Machine& machine) {
     taken_.fill(false);
     left_.clear();
     trail_.clear();
+    moves_.clear();
+    ride_.reset();
     leader_ = leader;
     last_leader_ = lead;
     ++area_;
@@ -400,23 +462,39 @@ void PartyFollow::after(runtime::Machine& machine) {
       if (c.making) c = Companion{};
   }
 
-  // Switched off, on the ship, or the leader climbs (a vine): those made are
-  // hidden until they are wanted again; then they come out where the leader
-  // is, at the top or the bottom.
-  const bool climbing = playing(bus, leader, kClimb);
-  if (count <= 0 || read16(bus, kState + kModeOffset) == kOtherMode || climbing) {
-    note(count <= 0 ? "switched off" : climbing ? "hidden while the leader climbs" : "on the ship");
+  // Switched off, on the ship, the leader climbs (a vine), or it is carried
+  // (a gondola, a lift): those made are hidden until they are wanted again;
+  // then they come out where the leader is, at the top or the bottom, or
+  // where it got off.
+  const std::string animation = playing(bus, leader);
+  const bool climbing = animation == kClimb;
+  const bool ride = ride_.update(trail_length(last_leader_, lead),
+                                 walk_animation(animation) || trail_move(animation) != nullptr);
+  // Not drawn itself (gone into something the game draws in its place): nor
+  // are they.
+  const bool unseen = read8(bus, leader + kDrawnOffset) == 0;
+  if (count <= 0 || read16(bus, kState + kModeOffset) == kOtherMode || climbing || ride || unseen) {
+    std::string why = "on the ship";
+    if (count <= 0) why = "switched off";
+    else if (climbing) why = "hidden while the leader climbs";
+    else if (unseen) why = "hidden while the leader is not drawn";
+    else if (ride && !ride_.riding()) why = "hidden: the leader was put elsewhere";
+    else if (ride) why = "hidden while the leader is carried (" + (animation.empty() ? "no animation" : animation) + ")";
+    note(why);
     for (Companion& c : companions_) {
       if (!present(bus, c)) continue;
       show(bus, c, false);
       c.resting = true;
     }
     trail_.clear();
+    moves_.clear();
+    lead_move_ = nullptr;
     last_leader_ = lead;
     return;
   }
 
   note("following");
+  const bool in_front = field_in_front(bus);
 
   // Who walks behind: the front row without the leader.
   const std::uint32_t leader_character =
@@ -431,11 +509,23 @@ void PartyFollow::after(runtime::Machine& machine) {
     wanted[static_cast<std::size_t>(n++)] = character;
   }
 
+  // A point every kTrailStep; through a move (a jump), one each frame it
+  // moved, and one where it starts and ends, for its arc and its animation.
+  const char* move = trail_move(animation);
+  const double moved = trail_length(lead, last_leader_);
   last_leader_ = lead;
-  if (trail_.empty() || distance(lead, trail_.back()) >= kTrailStep) {
+  if (move != lead_move_ && move) log::info("party", std::string("the leader: ") + move);
+  if (trail_.empty() || trail_length(lead, trail_.back()) >= kTrailStep || move != lead_move_ ||
+      (move && moved > 0)) {
+    // As it got there: the move it was in up to here.
     trail_.push_back(lead);
-    while (trail_.size() > 64) trail_.pop_front();
+    moves_.push_back(move != lead_move_ && lead_move_ ? lead_move_ : move);
+    while (trail_.size() > kMostTrail) {
+      trail_.pop_front();
+      moves_.pop_front();
+    }
   }
+  lead_move_ = move;
 
   for (std::size_t k = 0; k < companions_.size(); ++k) {
     Companion& c = companions_[k];
@@ -463,8 +553,11 @@ void PartyFollow::after(runtime::Machine& machine) {
       if (wanted[k] == 0xFF || taken_[wanted[k] & 7]) continue;
       c.character = wanted[k];
       // Asked for, one at a time: the game makes it before its next field
-      // frame (before), and it is placed then (made).
-      if (ask_ < 0 && !machine.guest_first_waiting()) {
+      // frame (before), and it is placed then (made). Only while the field
+      // itself is the scene: not under another one (the file chosen at the
+      // start, whose party is read in while the title's field is still
+      // there, behind the loading screen).
+      if (ask_ < 0 && !machine.guest_first_waiting() && in_front) {
         c.making = true;
         ask_ = static_cast<int>(k);
       } else {
@@ -486,24 +579,43 @@ void PartyFollow::after(runtime::Machine& machine) {
       log::info("party", "companion " + std::to_string(c.character) +
                              (game_has_it ? ": the game has the character itself; it stands" : ": free again"));
     }
-    show(bus, c, !game_has_it);
-    if (game_has_it) continue;
-    const FieldPoint want = point_back(lead, trail_, static_cast<std::int64_t>(kSpacing) * static_cast<std::int64_t>(k + 1));
+    if (game_has_it) {
+      show(bus, c, false);
+      continue;
+    }
+    std::size_t leg = 0;
+    const FieldPoint want =
+        point_back(lead, trail_, static_cast<std::int64_t>(kSpacing) * static_cast<std::int64_t>(k + 1), &leg);
+    // The leader's move on the leg the companion is on: the newer end's.
+    const char* on_move = leg >= trail_.size() ? nullptr : leg + 1 < moves_.size() ? moves_[leg + 1] : lead_move_;
     const std::int32_t dx = want.x - c.place.x, dz = want.z - c.place.z;
     const double step = std::hypot(static_cast<double>(dx), static_cast<double>(dz));
     const std::uint32_t p = c.actor + kPositionOffset;
+    bool shown = true;
     if (step > kStillStep) {
       // Turns toward the way it goes, a little each frame.
       const auto turn = static_cast<std::int16_t>(facing_for(dx, dz) - c.facing);
       c.facing = static_cast<std::uint16_t>(c.facing + std::clamp<int>(turn, -kMostTurn, kMostTurn));
+    }
+    if (on_move && trail_length(want, c.place) > kStillStep) {
+      // Where the leader jumped (or slid): the same, through the same arc.
+      // One that cannot is not drawn there, rather than walking on air.
+      c.still_frames = 0;
+      shown = play(machine, c, on_move);
+    } else if (step > kStillStep) {
       c.still_frames = 0;
       // Runs above kRunStep a frame, walks again below kWalkStep.
       c.running = c.running ? step > kWalkStep : step > kRunStep;
       play(machine, c, c.running ? "RUN" : "WALK");
+    } else if (on_move && in_air(on_move)) {
+      // Stopped in the air (the leader stopped right after it landed): not
+      // drawn hanging there; out again when the leader goes on.
+      shown = false;
     } else if (++c.still_frames >= kStandFrames) {
       c.running = false;
       play(machine, c, "STAND");
     }
+    show(bus, c, shown);
     bus.write32(c.actor + kFacingOffset, c.facing | (static_cast<std::uint32_t>(c.facing) << 16));
     // Where it is, as the place now and before: the game moves a person from
     // the one toward the other, and is to move this one not at all.
