@@ -592,10 +592,13 @@ vec3 smooth_2d(vec2 at, float scale) {
   // One place that puts the screen together, however many are mixed.
   vec3 sum = vec3(0.0);
   // A flat scene (u_options.z: a menu's letters and icons in 3D) is
-  // smoothed as the 2D: a neighbour's part from the scene at its middle.
+  // smoothed as the 2D: each part from the scene at its DS pixel's middle,
+  // the pixel's own too, as the DS shows it (at the higher resolution the
+  // letters are placed between the DS's pixels, which the edges found at
+  // their middles would cut askew).
   [[dont_unroll]] for (int k = 0; k < count; ++k) {
     vec2 inside = v_place;
-    if (k > 0 && u_options.z > 0.5) {
+    if (u_options.z > 0.5) {
       const vec2 middle = (vec2(from[k]) + 0.5) / vec2(256.0, 192.0);
       inside = vec2(u_wide.x > 0.5 ? u_wide.y + middle.x * u_wide.z : middle.x, middle.y);
     }

@@ -51,18 +51,16 @@ vec4 key_of(vec4 screen, ivec2 c) {
   const uvec4 bytes = uvec4(screen * 255.0 + 0.5);
   float kind = 0.0;
   if ((bytes.a & 128u) != 0u && u_info.y == 0u) {
-    // The scene: where it is flat, its colour at the pixel's middle (or the
-    // picture below it where it has none there).
-    if (u_info.w != 0u) {
-      const vec2 middle = (vec2(c) + 0.5) / vec2(256.0, 192.0);
-      const vec4 scene = texture(u_scene, vec2(u_wide.x > 0.5 ? u_wide.y + middle.x * u_wide.z : middle.x, middle.y));
-      if (scene.a >= 0.5 / 63.0) {
-        const vec3 s = scene.rgb / scene.a * 255.0;
-        return vec4(dot(s, vec3(0.299, 0.587, 0.114)), dot(s, vec3(-0.169, -0.331, 0.5)),
-                    dot(s, vec3(0.5, -0.419, -0.081)), 0.0);
-      }
-    } else {
-      kind = 1.0;
+    // Marked for the scene: where it has no pixel at the pixel's middle,
+    // the picture below shows (a menu over an empty 3D layer), compared as
+    // the 2D; where it is flat, by its colour there; else the scene.
+    const vec2 middle = (vec2(c) + 0.5) / vec2(256.0, 192.0);
+    const vec4 scene = texture(u_scene, vec2(u_wide.x > 0.5 ? u_wide.y + middle.x * u_wide.z : middle.x, middle.y));
+    if (scene.a >= 0.5 / 63.0) {
+      if (u_info.w == 0u) return vec4(0.0, 0.0, 0.0, 1.0);
+      const vec3 s = scene.rgb / scene.a * 255.0;
+      return vec4(dot(s, vec3(0.299, 0.587, 0.114)), dot(s, vec3(-0.169, -0.331, 0.5)),
+                  dot(s, vec3(0.5, -0.419, -0.081)), 0.0);
     }
   }
   else if ((bytes.r & 1u) != 0u && u_info.x != 0u) kind = 2.0;   // A kept capture under it.
