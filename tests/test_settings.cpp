@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <string>
 
+#include "core/i18n.h"
 #include "platform/settings.h"
 #include "temp_dir.h"
 #include "test.h"
@@ -181,10 +182,20 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
   CHECK(s.set(bd::ui::key::kEdgeMarking, "pixel").ok() && bd::ui::edge_marking(s) == bd::nds::EdgeMarking::OnePixel);
   CHECK(s.set(bd::ui::key::kEdgeMarking, "original").ok() &&
         bd::ui::edge_marking(s) == bd::nds::EdgeMarking::OriginalThickness);
-  // The console's language: English unless chosen, each choice the
-  // firmware's own value for it.
+  // The console's language: automatic (as the computer is set, in one of
+  // the game's languages) unless chosen, each choice the firmware's own
+  // value for it.
   using Language = bd::nds::UserSettings::Language;
-  CHECK(bd::ui::game_language(s) == Language::English);
+  CHECK(s.choice(bd::ui::key::kLanguage) == "auto");
+  {
+    const std::string_view code = bd::i18n::first_of(bd::i18n::system_languages(), {"en", "fr", "de", "it", "es"});
+    const Language automatic = code == "fr"   ? Language::French
+                               : code == "de" ? Language::German
+                               : code == "it" ? Language::Italian
+                               : code == "es" ? Language::Spanish
+                                              : Language::English;
+    CHECK(bd::ui::game_language(s) == automatic);
+  }
   const std::pair<const char*, Language> languages[] = {{"french", Language::French},   {"german", Language::German},
                                                         {"italian", Language::Italian}, {"spanish", Language::Spanish},
                                                         {"japanese", Language::Japanese}, {"english", Language::English}};

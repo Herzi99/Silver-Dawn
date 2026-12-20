@@ -1,5 +1,6 @@
 #include "core/i18n.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdlib>
 #include <mutex>
@@ -52,21 +53,66 @@ void set_language(Language language) { current.store(language); }
 
 Language language() { return current.load(); }
 
-Language system_language() {
+std::vector<std::string> system_languages() {
+  std::vector<std::string> codes;
+  const auto add = [&](std::string_view code) {
+    if (code.size() < 2) return;
+    std::string two{static_cast<char>(code[0] | 0x20), static_cast<char>(code[1] | 0x20)};
+    if (two[0] < 'a' || two[0] > 'z' || two[1] < 'a' || two[1] > 'z') return;
+    if (std::find(codes.begin(), codes.end(), two) == codes.end()) codes.push_back(two);
+  };
 #ifdef _WIN32
-  const LANGID ui = PRIMARYLANGID(GetUserDefaultUILanguage());
-  if (ui == LANG_GERMAN) return Language::German;
-  if (ui == LANG_ITALIAN) return Language::Italian;
-  return Language::English;
+  // Windows' display language, then the language of its region settings.
+  const auto code_of = [](LANGID id) -> std::string_view {
+    switch (PRIMARYLANGID(id)) {
+      case LANG_GERMAN: return "de";
+      case LANG_ITALIAN: return "it";
+      case LANG_FRENCH: return "fr";
+      case LANG_SPANISH: return "es";
+      case LANG_JAPANESE: return "ja";
+      case LANG_ENGLISH: return "en";
+      default: return "xx";
+    }
+  };
+  add(code_of(GetUserDefaultUILanguage()));
+  add(code_of(GetUserDefaultLangID()));
 #else
-  for (const char* name : {"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"}) {
+  // As gettext reads them: LANGUAGE (a list, "fr:de:en", unless the locale is
+  // C), then the first of LC_ALL, LC_MESSAGES and LANG that is set. A locale
+  // such as "de_AT.UTF-8" or "de-CH" is taken by its language.
+  std::string_view locale;
+  for (const char* name : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
     const char* value = std::getenv(name);
-    if (value == nullptr || *value == '\0') continue;
-    const std::string_view code = std::string_view(value).substr(0, 2);
-    return code == "de" ? Language::German : code == "it" ? Language::Italian : Language::English;
+    if (value != nullptr && *value != '\0') {
+      locale = value;
+      break;
+    }
   }
-  return Language::English;
+  const bool plain = locale == "C" || locale == "POSIX" || locale.substr(0, 2) == "C.";
+  if (const char* list = std::getenv("LANGUAGE"); list != nullptr && !plain) {
+    std::string_view rest(list);
+    while (!rest.empty()) {
+      const std::size_t colon = rest.find(':');
+      add(rest.substr(0, colon));
+      if (colon == std::string_view::npos) break;
+      rest.remove_prefix(colon + 1);
+    }
+  }
+  if (!plain) add(locale);
 #endif
+  return codes;
+}
+
+std::string_view first_of(const std::vector<std::string>& wanted, std::initializer_list<std::string_view> known) {
+  for (const std::string& code : wanted)
+    for (const std::string_view k : known)
+      if (code == k) return k;
+  return {};
+}
+
+Language system_language() {
+  const std::string_view code = first_of(system_languages(), {"en", "de", "it"});
+  return code == "de" ? Language::German : code == "it" ? Language::Italian : Language::English;
 }
 
 const char* tr(const char* english) {
