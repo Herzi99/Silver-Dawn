@@ -149,6 +149,8 @@ void HdText::frame(nds::Console& console, bool on) {
         std::array<int, 256> count{};
         for (std::uint8_t v : indexes) ++count[v];
         count[0] = 0;
+        int drawn = 0;  // The layer's pixels.
+        for (int n : count) drawn += n;
         std::array<int, 2> colours{-1, -1};
         for (int c = 1; c < 256; ++c) {
           if (count[static_cast<std::size_t>(c)] == 0) continue;
@@ -166,8 +168,20 @@ void HdText::frame(nds::Console& console, bool on) {
           if (c < 0) continue;
           for (std::size_t i = 0; i < ink.size(); ++i) ink[i] = indexes[i] == c;
           std::vector<gfx::TextRun> runs = finder_->find(ink, kWidth, kHeight);
+          // Text has letters: runs of lines or dots alone (a bar, a frame)
+          // are not taken.
+          std::erase_if(runs, [](const gfx::TextRun& r) {
+            std::size_t letters = 0;
+            for (char32_t ch : r.text)
+              letters += (ch >= U'0' && ch <= U'9') || (ch >= U'A' && ch <= U'Z') || (ch >= U'a' && ch <= U'z') || ch >= 0xC0;
+            return letters < 2 || letters * 2 < r.text.size();
+          });
           std::size_t letters = 0;
           for (const gfx::TextRun& r : runs) letters += r.text.size();
+          // A layer of text only: besides the ink, at most its outline or
+          // shadow (twice as much); else it holds more than text, which
+          // would go missing with it.
+          if (drawn - count[static_cast<std::size_t>(c)] > 2 * count[static_cast<std::size_t>(c)]) continue;
           if (letters > best_letters) {
             best_letters = letters;
             best.runs = std::move(runs);

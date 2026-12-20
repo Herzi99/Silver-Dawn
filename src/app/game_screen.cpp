@@ -1788,7 +1788,9 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
   // HD text (app/hd_text.h): the bubbles' text found, and their layer left
   // out of the picture where it is drawn again.
-  hd_text_.frame(*console_, config.hd_text);
+  // Only on the field, out of battle: the menus' and battles' layers hold more than text.
+  hd_text_.frame(*console_, config.hd_text && game::MenuWheel::shown(memory) == game::MenuWheel::Shown::Field &&
+                                game::BattleEnemies::read(memory).empty());
   encounter_rate_.frame(memory, config.encounter_rate);
   {
     const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
