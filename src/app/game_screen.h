@@ -513,6 +513,8 @@ class GameScreen {
   bool menu_open_ = false;
   MenuPage menu_page_ = MenuPage::Main;
   SettingsBook book_;
+  // The menu is drawn in the launcher's look (app/menu_widgets.h).
+  menu::Look menu_look_;
   GameEnd end_ = GameEnd::Running;
   // Start skips the story at the start of a new game, up to the title
   // (Settings, Quality of life).
@@ -535,6 +537,8 @@ class GameScreen {
   game::PracticeSetup practice_choice_;
   bool practice_choice_loaded_ = false;
   void draw_practice_page();
+  // The menu's first page.
+  void draw_main_menu(ImGuiWindowFlags flags);
   bool was_skipping_ = false;
   game::StickWalk stick_walk_;
   // The party behind the leader (game/party_follow.h; Settings, Quality of

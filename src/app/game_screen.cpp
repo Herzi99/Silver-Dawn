@@ -2,6 +2,7 @@
 #include "app/game_screen.h"
 #include "app/frame_overlay.h"
 #include "app/system_info.h"
+#include "app/menu_widgets.h"
 #include "app/tracker_look.h"
 
 #include <algorithm>
@@ -59,6 +60,8 @@ class ConsoleMemory : public game::GuestMemory {
 GameScreen::GameScreen(App& app, nds::Console& console, bool can_go_back)
     : app_(app), console_(&console), can_go_back_(can_go_back) {
   book_.set_music_folder(music_folder(app_.user_data));
+  menu_look_ = menu::Look{nullptr, app_.renderer, &app_.gui};
+  book_.set_look(&menu_look_);
   connect_texture_pack();
   connect_party_follow();
 }
@@ -2562,6 +2565,13 @@ bool GameScreen::run_menu() {
   menu_first_page_ = MenuPage::Main;
   // The treasure page opens on the place the player was last at.
   treasure_place_chosen_ = false;
+  // The menu in the launcher's look while it is open; the game's own
+  // overlays keep the program's.
+  app_.gui.set_game_look(true);
+  struct OwnLookAgain {
+    Gui& gui;
+    ~OwnLookAgain() { gui.set_game_look(false); }
+  } own_look_again{app_.gui};
   // Nothing held while the menu is open.
   console_->keypad().set_held(0);
   if (touching_) {
@@ -2624,46 +2634,16 @@ bool GameScreen::run_menu() {
 }
 
 void GameScreen::draw_menu() {
+  const menu::Look* look = &menu_look_;
   const ImGuiViewport* view = ImGui::GetMainViewport();
+  const float em = ImGui::GetFontSize();
   // The game is dimmed behind the menu.
-  ImGui::GetBackgroundDrawList()->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y),
-                                                IM_COL32(0, 0, 0, 150));
+  ImDrawList* back = ImGui::GetBackgroundDrawList();
+  back->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y), IM_COL32(10, 15, 28, 160));
   const ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
-                                 ImGuiWindowFlags_NoSavedSettings;
+                                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground;
   if (menu_page_ == MenuPage::Main) {
-    const float width = ImGui::GetFontSize() * 18;
-    ImGui::SetNextWindowPos(ImVec2(view->Pos.x + view->Size.x / 2, view->Pos.y + view->Size.y / 2), ImGuiCond_Always,
-                            ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(width, 0));
-    // The window's title in the program's language; its id stays the same.
-    ImGui::Begin((std::string(i18n::tr("Paused")) + "###paused").c_str(), nullptr, flags | ImGuiWindowFlags_AlwaysAutoResize);
-    const ImVec2 button(-1, 0);
-    if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-    if (ImGui::Button(i18n::tr("Continue"), button)) menu_open_ = false;
-    if (djinn_known_.load()) {
-      const std::string label = i18n::trf("Djinn found: {0} of {1}", {std::to_string(game::DjinnCount::staying(djinn_found())),
-                                                                       std::to_string(game::DjinnCount::kInGame)});
-      if (ImGui::Button((label + "##djinn").c_str(), button)) menu_page_ = MenuPage::Djinn;
-    }
-    if (treasure_known_.load() && !chests_.empty()) {
-      const std::string label =
-          i18n::trf("Treasure found: {0} of {1}", {std::to_string(treasure_found()), std::to_string(chests_.size())});
-      if (ImGui::Button((label + "##treasure").c_str(), button)) menu_page_ = MenuPage::Treasure;
-    }
-    if (ImGui::Button(i18n::tr("Settings"), button)) menu_page_ = MenuPage::Settings;
-    if (ImGui::Button(i18n::tr("Report a problem"), button)) report_problem(app_);
-    if (ImGui::IsItemHovered())
-      ImGui::SetTooltip("%s", i18n::tr("Opens the form for a problem report on GitHub, and the log folder.\n"
-                        "Attach the log; never the ROM, saves or other game files."));
-    if (can_go_back_ && ImGui::Button(i18n::tr("Back to the launcher"), button) && leave_anyway(true)) {
-      log::info("game", "back to the launcher");
-      end_ = GameEnd::ToLauncher;
-    }
-    if (ImGui::Button(i18n::tr("Quit"), button) && leave_anyway(false)) {
-      log::info("game", "quit from the menu");
-      end_ = GameEnd::Quit;
-    }
-    ImGui::End();
+    draw_main_menu(flags);
     return;
   }
   if (menu_page_ == MenuPage::Djinn || menu_page_ == MenuPage::Treasure) {
@@ -2675,35 +2655,170 @@ void GameScreen::draw_menu() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
     ImGui::Begin(menu_page_ == MenuPage::Djinn ? "###djinn" : "###treasure", nullptr,
-                 flags | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar |
-                     ImGuiWindowFlags_NoScrollWithMouse);
+                 flags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar(2);
     if (menu_page_ == MenuPage::Djinn) draw_djinn_page();
     else draw_treasure_page();
     ImGui::End();
     return;
   }
-  ImGui::SetNextWindowPos(ImVec2(view->Pos.x + view->Size.x * 0.05f, view->Pos.y + view->Size.y * 0.05f));
-  ImGui::SetNextWindowSize(ImVec2(view->Size.x * 0.9f, view->Size.y * 0.9f));
+  // Settings and the practice battle: the launcher's planks on a board in a
+  // gold frame, nearly as large as the window.
+  const float margin = std::floor(std::max(em * 0.6f, std::min(view->Size.x, view->Size.y) * 0.035f));
+  const ImRect board(ImVec2(view->Pos.x + margin, view->Pos.y + margin),
+                     ImVec2(view->Pos.x + view->Size.x - margin, view->Pos.y + view->Size.y - margin));
+  menu::draw_board(back, board, true);
+  ImGui::SetNextWindowPos(board.Min);
+  ImGui::SetNextWindowSize(board.GetSize());
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::floor(em * 1.2f), std::floor(em * 1.0f)));
+  ImGui::Begin(menu_page_ == MenuPage::Practice ? "###practice" : "###settings", nullptr,
+               flags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  ImGui::PopStyleVar();
   if (menu_page_ == MenuPage::Practice) {
-    ImGui::Begin((std::string(i18n::tr("Practice battle")) + "###practice").c_str(), nullptr, flags);
     draw_practice_page();
     ImGui::End();
     return;
   }
-  ImGui::Begin((std::string(i18n::tr("Settings")) + "###settings").c_str(), nullptr, flags);
-  if (ImGui::Button(i18n::tr("Back"))) menu_page_ = MenuPage::Main;
-  ImGui::SameLine();
-  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-  ImGui::TextWrapped("%s", i18n::tr("Changes take effect at once and are kept."));
+  // The head: Back, and the page's name; below it the book, as the
+  // launcher's settings page has it; at the foot the message bar, with the
+  // help of the setting under the pointer.
+  if (menu::ribbon_button(look, "Back", false, ImVec2(0.0f, std::floor(em * 2.1f)), true)) menu_page_ = MenuPage::Main;
+  ImGui::SameLine(0.0f, em);
+  ImGui::BeginGroup();
+  ImGui::PushTextWrapPos(0.0f);
+  ImGui::PushFont(app_.gui.outlined_font(), em * 1.3f);
+  ImGui::PushStyleColor(ImGuiCol_Text, menu::colour::kLight);
+  ImGui::TextUnformatted(i18n::tr("Settings"));
   ImGui::PopStyleColor();
+  ImGui::PopFont();
+  ImGui::PopTextWrapPos();
+  ImGui::EndGroup();
+  ImGui::Dummy(ImVec2(0, std::floor(em * 0.2f)));
+  const float bar_height = std::floor(em * 2.7f);
+  ImGui::BeginChild("book", ImVec2(0, std::max(em * 4, ImGui::GetContentRegionAvail().y - bar_height - em * 0.6f)),
+                    ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
   app_.settings_changed(book_.draw(app_.settings));
+  ImGui::EndChild();
+  const std::string& help = book_.hovered_help();
+  const ImVec2 bar_min(ImGui::GetCursorScreenPos().x, ImGui::GetCursorScreenPos().y + em * 0.6f - ImGui::GetStyle().ItemSpacing.y);
+  const ImRect bar(bar_min, ImVec2(bar_min.x + ImGui::GetContentRegionAvail().x, bar_min.y + bar_height));
+  menu::message_bar(look, ImGui::GetWindowDrawList(), bar, help.empty() ? std::string(i18n::tr("Changes take effect at once and are kept.")) : help);
+  ImGui::End();
+}
+
+// The menu's first page, as the design has it: a board of dark wood with a
+// card of parchment on it, the pages as ribbons, and below a line the
+// buttons that leave.
+void GameScreen::draw_main_menu(ImGuiWindowFlags flags) {
+  namespace colour = menu::colour;
+  using Djinn = game::DjinnCount;
+  const menu::Look* look = &menu_look_;
+  const ImGuiViewport* view = ImGui::GetMainViewport();
+  const float em = ImGui::GetFontSize();
+  const float width = std::floor(std::min(view->Size.x - em * 2, em * 27));
+  ImGui::SetNextWindowPos(ImVec2(view->Pos.x + view->Size.x / 2, view->Pos.y + view->Size.y / 2), ImGuiCond_Always,
+                          ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, std::max(em * 6, view->Size.y - em * 2)));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::floor(em * 0.9f), std::floor(em * 0.9f)));
+  // The window's title in the program's language; its id stays the same.
+  ImGui::Begin((std::string(i18n::tr("Paused")) + "###paused").c_str(), nullptr, flags | ImGuiWindowFlags_AlwaysAutoResize);
+  ImGui::PopStyleVar();
+  {
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    list->PushClipRect(window->Pos, ImVec2(window->Pos.x + window->Size.x, window->Pos.y + window->Size.y), false);
+    menu::draw_board(list, ImRect(window->Pos, ImVec2(window->Pos.x + window->Size.x, window->Pos.y + window->Size.y)), false);
+    list->PopClipRect();
+  }
+  menu::begin_card(look, menu::Card::Paper);
+  menu::heading(look, "Paused");
+  ImGui::Dummy(ImVec2(0, std::floor(em * 0.1f)));
+  const ImVec2 ribbon(-1.0f, std::floor(em * 2.6f));
+  if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+  if (menu::ribbon_button(look, "Continue", true, ribbon, true)) menu_open_ = false;
+  if (djinn_known_.load()) {
+    const Djinn::Found found = djinn_found();
+    const std::string count = i18n::trf("{0} of {1}", {std::to_string(Djinn::staying(found)), std::to_string(Djinn::kInGame)});
+    if (menu::ribbon_button(look, "Djinn", false, ribbon, true, count.c_str())) menu_page_ = MenuPage::Djinn;
+    // Each element's Djinn found, in its colour, under the count.
+    std::string counts[4];
+    float room = 0;
+    for (int e = 0; e < 4; ++e) {
+      int have = 0;
+      for (int n = 0; n < Djinn::kPerElement; ++n)
+        have += found.test(static_cast<std::size_t>(Djinn::bit(Djinn::kElements[static_cast<std::size_t>(e)], n))) ? 1 : 0;
+      counts[e] = std::to_string(have);
+      room += em * 1.3f + ImGui::CalcTextSize(counts[e].c_str()).x;
+    }
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, em));
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    float x = at.x + ImGui::GetItemRectSize().x - em * 0.9f - room;
+    for (int e = 0; e < 4; ++e) {
+      list->AddCircleFilled(ImVec2(x + em * 0.35f, at.y + em * 0.5f), em * 0.35f, seal::kElements[e], 16);
+      list->AddText(ImVec2(x + em * 0.85f, at.y), ImGui::GetColorU32(colour::kInk), counts[e].c_str());
+      x += em * 1.3f + ImGui::CalcTextSize(counts[e].c_str()).x;
+    }
+  }
+  if (treasure_known_.load() && !chests_.empty()) {
+    const std::string count = i18n::trf("{0} of {1}", {std::to_string(treasure_found()), std::to_string(chests_.size())});
+    if (menu::ribbon_button(look, "Chests", false, ribbon, true, count.c_str())) menu_page_ = MenuPage::Treasure;
+  }
+  if (menu::ribbon_button(look, "Settings", false, ribbon, true)) menu_page_ = MenuPage::Settings;
+  menu::rule(look);
+  // The buttons that leave the game, in a row where they fit, else one
+  // above the other.
+  struct Leave {
+    const char* label;
+    int what;
+  };
+  std::vector<Leave> leave = {{"Report a problem", 0}};
+  if (can_go_back_) leave.push_back({"Back to the launcher", 1});
+  leave.push_back({"Quit", 2});
+  const float spacing = ImGui::GetStyle().ItemSpacing.x;
+  const float room = ImGui::GetContentRegionAvail().x;
+  const float each = std::floor((room - spacing * static_cast<float>(leave.size() - 1)) / static_cast<float>(leave.size()));
+  bool row = true;
+  for (const Leave& l : leave)
+    if (ImGui::CalcTextSize(i18n::tr(l.label)).x + em * 1.8f > each) row = false;
+  for (std::size_t i = 0; i < leave.size(); ++i) {
+    if (row && i != 0) ImGui::SameLine();
+    const bool pressed = menu::choice_button(look, leave[i].label, false, ImVec2(row ? each : -FLT_MIN, std::floor(em * 2.2f)));
+    if (leave[i].what == 0) {
+      if (pressed) report_problem(app_);
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", i18n::tr("Opens the form for a problem report on GitHub, and the log folder.\n"
+                                         "Attach the log; never the ROM, saves or other game files."));
+    } else if (pressed && leave_anyway(leave[i].what == 1)) {
+      if (leave[i].what == 1) {
+        log::info("game", "back to the launcher");
+        end_ = GameEnd::ToLauncher;
+      } else {
+        log::info("game", "quit from the menu");
+        end_ = GameEnd::Quit;
+      }
+    }
+  }
+  menu::end_card(look);
+  // How to go back, on the wood below the card.
+  ImGui::Dummy(ImVec2(0, std::floor(em * 0.05f)));
+  const char* esc = i18n::tr("Esc: back to the game");
+  ImGui::PushFont(app_.gui.plain_font(), std::floor(em * 0.86f));
+  const float esc_width = ImGui::CalcTextSize(esc).x;
+  if (esc_width < ImGui::GetContentRegionAvail().x)
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::floor((ImGui::GetContentRegionAvail().x - esc_width) / 2));
+  ImGui::PushStyleColor(ImGuiCol_Text, colour::kPaper);
+  ImGui::TextUnformatted(esc);
+  ImGui::PopStyleColor();
+  ImGui::PopFont();
   ImGui::End();
 }
 
 void GameScreen::draw_practice_page() {
   using game::PracticeBattle;
   using game::PracticeSetup;
+  const menu::Look* look = &menu_look_;
+  const float em = ImGui::GetFontSize();
   PracticeSetup& c = practice_choice_;
   if (!practice_choice_loaded_) {
     c = practice_.setup();
@@ -2712,65 +2827,102 @@ void GameScreen::draw_practice_page() {
   const std::vector<ui::PartyMember> party =
       ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize));
   const std::map<std::uint32_t, std::string> fought = fought_.all();
-
   const game::PracticeBattle::Records records = practice_.records();
-  ImGui::TextWrapped("%s", i18n::tr("A practice battle: choose the enemies, their strength and who fights. "
-                                    "It gives a quarter of the experience, times the strength. The first win over "
-                                    "a kind of enemy at 200 percent or more also gives its coins (times the strength) and its item, once."));
-  ImGui::Spacing();
   int total = 0;
   for (const PracticeSetup::Enemy& e : c.enemies) total += e.count;
 
-  // Left: the enemies the save has fought; right: the battle.
-  const float half = ImGui::GetContentRegionAvail().x * 0.5f - ImGui::GetStyle().ItemSpacing.x;
-  const float list_height = ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() * 2.5f;
-  ImGui::BeginChild("fought", ImVec2(half, list_height), ImGuiChildFlags_Borders);
-  ImGui::TextDisabled("%s", i18n::tr("Enemies you have fought"));
-  if (fought.empty()) ImGui::TextWrapped("%s", i18n::tr("None yet: enemies are listed once you have fought them."));
+  // The head: the page's name, and what a practice battle gives.
+  menu::heading(look, "Practice battle");
+  menu::begin_card(look, menu::Card::Paper);
+  menu::small_text(look, i18n::tr("A practice battle: choose the enemies, their strength and who fights. "
+                                  "It gives a quarter of the experience, times the strength. The first win over "
+                                  "a kind of enemy at 200 percent or more also gives its coins (times the strength) and its item, once."));
+  menu::end_card(look);
+
+  // Left: the enemies the save has fought; right: the battle. One above
+  // the other where the window is narrow. Each on a card, its list scrolled.
+  const ImGuiStyle& style = ImGui::GetStyle();
+  const float foot = std::floor(em * 2.5f) + style.ItemSpacing.y * 2;
+  const ImVec2 room = ImGui::GetContentRegionAvail();
+  const bool stacked = room.x < em * 32;
+  const float area = std::max(em * 8, room.y - foot);
+  const ImVec2 column(stacked ? room.x : std::floor((room.x - style.ItemSpacing.x) / 2),
+                      stacked ? std::floor((area - style.ItemSpacing.y) / 2) : area);
+  const auto begin_column = [&](const char* id, const char* title) {
+    ImGui::BeginChild(id, column, ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
+    menu::begin_card(look, menu::Card::Paper);
+    menu::title(look, title);
+    const float inner = ImGui::GetContentRegionAvail().y - std::floor(em * 0.85f) - style.ItemSpacing.y;
+    ImGui::BeginChild("list", ImVec2(0, std::max(em * 3, inner)), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+    ImGui::PushTextWrapPos(0.0f);
+  };
+  const auto end_column = [&] {
+    ImGui::PopTextWrapPos();
+    ImGui::EndChild();
+    menu::end_card(look);
+    ImGui::EndChild();
+  };
+
+  begin_column("fought", "Enemies you have fought");
+  if (fought.empty()) menu::small_text(look, "None yet: enemies are listed once you have fought them.");
   for (const auto& [id, name] : fought) {
     if (id < PracticeBattle::kFirstEnemy || id >= PracticeBattle::kFirstEnemy + PracticeBattle::kEnemyCount) continue;
     const bool full = total >= PracticeBattle::kMostEnemies || static_cast<int>(c.enemies.size()) >= PracticeBattle::kSlots;
     const bool in = std::any_of(c.enemies.begin(), c.enemies.end(), [&](const PracticeSetup::Enemy& e) { return e.id == id; });
-    ImGui::BeginDisabled(full || in);
-    std::string label = name;
+    std::string detail;
     if (const auto b = records.beaten.find(id); b != records.beaten.end())
-      label += "   " + i18n::trf("beaten at {0}%", {std::to_string(b->second)});
-    if (const auto r = records.rewarded.find(id); r == records.rewarded.end() || !r->second) label += "   *";
-    if (ImGui::Selectable((label + "##e" + std::to_string(id)).c_str(), in)) c.enemies.push_back({id, 1});
+      detail = i18n::trf("beaten at {0}%", {std::to_string(b->second)});
+    if (const auto r = records.rewarded.find(id); r == records.rewarded.end() || !r->second) detail += detail.empty() ? "*" : "  *";
+    ImGui::BeginDisabled(full || in);
+    if (menu::list_button(look, ("##e" + std::to_string(id)).c_str(), name, in, detail)) c.enemies.push_back({id, 1});
     ImGui::EndDisabled();
   }
-  if (!fought.empty()) ImGui::TextDisabled("%s", i18n::tr("*: its reward is still to be won"));
-  ImGui::EndChild();
-  ImGui::SameLine();
-  ImGui::BeginChild("battle", ImVec2(0, list_height), ImGuiChildFlags_Borders);
-  ImGui::TextDisabled("%s", i18n::trf("The enemies ({0} of {1})", {std::to_string(total), std::to_string(PracticeBattle::kMostEnemies)}).c_str());
+  if (!fought.empty()) menu::small_text(look, "*: its reward is still to be won");
+  end_column();
+
+  if (!stacked) ImGui::SameLine();
+  begin_column("battle", i18n::trf("The enemies ({0} of {1})", {std::to_string(total), std::to_string(PracticeBattle::kMostEnemies)}).c_str());
+  const float step = std::floor(em * 2.0f);
   for (std::size_t i = 0; i < c.enemies.size(); ++i) {
     PracticeSetup::Enemy& e = c.enemies[i];
     ImGui::PushID(static_cast<int>(i));
     const auto name = fought.find(e.id);
+    // The name, and at the right how many: fewer, more, or none.
+    const std::string count = std::to_string(e.count);
+    const float controls = step * 3 + ImGui::CalcTextSize("00").x + style.ItemSpacing.x * 4;
+    // In line with the buttons' text (theirs is padded so).
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(em * 0.95f, em * 0.42f));
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(name != fought.end() ? name->second.c_str() : std::to_string(e.id).c_str());
-    ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.55f);
+    ImGui::PopStyleVar();
+    ImGui::PushTextWrapPos(std::max(ImGui::GetCursorPosX() + em * 4, ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - controls));
+    menu::label(look, name != fought.end() ? name->second.c_str() : std::to_string(e.id).c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::SameLine();
+    const float left = ImGui::GetContentRegionAvail().x;
+    if (left > controls) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + left - controls);
     ImGui::BeginDisabled(e.count <= 1);
-    if (ImGui::SmallButton("-")) --e.count;
+    if (menu::action_button(look, "-", ImVec2(step, 0))) --e.count;
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::Text("%d", e.count);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(em * 0.95f, em * 0.42f));
+    ImGui::AlignTextToFramePadding();
+    ImGui::PopStyleVar();
+    menu::label(look, count.c_str());
     ImGui::SameLine();
     ImGui::BeginDisabled(e.count >= PracticeBattle::kMostOfOne || total >= PracticeBattle::kMostEnemies);
-    if (ImGui::SmallButton("+")) ++e.count;
+    if (menu::action_button(look, "+", ImVec2(step, 0))) ++e.count;
     ImGui::EndDisabled();
     ImGui::SameLine();
-    bool gone = ImGui::SmallButton("x");
+    const bool gone = menu::action_button(look, "x", ImVec2(step, 0));
     ImGui::PopID();
     if (gone) {
       c.enemies.erase(c.enemies.begin() + static_cast<std::ptrdiff_t>(i));
       break;
     }
   }
-  ImGui::Separator();
-  ImGui::TextDisabled("%s", i18n::tr("Strength of the enemies (level and stats)"));
-  ImGui::SetNextItemWidth(-1);
+  menu::rule(look);
+  menu::title(look, "Strength of the enemies (level and stats)");
+  ImGui::SetNextItemWidth(-FLT_MIN);
   ImGui::SliderInt("##strength", &c.strength, PracticeBattle::kLeastStrength, PracticeBattle::kMostStrength, "%d %%");
   if (!c.enemies.empty()) {
     const auto f = records.fastest.find(PracticeBattle::key(c));
@@ -2779,40 +2931,51 @@ void GameScreen::draw_practice_page() {
       char time[32];
       std::snprintf(time, sizeof time, "%llu:%02llu", static_cast<unsigned long long>(seconds / 60),
                     static_cast<unsigned long long>(seconds % 60));
-      ImGui::TextUnformatted(i18n::trf("Quickest win with this choice: {0}", {time}).c_str());
+      menu::label(look, i18n::trf("Quickest win with this choice: {0}", {time}).c_str());
     } else {
-      ImGui::TextDisabled("%s", i18n::tr("Not won yet with this choice."));
+      menu::small_text(look, "Not won yet with this choice.");
     }
   }
-  ImGui::Separator();
-  ImGui::TextDisabled("%s", i18n::tr("Who fights (click in the order they are to stand; up to four)"));
+  menu::rule(look);
+  menu::title(look, "Who fights (click in the order they are to stand; up to four)");
   for (const ui::PartyMember& m : party) {
     const auto at = std::find(c.party.begin(), c.party.end(), m.who);
     const bool in = at != c.party.end();
-    std::string label = m.name + "  " + i18n::trf("Lv {0}", {std::to_string(m.level)});
-    if (in) label = std::to_string(at - c.party.begin() + 1) + ". " + label;
+    const std::string label = in ? std::to_string(at - c.party.begin() + 1) + ". " + m.name : m.name;
     ImGui::BeginDisabled(!in && c.party.size() >= 4);
-    if (ImGui::Selectable((label + "##p" + std::to_string(m.who)).c_str(), in)) {
+    if (menu::list_button(look, ("##p" + std::to_string(m.who)).c_str(), label, in, i18n::trf("Lv {0}", {std::to_string(m.level)}))) {
       if (in) c.party.erase(at);
       else c.party.push_back(m.who);
     }
     ImGui::EndDisabled();
   }
-  if (c.party.empty()) ImGui::TextDisabled("%s", i18n::tr("None chosen: the party as it stands."));
-  ImGui::EndChild();
+  if (c.party.empty()) menu::small_text(look, "None chosen: the party as it stands.");
+  end_column();
 
-  ImGui::Spacing();
+  // The foot: Done (once an enemy is chosen), Cancel, and what comes next.
+  const float button = std::floor(em * 2.5f);
   ImGui::BeginDisabled(c.enemies.empty());
-  if (ImGui::Button(i18n::tr("Done"), ImVec2(ImGui::GetFontSize() * 10, 0))) {
+  if (menu::gold_button(look, "Done", ImVec2(0, button), false)) {
     practice_.set(c);
     log::info("game", "practice battle chosen");
     menu_open_ = false;
   }
   ImGui::EndDisabled();
   ImGui::SameLine();
-  if (ImGui::Button(i18n::tr("Cancel"), ImVec2(ImGui::GetFontSize() * 10, 0))) menu_open_ = false;
-  ImGui::SameLine();
-  ImGui::TextDisabled("%s", i18n::tr("Then answer the keeper in the game."));
+  if (menu::action_button(look, "Cancel", ImVec2(0, button))) menu_open_ = false;
+  ImGui::SameLine(0.0f, em);
+  const char* next = i18n::tr("Then answer the keeper in the game.");
+  ImGui::PushFont(app_.gui.plain_font(), std::floor(em * 0.9f));
+  const float y = ImGui::GetCursorPosY();
+  const float wrap = ImGui::GetContentRegionAvail().x;
+  const float h = ImGui::CalcTextSize(next, nullptr, false, wrap).y;
+  ImGui::SetCursorPosY(y + std::max(0.0f, (button - h) / 2));
+  ImGui::PushTextWrapPos(0.0f);
+  ImGui::PushStyleColor(ImGuiCol_Text, menu::colour::kLight);
+  ImGui::TextUnformatted(next);
+  ImGui::PopStyleColor();
+  ImGui::PopTextWrapPos();
+  ImGui::PopFont();
 }
 
 game::Treasure::Opened GameScreen::treasure_opened() const {

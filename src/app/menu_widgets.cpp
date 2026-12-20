@@ -114,9 +114,12 @@ bool choice_button(const Look* look, const char* label, bool chosen, ImVec2 size
               colour::kInk, chosen ? look->gui->outlined_font() : look->gui->plain_font(), ImVec2(em * 0.75f, em * 0.28f));
 }
 
-bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size, bool mark) {
+bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size, bool mark, const char* detail) {
   label = i18n::tr(label);
-  if (look == nullptr) return ImGui::Selectable(label, chosen);
+  if (look == nullptr) {
+    if (detail == nullptr) return ImGui::Selectable(label, chosen);
+    return ImGui::Selectable((std::string(label) + "   " + detail + "###" + label).c_str(), chosen);
+  }
   const float em = ImGui::GetFontSize();
   ImFont* font = look->gui->outlined_font();
   const float text_size = em * 1.0f;
@@ -144,7 +147,16 @@ bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size
             u32(chosen ? colour::kBrightGold : colour::kNavyText));
     x = std::floor(min.x + em * 0.75f + mark_room);
   }
-  list->PushClipRect(min, max, true);
+  float right = max.x;
+  if (detail != nullptr && detail[0] != '\0') {
+    const float detail_size = std::floor(em * 0.85f);
+    const ImVec2 d = font->CalcTextSizeA(detail_size, FLT_MAX, 0.0f, detail);
+    right = max.x - em * 0.9f - d.x;
+    outlined_text(list, font, detail_size, ImVec2(std::floor(right), std::floor(min.y + (size.y - d.y) / 2)),
+                  IM_COL32(255, 255, 255, 255), IM_COL32(13, 42, 82, 255), detail);
+    right -= em * 0.5f;
+  }
+  list->PushClipRect(min, ImVec2(std::max(min.x, right), max.y), true);
   outlined_text(list, font, text_size, ImVec2(x, y), IM_COL32(255, 255, 255, 255), IM_COL32(13, 42, 82, 255), label);
   list->PopClipRect();
   ImGui::RenderNavCursor(ImRect(min, max), ImGui::GetItemID());
@@ -262,6 +274,84 @@ void progress(const Look* look, float fraction, float height) {
 
 void diamond(ImDrawList* list, ImVec2 c, float r, ImU32 colour) {
   list->AddQuadFilled(ImVec2(c.x, c.y - r), ImVec2(c.x + r, c.y), ImVec2(c.x, c.y + r), ImVec2(c.x - r, c.y), colour);
+}
+
+bool list_button(const Look* look, const char* id, const std::string& label, bool chosen, const std::string& detail) {
+  if (look == nullptr)
+    return ImGui::Selectable((label + (detail.empty() ? std::string() : "   " + detail) + id).c_str(), chosen);
+  const float em = ImGui::GetFontSize();
+  ImFont* font = chosen ? look->gui->outlined_font() : look->gui->plain_font();
+  ImFont* soft = look->gui->plain_font();
+  const float small = std::floor(em * 0.86f);
+  const ImVec2 pad(std::floor(em * 0.7f), std::floor(em * 0.4f));
+  const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+  // The detail keeps its room at the right; the label wraps in what is left.
+  const float detail_width = detail.empty() ? 0.0f : soft->CalcTextSizeA(small, FLT_MAX, 0.0f, detail.c_str()).x + em * 0.8f;
+  const float wrap = std::max(em * 4, width - pad.x * 2 - detail_width);
+  const ImVec2 text = font->CalcTextSizeA(em, FLT_MAX, wrap, label.c_str());
+  const ImVec2 min = ImGui::GetCursorScreenPos();
+  const ImVec2 size(width, std::floor(std::max(text.y, em) + pad.y * 2));
+  const bool clicked = ImGui::InvisibleButton(id, size, ImGuiButtonFlags_EnableNav);
+  const bool hovered = ImGui::IsItemHovered();
+  const ImVec2 max(min.x + size.x, min.y + size.y);
+  ImDrawList* list = ImGui::GetWindowDrawList();
+  const float edge = edge_width();
+  const ImVec4 fill = chosen ? ImVec4(0.992f, 0.925f, 0.690f, 1.0f) : hovered ? ImVec4(1.0f, 0.98f, 0.92f, 1.0f) : colour::kPaperLight;
+  const ImVec4 border = chosen ? colour::kBrightGold : hovered ? colour::kPaperEdge : colour::kPaperLine;
+  list->AddRectFilled(min, max, u32(fill), em * 0.5f);
+  list->AddRect(ImVec2(min.x + edge / 2, min.y + edge / 2), ImVec2(max.x - edge / 2, max.y - edge / 2), u32(border), em * 0.5f, 0, edge);
+  list->AddText(font, em, ImVec2(min.x + pad.x, min.y + pad.y), u32(colour::kInk), label.c_str(), nullptr, wrap);
+  if (!detail.empty())
+    list->AddText(soft, small, ImVec2(max.x - pad.x - (detail_width - em * 0.8f), min.y + pad.y + (em - small) / 2),
+                  u32(colour::kInkSoft), detail.c_str());
+  ImGui::RenderNavCursor(ImRect(min, max), ImGui::GetItemID());
+  return clicked;
+}
+
+void heading(const Look* look, const char* text) {
+  text = i18n::tr(text);
+  if (look == nullptr) {
+    ImGui::TextUnformatted(text);
+    return;
+  }
+  const std::string shown = upper(text);
+  ImGui::PushFont(look->gui->outlined_font(), ImGui::GetFontSize() * 1.3f);
+  const float width = ImGui::CalcTextSize(shown.c_str()).x, room = ImGui::GetContentRegionAvail().x;
+  if (width < room) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::floor((room - width) / 2));
+  ImGui::PushStyleColor(ImGuiCol_Text, ground() == Ground::Paper ? colour::kTitle : colour::kLight);
+  ImGui::TextUnformatted(shown.c_str());
+  ImGui::PopStyleColor();
+  ImGui::PopFont();
+}
+
+void rule(const Look* look) {
+  if (look == nullptr) {
+    ImGui::Separator();
+    return;
+  }
+  const float em = ImGui::GetFontSize();
+  const ImVec2 at = ImGui::GetCursorScreenPos();
+  const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+  ImGui::Dummy(ImVec2(width, std::floor(em * 0.35f)));
+  const float y = std::floor(at.y + em * 0.175f);
+  ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(at.x, y), ImVec2(at.x + width, y + edge_width()),
+                                            u32(ground() == Ground::Paper ? colour::kPaperLine : colour::kGold));
+}
+
+void draw_board(ImDrawList* list, const ImRect& where, bool planks) {
+  const float em = ImGui::GetFontSize();
+  const float edge = std::max(2.0f, std::floor(em / 6));
+  const float round = std::floor(em * 1.1f);
+  list->AddRectFilled(where.Min, where.Max, u32(planks ? colour::kWood : colour::kDarkWood), round);
+  if (planks) {
+    // The lines between the planks, clear of the rounded corners.
+    const float plank = std::floor(em * 2.6f), gap = std::max(2.0f, std::floor(em / 9));
+    for (float y = where.Min.y + plank; y + gap < where.Max.y - round; y += plank)
+      if (y > where.Min.y + round)
+        list->AddRectFilled(ImVec2(where.Min.x + edge, y), ImVec2(where.Max.x - edge, y + gap), u32(colour::kWoodGap));
+  }
+  list->AddRect(ImVec2(where.Min.x + edge / 2, where.Min.y + edge / 2), ImVec2(where.Max.x - edge / 2, where.Max.y - edge / 2),
+                u32(colour::kGold), round, 0, edge);
 }
 
 void begin_card(const Look* look, Card card) {
