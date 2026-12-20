@@ -63,8 +63,11 @@ enum class Card { Paper, Blue, List, ListChosen, Setting, Good, Bad, Inside };
 // A choice: true when clicked.
 bool choice_button(const Look* look, const char* label, bool chosen, ImVec2 size = ImVec2(0, 0));
 // A page or a chapter, on a ribbon: true when clicked. `mark`: a ◆ before
-// the name, as the pages have; a width of 0 fits the name.
-bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size = ImVec2(0, 0), bool mark = false);
+// the name, as the pages have; a width of 0 fits the name. `detail`, if
+// any, at its right in smaller text (already in the program's language):
+// how far along it is.
+bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size = ImVec2(0, 0), bool mark = false,
+                   const char* detail = nullptr);
 // A button that does something: true when clicked. On the blue card, in a
 // gold frame only.
 bool action_button(const Look* look, const char* label, ImVec2 size = ImVec2(0, 0));
@@ -81,6 +84,19 @@ void title(const Look* look, const char* text);
 void progress(const Look* look, float fraction, float height);
 // A ◆ at `centre`.
 void diamond(ImDrawList* list, ImVec2 centre, float radius, ImU32 colour);
+
+// A line of a list on a card, across its width, that can be clicked: in
+// gold when `chosen`. `detail`, if any, at its right in softer text. The
+// label is shown as it is given (already in the program's language).
+bool list_button(const Look* look, const char* id, const std::string& label, bool chosen, const std::string& detail = {});
+// A page's title in small capitals, larger, in the middle of the card (or
+// the wood) it is on.
+void heading(const Look* look, const char* text);
+// A thin line across a card, between what is above and below it.
+void rule(const Look* look);
+// A board of dark wood in a gold frame across `where`, as the game's menu
+// stands on over the game; with `planks`, the launcher's planks on it.
+void draw_board(ImDrawList* list, const ImRect& where, bool planks);
 
 // A card: what is drawn between begin_card and end_card lies on one, across
 // the width of the window it is in. Returns whether it is hovered.

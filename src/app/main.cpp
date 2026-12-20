@@ -189,6 +189,11 @@ constexpr const char* kUsage =
     "  --launcher-page PAGE  without a ROM, show this page of the launcher, past the\n"
     "                        setup (play, mods, settings, help, setup, debug); with\n"
     "                        --frames and --capture, the launcher's last frame\n"
+    "  --menu-page PAGES     with --frames and --capture, open the game's menu at the\n"
+    "                        last frame and write a picture of each page, FILE-N.bmp\n"
+    "                        (comma-separated: [de:|en:|it:|fr:|es:]PAGE[@WxH], PAGE\n"
+    "                        one of main, settings, settings-N for the Nth chapter,\n"
+    "                        djinn, treasure, practice)\n"
     "  --music-pack-url URL  the launcher's music pack from URL (a Google Drive link,\n"
     "                        https:// or file://), to try a pack before its link is in\n"
     "  --interpret-only      do not use the translated code (bright-dawn-game only)\n"
@@ -1060,6 +1065,8 @@ int main(int argc, char** argv) {
       ++i;
     } else if (arg == "--launcher-page" && has_value) {
       options.launcher_page = argv[++i];
+    } else if (arg == "--menu-page" && has_value) {
+      options.menu_page = argv[++i];
     } else if (arg == "--music-pack-url" && has_value) {
       options.music_pack_url = argv[++i];
     } else if (arg == "--state-hash" && has_value) {

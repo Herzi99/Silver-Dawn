@@ -34,6 +34,11 @@ class SettingsBook {
   void set_look(const menu::Look* look) { look_ = look; }
   // In the game's look: the help of the setting under the pointer, for the
   // message bar; empty when there is none.
+  // Opens the book on its chapter `chapter` (counting from 0), as if chosen.
+  void set_chapter(std::size_t chapter) {
+    chapter_ = chapter;
+    chapter_changed_ = true;
+  }
   const std::string& hovered_help() const { return hovered_help_; }
   // Whether the Controls page waits for a key or controller button to bind:
   // Escape and the like are then for it.

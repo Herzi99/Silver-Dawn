@@ -294,6 +294,12 @@ class GameScreen {
   SDL_FRect djinn_plate_{};  // Where the side column's Djinn line is in the window.
   MenuPage menu_first_page_ = MenuPage::Main;  // The page the menu opens on, once.
   bool menu_page_alone_ = false;  // The menu was opened on its page: Back closes it.
+  bool menu_shot_ = false;        // --menu-page: the menu was opened for its pictures,
+  std::vector<std::string> menu_shots_;  // these pages',
+  std::size_t menu_shot_index_ = 0;      // this one shown now,
+  int menu_shot_frames_ = 0;             // and drawn so many times.
+  void start_menu_shot();
+  void write_menu_shot();
   // A picture of a Djinn of each element (Venus, Mercury, Mars, Jupiter),
   // from the game's Djinn guide in the ROM, and its shape in white (for a
   // Djinn still to find, drawn in one colour).
@@ -520,6 +526,8 @@ class GameScreen {
   bool menu_open_ = false;
   MenuPage menu_page_ = MenuPage::Main;
   SettingsBook book_;
+  // The menu is drawn in the launcher's look (app/menu_widgets.h).
+  menu::Look menu_look_;
   GameEnd end_ = GameEnd::Running;
   // Start skips the story at the start of a new game, up to the title
   // (Settings, Quality of life).
@@ -555,6 +563,8 @@ class GameScreen {
   game::PracticeSetup practice_choice_;
   bool practice_choice_loaded_ = false;
   void draw_practice_page();
+  // The menu's first page.
+  void draw_main_menu(ImGuiWindowFlags flags);
   bool was_skipping_ = false;
   game::StickWalk stick_walk_;
   // The party behind the leader (game/party_follow.h; Settings, Quality of
