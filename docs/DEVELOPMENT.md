@@ -141,10 +141,10 @@ its end it counts the frames whose 3D the graphics hardware drew and the
 frames the processor drew instead, with the reason. It is
 written about once a minute and when the game ends.
 Please attach it when reporting a problem: *Report a problem* (the
-launcher's Log page, or the pause menu) opens the bug form on GitHub with the
+launcher's Help & Info page, or the pause menu) opens the bug form on GitHub with the
 version, system, renderer, game code and built game or interpreter filled in
 (`src/ui/problem_report.h`), and the logs folder. `--log-level debug` (or Settings,
-Log) records more.
+Advanced, Log) records more.
 
 The launcher's *Updates* page says whether a newer release is out. When the
 launcher starts, a release build (version `x.y.z-pre.N` or `x.y.z`) asks
@@ -240,8 +240,8 @@ about what music files are made to. *Replacement music* (`sound.music_pack`,
 (`sound.music_volume`) sets its level. Files are decoded as they play by
 stb_vorbis (`third_party/stb`).
 
-The setup page and the launcher's Build page offer the music pack: *Download
-the music pack* fetches a ZIP archive of such files from Google Drive and puts
+The setup page and the settings' Sound chapter offer the music pack: *Download*
+fetches a ZIP archive of such files from Google Drive and puts
 it in the music folder (`src/app/music_download.h`). On the setup page, *Download
 the music pack too* (ticked at first, shown while the pack has a link) starts
 that download together with the build, where the music folder has no music

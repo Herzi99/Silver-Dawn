@@ -3,6 +3,8 @@
 #include <SDL3/SDL.h>
 
 #include <cstdio>
+#include <cstdlib>
+#include <string_view>
 #include <iterator>
 #include <fstream>
 #include <cctype>
@@ -215,6 +217,76 @@ bool take_over_save_file(const std::filesystem::path& from, const std::filesyste
     return false;
   }
   return true;
+}
+
+bool is_silver_dusk_rom(const std::filesystem::path& rom) {
+  std::ifstream in(rom, std::ios::binary | std::ios::ate);
+  if (!in) return false;
+  const std::streamoff size = in.tellg();
+  if (size < 32) return false;
+  char foot[8] = {};
+  in.seekg(size - 32);
+  in.read(foot, sizeof foot);
+  return in && std::string_view(foot, sizeof foot) == "SDFOOT01";
+}
+
+std::filesystem::path known_games_file(const std::filesystem::path& user_data) {
+  return user_data.empty() ? std::filesystem::path() : user_data / "games.txt";
+}
+
+std::vector<KnownGame> read_known_games(const std::filesystem::path& file) {
+  std::vector<KnownGame> games;
+  std::ifstream in(file, std::ios::binary);
+  std::string line;
+  while (games.size() < kMostKnownGames && std::getline(in, line)) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    std::vector<std::string> fields;
+    std::size_t from = 0;
+    for (int i = 0; i < 3; ++i) {
+      const std::size_t tab = line.find('\t', from);
+      if (tab == std::string::npos) break;
+      fields.push_back(line.substr(from, tab - from));
+      from = tab + 1;
+    }
+    if (fields.size() != 3 || from >= line.size() || fields[0].size() != 4 || fields[1].empty() || fields[1].size() > 8 ||
+        (fields[2] != "0" && fields[2] != "1"))
+      continue;
+    KnownGame game;
+    char* end = nullptr;
+    game.code_id = static_cast<std::uint32_t>(std::strtoul(fields[1].c_str(), &end, 16));
+    if (end == nullptr || *end != '\0') continue;
+    game.game_code = fields[0];
+    game.mod = fields[2] == "1";
+    game.rom = from_utf8(line.substr(from));
+    games.push_back(std::move(game));
+  }
+  return games;
+}
+
+std::vector<KnownGame> with_known_game(std::vector<KnownGame> games, const KnownGame& game) {
+  std::erase_if(games, [&](const KnownGame& g) { return g.rom == game.rom; });
+  games.insert(games.begin(), game);
+  if (games.size() > kMostKnownGames) games.resize(kMostKnownGames);
+  return games;
+}
+
+bool write_known_games(const std::filesystem::path& file, const std::vector<KnownGame>& games) {
+  if (file.empty()) return false;
+  std::error_code ec;
+  std::filesystem::create_directories(file.parent_path(), ec);
+  std::filesystem::path temporary = file;
+  temporary += ".new";
+  {
+    std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
+    for (const KnownGame& g : games) {
+      char code[16];
+      std::snprintf(code, sizeof code, "%08x", static_cast<unsigned>(g.code_id));
+      out << g.game_code << '\t' << code << '\t' << (g.mod ? '1' : '0') << '\t' << utf8(g.rom) << '\n';
+    }
+    if (!out) return false;
+  }
+  std::filesystem::rename(temporary, file, ec);
+  return !ec;
 }
 
 std::optional<std::filesystem::path> newest_rom_written(const std::vector<std::filesystem::path>& folders,
