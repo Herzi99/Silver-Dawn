@@ -25,8 +25,15 @@ enum class Language { English, German, Italian };
 void set_language(Language language);
 Language language();
 
+// The languages the computer is set to, most wanted first, as two-letter
+// codes ("de", "fr"): on Windows its display language, elsewhere LANGUAGE,
+// LC_ALL, LC_MESSAGES and LANG.
+std::vector<std::string> system_languages();
+// The first of `wanted` that is one of `known`; empty for none.
+std::string_view first_of(const std::vector<std::string>& wanted, std::initializer_list<std::string_view> known);
 // The language the computer is set to, as far as the program has texts for
-// it (English otherwise).
+// it (English otherwise): the first of its languages that is English,
+// German or Italian, so that "fr:de" gives German.
 Language system_language();
 
 // `english` in the current language. The result lives as long as the

@@ -215,14 +215,16 @@ std::vector<SettingDef> game_setting_definitions() {
                         "Plays the game built from your ROM, when there is one.",
                         true));
   defs.push_back(choice(key::kLanguage, "Game", "Language",
-                        "Sets the language of the game's text, from the next start of the game.",
-                        {{"english", "English"},
+                        "Sets the language of the game's text, from the next start of the game. Automatic: as the "
+                        "computer is set, if the game has that language (otherwise English).",
+                        {{"auto", "Automatic"},
+                         {"english", "English"},
                          {"french", "French (Fran\u00e7ais)"},
                          {"german", "German (Deutsch)"},
                          {"italian", "Italian (Italiano)"},
                          {"spanish", "Spanish (Espa\u00f1ol)"},
                          {"japanese", "Japanese"}},
-                        "english"));
+                        "auto"));
   defs.push_back(toggle(key::kAnalogWalking, kControlsChapter.data(), "Left stick: analog walking",
                         "On the field, a controller's left stick walks in any direction, from a walk to a run "
                         "by how far it is pushed. Off: the stick is the d-pad, as everywhere else.",
@@ -568,6 +570,15 @@ nds::UserSettings::Language game_language(const platform::Settings& settings) {
   if (v == "italian") return Language::Italian;
   if (v == "spanish") return Language::Spanish;
   if (v == "japanese") return Language::Japanese;
+  if (v == "auto") {
+    // The European game's languages; Japanese is not among them, so a
+    // Japanese computer gets English, as any other.
+    const std::string_view code = i18n::first_of(i18n::system_languages(), {"en", "fr", "de", "it", "es"});
+    if (code == "fr") return Language::French;
+    if (code == "de") return Language::German;
+    if (code == "it") return Language::Italian;
+    if (code == "es") return Language::Spanish;
+  }
   return Language::English;
 }
 

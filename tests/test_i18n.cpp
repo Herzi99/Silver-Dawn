@@ -1,9 +1,11 @@
 // The program's texts in three languages: the German and Italian tables, and
 // that every setting and control the settings book shows has a text in both.
 #include <cstdio>
+#include <cstdlib>
 #include <set>
 #include <regex>
 #include <string>
+#include <vector>
 
 #include "core/i18n.h"
 #include "test.h"
@@ -96,3 +98,42 @@ TEST(i18n_every_control_has_german) {
     CHECK(has_german(control.label));
   }
 }
+
+#ifndef _WIN32
+TEST(i18n_the_computers_languages_are_read_as_gettext_reads_them) {
+  // The environment as it was, put back after.
+  struct Kept {
+    const char* name;
+    std::string value;
+    bool set;
+  };
+  std::vector<Kept> kept;
+  for (const char* name : {"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"}) {
+    const char* v = std::getenv(name);
+    kept.push_back({name, v != nullptr ? v : "", v != nullptr});
+    unsetenv(name);
+  }
+  const auto codes = [] { return bd::i18n::system_languages(); };
+  setenv("LANG", "de_AT.UTF-8", 1);
+  CHECK(codes() == std::vector<std::string>{"de"});
+  CHECK(bd::i18n::system_language() == Language::German);
+  setenv("LANG", "it-IT", 1);
+  CHECK(bd::i18n::system_language() == Language::Italian);
+  // LANGUAGE's list first: the first language the program has texts for.
+  setenv("LANGUAGE", "fr_FR:de:en", 1);
+  CHECK((codes() == std::vector<std::string>{"fr", "de", "en", "it"}));
+  CHECK(bd::i18n::system_language() == Language::German);
+  CHECK(bd::i18n::first_of(codes(), {"en", "fr", "de", "it", "es"}) == "fr");
+  // LC_ALL before LANG; with the C locale LANGUAGE is not read.
+  setenv("LC_ALL", "C.UTF-8", 1);
+  CHECK(codes().empty());
+  CHECK(bd::i18n::system_language() == Language::English);
+  unsetenv("LANGUAGE");
+  setenv("LC_ALL", "IT_ch", 1);
+  CHECK(bd::i18n::system_language() == Language::Italian);
+  for (const Kept& k : kept) {
+    if (k.set) setenv(k.name, k.value.c_str(), 1);
+    else unsetenv(k.name);
+  }
+}
+#endif

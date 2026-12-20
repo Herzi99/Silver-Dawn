@@ -261,6 +261,7 @@ class GameScreen {
   std::vector<std::string> kernel_text_;
   game::DjinnCount::Found djinn_found() const;
   void draw_djinn_page();
+  void leave_tracker();
   // The treasure tracker: the ROM's chests, and which of their flags are
   // set (written by the game thread, read by the menu).
   std::vector<game::Chest> chests_;
@@ -277,8 +278,19 @@ class GameScreen {
   MenuPage menu_first_page_ = MenuPage::Main;  // The page the menu opens on, once.
   bool menu_page_alone_ = false;  // The menu was opened on its page: Back closes it.
   // A picture of a Djinn of each element (Venus, Mercury, Mars, Jupiter),
-  // from the game's Djinn guide in the ROM.
+  // from the game's Djinn guide in the ROM, and its shape in white (for a
+  // Djinn still to find, drawn in one colour).
   std::array<SDL_Texture*, 4> djinn_pictures_{};
+  std::array<SDL_Texture*, 4> djinn_shapes_{};
+  // What the trackers' pages show: the Djinn page's element and chosen
+  // Djinn (its bit; -1 for none yet), whether the hint to where a Djinn
+  // still to find is was asked for; the treasure page's chosen place, and
+  // whether it is still to be chosen (when the page opens).
+  int djinn_element_ = 0;
+  int djinn_chosen_ = -1;
+  bool djinn_hint_ = false;
+  int treasure_place_ = -1;
+  bool treasure_place_chosen_ = false;
 
  public:
   void set_kernel_text(std::vector<std::string> text) { kernel_text_ = std::move(text); }

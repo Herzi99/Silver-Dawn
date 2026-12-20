@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ["src/app/launcher.cpp", "src/app/settings_book.cpp", "src/app/controls_page.cpp",
-           "src/app/game_screen.cpp"]
+           "src/app/game_screen.cpp", "src/app/menu_widgets.cpp"]
 TABLE = ROOT / "src/core/i18n_de.cpp"
 TABLE_IT = ROOT / "src/core/i18n_it.cpp"
 
