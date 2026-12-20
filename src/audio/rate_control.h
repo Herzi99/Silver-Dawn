@@ -8,17 +8,23 @@
 // What the device has still queued tells how they differ.
 //
 // Each frame the device is told how fast to play, 1 being 48,000 a second:
-// - Near the console's speed, the queue is kept near kTargetQueued by at
-//   most kFine (1 %) faster or slower, which cannot be heard; the change is
-//   in proportion to how far the queue is from its target.
-// - When the game runs slower than the console, so that sound comes in more
-//   slowly than it is played, the device plays as fast as sound comes
-//   (measured over about kWindow seconds), down to kSlowest: the sound is
-//   stretched, lower in pitch where the game is much slower, but without
-//   the gaps of a queue run empty, which crackle.
-// - Where the queue runs low all the same (as the game slows down, before
-//   its new rate is measured), up to kCatch slower still.
-// The speed moves to its new value smoothly, over about kSmoothing seconds.
+// - The queue is kept near its target by at most kFine (1 %) faster or
+//   slower, in proportion to how far it is from it, and up to kCatch
+//   (0.5 %) slower more where it is below half of it: never more than
+//   1.5 % from the right pitch, which is not heard.
+// - Only where the game runs slower than the console for a while (sound
+//   coming at less than kSlowFrom of the rate for kSustain seconds) is the
+//   sound stretched: played as fast as it comes (measured over kWindow
+//   seconds), lowered slowly (kLowering a second) and never below kFloor.
+//   Below that a queue run empty is a short silence, rather than sound
+//   pitched down so far that it is heard as warped. Once sound comes at the
+//   rate again (kBackFrom, over kRecent seconds), the speed is back near 1
+//   within a few tenths of a second.
+// - A stall (a gap between frames longer than kStall: a window made full
+//   screen, a device reset) is not a slow game: what was measured is
+//   forgotten and the speed is 1 at once; the queue may run dry, and the
+//   device waits for it to fill again (app/audio_out). So is a pause
+//   (reset()).
 //
 // No device here: the caller asks and passes the answer on (app/audio_out).
 #pragma once
@@ -32,12 +38,16 @@ class RateControl {
  public:
   static constexpr double kRate = 48000;
   static constexpr double kFine = 0.01;      // The most the queue's fill moves the speed, either way.
-  static constexpr double kSlowest = 0.5;    // The slowest the sound is played when the game runs slow.
-  static constexpr double kSlowFrom = 0.985; // Sound coming at less than this of the rate: stretched audibly.
-  static constexpr double kCatch = 0.05;     // The most a low queue slows the speed beyond that.
-  static constexpr double kWindow = 0.5;     // Seconds the rate sound comes at is measured over.
+  static constexpr double kCatch = 0.005;    // The most a low queue slows it beyond that.
+  static constexpr double kSlowFrom = 0.95;  // Sound coming at less than this of the rate: the game is slow.
+  static constexpr double kBackFrom = 0.97;  // At this or more: at speed again.
+  static constexpr double kSustain = 3.0;    // Seconds slow before the sound is stretched.
+  static constexpr double kFloor = 0.85;     // The slowest the sound is ever played.
+  static constexpr double kLowering = 0.05;  // How fast the stretch deepens, a second.
+  static constexpr double kWindow = 0.25;    // Seconds the rate sound comes at is measured over.
+  static constexpr double kRecent = 0.1;     // Seconds at the rate that tell the game is at speed again.
   static constexpr double kSmoothing = 0.1;  // Seconds the speed takes to move most of the way.
-  static constexpr double kLongest = 0.25;   // A gap between frames longer than this (a pause) is not measured.
+  static constexpr double kStall = 0.1;      // A gap between frames longer than this is a stall.
 
   // `target`: the frames the device should have queued.
   explicit RateControl(std::size_t target) : target_(target) {}
@@ -50,11 +60,14 @@ class RateControl {
   double speed() const { return speed_; }
   // The rate sound comes at, of 48,000 (1 while unknown).
   double supply() const { return supply_; }
-  // Whether the sound is stretched audibly now, as the game runs slow.
-  bool stretching() const { return supply_ < kSlowFrom; }
+  // Whether the sound is stretched now, as the game runs slow.
+  bool stretching() const { return stretch_ < 1.0; }
+  // The frames that came after a stall.
+  std::size_t stalls() const { return stalls_; }
   // Back to the start, as after a pause.
   void reset() {
-    supply_ = speed_ = 1;
+    supply_ = speed_ = stretch_ = 1;
+    slow_for_ = 0;
     frames_.clear();
     window_added_ = window_seconds_ = 0;
   }
@@ -62,6 +75,9 @@ class RateControl {
  private:
   std::size_t target_;
   double supply_ = 1, speed_ = 1;
+  double stretch_ = 1;   // The speed sound is stretched to (1: not).
+  double slow_for_ = 0;  // Seconds the game has run slow, in a row.
+  std::size_t stalls_ = 0;
   // The frames of the last kWindow seconds (what each brought, its
   // seconds), and their sums.
   struct Frame {

@@ -552,6 +552,15 @@ void GameScreen::apply_settings(bool first) {
   side_camera_ = hardware && layout_.arrangement == gfx::Arrangement::SideColumn;
   if (const char* e = std::getenv("SD_AO")) hardware_.set_depth_shading(static_cast<std::uint32_t>(std::atoi(e)));
   if (first)
+    if (const char* e = std::getenv("SD_MENU_AT"))  // For tests: frames to open the menu at.
+      for (const char* at = e; *at != 0;) {
+        char* end = nullptr;
+        const unsigned long long frame = std::strtoull(at, &end, 10);
+        if (end == at) break;
+        menu_at_.push_back(frame);
+        at = *end == ',' ? end + 1 : end;
+      }
+  if (first)
     if (const char* e = std::getenv("SD_CAMERA"))  // For tests: tilt,turn,back.
       std::sscanf(e, "%lf,%lf,%lf", &camera_.tilt, &camera_.turn, &camera_.back);
   if (hardware != scenes_recorded_) {
@@ -805,7 +814,10 @@ bool GameScreen::emulation_frame() {
     held = pipe_->was_held();
   }
   // The time held (the menu, a setting changed) is no frame's.
-  if (held) emulation_clock_.restart(SDL_GetTicksNS());
+  if (held) {
+    emulation_clock_.restart(SDL_GetTicksNS());
+    audio_.restart();  // Its sound starts again cleanly, not stretched.
+  }
   emulation_clock_.set_speed(speed_now());
   ++frames_run_;
   update_music();
@@ -1333,6 +1345,14 @@ bool GameScreen::handle_events() {
       menu_first_page_ = menu_page_;
       menu_open_ = true;
     }
+  }
+  // For tests: the menu opened at these frames, for a few of its pictures
+  // each (SD_MENU_AT=FRAME,FRAME...).
+  if (!menu_open_ && menu_at_next_ < menu_at_.size() && view_.frame >= menu_at_[menu_at_next_]) {
+    ++menu_at_next_;
+    menu_open_ = true;
+    scripted_menu_pictures_ = 10;
+    log::info("game", "the menu is opened, for a test");
   }
   if (practice_wanted_.exchange(false)) {
     menu_first_page_ = MenuPage::Practice;
@@ -2700,6 +2720,10 @@ bool GameScreen::run_menu() {
     console_->set_touch(false, 0, 0);
   }
   while (menu_open_) {
+    if (scripted_menu_pictures_ > 0 && --scripted_menu_pictures_ == 0) {
+      menu_open_ = false;
+      break;
+    }
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
       // The mouse wheel scrolls what is under it, as anywhere else.
@@ -2749,6 +2773,7 @@ bool GameScreen::run_menu() {
   }
   log::info("game", "continued");
   clock_.restart(SDL_GetTicksNS());
+  if (!pipelined_) audio_.restart();  // Pipelined, the emulation thread does (emulation_frame).
   second_started_ = SDL_GetTicksNS();
   frames_this_second_ = pictures_this_second_ = 0;
   return true;
