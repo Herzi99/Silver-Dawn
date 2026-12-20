@@ -36,6 +36,11 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Every commit and tag: the launcher's list of what is new is made
+          # from the release notes since the earlier pre-releases
+          # (tools/release/whats_new.py).
+          fetch-depth: 0
       # The guest test image is cross-compiled for ARM with Clang and LLD.
       # SDL, built into the window program, needs the headers of the window
       # systems, controllers and sound systems it is to support; it loads

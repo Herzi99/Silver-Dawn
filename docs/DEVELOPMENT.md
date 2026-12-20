@@ -55,6 +55,17 @@ checks shows in its summary the description a release made from it would
 get; the changes listed are those since the last pre-release, however many
 pushes to `main` there were in between.
 
+The same entries are built into the program, for the launcher's page *What's
+new*, shown once after an update with the changes since the version the
+player had before (`src/ui/whats_new.h`). `tools/release/whats_new.py` writes
+them at every build (one section a pre-release in the history, and one for
+the build itself), so the CI build checks out every commit and tag. The page
+groups them into new, better and fixed: an entry may name its group by
+starting with `New:`, `Better:` or `Fixed:` (the release's description leaves
+that word out); otherwise the group is guessed from its words. Entries for
+developers only (tests, the project map, reverts, work in progress) are not
+shown there.
+
 ## Using silver-dawn
 
 Start `silver-dawn` without anything else. The first time, and again after an
