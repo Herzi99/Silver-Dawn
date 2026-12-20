@@ -10,19 +10,29 @@
 // The battle itself is the game's own. When its code (overlay 340, at
 // kOverlay) is in memory, this writes the chosen enemies into group kGroup
 // and into each chosen enemy's row of the enemy table: level and stats
-// times the strength, and no experience, coins or item. The party's order
-// is changed for the battle. Afterwards, everything changed is put back.
+// times the strength, and a part of the experience (kExperiencePercent
+// times the strength). Coins and the item are given only for the first win
+// over a kind of enemy at kRewardStrength or more (coins times the
+// strength); otherwise none. The party's order is changed for the battle.
+// Afterwards, everything changed is put back.
+//
+// Records, kept beside the save (set_file): for each kind of enemy the
+// highest strength it was beaten at and whether its reward was given, and
+// for each choice of enemies and strength the quickest win (in frames).
 //
 // The addresses are those of the European release (game code BO5P, ROM
 // version 0); for another, nothing is done.
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
+#include <map>
 #include <mutex>
 #include <utility>
 #include <string>
 #include <vector>
 
+#include "game/battle_enemies.h"
 #include "game/opening_skip.h"
 
 namespace bd::game {
@@ -55,12 +65,24 @@ class PracticeBattle {
   static constexpr std::uint32_t kFallbackEnemy = 12;  // Of the game's first group.
   static constexpr int kSlots = 5, kMostOfOne = 3, kMostEnemies = 5;
   static constexpr int kLeastStrength = 25, kMostStrength = 400;
+  static constexpr int kExperiencePercent = 25, kRewardStrength = 200;
   // Waiting for the battle once the keeper has started it.
   static constexpr int kMostWaitFrames = 60 * 20;
 
   // Once a frame, before the game's next one. `on_field`: whether the field
-  // is shown (not a battle).
-  void frame(GuestMemory& memory, bool on_field);
+  // is shown (not a battle); `enemies`: the battle's enemies as read now.
+  void frame(GuestMemory& memory, bool on_field, const std::vector<BattleEnemy>& enemies);
+
+  // The records' file (read now, written when they change).
+  void set_file(std::filesystem::path file);
+  struct Records {
+    std::map<std::uint32_t, int> beaten;    // Enemy -> highest strength beaten at.
+    std::map<std::uint32_t, bool> rewarded;  // Enemy -> its reward was given.
+    std::map<std::string, std::uint64_t> fastest;  // key() -> frames of the quickest win.
+  };
+  Records records() const;
+  // A choice's name in the records: its enemies and counts, and strength.
+  static std::string key(const PracticeSetup& setup);
 
   // Whether the keeper waits for the choice (the window is to be shown); it
   // turns true once each time he asks.
@@ -92,7 +114,15 @@ class PracticeBattle {
   void set_party(GuestMemory& memory, const PracticeSetup& setup);
   void put_party_back(GuestMemory& memory);
 
+  void write_records() const;  // With mutex_ held.
+  void won(const PracticeSetup& setup, std::uint64_t frames);
+
   mutable std::mutex mutex_;
+  std::filesystem::path file_;
+  Records records_;
+  PracticeSetup fighting_;  // The choice of the battle on now.
+  std::uint64_t frames_ = 0;
+  bool all_down_ = false;
   PracticeSetup setup_;
   bool asking_ = false, asked_ = false;
   std::string note_;

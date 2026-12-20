@@ -1482,7 +1482,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
     const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
                        memory.read32(scene) == game::PartyFollow::kFieldControlTable;
-    practice_.frame(memory, field);
+    practice_.frame(memory, field, game::BattleEnemies::read(memory));
     if (practice_.take_asking()) practice_wanted_.store(true);
     if (std::string note = practice_.take_note(); !note.empty()) log::info("game", note);
   }
@@ -2553,8 +2553,10 @@ void GameScreen::draw_practice_page() {
       ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize));
   const std::map<std::uint32_t, std::string> fought = fought_.all();
 
+  const game::PracticeBattle::Records records = practice_.records();
   ImGui::TextWrapped("%s", i18n::tr("A practice battle: choose the enemies, their strength and who fights. "
-                                    "It is only practice: no experience, coins or items."));
+                                    "It gives a quarter of the experience, times the strength. The first win over "
+                                    "a kind of enemy at 200 percent or more also gives its coins (times the strength) and its item, once."));
   ImGui::Spacing();
   int total = 0;
   for (const PracticeSetup::Enemy& e : c.enemies) total += e.count;
@@ -2570,9 +2572,14 @@ void GameScreen::draw_practice_page() {
     const bool full = total >= PracticeBattle::kMostEnemies || static_cast<int>(c.enemies.size()) >= PracticeBattle::kSlots;
     const bool in = std::any_of(c.enemies.begin(), c.enemies.end(), [&](const PracticeSetup::Enemy& e) { return e.id == id; });
     ImGui::BeginDisabled(full || in);
-    if (ImGui::Selectable((name + "##e" + std::to_string(id)).c_str(), in)) c.enemies.push_back({id, 1});
+    std::string label = name;
+    if (const auto b = records.beaten.find(id); b != records.beaten.end())
+      label += "   " + i18n::trf("beaten at {0}%", {std::to_string(b->second)});
+    if (const auto r = records.rewarded.find(id); r == records.rewarded.end() || !r->second) label += "   *";
+    if (ImGui::Selectable((label + "##e" + std::to_string(id)).c_str(), in)) c.enemies.push_back({id, 1});
     ImGui::EndDisabled();
   }
+  if (!fought.empty()) ImGui::TextDisabled("%s", i18n::tr("*: its reward is still to be won"));
   ImGui::EndChild();
   ImGui::SameLine();
   ImGui::BeginChild("battle", ImVec2(0, list_height), ImGuiChildFlags_Borders);
@@ -2605,6 +2612,18 @@ void GameScreen::draw_practice_page() {
   ImGui::TextDisabled("%s", i18n::tr("Strength of the enemies (level and stats)"));
   ImGui::SetNextItemWidth(-1);
   ImGui::SliderInt("##strength", &c.strength, PracticeBattle::kLeastStrength, PracticeBattle::kMostStrength, "%d %%");
+  if (!c.enemies.empty()) {
+    const auto f = records.fastest.find(PracticeBattle::key(c));
+    if (f != records.fastest.end()) {
+      const std::uint64_t seconds = f->second / 60;
+      char time[32];
+      std::snprintf(time, sizeof time, "%llu:%02llu", static_cast<unsigned long long>(seconds / 60),
+                    static_cast<unsigned long long>(seconds % 60));
+      ImGui::TextUnformatted(i18n::trf("Quickest win with this choice: {0}", {time}).c_str());
+    } else {
+      ImGui::TextDisabled("%s", i18n::tr("Not won yet with this choice."));
+    }
+  }
   ImGui::Separator();
   ImGui::TextDisabled("%s", i18n::tr("Who fights (click in the order they are to stand; up to four)"));
   for (const ui::PartyMember& m : party) {

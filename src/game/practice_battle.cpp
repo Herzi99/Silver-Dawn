@@ -1,6 +1,9 @@
 #include "game/practice_battle.h"
 
 #include <algorithm>
+#include <fstream>
+#include <sstream>
+#include <system_error>
 
 namespace bd::game {
 
@@ -135,6 +138,11 @@ void PracticeBattle::patch(GuestMemory& memory, const PracticeSetup& setup) {
     }
     memory.write32(group + 4 + 4 * static_cast<std::uint32_t>(i), slot);
   }
+  Records records;
+  {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    records = records_;
+  }
   for (const PracticeSetup::Enemy& e : setup.enemies) {
     const std::uint32_t row = kEnemies + (e.id - kFirstEnemy) * kEnemySize;
     bool seen = false;
@@ -148,11 +156,79 @@ void PracticeBattle::patch(GuestMemory& memory, const PracticeSetup& setup) {
     write16(memory, row + 10, scaled(read16(memory, row + 10), p, 1, 65535));  // Attack.
     write16(memory, row + 12, scaled(read16(memory, row + 12), p, 1, 65535));  // Defense.
     write16(memory, row + 14, scaled(read16(memory, row + 14), p, 1, 65535));  // Agility.
-    write16(memory, row + 0x4E, 0);  // Coins.
-    write16(memory, row + 0x50, 0);  // Item.
-    write16(memory, row + 0x52, 0);  // Its chance.
-    memory.write32(row + 0x54, 0);   // Experience.
+    memory.write32(row + 0x54, scaled(memory.read32(row + 0x54), p * kExperiencePercent / 100, 0, 9999999));  // Experience.
+    const auto given = records.rewarded.find(e.id);
+    if (p >= kRewardStrength && (given == records.rewarded.end() || !given->second)) {
+      write16(memory, row + 0x4E, scaled(read16(memory, row + 0x4E), p, 0, 65535));  // Coins.
+    } else {
+      write16(memory, row + 0x4E, 0);  // Coins.
+      write16(memory, row + 0x50, 0);  // Item.
+      write16(memory, row + 0x52, 0);  // Its chance.
+    }
   }
+}
+
+std::string PracticeBattle::key(const PracticeSetup& setup) {
+  std::vector<PracticeSetup::Enemy> enemies = setup.enemies;
+  std::sort(enemies.begin(), enemies.end(), [](const auto& a, const auto& b) { return a.id < b.id; });
+  std::string k;
+  for (const PracticeSetup::Enemy& e : enemies) k += (k.empty() ? "" : ",") + std::to_string(e.id) + "x" + std::to_string(e.count);
+  return k + "@" + std::to_string(setup.strength);
+}
+
+void PracticeBattle::set_file(std::filesystem::path file) {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  file_ = std::move(file);
+  records_ = {};
+  std::ifstream in(file_);
+  std::string line;
+  while (std::getline(in, line)) {
+    std::istringstream fields(line);
+    std::string kind, a, b;
+    std::getline(fields, kind, '\t');
+    std::getline(fields, a, '\t');
+    std::getline(fields, b, '\t');
+    try {
+      if (kind == "B") records_.beaten[static_cast<std::uint32_t>(std::stoul(a))] = std::stoi(b);
+      if (kind == "R") records_.rewarded[static_cast<std::uint32_t>(std::stoul(a))] = true;
+      if (kind == "F" && !b.empty()) records_.fastest[b] = std::stoull(a);
+    } catch (...) {
+    }
+  }
+}
+
+PracticeBattle::Records PracticeBattle::records() const {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  return records_;
+}
+
+void PracticeBattle::write_records() const {
+  if (file_.empty()) return;
+  std::filesystem::path part = file_;
+  part += ".new";
+  {
+    std::ofstream out(part, std::ios::trunc);
+    for (const auto& [id, strength] : records_.beaten) out << "B\t" << id << "\t" << strength << "\n";
+    for (const auto& [id, given] : records_.rewarded)
+      if (given) out << "R\t" << id << "\n";
+    for (const auto& [k, frames] : records_.fastest) out << "F\t" << frames << "\t" << k << "\n";
+    if (!out) return;
+  }
+  std::error_code error;
+  std::filesystem::rename(part, file_, error);
+}
+
+void PracticeBattle::won(const PracticeSetup& setup, std::uint64_t frames) {
+  const std::lock_guard<std::mutex> lock(mutex_);
+  for (const PracticeSetup::Enemy& e : setup.enemies) {
+    int& best = records_.beaten[e.id];
+    best = std::max(best, setup.strength);
+    if (setup.strength >= kRewardStrength) records_.rewarded[e.id] = true;
+  }
+  const std::string k = key(setup);
+  const auto at = records_.fastest.find(k);
+  if (at == records_.fastest.end() || frames < at->second) records_.fastest[k] = frames;
+  write_records();
 }
 
 void PracticeBattle::set_party(GuestMemory& memory, const PracticeSetup& setup) {
@@ -180,7 +256,7 @@ void PracticeBattle::put_party_back(GuestMemory& memory) {
   party_saved_ = false;
 }
 
-void PracticeBattle::frame(GuestMemory& memory, bool on_field) {
+void PracticeBattle::frame(GuestMemory& memory, bool on_field, const std::vector<BattleEnemy>& enemies) {
   if (!our_game(memory)) return;
   const bool asking = flag(memory, kSetupFlag);
   PracticeSetup setup;
@@ -212,6 +288,9 @@ void PracticeBattle::frame(GuestMemory& memory, bool on_field) {
       if (overlay_ready(memory, setup)) {
         patch(memory, setup);
         set_flag(memory, kFightFlag, false);
+        fighting_ = setup;
+        frames_ = 0;
+        all_down_ = false;
         state_ = State::Patched;
         waited_ = 0;
         note("practice battle: " + std::to_string(setup.enemies.size()) + " kinds of enemies at " +
@@ -237,8 +316,13 @@ void PracticeBattle::frame(GuestMemory& memory, bool on_field) {
         restore(memory);
         put_party_back(memory);
         state_ = State::Idle;
-        note("practice battle over: party and enemies put back");
+        if (all_down_) won(fighting_, frames_);
+        note(all_down_ ? "practice battle won in " + std::to_string(frames_) + " frames" : "practice battle lost");
+        break;
       }
+      ++frames_;
+      if (!enemies.empty())
+        all_down_ = std::all_of(enemies.begin(), enemies.end(), [](const BattleEnemy& e) { return e.hp <= 0; });
       break;
   }
 }

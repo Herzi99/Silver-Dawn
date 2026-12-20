@@ -1084,8 +1084,6 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
       {"More",
        "Di più"},
       // Battaglia di allenamento
-      {"A practice battle: choose the enemies, their strength and who fights. It is only practice: no experience, coins or items.",
-       "Una battaglia di allenamento: scegli i nemici, la loro forza e chi combatte. È solo allenamento: niente esperienza, monete o oggetti."},
       {"Enemies you have fought",
        "Nemici già affrontati"},
       {"None yet: enemies are listed once you have fought them.",
@@ -1106,6 +1104,16 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Annulla"},
       {"Then answer the keeper in the game.",
        "Poi rispondi all'uomo nel gioco."},
+      {"A practice battle: choose the enemies, their strength and who fights. It gives a quarter of the experience, times the strength. The first win over a kind of enemy at 200 percent or more also gives its coins (times the strength) and its item, once.",
+       "Una battaglia di allenamento: scegli i nemici, la loro forza e chi combatte. Dà un quarto dell'esperienza, moltiplicato per la forza. La prima vittoria su un tipo di nemico al 200 per cento o più dà anche, una volta, le sue monete (moltiplicate per la forza) e il suo oggetto."},
+      {"beaten at {0}%",
+       "sconfitto al {0}%"},
+      {"*: its reward is still to be won",
+       "*: ricompensa ancora da vincere"},
+      {"Quickest win with this choice: {0}",
+       "Vittoria più rapida con questa scelta: {0}"},
+      {"Not won yet with this choice.",
+       "Non ancora vinta con questa scelta."},
   };
   return table;
 }

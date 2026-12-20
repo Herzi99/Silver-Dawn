@@ -1,6 +1,7 @@
 #include <unordered_map>
 
 #include "game/practice_battle.h"
+#include "temp_dir.h"
 #include "test.h"
 
 using bd::game::PracticeBattle;
@@ -56,21 +57,50 @@ TEST(practice_battle_fills_the_group_and_puts_it_back) {
   PracticeBattle p;
   p.set({{{34, 2}}, 200, {}});
   flag(m, PracticeBattle::kFightFlag, true);
-  p.frame(m, true);  // Waits for the battle code.
+  p.frame(m, true, {});  // Waits for the battle code.
   battle_code(m);
   const std::uint32_t row = PracticeBattle::kEnemies + (34 - PracticeBattle::kFirstEnemy) * PracticeBattle::kEnemySize;
   const std::uint32_t group = PracticeBattle::kGroups + PracticeBattle::kGroup * PracticeBattle::kGroupSize;
   const std::uint32_t before = m.words[row + 4];
-  p.frame(m, false);
+  p.frame(m, false, {});
   CHECK(m.words[group + 4] == (34u | (2u << 16) | (2u << 24)));
   CHECK(m.words[group + 8] == PracticeBattle::kNoEnemy);
   CHECK((m.words[row + 4] & 0xFF) == 20);
   CHECK((m.words[row + 4] >> 16) == 200);
-  CHECK(m.words[row + 0x54] == 0);
+  CHECK(m.words[row + 0x54] == 25);  // A quarter, times 200%.
   CHECK(((m.words[PracticeBattle::kFlags + 4 * (PracticeBattle::kFightFlag / 32)] >> (PracticeBattle::kFightFlag % 32)) & 1) == 0);
-  p.frame(m, false);  // The battle.
-  p.frame(m, true);   // Back on the field, the battle code still there.
+  bd::game::BattleEnemy down;
+  down.id = 34;
+  p.frame(m, false, {});      // The battle.
+  p.frame(m, false, {down});  // Won.
+  p.frame(m, true, {down});   // Back on the field, the battle code still there.
   CHECK(m.words[row + 4] == before);
   CHECK(m.words[row + 0x54] == 50);
   CHECK(!p.take_note().empty());
+}
+
+TEST(practice_battle_keeps_its_records) {
+  bd_test::TempDir dir;
+  const std::filesystem::path file = dir.path() / "x.uebung.txt";
+  {
+    Memory m;
+    m.words[PracticeBattle::kGameCodeAddress] = PracticeBattle::kGameCode;
+    PracticeBattle p;
+    p.set_file(file);
+    p.set({{{34, 1}}, 250, {}});
+    flag(m, PracticeBattle::kFightFlag, true);
+    battle_code(m);
+    p.frame(m, true, {});
+    p.frame(m, true, {});
+    bd::game::BattleEnemy down;
+    down.id = 34;
+    for (int i = 0; i < 5; ++i) p.frame(m, false, {down});
+    p.frame(m, true, {down});
+  }
+  PracticeBattle q;
+  q.set_file(file);
+  const PracticeBattle::Records r = q.records();
+  CHECK(r.beaten.at(34) == 250);
+  CHECK(r.rewarded.at(34));
+  CHECK(r.fastest.at("34x1@250") == 4);  // The first frame off the field starts it.
 }

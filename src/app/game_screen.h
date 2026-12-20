@@ -287,6 +287,7 @@ class GameScreen {
   void set_chests(std::vector<game::Chest> chests) { chests_ = std::move(chests); }
   // Where the enemies this save has fought are kept (next to the save).
   void set_fought_file(std::filesystem::path file) { fought_.open(std::move(file)); }
+  void set_practice_file(std::filesystem::path file) { practice_.set_file(std::move(file)); }
   void set_place_names(std::vector<std::string> names) { place_names_ = std::move(names); }
   // The texture pack beside a ROM (<ROM>.textures), added to the player's.
   void add_rom_textures(const std::filesystem::path& rom);

@@ -573,6 +573,10 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
         std::filesystem::path fought = keeper->path();
         fought.replace_extension(".gegner.txt");
         screen->set_fought_file(fought);
+        // And the training ground's records.
+        std::filesystem::path records = keeper->path();
+        records.replace_extension(".uebung.txt");
+        screen->set_practice_file(records);
       }
       log::info("game", "started");
     } else {
