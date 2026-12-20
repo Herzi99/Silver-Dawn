@@ -80,17 +80,17 @@ jobs:
           # Silver Dusk's mod kit (MIT, built on DawnLab), from its own
           # release, pinned and checked: the launcher's Mods page opens the
           # ROM in it and sets up and plays the ROM it writes.
-          sd_tag=0.2.8Beta
+          sd_tag=0.2.9Beta
           sd_url=https://github.com/Herzi99/SilverDusk/releases/download/$sd_tag
           mkdir -p "$pkg/Silver Dusk"
           if [ "$RUNNER_OS" = Windows ]; then
             curl -fsSL -o silverdusk.zip "$sd_url/SilverDusk-Windows.zip"
-            echo "f2263c56331a12d8c6f88b5258e6606f838ecc559faf2e6fee19b53a0abb8e9a  silverdusk.zip" | sha256sum -c -
+            echo "7cbb600c40b2dcfecc678a9a7f8303a06f415f95fd78ed3bb5dadc5fd7f55198  silverdusk.zip" | sha256sum -c -
             (cd "$pkg/Silver Dusk" && cmake -E tar xf ../../../silverdusk.zip)
             sd_files=$'Silver Dusk/SilverDusk.exe\nSilver Dusk/SilverDusk_Baukasten.html'
           else
             curl -fsSL -o silverdusk.tar.gz "$sd_url/SilverDusk-Linux.tar.gz"
-            echo "18f4dbd2f7a0e719643b4c1f7c1063db3d49dc2bde6ca242e683c121d61eff9e  silverdusk.tar.gz" | sha256sum -c -
+            echo "52184778b3836c62225a353cba592c391f3032e0d790a99154433e4472dfc604  silverdusk.tar.gz" | sha256sum -c -
             tar -xzf silverdusk.tar.gz -C "$pkg/Silver Dusk" silverdusk
             sd_files="Silver Dusk/silverdusk"
           fi
