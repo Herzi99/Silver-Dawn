@@ -94,7 +94,7 @@ std::vector<SettingDef> game_setting_definitions() {
                          {"sharp_smooth_edges", "Sharp pixels, smooth edges"},
                          {"smooth", "Smooth (bilinear)"},
                          {"sharp", "Sharp (nearest)"}},
-                        "smooth_pixel_art"));
+                        "sharp_smooth_edges"));
   defs.push_back(choice(key::kScreenEffect, "Picture", "Screen effect",
                         "Draws over the screens the dark lines of an old television's picture, or the fine grid "
                         "between the pixels of the DS's own screens. Only where the screens are shown at twice "
@@ -134,7 +134,7 @@ std::vector<SettingDef> game_setting_definitions() {
                         "refreshes; Screen draws as many as it refreshes (144 on a 144 Hz screen), the smoothest. "
                         "The 3D is shown about 25 ms later than with Original.",
                         {{"original", "Original"}, {"60", "60"}, {"90", "90"}, {"120", "120"}, {"screen", "Screen"}},
-                        "screen"));
+                        kScreenFrameRateByDefault ? "screen" : "original"));
   defs.push_back(toggle(key::kVsync, "Graphics", "Wait for the screen's refresh",
                         "Shows each picture when the screen refreshes, without tearing.", true));
   // Once a toggle: an older file's "on" is 16:9.

@@ -68,7 +68,9 @@ TEST(recommended_anti_aliasing_follows_the_graphics_device) {
   CHECK(taken(machine(1920, 1080, "discrete", 8, 1024), key::kAntiAliasing) == "msaa2");
   CHECK(taken(machine(1920, 1080, "cpu"), key::kAntiAliasing) == "off");
   // The frame rate as smooth as the display with vsync, not on a program.
-  CHECK(taken(machine(1920, 1080), key::kFrameRate) == "screen");
+  // The frame rate: Screen with vsync on a real graphics device, where it
+  // is switched on (kScreenFrameRateByDefault); else Original.
+  CHECK(taken(machine(1920, 1080), key::kFrameRate) == (bd::ui::kScreenFrameRateByDefault ? "screen" : "original"));
   CHECK(taken(machine(1920, 1080, "cpu"), key::kFrameRate) == "original");
   Settings no_vsync(bd::ui::game_setting_definitions());
   CHECK(no_vsync.set(key::kVsync, "off").ok());
@@ -80,8 +82,8 @@ TEST(recommended_anti_aliasing_follows_the_graphics_device) {
   CHECK(processor.set(key::k3DDrawing, "processor").ok());
   recommended::apply_at_start(processor, machine(2560, 1080));
   CHECK(processor.is_default(key::kAntiAliasing) && processor.is_default(key::kWidescreen));
-  // Smooth pixel art everywhere.
-  CHECK(processor.value(key::kScreenFilter) == "smooth_pixel_art");
+  // The screen filter stays as it is (to be chosen yet).
+  CHECK(processor.is_default(key::kScreenFilter));
 }
 
 TEST(recommended_settings_never_change_what_the_player_chose) {
@@ -102,7 +104,7 @@ TEST(recommended_settings_never_change_what_the_player_chose) {
   Settings old(bd::ui::game_setting_definitions());
   CHECK(old.set(key::kScreenFilter, "sharp_smooth_edges").ok());  // The default up to now.
   recommended::apply_at_start(old, machine(1920, 1080));
-  CHECK(old.value(key::kScreenFilter) == "smooth_pixel_art");
+  CHECK(old.value(key::kScreenFilter) == "sharp_smooth_edges");
 }
 
 TEST(recommended_settings_are_taken_once) {
@@ -159,7 +161,11 @@ TEST(layout_keeps_the_top_screen_off_a_touch_screen_that_is_2d_only) {
 TEST(step_down_lowers_the_graphics_the_program_set_on_a_slow_computer) {
   Settings s(bd::ui::game_setting_definitions());
   recommended::apply_at_start(s, machine(1920, 1080));
-  CHECK(s.value(key::kAntiAliasing) == "msaa4" && s.value(key::kFrameRate) == "screen");
+  CHECK(s.value(key::kAntiAliasing) == "msaa4");
+  // The frame rate above the game's, as the program set it (kept in the
+  // list of its own).
+  CHECK(s.set(key::kFrameRate, "screen").ok());
+  CHECK(s.set(key::kSetByProgram, s.value(key::kSetByProgram) + ",graphics.frame_rate").ok());
   recommended::StepDown down;
   // Fast enough: nothing; slow for fewer seconds than it takes: nothing.
   for (int i = 0; i < 20; ++i) CHECK(down.second(s, 59.8, 5).empty());
@@ -192,11 +198,13 @@ TEST(step_down_never_changes_what_the_player_chose) {
   CHECK(s.set(key::kAntiAliasing, "msaa8").ok() && s.set(key::k3DResolution, "6").ok());
   recommended::chosen_by_player(s, {std::string(key::kAntiAliasing), std::string(key::k3DResolution)});
   CHECK(!recommended::programs(s, key::kAntiAliasing) && !recommended::programs(s, key::k3DResolution));
+  CHECK(s.set(key::kFrameRate, "120").ok());
   recommended::StepDown down;
   for (int i = 0; i < 200; ++i) down.second(s, 30, 6);
   CHECK(s.value(key::kAntiAliasing) == "msaa8" && s.value(key::k3DResolution) == "6");
-  // The frame rate, still the program's, was lowered.
-  CHECK(s.value(key::kFrameRate) == "original");
+  // A frame rate not at its default and not in the program's list is the
+  // player's: it stays.
+  CHECK(s.value(key::kFrameRate) == "120");
   // Set for this run on the command line: never.
   Settings run(bd::ui::game_setting_definitions());
   CHECK(run.set_for_run(key::k3DResolution, "auto").ok());
@@ -214,10 +222,15 @@ TEST(new_defaults_replace_the_old_ones_once) {
            {key::kFrameRate, "original"}, {key::kAntiAliasing, "off"}, {key::kWidescreen, "off"}})
     CHECK(s.set(k, v).ok());
   const std::vector<bd::ui::Recommendation> changed = recommended::apply_at_start(s, machine(1920, 1080));
-  CHECK(s.value(key::kScreenFilter) == "smooth_pixel_art" && s.value(key::kArrangement) == "side_column");
-  CHECK(s.value(key::kScaling) == "fill" && s.value(key::kFrameRate) == "screen");
+  CHECK(s.value(key::kScreenFilter) == "sharp_smooth_edges" && s.value(key::kArrangement) == "side_column");
+  CHECK(s.value(key::kScaling) == "fill" &&
+        s.value(key::kFrameRate) == (bd::ui::kScreenFrameRateByDefault ? "screen" : "original"));
   CHECK(s.value(key::kAntiAliasing) == "msaa4" && s.value(key::kWidescreen) == "auto");
-  CHECK(changed.size() >= 6);
+  CHECK(changed.size() >= 5);
+  // Each kept as set by the program, so that a slow computer may lower it.
+  for (const bd::ui::Recommendation& r : changed)
+    CHECK(s.value(key::kSetByProgram).find(r.key) != std::string::npos);
+  CHECK(s.value(key::kSetByProgram).find(std::string(key::kArrangement)) != std::string::npos);
   // What the player chose stays: but a fixed widescreen where the touch
   // screen is the large one becomes Automatic, once.
   Settings chosen(bd::ui::game_setting_definitions());

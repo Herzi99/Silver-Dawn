@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "platform/settings.h"
+#include "ui/game_settings.h"
 
 namespace bd::ui {
 
@@ -44,7 +45,9 @@ namespace recommended {
 
 // Raised when the recommendations change, so that they are taken once more
 // at the next start (for the settings still as the program had them).
-inline constexpr int kVersion = 1;
+// With Screen as the default frame rate (kScreenFrameRateByDefault), once
+// more: for the frame rate's new default.
+inline constexpr int kVersion = kScreenFrameRateByDefault ? 2 : 1;
 
 // The recommended value of each setting that has one, for this machine and
 // the settings as they are (the 3D drawing chosen, vsync).

@@ -22,8 +22,11 @@ struct Earlier {
 constexpr Earlier kEarlierDefaults[] = {
     // Up to the smooth pixel art, the recommended settings and Automatic
     // widescreen (Silver Dawn).
-    {key::kScreenFilter, "sharp_smooth_edges"}, {key::kArrangement, "main_screen"}, {key::kScaling, "whole"},
-    {key::kFrameRate, "original"},           {key::kAntiAliasing, "off"},        {key::kWidescreen, "off"},
+    {key::kArrangement, "main_screen"}, {key::kScaling, "whole"},
+    {key::kAntiAliasing, "off"}, {key::kWidescreen, "off"},
+    // Only where Screen is the default (kScreenFrameRateByDefault); else
+    // Original is the default still, and nothing changes.
+    {key::kFrameRate, "original"},
 };
 
 std::vector<std::string> set_by_program(const platform::Settings& settings) {
@@ -92,8 +95,6 @@ void chosen_by_player(platform::Settings& settings, const std::vector<std::strin
 
 std::vector<Recommendation> for_machine(const Machine& machine, const platform::Settings& settings) {
   std::vector<Recommendation> out;
-  out.push_back({std::string(key::kScreenFilter), "smooth_pixel_art",
-                 "the text, the menus and the figures smooth, the 3D as drawn"});
   const bool hardware = machine.graphics_hardware && settings.choice(key::k3DDrawing) == "hardware";
   const bool software_device = machine.device_type == "cpu" || machine.device_type == "virtual";
   const double aspect = machine.display_width > 0 && machine.display_height > 0
@@ -165,12 +166,15 @@ std::vector<Recommendation> for_machine(const Machine& machine, const platform::
     if (samples < want && want > 1) why += text(", which takes at most %.0fx", machine.most_msaa);
     out.push_back({std::string(key::kAntiAliasing), samples == 1 ? "off" : "msaa" + std::to_string(samples), why});
     // As smooth as the display, where each picture waits for it; else as
-    // the game draws them.
-    if (settings.toggle(key::kVsync) && !software_device)
-      out.push_back({std::string(key::kFrameRate), "screen", "vsync: as many pictures as the display shows"});
-    else
-      out.push_back({std::string(key::kFrameRate), "original",
-                     software_device ? "the graphics device is a program on the processor" : "no vsync"});
+    // the game draws them. Only with kScreenFrameRateByDefault (the 3D
+    // between the game's pictures still makes figures' textures flicker).
+    if (kScreenFrameRateByDefault) {
+      if (settings.toggle(key::kVsync) && !software_device)
+        out.push_back({std::string(key::kFrameRate), "screen", "vsync: as many pictures as the display shows"});
+      else
+        out.push_back({std::string(key::kFrameRate), "original",
+                       software_device ? "the graphics device is a program on the processor" : "no vsync"});
+    }
   }
   return out;
 }
@@ -183,6 +187,9 @@ std::vector<Recommendation> apply_at_start(platform::Settings& settings, const M
     changed.erase(std::remove_if(changed.begin(), changed.end(), [&](const Recommendation& r) { return r.key == k; }),
                   changed.end());
     changed.push_back({std::string(k), settings.value(k), why});
+    // Set by the program: it may set it again (a slow computer) until the
+    // player does.
+    mark_set_by_program(settings, k);
   };
   // The new defaults: for each setting still at the default it had before
   // (the file keeps every value, so that is the sign of one never changed).
@@ -204,10 +211,7 @@ std::vector<Recommendation> apply_at_start(platform::Settings& settings, const M
     note(key::kWidescreen, "Automatic fills the window at least as well as " + shape);
   for (const Recommendation& r : for_machine(machine, settings)) {
     if (!programs(settings, r.key) || settings.value(r.key) == r.value) continue;
-    if (settings.set(r.key, r.value).ok()) {
-      note(r.key, r.why);
-      mark_set_by_program(settings, r.key);
-    }
+    if (settings.set(r.key, r.value).ok()) note(r.key, r.why);
   }
   if (!settings.overridden(key::kRecommended)) (void)settings.set(key::kRecommended, std::to_string(kVersion));
   return changed;

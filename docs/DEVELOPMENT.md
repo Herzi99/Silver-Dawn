@@ -158,7 +158,7 @@ shows the game's frames a second (the console's rate is 59.83) and the
 pictures shown a second.
 
 *Screen filtering* (Settings, Picture) says how the screens are scaled to the
-window. By default (*Smooth pixel art*, Silver Dawn) the 2D pictures are made
+window. With *Smooth pixel art* (Silver Dawn) the 2D pictures are made
 larger in the way of xBR level 2 (`gfx/pixel_art_scale.h`; Hyllian's, MIT,
 `third_party/xbr/NOTICE.txt`): for each corner of each DS pixel its
 neighbours decide whether an edge runs across it, at 45 degrees or at half
@@ -171,7 +171,7 @@ together with the 3D, at the 3D's resolution (`compose.frag`,
 the 3D is never smoothed, but the 2D's edges over it are; with the processor
 (or the system's own renderer) the processor makes each screen 2 to 4 times
 as large, and the rest is as for sharp pixels with smooth edges. With *Sharp
-pixels, smooth edges* each DS pixel stays a crisp block, every one the same size,
+pixels, smooth edges*, the default, each DS pixel stays a crisp block, every one the same size,
 with the edges between them softened over one window pixel: the look of
 melonDS's display. The screen is enlarged without smoothing to the next whole
 multiple of its size, then smoothed (bilinear) down to the window, both by the
@@ -193,14 +193,15 @@ a version that recommends anew (`program.recommended` below
 (its desktop mode), the Vulkan device (the MSAA it takes, its type and its
 memory) and vsync, and sets what suits them, for each setting still at its
 default or at an earlier version's default (never one the player changed,
-nor one the command line sets for the run): Smooth pixel art; on a display
+nor one the command line sets for the run): on a display
 1.5 times as wide as high or wider the side column, else the large touch
 screen; widescreen as wide as the room the touch screen has (beside the
 column: a 16:9 display has none, 21:9 has 16:9); the Widescreen HUD wide;
 filling the window; the window as large as fits nine tenths of the display's
 width and 85 hundredths of its height, in whole times the DS's size; MSAA
 4x, 2x on an integrated device or one with less than 2 GB, none on llvmpipe,
-at most what the device takes; the frame rate Screen with vsync. The log
+at most what the device takes (the frame rate stays Original for now: the
+3D drawn between the game's pictures still makes figures flicker). The log
 says what was chosen and why. The settings the program set itself are kept
 in `program.set_by_program` until the player sets one. On a computer too
 slow for them (`recommended::StepDown`: below 57 frames a second for five
