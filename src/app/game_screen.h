@@ -329,7 +329,7 @@ class GameScreen {
   FrameView view_;
   bool pipelined_ = false;
   static constexpr std::size_t kPipeDepth = 8;
-  static constexpr unsigned kGpuPassesAhead = 3;  // Frames handed over, at most, before the emulation waits.
+  static constexpr unsigned kGpuPicturesAhead = 2;  // Pictures handed to the GPU, at most, before the main thread waits.
   unsigned held_ = 0;  // How many hold the emulation (hold_emulation()).
   void hold_emulation();
   void release_emulation();

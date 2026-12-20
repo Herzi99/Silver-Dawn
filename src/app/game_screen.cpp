@@ -986,6 +986,9 @@ void GameScreen::show_packet(FramePacket& packet, bool unthrottled) {
 // pictures) faster than a slow one does it; without a wait, the work and what
 // it holds would pile up without end. Only the main thread waits here.
 void GameScreen::wait_for_swapchain() {
+  // The picture's passes are all handed over: the GPU's backlog is counted
+  // by pictures (Hardware3D::set_most_in_flight).
+  hardware_.picture_done();
   if (app_.gpu == nullptr) return;
   frame_log::Scope frame_log_scope(frame_log::kVsyncWait);
   SDL_WaitForGPUSwapchain(app_.gpu, app_.window);
@@ -1900,8 +1903,8 @@ void GameScreen::begin_pipelined() {
   emulation_clock_ = platform::FrameClock{};
   emulation_drops_ = 0;
   // The main thread hands the GPU work without doing any of the emulation's:
-  // at most a few passes ahead of it (Hardware3D::set_most_in_flight).
-  hardware_.set_most_in_flight(kGpuPassesAhead);
+  // at most a few pictures ahead of it (Hardware3D::set_most_in_flight).
+  hardware_.set_most_in_flight(kGpuPicturesAhead);
   publish_config();
 }
 

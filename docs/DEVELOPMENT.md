@@ -547,7 +547,7 @@ limits: the view-plane test also moves people at the sides as if they were
 on screen, so they can stand in other places than on the DS; at 1x the
 polygon edges are not smoothed.
 
-*Title logo* on the touch screen (Settings, Picture; on by default) shows
+*Title logo* on the touch screen (Settings, Picture; off by default) shows
 the title's logo on the touch screen too, above its own text ("Touch the
 Touch Screen" and the copyright), which matters most with *Bottom screen
 only*. On the DS the logo is part of the top screen's 3D scene: two flat
@@ -558,7 +558,10 @@ picture (`nds/title_logo`, `GameScreen::draw_title_logo`): from the top
 screen's scene as the graphics hardware has it, each texel shaded as
 `scene.frag` shades it and taken at its DS pixel's top left corner, the
 shadow not over the logo (the DS's depth test at one depth), with the touch
-screen's master brightness. It is as large as on the top screen, in the
+screen's master brightness. It is put together only when its polygons or
+textures change (a hash of them, `TitleLogo::source`), not in each frame of
+the top screen: drawn each time, it cost the window several milliseconds a
+frame on the title. It is as large as on the top screen, in the
 middle across, and in the middle of the lines above the touch screen's own
 text (the top of the flat polygons of its scene, 123 on the title), 4 DS
 pixels from it and from the top; smaller only where it would not fit. It is
@@ -1321,9 +1324,13 @@ emulation thread takes a copy at the start of each frame.
 one (llvmpipe) does it later. Without a limit, the work handed over and what
 it holds (Vulkan's descriptor sets, uniform buffers) grew until the process
 had no memory mappings left. With the emulation on its own thread, the
-GPU's passes wait for the oldest when 3 are in flight
-(`Hardware3D::set_most_in_flight()`), and each picture waits for the
-swapchain before present.
+main thread waits, before it presents a picture, until the GPU has done
+the passes of all but the last 2 pictures (`Hardware3D::set_most_in_flight()`,
+`picture_done()`), and each picture waits for the swapchain before present.
+The limit counts pictures, not passes: a limit of 3 passes made the title
+screen (4 passes a picture: its capture, both screens, the top screen made
+smaller for the small top screen) wait for the GPU within its own picture,
+each frame, so that the CPU's and the GPU's work no longer overlapped there.
 
 **Determinism.** The emulation runs exactly the same code at the same
 emulated times with any number of threads: only host work moved. The input
