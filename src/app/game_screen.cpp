@@ -2949,6 +2949,11 @@ void GameScreen::draw_menu() {
   // The head: Back, and the page's name; below it the book, as the
   // launcher's settings page has it; at the foot the message bar, with the
   // help of the setting under the pointer.
+  {
+    // Above the book's column, in the middle with it.
+    const float room = ImGui::GetContentRegionAvail().x;
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::floor((room - std::min(room, std::floor(em * SettingsBook::kLineWidth))) / 2));
+  }
   if (menu::ribbon_button(look, "Back", false, ImVec2(0.0f, std::floor(em * 2.1f)), true)) menu_page_ = MenuPage::Main;
   ImGui::SameLine(0.0f, em);
   ImGui::BeginGroup();
@@ -2968,9 +2973,11 @@ void GameScreen::draw_menu() {
   ImGui::EndChild();
   const std::string& help = book_.hovered_help();
   const ImVec2 bar_min(ImGui::GetCursorScreenPos().x, ImGui::GetCursorScreenPos().y + em * 0.6f - ImGui::GetStyle().ItemSpacing.y);
-  // As wide as the book's lines.
-  const float bar_width = std::min(ImGui::GetContentRegionAvail().x, std::floor(em * SettingsBook::kLineWidth));
-  const ImRect bar(bar_min, ImVec2(bar_min.x + bar_width, bar_min.y + bar_height));
+  // As wide as the book's lines, under them.
+  const float bar_room = ImGui::GetContentRegionAvail().x;
+  const float bar_width = std::min(bar_room, std::floor(em * SettingsBook::kLineWidth));
+  const float bar_left = bar_min.x + std::floor((bar_room - bar_width) / 2);
+  const ImRect bar(ImVec2(bar_left, bar_min.y), ImVec2(bar_left + bar_width, bar_min.y + bar_height));
   menu::message_bar(look, ImGui::GetWindowDrawList(), bar, help.empty() ? std::string(i18n::tr("Changes take effect at once and are kept.")) : help);
   ImGui::End();
 }
@@ -3101,6 +3108,14 @@ void GameScreen::draw_practice_page() {
   int total = 0;
   for (const PracticeSetup::Enemy& e : c.enemies) total += e.count;
 
+  // All of it in one column in the middle, no wider than reads well.
+  {
+    const float room = ImGui::GetContentRegionAvail().x;
+    const float column = std::min(room, std::floor(em * 80));
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::floor((room - column) / 2));
+    ImGui::BeginChild("column", ImVec2(column, 0), ImGuiChildFlags_NavFlattened,
+                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  }
   // The head: the page's name, and what a practice battle gives.
   menu::heading(look, "Practice battle");
   menu::begin_card(look, menu::Card::Paper);
@@ -3246,6 +3261,7 @@ void GameScreen::draw_practice_page() {
   ImGui::PopStyleColor();
   ImGui::PopTextWrapPos();
   ImGui::PopFont();
+  ImGui::EndChild();
 }
 
 game::Treasure::Opened GameScreen::treasure_opened() const {

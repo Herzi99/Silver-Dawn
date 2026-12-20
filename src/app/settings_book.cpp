@@ -214,6 +214,13 @@ void SettingsBook::draw_setting(platform::Settings& settings, const SettingDef& 
 void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<std::string>& chapters,
                                 std::vector<std::string>& changed) {
   const float em = ImGui::GetFontSize();
+  // One column, no wider than reads well (as the design has it), in the
+  // middle however wide the window: the chapters, and under them the lines.
+  const float room = ImGui::GetContentRegionAvail().x;
+  const float column = std::min(room, std::floor(em * kLineWidth));
+  ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::floor((room - column) / 2));
+  ImGui::BeginChild("column", ImVec2(column, 0), ImGuiChildFlags_NavFlattened,
+                    ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
   for (std::size_t i = 0; i < chapters.size(); ++i) {
     // Side by side while there is room.
     if (i != 0) {
@@ -224,10 +231,7 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
     if (menu::ribbon_button(look_, chapters[i].c_str(), i == chapter_, ImVec2(0.0f, std::floor(em * 2.1f)))) chapter_ = i;
   }
   ImGui::Dummy(ImVec2(0, em * 0.2f));
-  // The lines no wider than reads well (as the design has them), at the
-  // left under the chapters, however wide the window.
-  ImGui::BeginChild("page", ImVec2(std::min(ImGui::GetContentRegionAvail().x, std::floor(em * kLineWidth)), 0),
-                    ImGuiChildFlags_NavFlattened);
+  ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened);
   const std::string& chapter = chapters[chapter_];
   if (chapter == "Picture") draw_recommended(settings, changed);
   std::string group;
@@ -249,6 +253,7 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
     controls_.draw(settings, look_, changed, true);
     if (!controls_.hovered_help().empty()) hovered_help_ = controls_.hovered_help();
   }
+  ImGui::EndChild();
   ImGui::EndChild();
 }
 
@@ -451,7 +456,9 @@ void SettingsBook::draw_setting_in_look(platform::Settings& settings, const Sett
   // Buttons side by side while there is room, then on the next line.
   bool first = true;
   const auto button = [&](const char* text, bool chosen) {
-    const float width = ImGui::CalcTextSize(i18n::tr(text)).x + ImGui::GetStyle().FramePadding.x * 2;
+    // As wide as its pill: in the look, padded more, and bold when chosen.
+    const float width = look_ != nullptr ? ImGui::CalcTextSize(i18n::tr(text)).x * 1.08f + ImGui::GetFontSize() * 1.6f
+                                         : ImGui::CalcTextSize(i18n::tr(text)).x + ImGui::GetStyle().FramePadding.x * 2;
     if (!first) {
       ImGui::SameLine();
       if (ImGui::GetContentRegionAvail().x < width) ImGui::NewLine();
@@ -505,7 +512,8 @@ void SettingsBook::draw_setting_in_look(platform::Settings& settings, const Sett
   }
   if (!settings.is_default(def.key)) {
     const char* text = i18n::tr("Back to the default");
-    const float width = ImGui::CalcTextSize(text).x + ImGui::GetStyle().FramePadding.x * 2;
+    const float width = ImGui::CalcTextSize(text).x * 1.08f + (look_ != nullptr ? ImGui::GetFontSize() * 2.0f
+                                                                                 : ImGui::GetStyle().FramePadding.x * 2);
     if (def.kind != SettingKind::Text) {
       ImGui::SameLine();
       if (ImGui::GetContentRegionAvail().x < width) ImGui::NewLine();
