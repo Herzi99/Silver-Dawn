@@ -22,7 +22,7 @@ struct Earlier {
 constexpr Earlier kEarlierDefaults[] = {
     // Up to the smooth pixel art, the recommended settings and Automatic
     // widescreen (Silver Dawn).
-    {key::kScreenFilter, "sharp_smooth_edges"}, {key::kArrangement, "main_screen"}, {key::kScaling, "whole"},
+    {key::kArrangement, "main_screen"}, {key::kScaling, "whole"},
     {key::kFrameRate, "original"},           {key::kAntiAliasing, "off"},        {key::kWidescreen, "off"},
 };
 
@@ -92,8 +92,6 @@ void chosen_by_player(platform::Settings& settings, const std::vector<std::strin
 
 std::vector<Recommendation> for_machine(const Machine& machine, const platform::Settings& settings) {
   std::vector<Recommendation> out;
-  out.push_back({std::string(key::kScreenFilter), "smooth_pixel_art",
-                 "the text, the menus and the figures smooth, the 3D as drawn"});
   const bool hardware = machine.graphics_hardware && settings.choice(key::k3DDrawing) == "hardware";
   const bool software_device = machine.device_type == "cpu" || machine.device_type == "virtual";
   const double aspect = machine.display_width > 0 && machine.display_height > 0
@@ -183,6 +181,9 @@ std::vector<Recommendation> apply_at_start(platform::Settings& settings, const M
     changed.erase(std::remove_if(changed.begin(), changed.end(), [&](const Recommendation& r) { return r.key == k; }),
                   changed.end());
     changed.push_back({std::string(k), settings.value(k), why});
+    // Set by the program: it may set it again (a slow computer) until the
+    // player does.
+    mark_set_by_program(settings, k);
   };
   // The new defaults: for each setting still at the default it had before
   // (the file keeps every value, so that is the sign of one never changed).
@@ -204,10 +205,7 @@ std::vector<Recommendation> apply_at_start(platform::Settings& settings, const M
     note(key::kWidescreen, "Automatic fills the window at least as well as " + shape);
   for (const Recommendation& r : for_machine(machine, settings)) {
     if (!programs(settings, r.key) || settings.value(r.key) == r.value) continue;
-    if (settings.set(r.key, r.value).ok()) {
-      note(r.key, r.why);
-      mark_set_by_program(settings, r.key);
-    }
+    if (settings.set(r.key, r.value).ok()) note(r.key, r.why);
   }
   if (!settings.overridden(key::kRecommended)) (void)settings.set(key::kRecommended, std::to_string(kVersion));
   return changed;

@@ -94,7 +94,7 @@ std::vector<SettingDef> game_setting_definitions() {
                          {"sharp_smooth_edges", "Sharp pixels, smooth edges"},
                          {"smooth", "Smooth (bilinear)"},
                          {"sharp", "Sharp (nearest)"}},
-                        "smooth_pixel_art"));
+                        "sharp_smooth_edges"));
   defs.push_back(choice(key::kScreenEffect, "Picture", "Screen effect",
                         "Draws over the screens the dark lines of an old television's picture, or the fine grid "
                         "between the pixels of the DS's own screens. Only where the screens are shown at twice "

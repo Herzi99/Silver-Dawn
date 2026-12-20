@@ -80,8 +80,8 @@ TEST(recommended_anti_aliasing_follows_the_graphics_device) {
   CHECK(processor.set(key::k3DDrawing, "processor").ok());
   recommended::apply_at_start(processor, machine(2560, 1080));
   CHECK(processor.is_default(key::kAntiAliasing) && processor.is_default(key::kWidescreen));
-  // Smooth pixel art everywhere.
-  CHECK(processor.value(key::kScreenFilter) == "smooth_pixel_art");
+  // The screen filter stays as it is (to be chosen yet).
+  CHECK(processor.is_default(key::kScreenFilter));
 }
 
 TEST(recommended_settings_never_change_what_the_player_chose) {
@@ -102,7 +102,7 @@ TEST(recommended_settings_never_change_what_the_player_chose) {
   Settings old(bd::ui::game_setting_definitions());
   CHECK(old.set(key::kScreenFilter, "sharp_smooth_edges").ok());  // The default up to now.
   recommended::apply_at_start(old, machine(1920, 1080));
-  CHECK(old.value(key::kScreenFilter) == "smooth_pixel_art");
+  CHECK(old.value(key::kScreenFilter) == "sharp_smooth_edges");
 }
 
 TEST(recommended_settings_are_taken_once) {
@@ -214,10 +214,14 @@ TEST(new_defaults_replace_the_old_ones_once) {
            {key::kFrameRate, "original"}, {key::kAntiAliasing, "off"}, {key::kWidescreen, "off"}})
     CHECK(s.set(k, v).ok());
   const std::vector<bd::ui::Recommendation> changed = recommended::apply_at_start(s, machine(1920, 1080));
-  CHECK(s.value(key::kScreenFilter) == "smooth_pixel_art" && s.value(key::kArrangement) == "side_column");
+  CHECK(s.value(key::kScreenFilter) == "sharp_smooth_edges" && s.value(key::kArrangement) == "side_column");
   CHECK(s.value(key::kScaling) == "fill" && s.value(key::kFrameRate) == "screen");
   CHECK(s.value(key::kAntiAliasing) == "msaa4" && s.value(key::kWidescreen) == "auto");
-  CHECK(changed.size() >= 6);
+  CHECK(changed.size() >= 5);
+  // Each kept as set by the program, so that a slow computer may lower it.
+  for (const bd::ui::Recommendation& r : changed)
+    CHECK(s.value(key::kSetByProgram).find(r.key) != std::string::npos);
+  CHECK(s.value(key::kSetByProgram).find(std::string(key::kArrangement)) != std::string::npos);
   // What the player chose stays: but a fixed widescreen where the touch
   // screen is the large one becomes Automatic, once.
   Settings chosen(bd::ui::game_setting_definitions());
