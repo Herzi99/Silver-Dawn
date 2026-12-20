@@ -1659,6 +1659,7 @@ void GameScreen::draw_screen(int i, const Between* between) {
   shown_3d_[n] = nullptr;
   narrow_[n] = false;
   flat_[n] = false;
+  field_[n] = false;
   const nds::Display::ScreenFill& fill = *view.fills[n];
   const nds::Frame2D& lines = *view.lines[n];
   const gfx::Rect& place = i == 0 ? screens_.top : screens_.bottom;
@@ -1696,6 +1697,9 @@ void GameScreen::draw_screen(int i, const Between* between) {
     // Smooth pixel art: a flat scene (a menu's letters and icons in 3D) is
     // smoothed as the 2D is.
     picture.flat_scene = scene != nullptr && !in_perspective(*scene);
+    field_[n] = scene != nullptr && !picture.flat_scene;
+    if (i == 1 && scene != nullptr && frames_run_ % 30 == 0)
+      log::writef(log::Level::Debug, "window", "touch screen scene: %zu vertices, field %d", scene->vertices.size(), field_[n] ? 1 : 0);
     bool failed = false;
     SDL_Texture* t =
         hardware_.draw(i, picture, scene, capture, &fill.lines, brightness, scale_3d(), failed, amount);
@@ -2072,16 +2076,18 @@ void GameScreen::draw() {
     update_title();
   }
   // With widescreen, the touch screen is the wide one, always (apply_settings).
-  // The touch screen 2D only (the name entry, a menu of its own) for a
-  // third of a second or more: the top screen's small picture not over it
-  // (gfx::LayoutOptions::bottom_2d), nor back over it at once, so that a
-  // fade between two pictures does not move it.
-  const bool flat_now = shown_3d_[1] != nullptr && flat_[1];
+  // The touch screen without the 3D field or a battle in perspective (the
+  // name entry, the menus, the story's pages) for a third of a second or
+  // more: the top screen's small picture not over it (gfx::LayoutOptions::
+  // bottom_2d), nor back over it at once, so that a fade between two
+  // pictures does not move it.
+  const bool flat_now = shown_3d_[1] != nullptr && !field_[1];
   if (flat_now == bottom_2d_) {
     bottom_2d_frames_ = 0;
   } else if (++bottom_2d_frames_ >= 20) {
     bottom_2d_ = flat_now;
     bottom_2d_frames_ = 0;
+    log::writef(log::Level::Debug, "window", "the touch screen %s", flat_now ? "shows no field: the top screen's picture is not over it" : "shows the field");
   }
   layout_.bottom_2d = bottom_2d_;
   screens_ = gfx::lay_out(width, height, layout_);

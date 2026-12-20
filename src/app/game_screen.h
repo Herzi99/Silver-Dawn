@@ -413,6 +413,7 @@ class GameScreen {
   // drawn as the DS's screen, with the rim light beside it).
   std::array<bool, 2> narrow_{};
   std::array<bool, 2> flat_{};  // No 3D on the screen (no scene, no capture): 2D only, as a menu.
+  std::array<bool, 2> field_{};  // A scene in perspective on the screen: the field, a battle, the title.
   // The touch screen counted as 2D only for the layout (draw()), and for how
   // many pictures it has been otherwise.
   bool bottom_2d_ = false;
