@@ -56,6 +56,7 @@ add_executable(bd_tests
   test_stick_walk.cpp
   test_encounter_rate.cpp
   test_battle_enemies.cpp
+  test_practice_battle.cpp
   test_djinn_count.cpp
   test_djinn_places.cpp
   test_treasure.cpp

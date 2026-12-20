@@ -1214,6 +1214,11 @@ bool GameScreen::handle_window_key(const SDL_KeyboardEvent& k) {
 }
 
 bool GameScreen::handle_events() {
+  if (practice_wanted_.exchange(false)) {
+    menu_first_page_ = MenuPage::Practice;
+    menu_open_ = true;
+    practice_choice_loaded_ = false;
+  }
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
     switch (event.type) {
@@ -1473,6 +1478,14 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
   encounter_rate_.frame(memory, config.encounter_rate);
+  {
+    const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
+    const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
+                       memory.read32(scene) == game::PartyFollow::kFieldControlTable;
+    practice_.frame(memory, field);
+    if (practice_.take_asking()) practice_wanted_.store(true);
+    if (std::string note = practice_.take_note(); !note.empty()) log::info("game", note);
+  }
   {
     std::vector<game::BattleEnemy> enemies = game::BattleEnemies::read(memory);
     if (!enemies.empty()) fought_.saw(enemies);
@@ -2399,7 +2412,7 @@ bool GameScreen::run_menu() {
       // The mouse wheel goes through the menu's pages (down: the next),
       // unless it is over something that scrolls, which it then scrolls.
       if (event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.y != 0 && !menu_wheel_scrolls() &&
-          !book_.waiting_for_input()) {
+          !book_.waiting_for_input() && menu_page_ != MenuPage::Practice) {
         turn_menu_page(event.wheel.y < 0 ? 1 : -1);
         continue;
       }
@@ -2512,6 +2525,12 @@ void GameScreen::draw_menu() {
     ImGui::End();
     return;
   }
+  if (menu_page_ == MenuPage::Practice) {
+    ImGui::Begin("Practice", nullptr, flags);
+    draw_practice_page();
+    ImGui::End();
+    return;
+  }
   ImGui::Begin("Settings", nullptr, flags);
   if (ImGui::Button(i18n::tr("Back"))) menu_page_ = MenuPage::Main;
   ImGui::SameLine();
@@ -2520,6 +2539,101 @@ void GameScreen::draw_menu() {
   ImGui::PopStyleColor();
   app_.settings_changed(book_.draw(app_.settings));
   ImGui::End();
+}
+
+void GameScreen::draw_practice_page() {
+  using game::PracticeBattle;
+  using game::PracticeSetup;
+  PracticeSetup& c = practice_choice_;
+  if (!practice_choice_loaded_) {
+    c = practice_.setup();
+    practice_choice_loaded_ = true;
+  }
+  const std::vector<ui::PartyMember> party =
+      ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize));
+  const std::map<std::uint32_t, std::string> fought = fought_.all();
+
+  ImGui::TextWrapped("%s", i18n::tr("A practice battle: choose the enemies, their strength and who fights. "
+                                    "It is only practice: no experience, coins or items."));
+  ImGui::Spacing();
+  int total = 0;
+  for (const PracticeSetup::Enemy& e : c.enemies) total += e.count;
+
+  // Left: the enemies the save has fought; right: the battle.
+  const float half = ImGui::GetContentRegionAvail().x * 0.5f - ImGui::GetStyle().ItemSpacing.x;
+  const float list_height = ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() * 2.5f;
+  ImGui::BeginChild("fought", ImVec2(half, list_height), ImGuiChildFlags_Borders);
+  ImGui::TextDisabled("%s", i18n::tr("Enemies you have fought"));
+  if (fought.empty()) ImGui::TextWrapped("%s", i18n::tr("None yet: enemies are listed once you have fought them."));
+  for (const auto& [id, name] : fought) {
+    if (id < PracticeBattle::kFirstEnemy || id >= PracticeBattle::kFirstEnemy + PracticeBattle::kEnemyCount) continue;
+    const bool full = total >= PracticeBattle::kMostEnemies || static_cast<int>(c.enemies.size()) >= PracticeBattle::kSlots;
+    const bool in = std::any_of(c.enemies.begin(), c.enemies.end(), [&](const PracticeSetup::Enemy& e) { return e.id == id; });
+    ImGui::BeginDisabled(full || in);
+    if (ImGui::Selectable((name + "##e" + std::to_string(id)).c_str(), in)) c.enemies.push_back({id, 1});
+    ImGui::EndDisabled();
+  }
+  ImGui::EndChild();
+  ImGui::SameLine();
+  ImGui::BeginChild("battle", ImVec2(0, list_height), ImGuiChildFlags_Borders);
+  ImGui::TextDisabled("%s", i18n::trf("The enemies ({0} of {1})", {std::to_string(total), std::to_string(PracticeBattle::kMostEnemies)}).c_str());
+  for (std::size_t i = 0; i < c.enemies.size(); ++i) {
+    PracticeSetup::Enemy& e = c.enemies[i];
+    ImGui::PushID(static_cast<int>(i));
+    const auto name = fought.find(e.id);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(name != fought.end() ? name->second.c_str() : std::to_string(e.id).c_str());
+    ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.55f);
+    ImGui::BeginDisabled(e.count <= 1);
+    if (ImGui::SmallButton("-")) --e.count;
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::Text("%d", e.count);
+    ImGui::SameLine();
+    ImGui::BeginDisabled(e.count >= PracticeBattle::kMostOfOne || total >= PracticeBattle::kMostEnemies);
+    if (ImGui::SmallButton("+")) ++e.count;
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    bool gone = ImGui::SmallButton("x");
+    ImGui::PopID();
+    if (gone) {
+      c.enemies.erase(c.enemies.begin() + static_cast<std::ptrdiff_t>(i));
+      break;
+    }
+  }
+  ImGui::Separator();
+  ImGui::TextDisabled("%s", i18n::tr("Strength of the enemies (level and stats)"));
+  ImGui::SetNextItemWidth(-1);
+  ImGui::SliderInt("##strength", &c.strength, PracticeBattle::kLeastStrength, PracticeBattle::kMostStrength, "%d %%");
+  ImGui::Separator();
+  ImGui::TextDisabled("%s", i18n::tr("Who fights (click in the order they are to stand; up to four)"));
+  for (const ui::PartyMember& m : party) {
+    const auto at = std::find(c.party.begin(), c.party.end(), m.who);
+    const bool in = at != c.party.end();
+    std::string label = m.name + "  " + i18n::trf("Lv {0}", {std::to_string(m.level)});
+    if (in) label = std::to_string(at - c.party.begin() + 1) + ". " + label;
+    ImGui::BeginDisabled(!in && c.party.size() >= 4);
+    if (ImGui::Selectable((label + "##p" + std::to_string(m.who)).c_str(), in)) {
+      if (in) c.party.erase(at);
+      else c.party.push_back(m.who);
+    }
+    ImGui::EndDisabled();
+  }
+  if (c.party.empty()) ImGui::TextDisabled("%s", i18n::tr("None chosen: the party as it stands."));
+  ImGui::EndChild();
+
+  ImGui::Spacing();
+  ImGui::BeginDisabled(c.enemies.empty());
+  if (ImGui::Button(i18n::tr("Done"), ImVec2(ImGui::GetFontSize() * 10, 0))) {
+    practice_.set(c);
+    log::info("game", "practice battle chosen");
+    menu_open_ = false;
+  }
+  ImGui::EndDisabled();
+  ImGui::SameLine();
+  if (ImGui::Button(i18n::tr("Cancel"), ImVec2(ImGui::GetFontSize() * 10, 0))) menu_open_ = false;
+  ImGui::SameLine();
+  ImGui::TextDisabled("%s", i18n::tr("Then answer the keeper in the game."));
 }
 
 game::Treasure::Opened GameScreen::treasure_opened() const {

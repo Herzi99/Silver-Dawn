@@ -1,0 +1,76 @@
+#include <unordered_map>
+
+#include "game/practice_battle.h"
+#include "test.h"
+
+using bd::game::PracticeBattle;
+using bd::game::PracticeSetup;
+
+namespace {
+
+class Memory : public bd::game::GuestMemory {
+ public:
+  std::uint32_t read32(std::uint32_t address) const override {
+    const auto i = words.find(address);
+    return i == words.end() ? 0 : i->second;
+  }
+  void write32(std::uint32_t address, std::uint32_t value) override { words[address] = value; }
+  std::unordered_map<std::uint32_t, std::uint32_t> words;
+};
+
+void flag(Memory& m, std::uint32_t n, bool on) {
+  std::uint32_t& w = m.words[PracticeBattle::kFlags + 4 * (n / 32)];
+  w = on ? w | (1u << (n % 32)) : w & ~(1u << (n % 32));
+}
+
+void battle_code(Memory& m) {
+  for (std::uint32_t i = 0; i < PracticeBattle::kEnemyCount; ++i) {
+    const std::uint32_t row = PracticeBattle::kEnemies + i * PracticeBattle::kEnemySize;
+    m.words[row] = PracticeBattle::kFirstEnemy + i;
+    m.words[row + 4] = 10 | (100u << 16);  // Level 10, 100 HP.
+    m.words[row + 0x54] = 50;              // Experience.
+  }
+  m.words[PracticeBattle::kGroups + 4] = PracticeBattle::kNoEnemy;
+}
+
+}  // namespace
+
+TEST(practice_battle_checks_the_setup) {
+  PracticeSetup s;
+  s.enemies = {{34, 9}, {12, 3}, {5, 1}, {40, 1}};
+  s.strength = 1000;
+  s.party = {0, 0, 3, 9, 1, 2, 4};
+  const PracticeSetup c = PracticeBattle::checked(s);
+  CHECK(c.enemies.size() == 2);  // 3 + 2 is the most; id 5 is no enemy.
+  CHECK(c.enemies[0].count == 3);
+  CHECK(c.enemies[1].count == 2);
+  CHECK(c.strength == PracticeBattle::kMostStrength);
+  CHECK(c.party.size() == 4);
+  CHECK(c.party[0] == 0 && c.party[1] == 3);
+}
+
+TEST(practice_battle_fills_the_group_and_puts_it_back) {
+  Memory m;
+  m.words[PracticeBattle::kGameCodeAddress] = PracticeBattle::kGameCode;
+  m.words[PracticeBattle::kPartyOrder & ~3u] = 0x01000000;  // Party order bytes start at ...F2.
+  PracticeBattle p;
+  p.set({{{34, 2}}, 200, {}});
+  flag(m, PracticeBattle::kFightFlag, true);
+  p.frame(m, true);  // Waits for the battle code.
+  battle_code(m);
+  const std::uint32_t row = PracticeBattle::kEnemies + (34 - PracticeBattle::kFirstEnemy) * PracticeBattle::kEnemySize;
+  const std::uint32_t group = PracticeBattle::kGroups + PracticeBattle::kGroup * PracticeBattle::kGroupSize;
+  const std::uint32_t before = m.words[row + 4];
+  p.frame(m, false);
+  CHECK(m.words[group + 4] == (34u | (2u << 16) | (2u << 24)));
+  CHECK(m.words[group + 8] == PracticeBattle::kNoEnemy);
+  CHECK((m.words[row + 4] & 0xFF) == 20);
+  CHECK((m.words[row + 4] >> 16) == 200);
+  CHECK(m.words[row + 0x54] == 0);
+  CHECK(((m.words[PracticeBattle::kFlags + 4 * (PracticeBattle::kFightFlag / 32)] >> (PracticeBattle::kFightFlag % 32)) & 1) == 0);
+  p.frame(m, false);  // The battle.
+  p.frame(m, true);   // Back on the field, the battle code still there.
+  CHECK(m.words[row + 4] == before);
+  CHECK(m.words[row + 0x54] == 50);
+  CHECK(!p.take_note().empty());
+}

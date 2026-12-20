@@ -51,6 +51,7 @@
 #include "game/texture_slot_extension.h"
 #include "game/encounter_rate.h"
 #include "game/fought_enemies.h"
+#include "game/practice_battle.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
 #include "game/stick_walk.h"
@@ -124,7 +125,7 @@ class GameScreen {
     SDL_GamepadButton button;
     std::uint32_t bit;
   };
-  enum class MenuPage { Main, Settings, Djinn, Treasure };
+  enum class MenuPage { Main, Settings, Djinn, Treasure, Practice };
   // The mouse wheel in the menu: whether it scrolls what is under it, and
   // going a page on (or back).
   bool menu_wheel_scrolls() const;
@@ -478,6 +479,14 @@ class GameScreen {
   game::EncounterRate encounter_rate_;
   // The enemies this save has fought (for the training ground's own battles).
   game::FoughtEnemies fought_;
+  // Practice battles at the training ground: the keeper asks (set by the
+  // game's thread; the menu opens on the practice page), and what is chosen
+  // there (the page's own copy while it is open).
+  game::PracticeBattle practice_;
+  std::atomic<bool> practice_wanted_{false};
+  game::PracticeSetup practice_choice_;
+  bool practice_choice_loaded_ = false;
+  void draw_practice_page();
   bool was_skipping_ = false;
   game::StickWalk stick_walk_;
   // The party behind the leader (game/party_follow.h; Settings, Quality of
