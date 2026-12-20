@@ -306,13 +306,13 @@ if(MSVC)
 else()
   target_compile_options(bd_stb_image_write PRIVATE -w -O2)
 endif()
-add_library(bd_gfx STATIC src/gfx/pixel_art_scale.cpp src/gfx/png_file.cpp src/gfx/screen_image.cpp src/gfx/screen_layout.cpp)
+add_library(bd_gfx STATIC src/gfx/png_file.cpp src/gfx/screen_image.cpp src/gfx/screen_layout.cpp)
 target_link_libraries(bd_gfx PUBLIC bd_core PRIVATE bd_stb_image_write)
 add_library(bd_input STATIC src/input/bindings.cpp)
 target_link_libraries(bd_input PUBLIC bd_core)
 # What Silver Dawn knows of the game itself: the skip of the opening,
 # walking with the stick and the party walking behind the leader.
-add_library(bd_game STATIC src/game/menu_wheel.cpp src/game/quick_heal.cpp src/game/quick_heal_slot.cpp src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp src/game/encounter_rate.cpp src/game/battle_enemies.cpp src/game/fought_enemies.cpp src/game/practice_battle.cpp src/game/djinn_count.cpp src/game/djinn_places.cpp src/game/treasure.cpp src/game/heap_extension.cpp src/game/texture_slot_extension.cpp)
+add_library(bd_game STATIC src/game/menu_wheel.cpp src/game/quick_heal.cpp src/game/quick_heal_slot.cpp src/game/psynergy_wheel.cpp src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp src/game/encounter_rate.cpp src/game/battle_enemies.cpp src/game/fought_enemies.cpp src/game/practice_battle.cpp src/game/djinn_count.cpp src/game/djinn_places.cpp src/game/treasure.cpp src/game/heap_extension.cpp src/game/texture_slot_extension.cpp)
 target_link_libraries(bd_game PUBLIC bd_core bd_runtime bd_rom)
 # What the window program's own screens show and keep, without the screens:
 # the settings and their descriptions, and following the game builder.
@@ -406,6 +406,7 @@ if(BD_BUILD_APP)
     src/app/launcher.cpp
     src/app/menu_skin.cpp
     src/app/side_menu.cpp
+    src/app/psynergy_wheel_view.cpp
     src/app/tracker_look.cpp
     src/app/character_layer.cpp
     src/app/texture_pack.cpp
@@ -494,7 +495,6 @@ if(TARGET silver-dawn)
   install(FILES ${bd_libogg_SOURCE_DIR}/COPYING DESTINATION licenses RENAME libogg.txt)
   install(FILES ${bd_libvorbis_SOURCE_DIR}/COPYING DESTINATION licenses RENAME libvorbis.txt)
   install(FILES third_party/melonds/NOTICE.txt DESTINATION licenses RENAME melonDS.txt)
-  install(FILES third_party/xbr/NOTICE.txt DESTINATION licenses RENAME xBR.txt)
   if(NOT BD_SYSTEM_SDL)
     install(FILES ${sdl3_SOURCE_DIR}/LICENSE.txt DESTINATION licenses RENAME SDL3.txt)
   endif()

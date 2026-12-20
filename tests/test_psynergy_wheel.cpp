@@ -1,0 +1,101 @@
+// The Psynergy wheel (game/psynergy_wheel.h): what it lists and how it casts.
+#include <unordered_map>
+
+#include "game/psynergy_wheel.h"
+#include "game/quick_heal.h"
+#include "test.h"
+
+using bd::game::PsynergyWheel;
+using bd::game::QuickHeal;
+
+namespace {
+
+class Memory : public bd::game::GuestMemory {
+ public:
+  std::uint32_t read32(std::uint32_t address) const override {
+    const auto i = words.find(address);
+    return i == words.end() ? 0 : i->second;
+  }
+  void write32(std::uint32_t address, std::uint32_t value) override { words[address] = value; }
+  std::unordered_map<std::uint32_t, std::uint32_t> words;
+};
+
+void put8(Memory& m, std::uint32_t a, std::uint8_t v) {
+  const std::uint32_t w = m.read32(a & ~3u), s = (a & 3) * 8;
+  m.write32(a & ~3u, (w & ~(0xFFu << s)) | (std::uint32_t{v} << s));
+}
+
+// An ability's row: its element, icon, what it does on the field, PP.
+void put_ability(Memory& m, std::uint16_t id, std::uint8_t element, std::uint16_t icon, std::uint8_t field,
+                 std::uint8_t pp) {
+  const std::uint32_t at = QuickHeal::kAbilities + id * QuickHeal::kAbilitySize;
+  put8(m, at + 2, element);
+  bd::game::write16(m, at + 4, icon);
+  put8(m, at + 6, field);
+  put8(m, at + 9, pp);
+}
+
+std::uint32_t character(int who) { return QuickHeal::kCharacters + static_cast<std::uint32_t>(who) * QuickHeal::kCharacterSize; }
+
+void put_member(Memory& m, int slot, int who, int hp, int pp, std::initializer_list<std::uint16_t> known) {
+  put8(m, QuickHeal::kPartyOrder + static_cast<std::uint32_t>(slot), static_cast<std::uint8_t>(who));
+  put8(m, QuickHeal::kPartyOrder + static_cast<std::uint32_t>(slot) + 1, 0xFF);
+  const std::uint32_t c = character(who);
+  bd::game::write16(m, c + QuickHeal::kHp, static_cast<std::uint16_t>(hp));
+  bd::game::write16(m, c + QuickHeal::kPp, static_cast<std::uint16_t>(pp));
+  bd::game::write16(m, c + PsynergyWheel::kMaxPp, 40);
+  int k = 0;
+  for (std::uint16_t id : known) bd::game::write16(m, c + QuickHeal::kKnown + 2u * static_cast<std::uint32_t>(k++), id);
+}
+
+Memory a_party() {
+  Memory m;
+  m.write32(QuickHeal::kGameCodeAddress, QuickHeal::kGameCode);
+  put_ability(m, 0xD8, 0, 0x489, 1, 0);   // Move: Venus, on the field.
+  put_ability(m, 0x5A, 2, 0x448, 2, 5);   // A Mars one, 5 PP.
+  put_ability(m, 0xC6, 0, 0x434, 0, 3);   // Cure: healing, not on the field's list here.
+  put_ability(m, 0x30, 3, 0x45C, 3, 12);  // A Jupiter one, 12 PP.
+  put_member(m, 0, 0, 50, 20, {0xD8, 0xC6});
+  put_member(m, 1, 2, 30, 4, {0x5A, 0x8030});  // The class's mark (bit 15) is no part of the number.
+  put_member(m, 2, 3, 0, 30, {0x5A, 0x30});    // Down: cannot cast.
+  return m;
+}
+
+}  // namespace
+
+TEST(psynergy_wheel_lists_the_field_psynergy_without_healing) {
+  const Memory m = a_party();
+  const auto list = PsynergyWheel::read(m);
+  CHECK(list.size() == 3);
+  if (list.size() != 3) return;
+  // Venus, Mars, Jupiter: the elements' order, then the party's.
+  CHECK(list[0].id == 0xD8 && list[0].element == 0 && list[0].usable && list[0].caster == 0);
+  CHECK(list[0].icon == 0x489 + PsynergyWheel::kIconFileBase);
+  // Mars: the one with 4 PP cannot pay 5; the other is down: not usable,
+  // shown with the one who has the most PP.
+  CHECK(list[1].id == 0x5A && list[1].element == 2 && !list[1].usable && list[1].caster == 3 && list[1].caster_pp == 30);
+  CHECK(list[2].id == 0x30 && list[2].element == 3 && !list[2].usable && list[2].caster == 3);
+}
+
+TEST(psynergy_wheel_another_game_lists_nothing) {
+  Memory m = a_party();
+  m.write32(QuickHeal::kGameCodeAddress, 0);
+  CHECK(PsynergyWheel::read(m).empty());
+}
+
+TEST(psynergy_wheel_casts_through_l) {
+  Memory m = a_party();
+  PsynergyWheel wheel;
+  const std::uint32_t l = PsynergyWheel::kButtonL;
+  // L held by the player: let go for a frame first, so that the game sees a
+  // new press; the Psynergy put on L.
+  CHECK((wheel.frame(m, l, 0xD8) & l) == 0);
+  CHECK(bd::game::read16(m, PsynergyWheel::kShortcutL) == (PsynergyWheel::kShortcutSet | 0xD8));
+  for (int i = 0; i < PsynergyWheel::kPressFrames; ++i) CHECK((wheel.frame(m, 0, 0) & l) != 0);
+  CHECK(!wheel.casting());
+  CHECK((wheel.frame(m, 0, 0) & l) == 0);
+  // Another wish while one is cast is not taken.
+  wheel.frame(m, 0, 0x5A);
+  wheel.frame(m, 0, 0x30);
+  CHECK(bd::game::read16(m, PsynergyWheel::kShortcutL) == (PsynergyWheel::kShortcutSet | 0x5A));
+}

@@ -87,11 +87,8 @@ std::vector<SettingDef> game_setting_definitions() {
                         "Scales the screens by whole numbers, or to fill the window.",
                         {{"whole", "Whole numbers"}, {"fill", "Fill the window"}}, "fill"));
   defs.push_back(choice(key::kScreenFilter, "Picture", "Screen filtering",
-                        "Sets how the screens' pixels are smoothed when scaled. Smooth pixel art draws the "
-                        "slopes and curves of the text, the menus and the figures as smooth lines, and keeps their "
-                        "straight edges sharp; the 3D drawn by the graphics hardware stays as it is.",
-                        {{"smooth_pixel_art", "Smooth pixel art (xBR)"},
-                         {"sharp_smooth_edges", "Sharp pixels, smooth edges"},
+                        "Sets how the screens' pixels are smoothed when scaled.",
+                        {{"sharp_smooth_edges", "Sharp pixels, smooth edges"},
                          {"smooth", "Smooth (bilinear)"},
                          {"sharp", "Sharp (nearest)"}},
                         "sharp_smooth_edges"));
@@ -251,6 +248,13 @@ std::vector<SettingDef> game_setting_definitions() {
                         "place of a Psynergy put on R.",
                         true));
   defs.back().note = "the icon at the top right, or R";
+  defs.push_back(toggle(key::kPsynergyWheel, "Game", "Psynergy wheel",
+                        "On the field, hold the right mouse button: the party's Psynergy for the field (not the "
+                        "healing ones) are shown around the mouse, by element. Point at an element, then further out "
+                        "at a Psynergy, and let go to cast it; the mouse wheel steps through the elements. Grey ones "
+                        "cannot be cast now. What is cast is put on L.",
+                        true));
+  defs.back().note = "the right mouse button, held";
   defs.push_back(choice(key::kEncounterRate, "Game", "Random battles",
                         "How often battles come while walking: as the game has them, half as often, twice as often "
                         "or never. Battles of the story, and those you start yourself, stay as they are.",
@@ -590,7 +594,6 @@ gfx::ScreenFilter screen_filter(const platform::Settings& settings) {
   const std::string& v = settings.choice(key::kScreenFilter);
   if (v == "smooth") return gfx::ScreenFilter::Smooth;
   if (v == "sharp") return gfx::ScreenFilter::Sharp;
-  if (v == "smooth_pixel_art") return gfx::ScreenFilter::SmoothPixelArt;
   return gfx::ScreenFilter::SharpSmoothEdges;
 }
 

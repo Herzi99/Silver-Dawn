@@ -44,7 +44,9 @@ struct Frame2D {
   //        to the screen that go on plain at the left side (a bit each),
   //        then at the right (DisplayEngine::plain_beyond); from bit 16,
   //        the translucent sheets that go on with their edge, the same
-  //        (DisplayEngine::kEdgeLeft)
+  //        (DisplayEngine::kEdgeLeft); from bit 24 and 28, how many
+  //        columns in their edge lies at the left and the right
+  //        (DisplayEngine::kEdgeInsetMost)
   static constexpr int kWords = 24;
   static constexpr std::uint32_t kCaptureMiddle = 1u << 2;
   static constexpr std::size_t kCopySize = 0x400;  // A palette or sprite attribute copy: 1 KiB.

@@ -358,16 +358,27 @@ unsigned DisplayEngine::plain_beyond(int line) {
     // A translucent sheet: its edge goes on (plain or not beyond).
     const bool sheet = ((blend_control_ >> 6) & 3) == 1 && (blend_control_ & (1u << n)) != 0 && at_screen_place(n);
     for (int side = 0; side < 2 && sheet; ++side) {
-      const int first = side == 0 ? 0 : kWidth - kEdgeColumns;
+      // Its edge: the outermost solid column, a few in where the outermost
+      // ones are see-through (a sheet one tile short of the screen's width).
+      const int step = side == 0 ? 1 : -1;
+      int edge = side == 0 ? 0 : kWidth - 1, inset = 0;
       u32 want = 0, colour = 0;
-      bool same = fixed_pixel(n, line, side == 0 ? 0 : kWidth - 1, want);
-      for (int x = first; x < first + kEdgeColumns && same; ++x) {
-        same = fixed_pixel(n, line, x, colour);
+      while (inset <= kEdgeInsetMost && !fixed_pixel(n, line, edge, want)) {
+        edge += step;
+        ++inset;
+      }
+      bool same = inset <= kEdgeInsetMost;
+      for (int k = 0; k < kEdgeColumns && same; ++k) {
+        same = fixed_pixel(n, line, edge + step * k, colour);
         for (unsigned shift = 0; shift < 18 && same; shift += 6)
           same = std::max(part_of(colour, shift), part_of(want, shift)) - std::min(part_of(colour, shift), part_of(want, shift)) <=
                  kPlainSlack;
       }
-      if (same) plain |= (side == 0 ? kEdgeLeft : kEdgeRight) << n;
+      if (same) {
+        plain |= (side == 0 ? kEdgeLeft : kEdgeRight) << n;
+        plain = (plain & ~(0xFu << (side == 0 ? kInsetLeftShift : kInsetRightShift))) |
+                (unsigned(inset) << (side == 0 ? kInsetLeftShift : kInsetRightShift));
+      }
     }
     if (!fixed_at_sides(n)) continue;
     // At the left side the picture's last kSideColumns go on, at the right
@@ -420,7 +431,8 @@ bool DisplayEngine::at_screen_place(unsigned n) {
 
 void DisplayEngine::draw_edge(unsigned n, int line) {
   u32 colour = 0;
-  if (!fixed_pixel(n, line, origin_ < 0 ? 0 : kWidth - 1, colour)) return;
+  const int inset = int((plain_ >> (origin_ < 0 ? kInsetLeftShift : kInsetRightShift)) & 0xF);
+  if (!fixed_pixel(n, line, origin_ < 0 ? inset : kWidth - 1 - inset, colour)) return;
   for (int x = 0; x < columns_; ++x) place(n, x, colour);
 }
 

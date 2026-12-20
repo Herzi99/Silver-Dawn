@@ -112,12 +112,6 @@ class Hardware3D {
   void set_anti_aliasing(int samples);
   int msaa_samples() const { return msaa_samples_; }  // As in use: 1 for none.
 
-  // Smooth pixel art (Silver Dawn, Screen filtering): the screens' 2D
-  // pictures smoothed as compose.frag's smooth_2d() does (gfx/
-  // pixel_art_scale.h) as they are put together with the scene, above 1x;
-  // the scene itself is not.
-  void set_smooth_2d(bool on) { smooth_2d_ = on; }
-
   // At most `most` pictures' passes handed to the GPU and not yet done; 0
   // for no limit (the default). With more, picture_done() waits for the
   // oldest picture's. The pipelined main thread (docs/DEVELOPMENT.md, "The
@@ -175,10 +169,6 @@ class Hardware3D {
     // The 3D layer's scroll across on each line (nds::DisplayEngine::
     // scroll_3d()), by which the scene is moved; null for none.
     const std::array<std::int16_t, 192>* scroll_3d = nullptr;
-    // Smooth pixel art (set_smooth_2d): the scene is flat (a menu's letters
-    // and icons drawn in 3D, no perspective), so that it is smoothed as the
-    // 2D is, from the colour at each DS pixel's middle.
-    bool flat_scene = false;
   };
   // A screen (`which`: 0 the top, 1 the bottom) with `scene` (if any) and
   // the kept capture numbered `capture` (if not 0) put in, `scale` times as
@@ -254,7 +244,7 @@ class Hardware3D {
   struct ComposeUniforms {
     float brightness[4];  // 1 towards white, 2 towards black; how far (0 to 1).
     // 1 for a capture; 1 for the modern effects (modern_effects()); for a
-    // screen, the scale for smooth_2d (set_smooth_2d), else 0.
+    // capture, the weights of its two sources by time (compose.frag).
     float options[4];
     std::uint32_t capture[4];  // How a capture is made (shaders/compose.frag).
     std::uint32_t edge[4];     // The rasterizer's pixels: width, height, 0, 1 where they are the scene's.
@@ -384,19 +374,11 @@ class Hardware3D {
   SDL_GPUGraphicsPipeline* outline_pipeline_ = nullptr;   // shaders/outline.frag
   SDL_GPUGraphicsPipeline* resolve_pipeline_ = nullptr;   // shaders/resolve.frag
   SDL_GPUGraphicsPipeline* blur_pipeline_ = nullptr;      // shaders/blur.frag
-  SDL_GPUGraphicsPipeline* pixel_art_pipeline_ = nullptr; // shaders/pixel_art.frag
-  // shaders/compose.frag made with SMOOTH_2D: with Smooth pixel art (smooth_2d()).
-  SDL_GPUGraphicsPipeline* compose_smooth_pipeline_ = nullptr;
-  bool smooth_failed_ = false;
-  // Makes the two pipelines of Smooth pixel art, when first used; false
-  // where they cannot be made.
-  bool smooth_pipelines();
   // Kept for the MSAA pipelines, made when asked for (set_anti_aliasing).
   SDL_GPUShader* scene_vertex_shader_ = nullptr;
   SDL_GPUShader* scene_fragment_shader_ = nullptr;
   SDL_GPUGraphicsPipeline* msaa_pipelines_[16] = {};  // As scene_pipelines_, with msaa_samples_ points.
   int msaa_samples_ = 1;
-  bool smooth_2d_ = false;
   SDL_GPUTexture* msaa_colour_ = nullptr;   // MSAA: the scene's colour, depths, numbers and depth
   SDL_GPUTexture* msaa_fog_ = nullptr;      // buffer with msaa_samples_ points a pixel; only the
   SDL_GPUTexture* msaa_numbers_ = nullptr;  // colour is kept (resolved into scene_target_).
@@ -412,9 +394,6 @@ class Hardware3D {
   SDL_GPUTexture* screen_ = nullptr;
   SDL_GPUTexture* bank_ = nullptr;  // A bank of video memory, 256 by 256, for a capture's second source.
   SDL_GPUTexture* sides_ = nullptr;  // Picture::sides, as screen_ holds the screen's pixels.
-  // Smooth pixel art: the edges across the corners of the screen's pixels and
-  // its sides' (shaders/pixel_art.frag).
-  SDL_GPUTexture* pixel_edges_ = nullptr;
   SDL_GPUTransferBuffer* transfer_ = nullptr;
   std::uint32_t transfer_size_ = 0;
   SDL_GPUBuffer* vertices_ = nullptr;

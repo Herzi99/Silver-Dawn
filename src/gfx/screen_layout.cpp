@@ -246,7 +246,7 @@ int prescale_factor(double scale, int largest_texture) {
 }
 
 int enlarge_factor(ScreenFilter filter, double scale, int largest_texture, int made_at) {
-  if ((filter != ScreenFilter::SharpSmoothEdges && filter != ScreenFilter::SmoothPixelArt) || made_at < 1) return made_at;
+  if (filter != ScreenFilter::SharpSmoothEdges || made_at < 1) return made_at;
   // The smallest whole multiple of the picture at or above the scale, so that
   // each of its pixels stays a block and the smoothing only shrinks.
   const int at_least = prescale_factor(scale, 1 << 30);

@@ -22,7 +22,6 @@
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/frame_log.h"
-#include "gfx/pixel_art_scale.h"
 #include "gfx/png_file.h"
 #include "gfx/screen_image.h"
 #include "imgui.h"
@@ -48,7 +47,6 @@ const char* filter_name(gfx::ScreenFilter filter) {
     case gfx::ScreenFilter::SharpSmoothEdges: return "sharp pixels, smooth edges";
     case gfx::ScreenFilter::Smooth: return "smooth";
     case gfx::ScreenFilter::Sharp: return "sharp";
-    case gfx::ScreenFilter::SmoothPixelArt: return "smooth pixel art";
   }
   return "sharp";
 }
@@ -133,10 +131,9 @@ GameScreen::~GameScreen() {
   if (bottom_ != nullptr) SDL_DestroyTexture(bottom_);
   for (SDL_Texture* t : enlarged_)
     if (t != nullptr) SDL_DestroyTexture(t);
-  for (SDL_Texture* t : smoothed_)
-    if (t != nullptr) SDL_DestroyTexture(t);
   for (SDL_Texture* t : rim_chain_)
     if (t != nullptr) SDL_DestroyTexture(t);
+  wheel_view_.release();
   if (logo_texture_ != nullptr) SDL_DestroyTexture(logo_texture_);
   if (hand_cursor_ != nullptr) {
     SDL_SetCursor(SDL_GetDefaultCursor());
@@ -510,7 +507,6 @@ void GameScreen::apply_settings(bool first) {
   for (SDL_Texture* texture : {top_, bottom_})
     SDL_SetTextureScaleMode(texture, filter_ == gfx::ScreenFilter::Smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
   enlarged_stale_ = {true, true};
-  hardware_.set_smooth_2d(filter_ == gfx::ScreenFilter::SmoothPixelArt);
   // The 3D scenes: by the graphics hardware where it can, else here.
   bool hardware = ui::hardware_3d(s) && (workarounds_ & debug::kWorkaroundProcessor3D) == 0;
   if (hardware && !hardware_tried_) {
@@ -1428,8 +1424,11 @@ bool GameScreen::handle_events() {
         // fall through it.
         if (const int notches = game::MenuWheel::notches(wheel_rest_, event.wheel.y,
                                                          event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED);
-            notches != 0)
-          wheel_turns_.fetch_add(notches);
+            notches != 0) {
+          // While the Psynergy wheel is open it steps through its elements.
+          if (wheel_view_.is_open()) wheel_view_.turn(notches);
+          else wheel_turns_.fetch_add(notches);
+        }
         break;
       case SDL_EVENT_MOUSE_BUTTON_DOWN: {
         // The middle button: the game's own camera again, and in the game's
@@ -1437,6 +1436,11 @@ bool GameScreen::handle_events() {
         if (event.button.button == SDL_BUTTON_MIDDLE) {
           camera_ = {};
           wheel_pressed_ = true;
+        }
+        // The right button, held on the field: the Psynergy wheel.
+        if (event.button.button == SDL_BUTTON_RIGHT && wheel_ready_.load() && !menu_open_) {
+          wheel_view_.open(ImVec2(event.button.x, event.button.y));
+          wheel_open_.store(true);
         }
         // The side column's Djinn line: the Djinn page.
         const SDL_FPoint at{event.button.x, event.button.y};
@@ -1451,6 +1455,14 @@ bool GameScreen::handle_events() {
         }
         break;
       }
+      case SDL_EVENT_MOUSE_BUTTON_UP:
+        // Let go: what the wheel points at is cast (game/psynergy_wheel.h).
+        if (event.button.button == SDL_BUTTON_RIGHT && wheel_view_.is_open()) {
+          if (const std::uint16_t chosen = wheel_view_.chosen(); chosen != 0) wheel_cast_.store(chosen);
+          wheel_view_.close();
+          wheel_open_.store(false);
+        }
+        break;
       case SDL_EVENT_GAMEPAD_ADDED:
         add_gamepad(event.gdevice.which);
         break;
@@ -1532,6 +1544,7 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   c.walk_speed = walk == "1.5" ? 1.5 : walk == "2" ? 2 : walk == "3" ? 3 : 1;
   c.enemy_hp = app_.settings.toggle(key::kEnemyHp);
   c.quick_heal = app_.settings.toggle(key::kQuickHeal);
+  c.psynergy_wheel = app_.settings.toggle(key::kPsynergyWheel);
   c.more_memory = app_.settings.toggle(key::kMoreMemory);
   c.more_texture_memory = app_.settings.toggle(key::kMoreTextureMemory);
   const std::string room = app_.settings.choice(key::kPolygonRoom);
@@ -1752,6 +1765,25 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
                                                static_cast<std::uint64_t>(heal_slot_.y1()) << 48
                                          : 0);
     if (wanted && config.quick_heal) quick_heal(memory, field && heal_slot_.showing());
+    // The Psynergy wheel (game/psynergy_wheel.h): while the field's
+    // shortcuts show, the player is free to act; the list is read while the
+    // wheel is open, and a Psynergy chosen is cast by L.
+    const bool ready = config.psynergy_wheel && field && game::QuickHeal::known_game(memory) &&
+                       game::BattleEnemies::read(memory).empty() && heal_slot_.shortcuts_shown(video);
+    wheel_ready_.store(ready);
+    if (ready && (wheel_open_.load() || frames_run_ % 30 == 0)) {
+      std::vector<game::WheelPsynergy> list = game::PsynergyWheel::read(memory);
+      std::array<std::string, 8> members;
+      for (const game::WheelPsynergy& p : list)
+        if (p.caster >= 0 && p.caster < 8 && members[static_cast<std::size_t>(p.caster)].empty())
+          members[static_cast<std::size_t>(p.caster)] = game::QuickHeal::name(memory, p.caster);
+      const std::lock_guard<std::mutex> lock(wheel_mutex_);
+      wheel_list_ = std::move(list);
+      wheel_members_ = std::move(members);
+    }
+    const std::uint16_t cast = wheel_cast_.exchange(0);
+    if (cast != 0 && ready) log::info("game", "the Psynergy wheel casts ability " + std::to_string(cast) + " by L");
+    held = psynergy_wheel_.frame(memory, held, ready ? cast : 0);
   }
   encounter_rate_.frame(memory, config.encounter_rate);
   {
@@ -1984,9 +2016,6 @@ void GameScreen::draw_screen(int i, const Between* between) {
     }
     if (scene != nullptr && i == 1 && !figures_.empty())
       scene = with_figures(scene, amount, between == nullptr && camera_turned() ? &turned_view_ : nullptr);
-    // Smooth pixel art: a flat scene (a menu's letters and icons in 3D) is
-    // smoothed as the 2D is.
-    picture.flat_scene = scene != nullptr && !in_perspective(*scene);
     bool failed = false;
     SDL_Texture* t =
         hardware_.draw(i, picture, scene, capture, &fill.lines, brightness, scale_3d(), failed, amount);
@@ -2008,48 +2037,8 @@ void GameScreen::draw_screen(int i, const Between* between) {
                    (lines.by_hardware ? lines.second_engine : picture.sides == nullptr);
     }
   }
-  smoothed_now_[n] = false;
   if (shown_3d_[n] != nullptr) return;
-  // Smooth pixel art: the processor's picture made larger here, to the
-  // whole multiple at or above the window's scale, at most 4 (and at least
-  // 2); draw() takes it from there as SharpSmoothEdges does.
   const std::vector<std::uint32_t>& screen = *view.screens[n];
-  if (filter_ == gfx::ScreenFilter::SmoothPixelArt && screen.size() == pixels_.size() / 4) {
-    frame_log::Scope frame_log_scope(frame_log::kUpload);
-    const int factor = std::clamp(static_cast<int>(std::ceil(screens_.scale - 0.001)), 2, 4);
-    SDL_Texture*& t = smoothed_[n];
-    if (t != nullptr && smoothed_factor_[n] != factor) {
-      SDL_DestroyTexture(t);
-      t = nullptr;
-    }
-    if (t == nullptr) {
-      smoothed_made_at_[n] = 0;
-      t = SDL_CreateTexture(app_.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
-                            gfx::kScreenWidth * factor, gfx::kScreenHeight * factor);
-      if (t != nullptr) {
-        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_NONE);
-        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
-      }
-      smoothed_factor_[n] = factor;
-    }
-    if (t != nullptr) {
-      // Made again only when the picture changed (menus and text boxes
-      // stand still for many frames).
-      if (smoothed_from_[n] != screen || smoothed_made_at_[n] != factor) {
-        smoothed_from_[n] = screen;
-        smoothed_made_at_[n] = factor;
-        gfx::to_rgba_bytes(screen.data(), screen.size(), pixels_.data());
-        std::vector<std::uint32_t> rgba(screen.size());
-        std::memcpy(rgba.data(), pixels_.data(), pixels_.size());
-        const std::vector<std::uint32_t> larger =
-            gfx::pixel_art::scaled(rgba.data(), gfx::kScreenWidth, gfx::kScreenHeight, factor);
-        frame_log::state().counts.screen_bytes += larger.size() * 4;
-        SDL_UpdateTexture(t, nullptr, larger.data(), gfx::kScreenWidth * factor * 4);
-      }
-      smoothed_now_[n] = true;
-      return;
-    }
-  }
   upload(i == 0 ? top_ : bottom_, screen);
 }
 
@@ -2398,9 +2387,7 @@ void GameScreen::draw() {
   std::array<SDL_Texture*, 2> shown{top_, bottom_};
   for (std::size_t i = 0; i < 2; ++i) {
     if (shown_3d_[i] != nullptr) shown[i] = shown_3d_[i];
-    else if (smoothed_now_[i]) shown[i] = smoothed_[i];
-    if ((filter_ != gfx::ScreenFilter::SharpSmoothEdges && filter_ != gfx::ScreenFilter::SmoothPixelArt) ||
-        enlarging_failed_)
+    if (filter_ != gfx::ScreenFilter::SharpSmoothEdges || enlarging_failed_)
       continue;
     float w = 0, h = 0;
     SDL_GetTextureSize(shown[i], &w, &h);
@@ -2578,6 +2565,7 @@ void GameScreen::draw_side_camera() {
 
 void GameScreen::set_menu_assets(const rom::Rom& rom) {
   std::string why;
+  wheel_view_.load(rom);
   if (side_menu_.load(rom, why)) log::info("game", "the side column's menu is drawn of the game's pieces");
   else log::warning("game", "the side column's menu cannot be drawn: " + why);
   // A Djinn of each element from the game's Djinn guide (128 by 128, a
@@ -3764,7 +3752,35 @@ void GameScreen::draw_overlay() {
   draw_frame_overlay(app_.renderer, frame_overlay_lines(view_.frame, row_names_, row_values_, gpu_.name, stepper_.paused()));
 }
 
+void GameScreen::draw_psynergy_wheel() {
+  if (!wheel_view_.is_open()) return;
+  // Shut when the field is no longer free to act on (a message, a scene, the
+  // menu) or the setting is off.
+  if (!wheel_ready_.load() || menu_open_) {
+    wheel_view_.close();
+    wheel_open_.store(false);
+    return;
+  }
+  std::vector<game::WheelPsynergy> list;
+  std::array<std::string, 8> members;
+  {
+    const std::lock_guard<std::mutex> lock(wheel_mutex_);
+    list = wheel_list_;
+    members = wheel_members_;
+  }
+  std::vector<std::string> spells;
+  if (kernel_text_.size() > game::QuickHeal::kAbilityNames)
+    spells.assign(kernel_text_.begin() + static_cast<std::ptrdiff_t>(game::QuickHeal::kAbilityNames), kernel_text_.end());
+  int w = 0, h = 0;
+  SDL_GetWindowSize(app_.window, &w, &h);
+  app_.gui.begin_frame();
+  wheel_view_.draw(app_.renderer, app_.gui.plain_font(), list, spells, members, ImGui::GetIO().MousePos,
+                   static_cast<float>(h));
+  app_.gui.end_frame();
+}
+
 void GameScreen::draw_speed() {
+  draw_psynergy_wheel();
   // A note at the foot of the window, in the program's own text (umlauts
   // too): the graphics lowered (count_rates()), or the settings set anew at
   // this start (App::settings_note).

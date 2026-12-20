@@ -135,11 +135,6 @@ enum class ScreenFilter {
   Smooth,  // Bilinear from the screen's own pixels: soft throughout.
   Sharp,   // Nearest: each DS pixel a block, some a pixel wider at sizes that are not whole numbers
            // (as melonDS shows the screens with its filter off).
-  // Silver Dawn: the 2D pictures' diagonal and curved edges drawn smooth,
-  // their straight edges sharp (gfx/pixel_art_scale.h), as they are made
-  // larger; the 3D drawn by the graphics hardware as it is. Then as
-  // SharpSmoothEdges to the window.
-  SmoothPixelArt,
 };
 
 // The whole multiple of the screen's size to enlarge it to before

@@ -618,7 +618,8 @@ void draw_layer_here(uint n) {
 void draw_layer(uint n) {
   if (edge_here(n) && !hud_moves_line(n)) {
     const int keep = x, keep_hud = hud_x;
-    x = x < 0 ? 0 : kWidth - 1;
+    // its edge column, a few in past see-through ones (word 23 from bit 24)
+    x = x < 0 ? int((w[23] >> 24u) & 15u) : kWidth - 1 - int((w[23] >> 28u) & 15u);
     hud_x = x;
     draw_layer_here(n);
     x = keep;

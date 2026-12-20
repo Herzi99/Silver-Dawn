@@ -6,8 +6,8 @@ to SPIR-V with glslangValidator, into src/app/hardware_shaders.h.
 The header is kept in the repository, so a build needs no shader compiler.
 Run this after a change to a shader; `--check` says whether the header is
 as the shaders make it. A name with a macro after a colon
-("compose.frag:SMOOTH_2D") is the shader again with that macro defined, as
-a symbol of its own (kComposeFragSmooth2d).
+("compose.frag:SOME_MACRO") is the shader again with that macro defined, as
+a symbol of its own (kComposeFragSomeMacro).
 """
 import pathlib
 import subprocess
@@ -17,7 +17,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHADERS = ROOT / "src" / "app" / "shaders"
 HEADER = ROOT / "src" / "app" / "hardware_shaders.h"
-NAMES = ["scene.vert", "scene.frag", "compose.vert", "compose.frag", "raster.comp", "finish.comp", "engine2d.frag", "edges.frag", "nearby.frag", "outline.frag", "resolve.frag", "blur.frag", "pixel_art.frag", "compose.frag:SMOOTH_2D"]
+NAMES = ["scene.vert", "scene.frag", "compose.vert", "compose.frag", "raster.comp", "finish.comp", "engine2d.frag", "edges.frag", "nearby.frag", "outline.frag", "resolve.frag", "blur.frag"]
 
 
 def compiled(name: str) -> bytes:

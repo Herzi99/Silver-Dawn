@@ -163,8 +163,10 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
   // default; 3D textures as on the DS.
   CHECK(bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::SharpSmoothEdges &&
         bd::ui::texture_filter(s) == bd::ui::TextureFilter::Sharp);
-  CHECK(s.set(bd::ui::key::kScreenFilter, "smooth_pixel_art").ok() &&
-        bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::SmoothPixelArt);
+  // Smooth pixel art (xBR) is gone: a settings file that still names it
+  // gets the default.
+  CHECK(!s.set(bd::ui::key::kScreenFilter, "smooth_pixel_art").ok() &&
+        bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::SharpSmoothEdges);
   CHECK(s.set(bd::ui::key::kScreenFilter, "sharp").ok() && bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::Sharp);
   CHECK(s.set(bd::ui::key::kScreenFilter, "smooth").ok() && bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::Smooth);
   CHECK(s.set(bd::ui::key::kTextures, "smooth").ok() && bd::ui::texture_filter(s) == bd::ui::TextureFilter::Smooth);

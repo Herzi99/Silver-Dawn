@@ -379,6 +379,11 @@ class DisplayEngine {
   // screen is, without a seam at its edge.
   unsigned plain_beyond(int line);
   static constexpr int kEdgeColumns = 8;
+  // A sheet's edge may lie up to kEdgeInsetMost columns in, past columns
+  // that are see-through; how far in, at the left and the right, is in
+  // plain_beyond() from these bits (word 23 of a Frame2D line from bit 24).
+  static constexpr int kEdgeInsetMost = 15;
+  static constexpr unsigned kInsetLeftShift = 16, kInsetRightShift = 20;
   // Background `n` is a picture at the screen's place (see plain_beyond()),
   // on this line.
   bool at_screen_place(unsigned n);

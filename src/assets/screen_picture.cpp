@@ -73,6 +73,20 @@ Result<Picture> decode_indexed_picture(ByteSpan file, int width, int height, boo
   return paint(bytes, ByteSpan(bytes.data(), bytes.size() - count), width, height, clear_zero);
 }
 
+Result<Picture> decode_paletted_picture(ByteSpan file, ByteSpan palette, int width, int height, bool clear_zero) {
+  if (width <= 0 || height <= 0 || width > 1024 || height > 1024)
+    return Error{ErrorCode::InvalidArgument, "a picture of " + std::to_string(width) + " by " + std::to_string(height)};
+  auto data = contents(file);
+  if (!data) return data.error();
+  auto colours = contents(palette);
+  if (!colours) return colours.error();
+  const std::size_t count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+  if (data.value().size() != count)
+    return not_a_picture(std::to_string(data.value().size()) + " bytes, not " + std::to_string(width) + " by " +
+                         std::to_string(height));
+  return paint(data.value(), ByteSpan(colours.value().data(), colours.value().size()), width, height, clear_zero);
+}
+
 Result<Picture> read_indexed_picture(const rom::Rom& rom, std::string_view path, int width, int height,
                                      bool clear_zero) {
   return read_named(rom, path, [&](ByteSpan file) { return decode_indexed_picture(file, width, height, clear_zero); });
