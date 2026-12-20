@@ -2,11 +2,15 @@
 // shown, at which start, and the changes in their groups, each once.
 #include <array>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "test.h"
 #include "ui/whats_new.h"
 
 using bd::ui::Change;
+using bd::ui::CuratedNotes;
+using bd::ui::notes_languages;
 using bd::ui::ChangeKind;
 using bd::ui::kThisBuild;
 using bd::ui::NotesSection;
@@ -96,4 +100,65 @@ TEST(whats_new_shown_version) {
   CHECK(shown_version("0.1.0-pre.70 (5b7da44)") == "v0.1.0-pre.70");
   CHECK(shown_version("0.1.0-dev (5b7da44)") == "0.1.0-dev");
   CHECK(shown_version("0.1.0-dev") == "0.1.0-dev");
+}
+
+namespace {
+
+// Notes written for players: German and English for one version, none for
+// the other.
+const Change kCuratedDe[] = {{ChangeKind::New, "Übungskämpfe"}};
+const Change kCuratedEn[] = {{ChangeKind::New, "Practice battles"}, {ChangeKind::Better, "Faster menus"}};
+const CuratedNotes kCurated73[] = {{"de", kCuratedDe, 1}, {"en", kCuratedEn, 2}};
+const std::array<NotesSection, 2> kWithCurated = {{
+    {73, "v0.1.0-pre.73", kOwn, 2, kCurated73, 2},
+    {72, "v0.1.0-pre.72", k72, 2},
+}};
+
+}  // namespace
+
+TEST(whats_new_curated_notes_in_the_players_language) {
+  const std::vector<std::string> german = {"de"};
+  std::string language;
+  const auto shown = kWithCurated[0].list(german, &language);
+  REQUIRE(shown.size() == 1);
+  CHECK(language == "de" && std::strcmp(shown[0].text, "Übungskämpfe") == 0);
+}
+
+TEST(whats_new_curated_falls_back_to_english_then_the_commits) {
+  // No Italian: the English notes.
+  const std::vector<std::string> italian = {"it"};
+  std::string language;
+  CHECK(kWithCurated[0].list(italian, &language).size() == 2 && language == "en");
+  // No notes at all: the entries from the commits.
+  const auto from_commits = kWithCurated[1].list(italian, &language);
+  CHECK(from_commits.data() == k72 && language == "en");
+}
+
+TEST(whats_new_skipped_versions_merge_curated_and_commit_lists) {
+  const auto plan = plan_whats_new("0.1.0-pre.71", true, "0.1.0-pre.73", kWithCurated);
+  REQUIRE(plan.sections.size() == 2);
+  const std::vector<std::string> german = {"de"};
+  // 73 in German, 72 from its commits.
+  CHECK(plan.changes(ChangeKind::New, german).size() == 1);
+  CHECK(plan.changes(ChangeKind::Better, german).size() == 1);
+  CHECK(plan.changes(ChangeKind::Fixed, german).size() == 1);
+  CHECK(plan.some_in_english(german));
+  // Only 73: all of it German.
+  const auto one = plan_whats_new("0.1.0-pre.72", true, "0.1.0-pre.73", kWithCurated);
+  CHECK(!one.some_in_english(german));
+}
+
+TEST(whats_new_a_section_with_curated_notes_only_is_shown) {
+  const Change none[] = {{ChangeKind::New, nullptr}};
+  const std::array<NotesSection, 1> notes = {{{kThisBuild, "", none, 0, kCurated73, 2}}};
+  CHECK(plan_whats_new("0.1.0-pre.72", true, "0.1.0-dev", notes).show);
+}
+
+TEST(whats_new_notes_languages) {
+  const std::vector<std::string> french = {"fr", "en"};
+  // English as the computer is set, which is French: the French notes first.
+  CHECK((notes_languages("en", french, true) == std::vector<std::string>{"fr", "en"}));
+  // English chosen: English.
+  CHECK((notes_languages("en", french, false) == std::vector<std::string>{"en"}));
+  CHECK((notes_languages("de", french, true) == std::vector<std::string>{"de"}));
 }

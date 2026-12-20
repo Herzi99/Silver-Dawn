@@ -21,6 +21,17 @@ commits, work in progress) are left out. When the version of Silver Dusk's
 mod kit that the packages carry changed (sd_tag in the CI workflow), the
 section says so.
 
+Players read curated notes rather than the commits, where there are some:
+docs/whats_new/<tag>.<lang>.md (lang: de, en, fr, it, es), for example
+v0.1.0-pre.71.de.md, with the three groups as headings ("## New",
+"## Better", "## Fixed", or the same in the file's language) and a "- "
+line for each change. The coming version's are next.<lang>.md: a section
+takes them as they were at its commit (for the build itself, as they are),
+if they changed since the pre-release before it, so they need no new name
+once the release is out; they are written again for the next one. The
+launcher shows the curated notes in the player's language, else the English
+ones, else the entries from the commits.
+
 The file is written only when what it holds changed, so a build without new
 commits compiles nothing again. Without git (a source archive), or without
 an earlier pre-release, the list is empty, and the launcher shows nothing.
@@ -58,10 +69,66 @@ SD_TAG = re.compile(r"^\s*sd_tag=(\S+)\s*$", re.MULTILINE)
 THIS_BUILD = 0x7FFFFFFF  # ui::kThisBuild: the section of a test build.
 
 
+LANGUAGES = ("en", "de", "fr", "it", "es")
+NOTES_FOLDER = "docs/whats_new"
+# The groups' headings in the curated notes, in each of their languages.
+HEADINGS = {
+    "new": {"new", "neu", "nouveau", "nouveautés", "novità", "nuovo", "nuevo", "novedades"},
+    "better": {"better", "besser", "verbessert", "amélioré", "améliorations", "migliorato", "miglioramenti",
+               "mejorado", "mejoras"},
+    "fixed": {"fixed", "behoben", "corrigé", "corrigés", "corretto", "corretti", "corregido", "corregidos"},
+}
+
+
 class Section(NamedTuple):
     number: int      # The pre-release's run number; THIS_BUILD for a test build.
     tag: str         # Its tag; empty for a test build.
     entries: list[tuple[str, str]]  # (kind, text), kind "new", "better" or "fixed".
+    # The curated notes, by language: (kind, text) as entries.
+    curated: dict[str, list[tuple[str, str]]] = {}
+
+
+def parse_curated(text: str) -> list[tuple[str, str]]:
+    """The lines of a curated file under its group headings; lines before
+    a heading, or under one not known, are left out."""
+    out: list[tuple[str, str]] = []
+    kind = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            name = stripped.lstrip("#").strip().rstrip(":").lower()
+            kind = next((k for k, names in HEADINGS.items() if name in names), None)
+        elif kind and stripped[:2] in ("- ", "* ") and stripped[2:].strip():
+            out.append((kind, stripped[2:].strip()))
+        elif kind and out and stripped and not stripped.startswith(("- ", "* ")) and line[:1].isspace():
+            # A bullet's text on more than one line.
+            out[-1] = (out[-1][0], out[-1][1] + " " + stripped)
+    return out
+
+
+def curated_at(repo: Path, tag: str, commit: str, since: str | None, working: bool) -> dict[str, list]:
+    """The curated notes of a section: <tag>.<lang>.md, else next.<lang>.md if
+    it changed since `since`. `working`: the build itself, read from the
+    checkout (so notes not yet committed show too)."""
+    found: dict[str, list] = {}
+    for lang in LANGUAGES:
+        text = None
+        if tag:
+            name = f"{NOTES_FOLDER}/{tag}.{lang}.md"
+            text = (repo / name).read_text(encoding="utf-8") if working and (repo / name).is_file() \
+                else try_git(repo, "show", f"{commit}:{name}")
+        if text is None:
+            name = f"{NOTES_FOLDER}/next.{lang}.md"
+            now = (repo / name).read_text(encoding="utf-8") if working and (repo / name).is_file() \
+                else try_git(repo, "show", f"{commit}:{name}")
+            before = try_git(repo, "show", f"{since}:{name}") if since else None
+            if now is not None and now != before:
+                text = now
+        if text is not None:
+            lines = parse_curated(text)
+            if lines:
+                found[lang] = lines
+    return found
 
 
 def classify(entry: str) -> tuple[str, str]:
@@ -94,12 +161,12 @@ def mod_kit_version(repo: Path, commit: str) -> str | None:
     return match.group(1) if match else None
 
 
-def section(repo: Path, number: int, tag: str, since: str, until: str) -> Section:
+def section(repo: Path, number: int, tag: str, since: str, until: str, working: bool = False) -> Section:
     entries = for_players(release_notes.changes(repo, since, until))
     before, after = mod_kit_version(repo, since), mod_kit_version(repo, until)
     if after and before and after != before:
         entries.append(("better", f"Silver Dusk's mod kit: version {after}"))
-    return Section(number, tag, entries)
+    return Section(number, tag, entries, curated_at(repo, tag, until, since, working))
 
 
 def in_history(repo: Path, head: str, tag: str) -> str | None:
@@ -139,8 +206,8 @@ def sections(repo: Path, head: str, version: str, build_id: str) -> list[Section
     if not any(n == own_number for n, _ in tags):
         previous = release_notes.previous_release(repo, head, own_tag)
         if previous:
-            built = section(repo, own_number, own_tag if own else "", previous.commit, head)
-            if built.entries:
+            built = section(repo, own_number, own_tag if own else "", previous.commit, head, head == "HEAD")
+            if built.entries or built.curated:
                 found.append(built)
     for number, name in tags:
         if len(found) >= MOST_SECTIONS:
@@ -179,16 +246,24 @@ def render(found: list[Section]) -> str:
         "namespace {",
         "",
     ]
+    def changes(name: str, entries: list[tuple[str, str]]) -> None:
+        lines.append(f"const Change {name}[] = {{")
+        lines.extend([f"    {{{kinds[k]}, {cpp_string(t)}}}," for k, t in entries] or ["    {ChangeKind::New, nullptr},"])
+        lines.append("};")
+
     for i, s in enumerate(found):
-        lines.append(f"const Change kChanges{i}[] = {{")
-        lines += [f"    {{{kinds[k]}, {cpp_string(t)}}}," for k, t in s.entries] or ["    {ChangeKind::New, nullptr},"]
+        changes(f"kChanges{i}", s.entries)
+        for lang, entries in s.curated.items():
+            changes(f"kCurated{i}_{lang}", entries)
+        lines.append(f"const CuratedNotes kCurated{i}[] = {{")
+        lines.extend([f"    {{{cpp_string(lang)}, kCurated{i}_{lang}, {len(e)}}}," for lang, e in s.curated.items()]
+                     or ["    {\"\", nullptr, 0},"])
         lines.append("};")
     lines.append("const NotesSection kSections[] = {")
     for i, s in enumerate(found):
-        count = len(s.entries)
-        lines.append(f"    {{{s.number}, {cpp_string(s.tag)}, kChanges{i}, {count}}},")
+        lines.append(f"    {{{s.number}, {cpp_string(s.tag)}, kChanges{i}, {len(s.entries)}, kCurated{i}, {len(s.curated)}}},")
     if not found:
-        lines.append("    {0, \"\", nullptr, 0},")
+        lines.append("    {0, \"\", nullptr, 0, nullptr, 0},")
     lines += [
         "};",
         "",

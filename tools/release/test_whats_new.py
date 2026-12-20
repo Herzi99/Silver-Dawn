@@ -104,6 +104,60 @@ class SectionsTest(unittest.TestCase):
         wn.main(["--repo", str(self.repo.root), "--version", "0.1.0", "--out", str(out)])
         self.assertEqual(out.stat().st_mtime_ns, before)
 
+    def notes(self, name: str, text: str) -> None:
+        folder = self.repo.root / "docs" / "whats_new"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text, encoding="utf-8")
+        self.repo.run("add", "docs")
+
+    def test_curated_notes_are_read_in_their_groups(self) -> None:
+        text = ("<!-- a note -->\n- not in a group\n## Neu\n- Übungskämpfe\n  über zwei Zeilen\n"
+                "## Behoben\n* Kein Ruckeln\n## Something else\n- left out\n")
+        self.assertEqual(wn.parse_curated(text),
+                         [("new", "Übungskämpfe über zwei Zeilen"), ("fixed", "Kein Ruckeln")])
+
+    def test_next_notes_go_with_the_version_they_were_written_for(self) -> None:
+        self.repo.commit("Start")
+        self.repo.tag("v0.1.0-pre.1")
+        self.notes("next.de.md", "## Neu\n- Ton\n")
+        self.notes("next.en.md", "## New\n- Sound\n")
+        self.repo.commit("Sound\n\nRelease-Note: Sound plays.")
+        self.repo.tag("v0.1.0-pre.2")
+        self.repo.commit("Tidy\n\nRelease-Note: none")
+        found = wn.sections(self.repo.root, "HEAD", "0.1.0", "dev")
+        # The build itself: the next notes did not change since pre.2, so
+        # they are pre.2's, not its own, and it has nothing to show.
+        self.assertEqual([s.number for s in found], [2])
+        second = found[0]
+        self.assertEqual(second.curated, {"en": [("new", "Sound")], "de": [("new", "Ton")]})
+        self.assertEqual(second.entries, [("new", "Sound plays.")])
+        # Written again for the coming version: the build's own.
+        self.notes("next.en.md", "## Fixed\n- The title\n")
+        found = wn.sections(self.repo.root, "HEAD", "0.1.0", "dev")
+        self.assertEqual(found[0].number, wn.THIS_BUILD)
+        self.assertEqual(found[0].curated, {"en": [("fixed", "The title")]})
+
+    def test_a_tags_own_file_wins(self) -> None:
+        self.repo.commit("Start")
+        self.repo.tag("v0.1.0-pre.1")
+        self.notes("next.en.md", "## New\n- From next\n")
+        self.notes("v0.1.0-pre.2.en.md", "## New\n- From its own file\n")
+        self.repo.commit("Work")
+        self.repo.tag("v0.1.0-pre.2")
+        found = wn.sections(self.repo.root, "HEAD", "0.1.0", "pre.2")
+        self.assertEqual(found[0].curated, {"en": [("new", "From its own file")]})
+
+    def test_curated_notes_are_written_into_the_file(self) -> None:
+        self.repo.commit("Start")
+        self.repo.tag("v0.1.0-pre.1")
+        self.notes("next.it.md", "## Novità\n- Suono\n")
+        self.repo.commit("Work\n\nRelease-Note: none")
+        out = Path(self.temp.name) / "notes.cpp"
+        wn.main(["--repo", str(self.repo.root), "--version", "0.1.0", "--out", str(out)])
+        text = out.read_text(encoding="utf-8")
+        self.assertIn('{"it", kCurated0_it, 1}', text)
+        self.assertIn('{ChangeKind::New, "Suono"}', text)
+
     def test_quotes_are_escaped(self) -> None:
         self.assertEqual(wn.cpp_string('a "b" \\ c'), '"a \\"b\\" \\\\ c"')
 

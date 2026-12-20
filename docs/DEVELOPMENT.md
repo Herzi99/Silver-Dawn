@@ -66,6 +66,17 @@ that word out); otherwise the group is guessed from its words. Entries for
 developers only (tests, the project map, reverts, work in progress) are not
 shown there.
 
+Players read notes written for them in place of those entries, where there
+are some: `docs/whats_new/next.<lang>.md` for the coming version (lang: `de`,
+`en`, `fr`, `it`, `es`), with the groups as headings (`## New`, `## Better`,
+`## Fixed`, or the same in the file's language) and a `- ` line for each
+change. Write them before a release; a version takes them as they were at
+its commit if they changed since the pre-release before it, so they need no
+new name afterwards (a file `<tag>.<lang>.md`, such as
+`v0.1.0-pre.71.de.md`, is used instead where there is one). The launcher
+shows them in the player's language, else in English, else the entries from
+the commits; versions skipped are merged.
+
 ## Using silver-dawn
 
 Start `silver-dawn` without anything else. The first time, and again after an
