@@ -279,7 +279,9 @@ void PracticeBattle::frame(GuestMemory& memory, bool on_field, const std::vector
           setup_.enemies = {{kFallbackEnemy, 1}};
           setup = setup_;
         }
-        set_party(memory, setup);
+        // The party's order is changed only when the battle's code is in
+        // memory: on the field, the companions walking behind would be
+        // made again for the new order while the battle starts.
         state_ = State::Waiting;
         waited_ = 0;
       }
@@ -287,6 +289,7 @@ void PracticeBattle::frame(GuestMemory& memory, bool on_field, const std::vector
     case State::Waiting:
       if (overlay_ready(memory, setup)) {
         patch(memory, setup);
+        set_party(memory, setup);
         set_flag(memory, kFightFlag, false);
         fighting_ = setup;
         frames_ = 0;
@@ -297,7 +300,6 @@ void PracticeBattle::frame(GuestMemory& memory, bool on_field, const std::vector
              std::to_string(setup.strength) + "%");
       } else if (++waited_ > kMostWaitFrames) {
         set_flag(memory, kFightFlag, false);
-        put_party_back(memory);
         state_ = State::Idle;
         note("practice battle: the battle did not come; nothing changed");
       }
