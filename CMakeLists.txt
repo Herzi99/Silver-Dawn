@@ -483,6 +483,7 @@ if(TARGET silver-dawn)
           PATTERN "__pycache__" EXCLUDE PATTERN "*.pyc" EXCLUDE)
 endif()
 install(FILES LICENSE DESTINATION . RENAME LICENSE.txt)
+install(FILES tools/release/README.txt DESTINATION .)
 install(FILES third_party/skyemu/LICENSE DESTINATION licenses RENAME SkyEmu.txt)
 
 if(BD_BUILD_TESTS)

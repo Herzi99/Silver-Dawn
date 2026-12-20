@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "app/build_tools.h"
+#include "game_library_host.h"
 #include "test.h"
 
 namespace {
@@ -172,4 +173,36 @@ TEST(build_tools_keeps_the_games_chosen_the_last_first) {
     games = bd::app::with_known_game(games, {dir.path / (std::to_string(i) + ".nds"), "BO5P", 1u, true});
   CHECK(games.size() == bd::app::kMostKnownGames);
   CHECK(games[0].rom == dir.path / "19.nds");
+}
+
+TEST(build_tools_removes_the_game_set_up_for_games_no_longer_known) {
+  TempDir dir;
+  const fs::path game = dir.path / "game";
+  const std::string library = bd::runtime::GameLibrary::file_name();
+  const std::string copy = library.substr(0, library.rfind('.')) + "-1a2b3c" + library.substr(library.rfind('.'));
+  fs::create_directories(game / "12ab34cd");
+  fs::create_directories(game / "0badc0de");
+  fs::create_directories(game / "deadbeef");
+  fs::create_directories(game / "notacode");
+  write(game / library, "release");
+  write(game / "build.log", "log");
+  write(game / (library + ".new"), "half");
+  write(game / copy, "an older version's copy");
+  write(game / "12ab34cd" / library, "known mod");
+  write(game / "12ab34cd" / (library + ".new"), "half");
+  write(game / "0badc0de" / library, "mod changed since");
+  write(game / "0badc0de" / "build.log", "log");
+  write(game / "deadbeef" / library, "unknown, with a file of someone else's");
+  write(game / "deadbeef" / "mine.txt", "kept");
+  write(game / "notacode" / library, "not the builder's folder");
+  const std::size_t removed = bd::app::remove_stale_game_files(game, {bd::app::kReleaseCode, 0x12ab34cdu});
+  CHECK(removed == 5);
+  CHECK(fs::exists(game / library) && fs::exists(game / "build.log"));
+  CHECK(!fs::exists(game / (library + ".new")) && !fs::exists(game / copy));
+  CHECK(fs::exists(game / "12ab34cd" / library) && !fs::exists(game / "12ab34cd" / (library + ".new")));
+  CHECK(!fs::exists(game / "0badc0de"));
+  CHECK(!fs::exists(game / "deadbeef" / library) && fs::exists(game / "deadbeef" / "mine.txt"));
+  CHECK(fs::exists(game / "notacode" / library));
+  CHECK(bd::app::remove_stale_game_files(game, {bd::app::kReleaseCode, 0x12ab34cdu}) == 0);
+  CHECK(bd::app::remove_stale_game_files(dir.path / "none", {}) == 0);
 }

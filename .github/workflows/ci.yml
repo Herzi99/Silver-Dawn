@@ -66,34 +66,39 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure
       - name: Package
         run: |
-          cmake --install build --config Release --prefix package/silver-dawn
-          # Silver Dusk's town builder (MIT, built on DawnLab), from its own
-          # release, pinned and checked: the launcher's Silver Dusk page opens
-          # the ROM in it and builds and plays the ROM it writes.
+          # One folder, "Silver Dawn", with the program, its licences, a
+          # README, the builder (with which the launcher sets the game up)
+          # and Silver Dusk in a folder of its own: the program is the only
+          # one at the top, to be started.
+          pkg="package/Silver Dawn"
+          cmake --install build --config Release --prefix "$pkg"
+          # Silver Dusk's mod kit (MIT, built on DawnLab), from its own
+          # release, pinned and checked: the launcher's Mods page opens the
+          # ROM in it and sets up and plays the ROM it writes.
           sd_tag=0.2.8Beta
           sd_url=https://github.com/Herzi99/SilverDusk/releases/download/$sd_tag
+          mkdir -p "$pkg/Silver Dusk"
           if [ "$RUNNER_OS" = Windows ]; then
             curl -fsSL -o silverdusk.zip "$sd_url/SilverDusk-Windows.zip"
             echo "f2263c56331a12d8c6f88b5258e6606f838ecc559faf2e6fee19b53a0abb8e9a  silverdusk.zip" | sha256sum -c -
-            (cd package/silver-dawn && cmake -E tar xf ../../silverdusk.zip)
-            sd_files="SilverDusk.exe SilverDusk_Baukasten.html"
+            (cd "$pkg/Silver Dusk" && cmake -E tar xf ../../../silverdusk.zip)
+            sd_files=$'Silver Dusk/SilverDusk.exe\nSilver Dusk/SilverDusk_Baukasten.html'
           else
             curl -fsSL -o silverdusk.tar.gz "$sd_url/SilverDusk-Linux.tar.gz"
             echo "18f4dbd2f7a0e719643b4c1f7c1063db3d49dc2bde6ca242e683c121d61eff9e  silverdusk.tar.gz" | sha256sum -c -
-            tar -xzf silverdusk.tar.gz -C package/silver-dawn silverdusk
-            sd_files="silverdusk"
+            tar -xzf silverdusk.tar.gz -C "$pkg/Silver Dusk" silverdusk
+            sd_files="Silver Dusk/silverdusk"
           fi
           { curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$sd_tag/LICENSE"; echo;
             curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$sd_tag/NOTICE.md"; } \
-            > package/silver-dawn/licenses/SilverDusk.txt
-          # Only what a player needs: the program, its licences, Silver Dusk's
-          # town builder, and the builder, with which the launcher builds the
-          # game library.
+            > "$pkg/licenses/SilverDusk.txt"
+          # Only what a player needs: the program, its licences, the README,
+          # Silver Dusk, and the builder.
           exe=""; if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
-          expected=$( (printf '%s\n' LICENSE.txt "silver-dawn$exe" licenses/DearImGui.txt licenses/SDL3.txt licenses/melonDS.txt \
-            licenses/SkyEmu.txt licenses/libogg.txt licenses/libvorbis.txt licenses/stb.txt licenses/SilverDusk.txt;
-            printf '%s\n' $sd_files) | LC_ALL=C sort)
-          actual=$(cd package/silver-dawn && find . -type f -not -path './builder/*' | sed 's|^[.]/||' | LC_ALL=C sort)
+          expected=$( (printf '%s\n' LICENSE.txt README.txt "silver-dawn$exe" licenses/DearImGui.txt licenses/SDL3.txt \
+            licenses/melonDS.txt licenses/SkyEmu.txt licenses/libogg.txt licenses/libvorbis.txt licenses/stb.txt \
+            licenses/SilverDusk.txt; printf '%s\n' "$sd_files") | LC_ALL=C sort)
+          actual=$(cd "$pkg" && find . -type f -not -path './builder/*' | sed 's|^[.]/||' | LC_ALL=C sort)
           if [ "$actual" != "$expected" ]; then
             echo "The package holds:"; echo "$actual"; echo "It should hold:"; echo "$expected"; exit 1
           fi
@@ -103,16 +108,16 @@ jobs:
           builder_expected=$( (printf '%s\n' LICENSE src/runtime/ds_cpu.h src/runtime/translated_table.h \
             src/runtime/game_library.h src/runtime/game_library_glue.cpp; git ls-files tools/gamebuilder tools/translator) \
             | LC_ALL=C sort)
-          builder_actual=$(cd package/silver-dawn/builder && find . -type f | sed 's|^[.]/||' | LC_ALL=C sort)
+          builder_actual=$(cd "$pkg/builder" && find . -type f | sed 's|^[.]/||' | LC_ALL=C sort)
           if [ "$builder_actual" != "$builder_expected" ]; then
             echo "The builder holds:"; echo "$builder_actual"; echo "It should hold:"; echo "$builder_expected"; exit 1
           fi
           py=python3; if [ "$RUNNER_OS" = Windows ]; then py=python; fi
-          "$py" package/silver-dawn/builder/tools/gamebuilder/build_game.py --help > /dev/null
-          package/silver-dawn/silver-dawn --version
-          package/silver-dawn/silver-dawn --game-key
+          "$py" "$pkg/builder/tools/gamebuilder/build_game.py" --help > /dev/null
+          "$pkg/silver-dawn" --version
+          "$pkg/silver-dawn" --game-key
           # The window must be able to open on the systems the package is for.
-          drivers=$(package/silver-dawn/silver-dawn --video-drivers)
+          drivers=$("$pkg/silver-dawn" --video-drivers)
           echo "$drivers"
           if [ "$RUNNER_OS" = Linux ]; then
             echo "$drivers" | grep -qx x11 && echo "$drivers" | grep -qx wayland
@@ -120,7 +125,7 @@ jobs:
             echo "$drivers" | grep -qx windows
           fi
           cd package
-          cmake -E tar ${{ matrix.tar }} ${{ matrix.asset }} ${{ matrix.format }} -- silver-dawn
+          cmake -E tar ${{ matrix.tar }} ${{ matrix.asset }} ${{ matrix.format }} -- "Silver Dawn"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}

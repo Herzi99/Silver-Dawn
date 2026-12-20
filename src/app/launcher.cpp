@@ -55,11 +55,12 @@ Launcher::Launcher(App& app) : app_(app) {
   builder_ = find_builder();
   if (!program_.empty()) {
     std::error_code ec;
-    for (const char* name : {"SilverDusk.exe", "silverdusk", "SilverDusk"}) {
-      const std::filesystem::path candidate = program_.parent_path() / name;
-      if (std::filesystem::is_regular_file(candidate, ec)) {
-        town_builder_ = candidate;
-        break;
+    // In its own folder in the package, or, as packages before had it,
+    // next to the program.
+    for (const std::filesystem::path& folder : {program_.parent_path() / "Silver Dusk", program_.parent_path()}) {
+      for (const char* name : {"SilverDusk.exe", "silverdusk", "SilverDusk"}) {
+        const std::filesystem::path candidate = folder / name;
+        if (!town_builder_ && std::filesystem::is_regular_file(candidate, ec)) town_builder_ = candidate;
       }
     }
     log::info("launcher", "Silver Dusk's mod kit: " + (town_builder_ ? utf8(*town_builder_) : std::string("not next to the program")));
@@ -67,6 +68,15 @@ Launcher::Launcher(App& app) : app_(app) {
   check_town_rom();  // The remembered ROM, now that the town builder is known.
   check_built_game();
   setup_ = needs_setup();
+  // The game set up for games no longer known (a mod changed again in
+  // Silver Dusk has a new code each time), removed: tens of MB each.
+  if (!games_.empty() && !app_.user_data.empty()) {
+    std::vector<std::uint32_t> keep;
+    for (const KnownGame& g : games_) keep.push_back(g.code_id);
+    keep.push_back(code_id_);
+    if (const std::size_t removed = remove_stale_game_files(app_.user_data / "game", keep); removed > 0)
+      log::info("launcher", "removed " + std::to_string(removed) + " files of games set up before that are no longer known");
+  }
   // A newer version: asked of GitHub once a start, when the launcher first
   // shows, for a release only (a build from the source tree is no release
   // to compare). curl asks in a process of its own: the launcher does not

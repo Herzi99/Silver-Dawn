@@ -149,6 +149,17 @@ std::vector<KnownGame> read_known_games(const std::filesystem::path& file);
 std::vector<KnownGame> with_known_game(std::vector<KnownGame> games, const KnownGame& game);
 bool write_known_games(const std::filesystem::path& file, const std::vector<KnownGame>& games);
 
+// What the game folder (game/ in the user data folder) holds that is no
+// longer needed: in the folders of changed codes (game/<id>/) not in `keep`,
+// the game set up, its build log and a half-written library ("*.new"), and
+// the folder when nothing else is in it; anywhere, a half-written library;
+// and copies of the library of older versions (bright-dawn-game-*.dll).
+// Only what the builder writes is listed: nothing else, never a save.
+std::vector<std::filesystem::path> stale_game_files(const std::filesystem::path& game_folder,
+                                                    const std::vector<std::uint32_t>& keep);
+// Removes them; returns how many were removed.
+std::size_t remove_stale_game_files(const std::filesystem::path& game_folder, const std::vector<std::uint32_t>& keep);
+
 // A path as UTF-8 text, for showing and for passing to programs.
 std::string utf8(const std::filesystem::path& path);
 std::filesystem::path from_utf8(const std::string& text);

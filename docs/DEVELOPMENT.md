@@ -13,12 +13,36 @@ run). That run builds and checks `main` as a push does; if every check
 passes, its release job publishes the packages it built on the repository's
 Releases page, for Windows and Linux (64-bit), tagged `vX.Y.Z-pre.N` with the
 run's number. A run asked for on another branch is checked, not published.
-Builds that are not published say `dev` in their version. A package holds what a player needs and nothing else:
-`silver-dawn`, this project's licence, the licences of the third-party code
-built into it (`licenses/`), and `builder/`, with which the launcher builds
-the game library (see below): the translator and the few headers the
-translated code is compiled with. No ROM, no game data, and none of the
-tests, developer documents or tools beyond the builder's.
+Builds that are not published say `dev` in their version. A package holds
+one folder, `Silver Dawn`, with what a player needs and nothing else:
+`silver-dawn` (the only program at the top), `README.txt`
+(`tools/release/README.txt`), this project's licence, the licences of the
+third-party code built into it (`licenses/`), `Silver Dusk/` with Silver
+Dusk's mod kit, and `builder/`, with which the launcher sets the game up
+(see below): the translator and the few headers the translated code is
+compiled with. No ROM, no game data, and none of the tests, developer
+documents or tools beyond the builder's. The release lists the packages'
+SHA-256 in `SHA256SUMS.txt`.
+
+An installed Silver Dawn updates itself (`src/app/self_update.h`): when the
+launcher's check finds a newer release, *Update now* (under the list of
+pages, and on Help & Info) downloads the release's package for the system
+(`silver-dawn-<system>-x86_64`, or `bright-dawn-...` for releases from
+before the name), checks its size and SHA-256 (GitHub's digest of the
+asset, else `SHA256SUMS.txt`), unpacks it in `update.download` next to the
+program, and moves its files into the program's folder: each file it
+replaces is renamed to `<name>.old` first (a running program can be renamed
+on Windows, not overwritten), and files of older packages the new one does
+not have there (`bright-dawn.exe`, Silver Dusk beside the program) are put
+aside the same way. Then the new program is started and the launcher
+closes; the new program removes the `.old` files listed in
+`update-old.txt` once it has started. A step that fails puts everything
+back. *Update automatically* (Settings, Program; off by default) does it by
+itself while the launcher's first page is shown. Saves, settings and the
+game set up are in the user data folder and are not touched. In the user
+data folder's `game/`, the launcher removes the game set up for mods that
+are no longer among the games it knows (`games.txt`): a mod changed again
+in Silver Dusk has new code, and a game library of its own, each time.
 
 A pre-release's description starts with the state of the project
 (`.github/release-state.md`: whether the game is playable, and what does not
