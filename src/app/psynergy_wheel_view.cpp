@@ -102,13 +102,13 @@ void PsynergyWheelView::draw(SDL_Renderer* renderer, ImFont* font, const std::ve
   const ImGuiViewport* view = ImGui::GetMainViewport();
   // Sizes with the window: as drawn for a window 768 high.
   const float u = std::max(0.6f, window_height / 768.0f);
-  const float tile = 50 * u, inner = 58 * u, outer = 142 * u, dead = 22 * u;
+  const float tile = 64 * u, inner = 74 * u, outer = 176 * u, dead = 26 * u;
   // Kept inside the window.
   const float reach = outer + tile;
   ImVec2 c = centre_;
   c.x = std::clamp(c.x, view->Pos.x + reach, std::max(view->Pos.x + reach, view->Pos.x + view->Size.x - reach));
   c.y = std::clamp(c.y, view->Pos.y + reach, std::max(view->Pos.y + reach, view->Pos.y + view->Size.y - reach - 60 * u));
-  d->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y), IM_COL32(11, 15, 36, 120));
+  d->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y), IM_COL32(11, 15, 36, 150));
 
   // The elements the party has, in the list's order.
   std::vector<int> elements;
@@ -140,32 +140,41 @@ void PsynergyWheelView::draw(SDL_Renderer* renderer, ImFont* font, const std::ve
   // The direction picks the element, until the mouse is out at the tiles:
   // there the element stays and the tiles are chosen.
   const bool out_at_tiles = dist > (inner + outer) / 2;
-  if (dist > dead && !out_at_tiles) {
+  const auto by_direction = [&] {
     int best = 0;
     for (int k = 1; k < n; ++k)
       if (std::abs(apart(angle, element_angle(k))) < std::abs(apart(angle, element_angle(best)))) best = k;
-    element_ = best;
+    return best;
+  };
+  if (dist > dead && !out_at_tiles) element_ = by_direction();
+  const float step = tile * 1.25f / outer;
+  std::vector<const game::WheelPsynergy*> spells;
+  int count = 0, hover = -1;
+  float base = 0;
+  const auto tile_angle = [&](int i) { return base + step * (static_cast<float>(i) - static_cast<float>(count - 1) / 2); };
+  // The outer ring: the tiles along an arc centred on the element's
+  // direction, a tile and a quarter apart. Out there, past the tiles of the
+  // element shown, the direction picks the element again (a quick move
+  // straight out).
+  for (int pass = 0; pass < 2; ++pass) {
+    spells.clear();
+    for (const game::WheelPsynergy& p : list)
+      if (p.element == elements[static_cast<std::size_t>(element_)]) spells.push_back(&p);
+    count = static_cast<int>(spells.size());
+    base = element_angle(element_);
+    hover = -1;
+    if (out_at_tiles) {
+      float best = 1e9f;
+      for (int i = 0; i < count; ++i)
+        if (const float a = std::abs(apart(angle, tile_angle(i))); a < best && a < step * 0.9f) {
+          best = a;
+          hover = i;
+        }
+    }
+    if (!out_at_tiles || hover >= 0 || pass == 1 || by_direction() == element_) break;
+    element_ = by_direction();
   }
   const int shown = elements[static_cast<std::size_t>(element_)];
-  std::vector<const game::WheelPsynergy*> spells;
-  for (const game::WheelPsynergy& p : list)
-    if (p.element == shown) spells.push_back(&p);
-
-  // The outer ring: the tiles along an arc centred on the element's
-  // direction, a tile and a quarter apart.
-  const float base = element_angle(element_);
-  const float step = tile * 1.25f / outer;
-  const int count = static_cast<int>(spells.size());
-  const auto tile_angle = [&](int i) { return base + step * (static_cast<float>(i) - static_cast<float>(count - 1) / 2); };
-  int hover = -1;
-  if (out_at_tiles) {
-    float best = 1e9f;
-    for (int i = 0; i < count; ++i)
-      if (const float a = std::abs(apart(angle, tile_angle(i))); a < best && a < step * 0.9f) {
-        best = a;
-        hover = i;
-      }
-  }
   // The gold bar, a little past the first and the last tile.
   {
     const float from = tile_angle(0) - step * 0.6f, to = tile_angle(count - 1) + step * 0.6f;
