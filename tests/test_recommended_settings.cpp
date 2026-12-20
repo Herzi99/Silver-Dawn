@@ -2,6 +2,9 @@
 // a display and a graphics device, and that they never change what the
 // player chose, and are taken once.
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "gfx/screen_layout.h"
 #include "platform/settings.h"
@@ -36,29 +39,22 @@ std::string taken(const Machine& m, std::string_view k) {
 }  // namespace
 
 TEST(recommended_widescreen_and_arrangement_follow_the_display) {
-  // A wide display: the top screen in a column beside the touch screen, and
-  // widescreen as wide as the room left beside the column.
+  // A wide display: the top screen in a column beside the touch screen,
+  // widescreen Automatic (as wide as the window lets it be).
   CHECK(taken(machine(1920, 1080), key::kArrangement) == "side_column");
-  CHECK(taken(machine(1920, 1080), key::kWidescreen) == "off");
-  CHECK(taken(machine(2560, 1080), key::kWidescreen) == "16:9");
-  CHECK(taken(machine(3440, 1440), key::kWidescreen) == "16:9");
-  CHECK(taken(machine(5120, 1440), key::kWidescreen) == "21:9");
+  CHECK(taken(machine(1920, 1080), key::kWidescreen) == "auto");
+  CHECK(taken(machine(5120, 1440), key::kWidescreen) == "auto");
   CHECK(taken(machine(2560, 1080), key::kWidescreenHud) == "wide");
-  // 4:3 and 5:4: the touch screen large, the top screen small, no
-  // widescreen.
+  // 4:3 and 5:4: the touch screen large, the top screen small.
   CHECK(taken(machine(1600, 1200), key::kArrangement) == "main_screen");
-  CHECK(taken(machine(1280, 1024), key::kWidescreen) == "off");
-  // Widescreen only with the graphics hardware.
-  Machine none = machine(2560, 1080);
-  none.graphics_hardware = false;
-  CHECK(taken(none, key::kWidescreen) == "off");
+  CHECK(taken(machine(1280, 1024), key::kArrangement) == "main_screen");
   // The window: whole times the DS's size that fit the display with room
   // to spare (side column, 4:3: 358 by 192 at 1x).
   CHECK(taken(machine(1920, 1080), key::kScale) == "4");
   CHECK(taken(machine(3840, 2160), key::kScale) == "8");
   CHECK(taken(machine(1920, 1080), key::kScaling) == "fill");
-  // No display known: the arrangement and the window stay.
-  CHECK(taken(machine(0, 0), key::kArrangement) == "main_screen" && taken(machine(0, 0), key::kScale) == "2");
+  // No display known: the defaults.
+  CHECK(taken(machine(0, 0), key::kArrangement) == "side_column" && taken(machine(0, 0), key::kScale) == "2");
 }
 
 TEST(recommended_anti_aliasing_follows_the_graphics_device) {
@@ -78,11 +74,12 @@ TEST(recommended_anti_aliasing_follows_the_graphics_device) {
   CHECK(no_vsync.set(key::kVsync, "off").ok());
   recommended::apply_at_start(no_vsync, machine(1920, 1080));
   CHECK(no_vsync.value(key::kFrameRate) == "original");
-  // The 3D drawn by the processor: nothing for the graphics hardware.
+  // The 3D drawn by the processor: nothing for the graphics hardware (the
+  // defaults stay).
   Settings processor(bd::ui::game_setting_definitions());
   CHECK(processor.set(key::k3DDrawing, "processor").ok());
   recommended::apply_at_start(processor, machine(2560, 1080));
-  CHECK(processor.value(key::kAntiAliasing) == "off" && processor.value(key::kWidescreen) == "off");
+  CHECK(processor.is_default(key::kAntiAliasing) && processor.is_default(key::kWidescreen));
   // Smooth pixel art everywhere.
   CHECK(processor.value(key::kScreenFilter) == "smooth_pixel_art");
 }
@@ -117,9 +114,9 @@ TEST(recommended_settings_are_taken_once) {
   Settings again(bd::ui::game_setting_definitions());
   CHECK(again.from_text(s.to_text()).empty());
   CHECK(!recommended::due(again));
-  // The player goes back to a default afterwards: it stays so.
-  again.reset(key::kArrangement);
-  CHECK(!recommended::due(again) && again.value(key::kArrangement) == "main_screen");
+  // The player sets a fixed widescreen afterwards: it stays so.
+  CHECK(again.set(key::kWidescreen, "16:9").ok());
+  CHECK(!recommended::due(again) && again.value(key::kWidescreen) == "16:9");
 }
 
 TEST(recommended_button_sets_the_picture_and_graphics_anew) {
@@ -128,7 +125,7 @@ TEST(recommended_button_sets_the_picture_and_graphics_anew) {
   CHECK(s.set(key::kFullscreen, "on").ok() && s.set(key::kVolume, "40").ok());
   recommended::apply_all(s, machine(2560, 1080));
   // Picture and Graphics: the recommendations, else the defaults.
-  CHECK(s.value(key::kArrangement) == "side_column" && s.value(key::kWidescreen) == "16:9");
+  CHECK(s.value(key::kArrangement) == "side_column" && s.value(key::kWidescreen) == "auto");
   CHECK(s.is_default(key::kEdgeMarking));
   // Full screen and the other chapters as they were.
   CHECK(s.toggle(key::kFullscreen) && s.number(key::kVolume) == 40);
@@ -206,4 +203,36 @@ TEST(step_down_never_changes_what_the_player_chose) {
   recommended::StepDown again;
   for (int i = 0; i < 200; ++i) again.second(run, 30, 6);
   CHECK(run.value(key::k3DResolution) == "auto");
+}
+
+TEST(new_defaults_replace_the_old_ones_once) {
+  // A file of an earlier version: every value written, the old defaults
+  // among them.
+  Settings s(bd::ui::game_setting_definitions());
+  for (const auto& [k, v] : std::vector<std::pair<std::string_view, const char*>>{
+           {key::kScreenFilter, "sharp_smooth_edges"}, {key::kArrangement, "main_screen"}, {key::kScaling, "whole"},
+           {key::kFrameRate, "original"}, {key::kAntiAliasing, "off"}, {key::kWidescreen, "off"}})
+    CHECK(s.set(k, v).ok());
+  const std::vector<bd::ui::Recommendation> changed = recommended::apply_at_start(s, machine(1920, 1080));
+  CHECK(s.value(key::kScreenFilter) == "smooth_pixel_art" && s.value(key::kArrangement) == "side_column");
+  CHECK(s.value(key::kScaling) == "fill" && s.value(key::kFrameRate) == "screen");
+  CHECK(s.value(key::kAntiAliasing) == "msaa4" && s.value(key::kWidescreen) == "auto");
+  CHECK(changed.size() >= 6);
+  // What the player chose stays: but a fixed widescreen where the touch
+  // screen is the large one becomes Automatic, once.
+  Settings chosen(bd::ui::game_setting_definitions());
+  CHECK(chosen.set(key::kArrangement, "side_column").ok() && chosen.set(key::kWidescreen, "21:9").ok());
+  CHECK(chosen.set(key::kAntiAliasing, "msaa8").ok() && chosen.set(key::kScreenFilter, "sharp").ok());
+  recommended::apply_at_start(chosen, machine(1920, 1080));
+  CHECK(chosen.value(key::kWidescreen) == "auto");
+  CHECK(chosen.value(key::kAntiAliasing) == "msaa8" && chosen.value(key::kScreenFilter) == "sharp");
+  Settings stacked(bd::ui::game_setting_definitions());
+  CHECK(stacked.set(key::kArrangement, "stacked").ok() && stacked.set(key::kWidescreen, "16:10").ok());
+  recommended::apply_at_start(stacked, machine(1920, 1080));
+  CHECK(stacked.value(key::kArrangement) == "stacked" && stacked.value(key::kWidescreen) == "16:10");
+  // A 4:3 display: the old arrangement is what suits it.
+  Settings square(bd::ui::game_setting_definitions());
+  CHECK(square.set(key::kArrangement, "main_screen").ok());
+  recommended::apply_at_start(square, machine(1600, 1200));
+  CHECK(square.value(key::kArrangement) == "main_screen");
 }

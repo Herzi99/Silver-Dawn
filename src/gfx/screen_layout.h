@@ -63,8 +63,8 @@ struct LayoutOptions {
   bool bottom_first = false;  // The touch screen above (or left of) the other.
   bool top_overlay = true;    // MainScreen: the top screen shown over the touch screen's top edge,
   int top_overlay_at = 0;     // in the middle (0), at the left (-1) or at the right (1).
-  // MainScreen (Silver Dawn): the touch screen shows no scene in perspective
-  // now (the name entry, the menus), where the top screen's picture
+  // MainScreen (Silver Dawn): the touch screen shows neither the field nor
+  // a battle now (the name entry, the menus), where the top screen's picture
   // would cover what is touched: it goes beside the touch screen where the
   // window has room for it at half its size or more, else the two are laid
   // out as StackedMain.

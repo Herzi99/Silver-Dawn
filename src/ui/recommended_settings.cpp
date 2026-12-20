@@ -20,7 +20,10 @@ struct Earlier {
   std::string_view key, value;
 };
 constexpr Earlier kEarlierDefaults[] = {
-    {key::kScreenFilter, "sharp_smooth_edges"},  // Up to the smooth pixel art.
+    // Up to the smooth pixel art, the recommended settings and Automatic
+    // widescreen (Silver Dawn).
+    {key::kScreenFilter, "sharp_smooth_edges"}, {key::kArrangement, "main_screen"}, {key::kScaling, "whole"},
+    {key::kFrameRate, "original"},           {key::kAntiAliasing, "off"},        {key::kWidescreen, "off"},
 };
 
 std::vector<std::string> set_by_program(const platform::Settings& settings) {
@@ -111,13 +114,13 @@ std::vector<Recommendation> for_machine(const Machine& machine, const platform::
     if (hardware) {
       const double room = column ? aspect - gfx::kScreenWidth * gfx::kSideColumnShare / gfx::kScreenHeight : aspect;
       wide = widest_within(room);
-      // Where widescreen can fill the window by itself (Automatic), that,
-      // on a display wider than 4:3; the window's size is then reckoned
+      // Where widescreen can fill the window by itself (Automatic), that:
+      // as wide as the window lets it be; the window's size is then reckoned
       // with the shape that fits the display.
       const platform::SettingDef* def = settings.find(key::kWidescreen);
       const bool automatic = def != nullptr && std::any_of(def->choices.begin(), def->choices.end(),
                                                            [](const platform::SettingChoice& c) { return c.value == "auto"; });
-      const std::string value = automatic && aspect >= 1.5 ? "auto" : wide;
+      const std::string value = automatic ? "auto" : wide;
       out.push_back({std::string(key::kWidescreen), value,
                      text("the touch screen has room for %.2f to 1", room) +
                          (value == "auto" ? ", filled by Automatic" : "")});
@@ -161,9 +164,13 @@ std::vector<Recommendation> for_machine(const Machine& machine, const platform::
       if (n <= want && n <= machine.most_msaa) samples = n;
     if (samples < want && want > 1) why += text(", which takes at most %.0fx", machine.most_msaa);
     out.push_back({std::string(key::kAntiAliasing), samples == 1 ? "off" : "msaa" + std::to_string(samples), why});
-    // As smooth as the display, where each picture waits for it.
+    // As smooth as the display, where each picture waits for it; else as
+    // the game draws them.
     if (settings.toggle(key::kVsync) && !software_device)
       out.push_back({std::string(key::kFrameRate), "screen", "vsync: as many pictures as the display shows"});
+    else
+      out.push_back({std::string(key::kFrameRate), "original",
+                     software_device ? "the graphics device is a program on the processor" : "no vsync"});
   }
   return out;
 }
@@ -172,10 +179,33 @@ bool due(const platform::Settings& settings) { return settings.number(key::kReco
 
 std::vector<Recommendation> apply_at_start(platform::Settings& settings, const Machine& machine) {
   std::vector<Recommendation> changed;
+  const auto note = [&](std::string_view k, const std::string& why) {
+    changed.erase(std::remove_if(changed.begin(), changed.end(), [&](const Recommendation& r) { return r.key == k; }),
+                  changed.end());
+    changed.push_back({std::string(k), settings.value(k), why});
+  };
+  // The new defaults: for each setting still at the default it had before
+  // (the file keeps every value, so that is the sign of one never changed).
+  for (const Earlier& e : kEarlierDefaults) {
+    const platform::SettingDef* def = settings.find(e.key);
+    if (def == nullptr || settings.overridden(e.key) || def->default_value == e.value || settings.value(e.key) != e.value)
+      continue;
+    settings.reset(e.key);
+    note(e.key, "the new default, in place of " + std::string(e.value));
+  }
+  // Widescreen Automatic fills the window at least as well as a fixed
+  // shape wherever the touch screen is the large one: taken once in place
+  // of 16:9, 16:10 or 21:9 there too.
+  const std::string arrangement = settings.value(key::kArrangement);
+  const std::string shape = settings.value(key::kWidescreen);
+  if (!settings.overridden(key::kWidescreen) && (shape == "16:9" || shape == "16:10" || shape == "21:9") &&
+      (arrangement == "side_column" || arrangement == "main_screen" || arrangement == "bottom_only") &&
+      settings.set(key::kWidescreen, "auto").ok())
+    note(key::kWidescreen, "Automatic fills the window at least as well as " + shape);
   for (const Recommendation& r : for_machine(machine, settings)) {
     if (!programs(settings, r.key) || settings.value(r.key) == r.value) continue;
     if (settings.set(r.key, r.value).ok()) {
-      changed.push_back(r);
+      note(r.key, r.why);
       mark_set_by_program(settings, r.key);
     }
   }

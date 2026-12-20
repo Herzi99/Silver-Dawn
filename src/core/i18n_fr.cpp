@@ -1053,6 +1053,8 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "Pixel art lissé (xBR)"},
       {"Silver Dawn has lowered the graphics a little so that the game runs smoothly; you can change them in the settings.",
        "Silver Dawn a un peu baissé les graphismes pour que le jeu reste fluide; vous pouvez les changer dans les paramètres."},
+      {"Silver Dawn has set these settings to what suits this computer best: {0}. You can change them in the settings.",
+       "Silver Dawn a réglé ces paramètres sur ce qui convient le mieux à cet ordinateur: {0}. Vous pouvez les changer dans les paramètres."},
       {"Recommended settings",
        "Paramètres recommandés"},
       {"for this computer",

@@ -1049,6 +1049,8 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Pixel art smussata (xBR)"},
       {"Silver Dawn has lowered the graphics a little so that the game runs smoothly; you can change them in the settings.",
        "Silver Dawn ha abbassato un po' la grafica perché il gioco giri fluido; puoi cambiarla nelle impostazioni."},
+      {"Silver Dawn has set these settings to what suits this computer best: {0}. You can change them in the settings.",
+       "Silver Dawn ha impostato queste impostazioni come si adattano meglio a questo computer: {0}. Puoi cambiarle nelle impostazioni."},
       {"Recommended settings",
        "Impostazioni consigliate"},
       {"for this computer",

@@ -118,6 +118,9 @@ struct App {
   // when first asked (the graphics device's type asks a Vulkan instance of
   // its own), then kept.
   std::optional<ui::Machine> machine_found;
+  // The settings set anew at this start (recommended or new defaults), as
+  // a note the game shows once at its foot; empty for none.
+  std::string settings_note;
 
   explicit App(platform::Settings s) : settings(std::move(s)) {}
 

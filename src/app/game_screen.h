@@ -274,6 +274,7 @@ class GameScreen {
   // holds none yet. Set on the emulation thread, cleared while the title
   // is shown.
   std::atomic<bool> field_seen_{false};
+  std::atomic<bool> field_or_battle_{true};  // The game shows the field or a battle now (draw()).
   // From the ROM, in the game's language: the kernel text (the Djinn's names
   // and the Djinn guide's words about them).
   std::vector<std::string> kernel_text_;
@@ -429,7 +430,6 @@ class GameScreen {
   // drawn as the DS's screen, with the rim light beside it).
   std::array<bool, 2> narrow_{};
   std::array<bool, 2> flat_{};  // No 3D on the screen (no scene, no capture): 2D only, as a menu.
-  std::array<bool, 2> field_{};  // A scene in perspective on the screen: the field, a battle, the title.
   // The touch screen counted as 2D only for the layout (draw()), and for how
   // many pictures it has been otherwise.
   bool bottom_2d_ = false;
@@ -530,10 +530,12 @@ class GameScreen {
   std::string title_;
   std::uint64_t frames_run_ = 0, frames_this_second_ = 0, pictures_this_second_ = 0, second_started_ = 0;
   std::uint64_t rates_logged_ = 0, drops_logged_ = 0, drops_logged_at_ = 0;
-  // A computer too slow for the graphics as they are (count_rates()), and
-  // until when the note that they were lowered is shown (SDL's ticks, ns).
+  // A computer too slow for the graphics as they are (count_rates()); the
+  // note at the foot of the window, and until when it is shown (SDL's
+  // ticks, ns; 0 for none).
   ui::recommended::StepDown step_down_;
-  std::uint64_t lowered_note_until_ = 0;
+  std::string note_;
+  std::uint64_t note_until_ = 0;
   // Seconds in a row the game ran below kSlowFrames a second, and whether
   // that was told (count_rates()).
   static constexpr double kSlowFrames = 57;

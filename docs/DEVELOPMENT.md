@@ -212,9 +212,9 @@ only where the program set them or they are at their defaults, and says so
 once at the foot of the window. Settings, Picture, *Recommended settings* sets
 every picture and graphics setting anew (the rest to their defaults; full
 screen stays), after asking. With the large touch screen, the top screen's
-small picture never covers a touch screen that shows no scene in
-perspective (the name entry, the menus, the story's pages: not the field, a
-battle or the title; as the graphics hardware tells them): it goes
+small picture never covers a touch screen that shows neither the field nor
+a battle (the name entry, the menus, the story's pages, as the game's own
+scene tells them, `game::MenuWheel::shown`): it goes
 beside it where the window has room, else the two are laid out one above the
 other (`gfx::LayoutOptions::bottom_2d`).
 

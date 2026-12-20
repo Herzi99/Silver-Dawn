@@ -57,7 +57,7 @@ std::vector<SettingDef> game_setting_definitions() {
                          {"stacked_main", "One above the other, touch screen larger"},
                          {"stacked", "One above the other"}, {"side_by_side", "Side by side"},
                          {"bottom_only", "Bottom screen only"}},
-                        "main_screen"));
+                        "side_column"));  // Silver Dawn: main_screen before (a display narrower than 1.5 to 1 still gets it).
   // The arrangement to go back to from the touch screen alone (Controls,
   // Bottom screen only).
   SettingDef previous;
@@ -85,7 +85,7 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.back().note = "between the screens";
   defs.push_back(choice(key::kScaling, "Picture", "Scaling",
                         "Scales the screens by whole numbers, or to fill the window.",
-                        {{"whole", "Whole numbers"}, {"fill", "Fill the window"}}, "whole"));
+                        {{"whole", "Whole numbers"}, {"fill", "Fill the window"}}, "fill"));
   defs.push_back(choice(key::kScreenFilter, "Picture", "Screen filtering",
                         "Sets how the screens' pixels are smoothed when scaled. Smooth pixel art draws the "
                         "slopes and curves of the text, the menus and the figures as smooth lines, and keeps their "
@@ -134,7 +134,7 @@ std::vector<SettingDef> game_setting_definitions() {
                         "refreshes; Screen draws as many as it refreshes (144 on a 144 Hz screen), the smoothest. "
                         "The 3D is shown about 25 ms later than with Original.",
                         {{"original", "Original"}, {"60", "60"}, {"90", "90"}, {"120", "120"}, {"screen", "Screen"}},
-                        "original"));
+                        "screen"));
   defs.push_back(toggle(key::kVsync, "Graphics", "Wait for the screen's refresh",
                         "Shows each picture when the screen refreshes, without tearing.", true));
   // Once a toggle: an older file's "on" is 16:9.
@@ -164,7 +164,7 @@ std::vector<SettingDef> game_setting_definitions() {
                         "widescreen, where the DS's own smoothing is not drawn. MSAA draws each edge pixel from "
                         "several points of it: more points give smoother edges and cost more. The 2D stays sharp.",
                         {{"off", "Off"}, {"msaa2", "MSAA 2x"}, {"msaa4", "MSAA 4x"}, {"msaa8", "MSAA 8x"}},
-                        "off"));
+                        "msaa4"));
   defs.push_back(choice(key::kEdgeMarking, "Graphics", "Outlines",
                         "Sets the outlines the game draws around 3D models (edge marking): none, as wide as a DS "
                         "pixel at any resolution, or one pixel wide.",

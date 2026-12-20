@@ -1068,6 +1068,8 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Glatte Pixelgrafik (xBR)"},
       {"Silver Dawn has lowered the graphics a little so that the game runs smoothly; you can change them in the settings.",
        "Silver Dawn hat die Grafik etwas heruntergestellt, damit das Spiel flüssig läuft; in den Einstellungen änderbar."},
+      {"Silver Dawn has set these settings to what suits this computer best: {0}. You can change them in the settings.",
+       "Silver Dawn hat diese Einstellungen so gesetzt, wie sie zu diesem Computer am besten passen: {0}. Du kannst sie in den Einstellungen ändern."},
       {"Recommended settings",
        "Empfohlene Einstellungen"},
       {"for this computer",

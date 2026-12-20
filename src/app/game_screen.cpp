@@ -1696,6 +1696,9 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   {
     std::vector<game::BattleEnemy> enemies = game::BattleEnemies::read(memory);
     if (!enemies.empty()) fought_.saw(enemies);
+    // The field or a battle on the touch screen: else (the name entry, the
+    // menus, the story's pages) the top screen's small picture not over it.
+    field_or_battle_.store(game::MenuWheel::shown(memory) == game::MenuWheel::Shown::Field || !enemies.empty());
     if (!config.enemy_hp) enemies.clear();
     const std::lock_guard<std::mutex> lock(enemies_mutex_);
     enemies_ = std::move(enemies);
@@ -1834,7 +1837,6 @@ void GameScreen::draw_screen(int i, const Between* between) {
   shown_3d_[n] = nullptr;
   narrow_[n] = false;
   flat_[n] = false;
-  field_[n] = false;
   const nds::Display::ScreenFill& fill = *view.fills[n];
   const nds::Frame2D& lines = *view.lines[n];
   const gfx::Rect& place = i == 0 ? screens_.top : screens_.bottom;
@@ -1872,9 +1874,6 @@ void GameScreen::draw_screen(int i, const Between* between) {
     // Smooth pixel art: a flat scene (a menu's letters and icons in 3D) is
     // smoothed as the 2D is.
     picture.flat_scene = scene != nullptr && !in_perspective(*scene);
-    field_[n] = scene != nullptr && !picture.flat_scene;
-    if (i == 1 && scene != nullptr && frames_run_ % 30 == 0)
-      log::writef(log::Level::Debug, "window", "touch screen scene: %zu vertices, field %d", scene->vertices.size(), field_[n] ? 1 : 0);
     bool failed = false;
     SDL_Texture* t =
         hardware_.draw(i, picture, scene, capture, &fill.lines, brightness, scale_3d(), failed, amount);
@@ -2262,15 +2261,15 @@ void GameScreen::draw() {
     update_title();
   }
   // With widescreen, the touch screen is the wide one, always (apply_settings).
-  // The touch screen without the 3D field or a battle in perspective (the
-  // name entry, the menus, the story's pages) for a third of a second or
-  // more: the top screen's small picture not over it (gfx::LayoutOptions::
-  // bottom_2d), nor back over it at once, so that a fade between two
-  // pictures does not move it.
-  const bool flat_now = shown_3d_[1] != nullptr && !field_[1];
+  // The touch screen without the field or a battle (the name entry, the
+  // menus, the story's pages, as the game's own scene tells) for half a
+  // second or more: the top screen's small picture not over it (gfx::
+  // LayoutOptions::bottom_2d), nor back over it at once, so that a fade
+  // between two pictures does not move it.
+  const bool flat_now = !field_or_battle_.load();
   if (flat_now == bottom_2d_) {
     bottom_2d_frames_ = 0;
-  } else if (++bottom_2d_frames_ >= 20) {
+  } else if (++bottom_2d_frames_ >= 30) {
     bottom_2d_ = flat_now;
     bottom_2d_frames_ = 0;
     log::writef(log::Level::Debug, "window", "the touch screen %s", flat_now ? "shows no field: the top screen's picture is not over it" : "shows the field");
@@ -2752,7 +2751,9 @@ void GameScreen::count_rates(bool new_frame, bool shown) {
   if (!app_.settings.toggle(key::kLoweredNoted)) {
     (void)app_.settings.set(key::kLoweredNoted, "on");
     keys.emplace_back(key::kLoweredNoted);
-    lowered_note_until_ = now + 8'000'000'000ull;
+    note_ = i18n::tr("Silver Dawn has lowered the graphics a little so that the game runs smoothly; you can change "
+                     "them in the settings.");
+    note_until_ = now + 8'000'000'000ull;
   }
   app_.settings_changed(keys, false);
 }
@@ -3628,23 +3629,30 @@ void GameScreen::draw_overlay() {
 }
 
 void GameScreen::draw_speed() {
-  // The note that the graphics were lowered (count_rates()), at the foot
-  // of the window, in the program's own text (umlauts too).
-  if (lowered_note_until_ != 0 && !menu_open_) {
-    if (SDL_GetTicksNS() >= lowered_note_until_) {
-      lowered_note_until_ = 0;
+  // A note at the foot of the window, in the program's own text (umlauts
+  // too): the graphics lowered (count_rates()), or the settings set anew at
+  // this start (App::settings_note).
+  if (note_until_ == 0 && !app_.settings_note.empty()) {
+    note_ = std::move(app_.settings_note);
+    app_.settings_note.clear();
+    note_until_ = SDL_GetTicksNS() + 12'000'000'000ull;
+  }
+  if (note_until_ != 0 && !menu_open_) {
+    if (SDL_GetTicksNS() >= note_until_) {
+      note_until_ = 0;
     } else {
       app_.gui.begin_frame();
       const ImGuiViewport* view = ImGui::GetMainViewport();
       ImGui::SetNextWindowPos(ImVec2(view->WorkPos.x + view->WorkSize.x * 0.5f, view->WorkPos.y + view->WorkSize.y - 12),
                               ImGuiCond_Always, ImVec2(0.5f, 1.0f));
       ImGui::SetNextWindowBgAlpha(0.85f);
-      ImGui::Begin("##lowered", nullptr,
+      ImGui::PushTextWrapPos(view->WorkSize.x * 0.8f);
+      ImGui::Begin("##note", nullptr,
                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize |
                        ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
-      ImGui::TextUnformatted(i18n::tr("Silver Dawn has lowered the graphics a little so that the game runs smoothly; "
-                                      "you can change them in the settings."));
+      ImGui::TextUnformatted(note_.c_str());
       ImGui::End();
+      ImGui::PopTextWrapPos();
       app_.gui.end_frame();
     }
   }
