@@ -1246,16 +1246,16 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "combate."},
       {"Quick heal",
        "Curación rápida"},
-      {"right mouse button or R",
-       "botón derecho del ratón o R"},
-      {"On the field, the right mouse button or R heals the whole party with the healing Psynergy "
-       "its members know, as if each spell were cast from the menu: it costs their PP. Those who are "
-       "down are not revived. The R slot at the top right of the touch screen shows it, in place of "
-       "a Psynergy put on R.",
-       "En el mapa, el botón derecho del ratón o R cura a todo el grupo con la Psinergia curativa "
-       "que conocen sus miembros, como si cada hechizo se lanzara desde el menú: cuesta sus PP. "
-       "Quienes están derrotados no se reaniman. La casilla R arriba a la derecha de la pantalla "
-       "táctil lo muestra, en lugar de una Psinergia asignada a R."},
+      {"the icon at the top right, or R",
+       "el icono de arriba a la derecha o R"},
+      {"On the field, a click or touch on the heal icon at the top right of the touch screen, or R, "
+       "heals the whole party with the healing Psynergy its members know, as if each spell were cast "
+       "from the menu: it costs their PP. Those who are down are not revived. The icon takes the "
+       "place of a Psynergy put on R.",
+       "En el mapa, un clic o un toque en el icono de curación arriba a la derecha de la pantalla "
+       "táctil, o R, cura a todo el grupo con la Psinergia curativa que conocen sus miembros, como "
+       "si cada hechizo se lanzara desde el menú: cuesta sus PP. Quienes están derrotados no se "
+       "reaniman. El icono ocupa el lugar de una Psinergia asignada a R."},
       {"Djinn found: {0} of {1}",
        "Djinn encontrados: {0} de {1}"},
       {"Not found yet",

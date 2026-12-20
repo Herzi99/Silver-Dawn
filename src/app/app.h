@@ -57,7 +57,6 @@ struct Options {
   std::vector<input::ScriptedTouch> touches;
   std::vector<input::ScriptedStick> sticks;
   std::vector<input::ScriptedWheel> wheel;
-  std::vector<std::uint64_t> right_clicks;  // Frames the right mouse button is clicked in.
 };
 
 struct App {

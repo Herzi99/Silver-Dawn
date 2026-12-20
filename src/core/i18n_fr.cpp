@@ -1255,16 +1255,16 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "combat."},
       {"Quick heal",
        "Soin rapide"},
-      {"right mouse button or R",
-       "bouton droit de la souris ou R"},
-      {"On the field, the right mouse button or R heals the whole party with the healing Psynergy "
-       "its members know, as if each spell were cast from the menu: it costs their PP. Those who are "
-       "down are not revived. The R slot at the top right of the touch screen shows it, in place of "
-       "a Psynergy put on R.",
-       "Sur le terrain, le bouton droit de la souris ou R soigne toute l'équipe avec la Psynergie de "
-       "soin que ses membres connaissent, comme si chaque sort était lancé depuis le menu : cela "
-       "coûte leurs PP. Ceux qui sont à terre ne sont pas ranimés. La case R en haut à droite de "
-       "l'écran tactile l'affiche, à la place d'une Psynergie attribuée à R."},
+      {"the icon at the top right, or R",
+       "l'icône en haut à droite ou R"},
+      {"On the field, a click or touch on the heal icon at the top right of the touch screen, or R, "
+       "heals the whole party with the healing Psynergy its members know, as if each spell were cast "
+       "from the menu: it costs their PP. Those who are down are not revived. The icon takes the "
+       "place of a Psynergy put on R.",
+       "Sur le terrain, un clic ou une touche sur l'icône de soin en haut à droite de l'écran "
+       "tactile, ou R, soigne toute l'équipe avec la Psynergie de soin que ses membres connaissent, "
+       "comme si chaque sort était lancé depuis le menu : cela coûte leurs PP. Ceux qui sont à terre "
+       "ne sont pas ranimés. L'icône remplace une Psynergie attribuée à R."},
       {"Djinn found: {0} of {1}",
        "Djinn trouvés: {0} sur {1}"},
       {"Not found yet",

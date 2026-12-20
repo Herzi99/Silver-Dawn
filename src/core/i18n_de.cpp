@@ -1269,16 +1269,16 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Zeigt im Kampf die KP jedes Gegners als Zahl und Balken rechts im Kampfbild."},
       {"Quick heal",
        "Schnellheilung"},
-      {"right mouse button or R",
-       "rechte Maustaste oder R"},
-      {"On the field, the right mouse button or R heals the whole party with the healing Psynergy "
-       "its members know, as if each spell were cast from the menu: it costs their PP. Those who are "
-       "down are not revived. The R slot at the top right of the touch screen shows it, in place of "
-       "a Psynergy put on R.",
-       "Auf dem Feld heilt die rechte Maustaste oder R die ganze Gruppe mit der Heil-Psynergie, die "
-       "ihre Mitglieder kennen, als würde jeder Zauber aus dem Menü gewirkt: Das kostet ihre PP. Wer "
-       "besiegt ist, wird nicht wiederbelebt. Das R-Feld oben rechts auf dem Touchscreen zeigt sie, "
-       "anstelle einer Psynergie auf R."},
+      {"the icon at the top right, or R",
+       "das Symbol oben rechts oder R"},
+      {"On the field, a click or touch on the heal icon at the top right of the touch screen, or R, "
+       "heals the whole party with the healing Psynergy its members know, as if each spell were cast "
+       "from the menu: it costs their PP. Those who are down are not revived. The icon takes the "
+       "place of a Psynergy put on R.",
+       "Auf dem Feld heilt ein Klick oder eine Berührung auf das Heilsymbol oben rechts auf dem "
+       "Touchscreen, oder R, die ganze Gruppe mit der Heil-Psynergie, die ihre Mitglieder kennen, "
+       "als würde jeder Zauber aus dem Menü gewirkt: Das kostet ihre PP. Wer besiegt ist, wird nicht "
+       "wiederbelebt. Das Symbol steht anstelle einer Psynergie auf R."},
       {"Djinn found: {0} of {1}",
        "Djinn gefunden: {0} von {1}"},
       {"Not found yet",

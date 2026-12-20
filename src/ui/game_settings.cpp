@@ -236,12 +236,12 @@ std::vector<SettingDef> game_setting_definitions() {
                         "screen.",
                         false));
   defs.push_back(toggle(key::kQuickHeal, "Game", "Quick heal",
-                        "On the field, the right mouse button or R heals the whole party with the healing Psynergy "
-                        "its members know, as if each spell were cast from the menu: it costs their PP. Those who "
-                        "are down are not revived. The R slot at the top right of the touch screen shows it, in "
+                        "On the field, a click or touch on the heal icon at the top right of the touch screen, or R, "
+                        "heals the whole party with the healing Psynergy its members know, as if each spell were cast "
+                        "from the menu: it costs their PP. Those who are down are not revived. The icon takes the "
                         "place of a Psynergy put on R.",
                         true));
-  defs.back().note = "right mouse button or R";
+  defs.back().note = "the icon at the top right, or R";
   defs.push_back(choice(key::kEncounterRate, "Game", "Random battles",
                         "How often battles come while walking: as the game has them, half as often, twice as often "
                         "or never. Battles of the story, and those you start yourself, stay as they are.",

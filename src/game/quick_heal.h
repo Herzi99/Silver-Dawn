@@ -1,4 +1,4 @@
-// Quick heal on the field (Silver Dawn): the right mouse button, or R, heals
+// Quick heal on the field (Silver Dawn): a click or touch on its slot, or R, heals
 // the whole party with the healing Psynergy its members know, as if each
 // spell were cast in turn from the game's menu: it costs the caster exactly
 // the spell's PP, and heals as much as the game's own formula gives.

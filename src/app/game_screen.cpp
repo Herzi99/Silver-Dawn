@@ -99,6 +99,10 @@ GameScreen::~GameScreen() {
   for (SDL_Texture* t : rim_chain_)
     if (t != nullptr) SDL_DestroyTexture(t);
   if (logo_texture_ != nullptr) SDL_DestroyTexture(logo_texture_);
+  if (hand_cursor_ != nullptr) {
+    SDL_SetCursor(SDL_GetDefaultCursor());
+    SDL_DestroyCursor(hand_cursor_);
+  }
 }
 
 void GameScreen::detach() {
@@ -1304,8 +1308,6 @@ bool GameScreen::handle_events() {
           camera_ = {};
           wheel_pressed_ = true;
         }
-        // The right button: the quick heal on the field (game/quick_heal.h).
-        if (event.button.button == SDL_BUTTON_RIGHT) quick_heal_wanted_ = true;
         // The side column's Djinn line: the Djinn page.
         const SDL_FPoint at{event.button.x, event.button.y};
         if (event.button.button == SDL_BUTTON_LEFT && djinn_plate_.w > 0 && SDL_PointInRectFloat(&at, &djinn_plate_)) {
@@ -1459,6 +1461,22 @@ GameScreen::LiveInput GameScreen::sample_input(const nds::HudPlan& plan) {
   if (wide_hud_ && layout_.wide_screen == 1) moves = touch_moves(plan);
   float wx = 0, wy = 0;
   const SDL_MouseButtonFlags buttons = SDL_GetMouseState(&wx, &wy);
+  // Over the quick heal's slot the mouse shows a hand: a click there heals.
+  {
+    bool over = false;
+    const std::uint64_t box = slot_box_.load();
+    float rx = 0, ry = 0;
+    if (box != 0 && SDL_GetMouseFocus() == app_.window && SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry))
+      if (const auto point = gfx::touch_point(screens_, rx, ry, moves)) {
+        const auto side = [&](int n) { return static_cast<int>((box >> (16 * n)) & 0xFFFF); };
+        over = point->x >= side(0) && point->y >= side(1) && point->x < side(2) && point->y < side(3);
+      }
+    if (over != over_slot_) {
+      over_slot_ = over;
+      if (over && hand_cursor_ == nullptr) hand_cursor_ = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
+      SDL_SetCursor(over && hand_cursor_ != nullptr ? hand_cursor_ : SDL_GetDefaultCursor());
+    }
+  }
   if ((buttons & SDL_BUTTON_LMASK) != 0 && SDL_GetMouseFocus() == app_.window) {
     float rx = 0, ry = 0;
     if (SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry)) {
@@ -1542,7 +1560,8 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
                                                             : "the mouse wheel goes to the page or command before");
   }
   // The quick heal (game/quick_heal.h): on the field R is it, not the
-  // game's Psynergy shortcut on R; elsewhere R is the game's.
+  // game's Psynergy shortcut on R; elsewhere R is the game's. A click or a
+  // touch on its slot is it too.
   // Its slot, the R shortcut's, shows it (game/quick_heal_slot.h) while the
   // field's shortcuts are on the touch screen: only then is the player free
   // to act (not in a scene of the story, a message or a menu), and only
@@ -1553,8 +1572,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     const bool on = config.quick_heal && field && game::QuickHeal::known_game(memory);
     ConsoleVideo video(*console_);
     heal_slot_.frame(video, on, on && game::QuickHeal::can_heal(game::QuickHeal::read_party(memory)));
-    bool wanted = quick_heal_wanted_.exchange(false) ||
-                  std::count(app_.options.right_clicks.begin(), app_.options.right_clicks.end(), frames_run_) > 0;
+    bool wanted = false;
     const bool r = (held & kQuickHealButton) != 0;
     if (config.quick_heal && field) {
       if (r && !r_was_held_) wanted = true;
@@ -1566,6 +1584,11 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     if (on_slot && !slot_touched_) wanted = true;
     slot_touched_ = touching && (slot_touched_ || on_slot);
     if (slot_touched_) touching = false;
+    slot_box_.store(heal_slot_.showing() ? static_cast<std::uint64_t>(heal_slot_.x0()) |
+                                               static_cast<std::uint64_t>(heal_slot_.y0()) << 16 |
+                                               static_cast<std::uint64_t>(heal_slot_.x1()) << 32 |
+                                               static_cast<std::uint64_t>(heal_slot_.y1()) << 48
+                                         : 0);
     if (wanted && config.quick_heal) quick_heal(memory, field && heal_slot_.showing());
   }
   encounter_rate_.frame(memory, config.encounter_rate);
