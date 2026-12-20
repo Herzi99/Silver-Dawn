@@ -248,6 +248,13 @@ std::vector<SettingDef> game_setting_definitions() {
                         "place of a Psynergy put on R.",
                         true));
   defs.back().note = "the icon at the top right, or R";
+  defs.push_back(toggle(key::kPsynergyWheel, "Game", "Psynergy wheel",
+                        "On the field, hold the right mouse button: the party's Psynergy for the field (not the "
+                        "healing ones) are shown around the mouse, by element. Point at an element, then further out "
+                        "at a Psynergy, and let go to cast it; the mouse wheel steps through the elements. Grey ones "
+                        "cannot be cast now. What is cast is put on L.",
+                        true));
+  defs.back().note = "the right mouse button, held";
   defs.push_back(choice(key::kEncounterRate, "Game", "Random battles",
                         "How often battles come while walking: as the game has them, half as often, twice as often "
                         "or never. Battles of the story, and those you start yourself, stay as they are.",

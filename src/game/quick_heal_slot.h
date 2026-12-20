@@ -100,6 +100,13 @@ class QuickHealSlot {
   // Whether the slot showed the quick heal in the last frame() (and where,
   // on the DS's touch screen: x0 up to x1, y0 up to y1).
   bool showing() const { return showing_; }
+  // Whether the game shows its field shortcuts now (R's frame at the top
+  // right, as frame() looks for it): the player is free to act on the
+  // field. Whatever the quick heal does.
+  bool shortcuts_shown(const GuestMemory& video) const {
+    Found found;
+    return find(video, found);
+  }
   int x0() const { return box_[0]; }
   int y0() const { return box_[1]; }
   int x1() const { return box_[2]; }
