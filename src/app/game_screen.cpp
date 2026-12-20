@@ -263,6 +263,7 @@ void GameScreen::use_texture_pack() {
 void GameScreen::attach(nds::Console& console) {
   detach();
   console_ = &console;
+  field_seen_.store(false);  // A game started anew: on its title.
   save_edits_ = console.save_memory().statistics().bytes_written + console.save_memory().statistics().sectors_erased;
   saved_at_frame_ = frames_run_;
   unsaved_frames_.store(0);
@@ -1521,6 +1522,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
     const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
                        game::PartyFollow::is_field_table(memory.read32(scene));
+    if (field) field_seen_.store(true);
     practice_.frame(memory, field, game::BattleEnemies::read(memory));
     if (practice_.take_asking()) practice_wanted_.store(true);
     if (std::string note = practice_.take_note(); !note.empty()) log::info("game", note);
@@ -2222,8 +2224,13 @@ void GameScreen::draw_panel() {
   if (r.w < 8 || r.h < 8 || console_ == nullptr) return;
   if (side_menu_.loaded()) {
     // The party, as a menu of the game's own pieces.
+    // None before a game is loaded: what memory holds on the title is no
+    // party of the player's (the title's scene is a field too: only one
+    // reached after it counts).
+    if (title_shown_) field_seen_.store(false);
     const std::vector<ui::PartyMember> party =
-        ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize));
+        field_seen_.load() ? ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize))
+                           : std::vector<ui::PartyMember>();
     if (side_menu_texture_ == nullptr) {
       side_menu_texture_ = SDL_CreateTexture(app_.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
                                              SideMenu::kWidth, SideMenu::kHeight);

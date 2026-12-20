@@ -256,6 +256,11 @@ class GameScreen {
   std::atomic<std::uint64_t> djinn_low_{0};
   std::atomic<std::uint32_t> djinn_high_{0};
   std::atomic<bool> djinn_known_{false};
+  // The field has been reached since the title was left: before (the
+  // title, the list of saves), the side column shows no party, as the game
+  // holds none yet. Set on the emulation thread, cleared while the title
+  // is shown.
+  std::atomic<bool> field_seen_{false};
   // From the ROM, in the game's language: the kernel text (the Djinn's names
   // and the Djinn guide's words about them).
   std::vector<std::string> kernel_text_;
