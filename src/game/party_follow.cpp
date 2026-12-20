@@ -236,8 +236,19 @@ void PartyFollow::made(runtime::Machine& machine, std::size_t k, std::uint32_t a
     return;
   }
   if (area != area_ || !c.making) {
-    // Another area by now, or no longer wanted: it is not placed.
-    log::warning("party", "a companion made for an area left, or no longer wanted: not placed");
+    // Another area by now: it is not placed (it goes with that area).
+    if (area != area_) {
+      log::warning("party", "a companion made for an area left: not placed");
+      return;
+    }
+    // No longer wanted (the party's order changed while it was made, as
+    // after a practice battle): a person the game made but nobody placed
+    // stands frozen where it was made, so it is placed and hidden, and goes
+    // with the area like the others that are no longer wanted.
+    Companion unwanted;
+    unwanted.character = c.character;
+    if (make(machine, leader_, actor, unwanted, static_cast<int>(k))) show(bus, unwanted, false);
+    log::info("party", "a companion made but no longer wanted: placed hidden");
     return;
   }
   if (!make(machine, leader_, actor, c, static_cast<int>(k))) {
