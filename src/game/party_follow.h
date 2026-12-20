@@ -40,6 +40,7 @@
 #include <cstdint>
 #include <string>
 #include <deque>
+#include <vector>
 
 #include "runtime/machine.h"
 
@@ -169,6 +170,9 @@ class PartyFollow : public runtime::Machine::CallHook {
   std::array<Companion, kMostCompanions> companions_{};
   // By character: the game took the companion's slot in this area.
   std::array<bool, 8> taken_{};
+  // Companions hidden and left behind in this area (no longer wanted): they
+  // are not taken for persons of the game's own.
+  std::vector<std::uint32_t> left_;
   std::atomic<bool> battle_ended_{false};
   std::deque<FieldPoint> trail_;  // Oldest first.
   std::uint32_t leader_ = 0;      // The leader's actor the trail is of.

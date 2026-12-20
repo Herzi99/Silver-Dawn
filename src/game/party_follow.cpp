@@ -247,7 +247,10 @@ void PartyFollow::made(runtime::Machine& machine, std::size_t k, std::uint32_t a
     // with the area like the others that are no longer wanted.
     Companion unwanted;
     unwanted.character = c.character;
-    if (make(machine, leader_, actor, unwanted, static_cast<int>(k))) show(bus, unwanted, false);
+    if (make(machine, leader_, actor, unwanted, static_cast<int>(k))) {
+      show(bus, unwanted, false);
+      left_.push_back(actor);
+    }
     log::info("party", "a companion made but no longer wanted: placed hidden");
     return;
   }
@@ -332,6 +335,8 @@ bool PartyFollow::game_has(runtime::Bus& bus, const Companion& c) const {
     if (std::any_of(companions_.begin(), companions_.end(),
                     [other](const Companion& k) { return k.actor == other; }))
       continue;
+    // One of ours, hidden and left in this area: not the game's.
+    if (std::find(left_.begin(), left_.end(), other) != left_.end()) continue;
     if (bus.read32(other + kCharacterNumberOffset) == c.character) return true;
   }
   return false;
@@ -359,7 +364,16 @@ void PartyFollow::after(runtime::Machine& machine) {
   if (battle_ended_.exchange(false) && leader == leader_) {
     // Back from a battle: the field was made again without them.
     log::info("party", "back from a battle: the companions are made again");
-    for (Companion& c : companions_) c = Companion{};
+    // Some may have been made in the new field already, before this was
+    // known (the battle's end is seen a frame or two late): they are
+    // hidden and left, not left standing.
+    for (Companion& c : companions_) {
+      if (present(bus, c)) {
+        show(bus, c, false);
+        left_.push_back(c.actor);
+      }
+      c = Companion{};
+    }
     taken_.fill(false);
     ask_ = -1;
   }
@@ -370,6 +384,7 @@ void PartyFollow::after(runtime::Machine& machine) {
                                                                              : read16(bus, kState + kCharacterOffset)));
     for (Companion& c : companions_) c = Companion{};
     taken_.fill(false);
+    left_.clear();
     trail_.clear();
     leader_ = leader;
     last_leader_ = lead;
@@ -440,7 +455,10 @@ void PartyFollow::after(runtime::Machine& machine) {
     if (c.character != wanted[k] || !there) {
       // Another character now (or none), or gone: one still there is no
       // longer drawn, and goes with the area.
-      if (there) show(bus, c, false);
+      if (there) {
+        show(bus, c, false);
+        left_.push_back(c.actor);
+      }
       c = Companion{};
       if (wanted[k] == 0xFF || taken_[wanted[k] & 7]) continue;
       c.character = wanted[k];
