@@ -126,6 +126,13 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kVersionWord = 0x027FFE1C;
 
   static constexpr std::uint32_t kScenePointer = 0x020792FC, kFieldControlTable = 0x021DCFAC;
+  // After the game's own menu has been open, the field's control object has
+  // another virtual table (seen on the world map: for hundreds of frames,
+  // walking as usual): both are the field.
+  static constexpr std::uint32_t kFieldControlTableAfterMenu = 0x021E0E3C;
+  static constexpr bool is_field_table(std::uint32_t table) {
+    return table == kFieldControlTable || table == kFieldControlTableAfterMenu;
+  }
   static constexpr std::uint32_t kState = 0x0207B204, kModeOffset = 0x2C42, kCharacterOffset = 0x2BEC;
   static constexpr std::uint32_t kOtherMode = 4;  // On the ship.
   static constexpr std::uint32_t kPartyOrder = 0x0207DDF2;

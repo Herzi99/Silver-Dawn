@@ -161,7 +161,7 @@ void GameScreen::watch_battle() {
     }
   const std::uint32_t scene = console_->bus().main_read(game::PartyFollow::kScenePointer, 4);
   const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
-                     console_->bus().main_read(scene, 4) == game::PartyFollow::kFieldControlTable;
+                     game::PartyFollow::is_field_table(console_->bus().main_read(scene, 4));
   // Begun: its music started (not one still named from before), and the
   // field is gone; the music starts while the field is still shown.
   if (battle_began) battle_coming_ = true;
@@ -1481,7 +1481,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   {
     const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
     const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
-                       memory.read32(scene) == game::PartyFollow::kFieldControlTable;
+                       game::PartyFollow::is_field_table(memory.read32(scene));
     practice_.frame(memory, field, game::BattleEnemies::read(memory));
     if (practice_.take_asking()) practice_wanted_.store(true);
     if (std::string note = practice_.take_note(); !note.empty()) log::info("game", note);
@@ -1509,7 +1509,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   // opening, whose memory the game lays out in its own ways.
   const std::uint32_t scene_now = memory.read32(game::PartyFollow::kScenePointer);
   const bool in_field = scene_now >= 0x02000000u && scene_now < 0x02400000u &&
-                        memory.read32(scene_now) == game::PartyFollow::kFieldControlTable;
+                        game::PartyFollow::is_field_table(memory.read32(scene_now));
   if (config.more_memory && in_field && frames_run_ % 120 == 0) {
     console_->bus().enable_extra_ram();
     const game::HeapExtension::Result r = game::HeapExtension::extend(memory);
