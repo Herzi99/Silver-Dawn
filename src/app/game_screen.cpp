@@ -80,6 +80,12 @@ GameScreen::GameScreen(App& app, nds::Console& console, bool can_go_back)
 
 void GameScreen::connect_party_follow() {
   console_->machine().set_call_hook(game::PartyFollow::kHookAddress, &party_follow_);
+  // The quick heal's slot drawn again as each picture begins: the game
+  // writes its sprites in the vertical blank, after apply_input.
+  console_->on_first_line = [this] {
+    ConsoleVideo video(*console_);
+    heal_slot_.frame(video, slot_on_, slot_usable_);
+  };
 }
 
 GameScreen::~GameScreen() {
@@ -117,6 +123,7 @@ void GameScreen::detach() {
     console_->sound_driver().sequences().on_wave = nullptr;
     console_->polygon_renderer().on_new_texture = nullptr;
     console_->machine().set_call_hook(0, nullptr);
+    console_->on_first_line = nullptr;
   }
   if (music_) music_->stop_all();
   if (dump_) dump_->finish_recordings();
@@ -1648,9 +1655,15 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   // not reach the game.
   {
     const bool field = game::MenuWheel::shown(memory) == game::MenuWheel::Shown::Field;
-    const bool on = config.quick_heal && field && game::QuickHeal::known_game(memory);
+    // The slot is drawn whenever the game shows it at the top right, also
+    // while the field comes back (from the menu: it slides in before the
+    // field is the scene again); never in a battle.
+    const bool on = config.quick_heal && game::QuickHeal::known_game(memory) && game::BattleEnemies::read(memory).empty();
     ConsoleVideo video(*console_);
-    heal_slot_.frame(video, on, on && game::QuickHeal::can_heal(game::QuickHeal::read_party(memory)));
+    const std::vector<game::HealMember> party = on ? game::QuickHeal::read_party(memory) : std::vector<game::HealMember>{};
+    slot_on_ = on;
+    slot_usable_ = on && (game::QuickHeal::can_heal(party) || game::QuickHeal::can_revive(party));
+    heal_slot_.frame(video, slot_on_, slot_usable_);
     bool wanted = false;
     const bool r = (held & kQuickHealButton) != 0;
     if (config.quick_heal && field) {
@@ -1759,17 +1772,18 @@ void GameScreen::quick_heal(game::GuestMemory& memory, bool field) {
     return;
   }
   const std::vector<game::HealMember> party = QuickHeal::read_party(memory);
-  if (!QuickHeal::anyone_hurt(party)) {
-    log::info("game", "quick heal: nobody is hurt");
+  const bool revive = QuickHeal::can_revive(party);
+  if (!QuickHeal::anyone_hurt(party) && !revive) {
+    log::info("game", "quick heal: nobody is hurt (or can be revived)");
     return;
   }
-  if (!QuickHeal::can_heal(party)) {
+  if (!QuickHeal::can_heal(party) && !revive) {
     log::info("game", "quick heal: nobody can heal (no healing Psynergy or not enough PP)");
     return;
   }
   const std::vector<game::HealCast> casts = QuickHeal::heal(memory, [this] { return static_cast<int>(heal_random_() % 4); });
   std::vector<std::string> names, spells;
-  for (const game::HealMember& m : party) names.push_back(QuickHeal::name(memory, m.who));
+  for (const game::HealMember& m : party) names.push_back(QuickHeal::name(memory, m.who) + (m.hp == 0 ? " (down)" : ""));
   if (kernel_text_.size() > QuickHeal::kAbilityNames)
     spells.assign(kernel_text_.begin() + static_cast<std::ptrdiff_t>(QuickHeal::kAbilityNames), kernel_text_.end());
   int pp = 0;
@@ -1779,7 +1793,10 @@ void GameScreen::quick_heal(game::GuestMemory& memory, bool field) {
   }
   const std::vector<game::HealMember> after = QuickHeal::read_party(memory);
   log::info("game", "quick heal: " + std::to_string(casts.size()) + " spell(s), " + std::to_string(pp) + " PP" +
-                        (QuickHeal::anyone_hurt(after) ? "; not everyone is healed (not enough PP)" : "; everyone is healed"));
+                        (QuickHeal::anyone_hurt(after) ? "; not everyone is healed (not enough PP)" : "; everyone is healed") +
+                        (std::any_of(after.begin(), after.end(), [](const game::HealMember& m) { return m.hp == 0; })
+                             ? "; someone is still down (no Revive, or not enough PP for it)"
+                             : ""));
 }
 
 void GameScreen::upload_screens(bool bottom_later) {

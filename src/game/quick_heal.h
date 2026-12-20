@@ -11,7 +11,8 @@
 //               flags (0x40 usable on the field, 0x80 in battle; the low
 //               four bits what it does: 1 restores HP), +0x02 the element
 //               (0 Venus, 1 Mercury, 2 Mars, 3 Jupiter, 4 none), +0x03 the
-//               effect (0 for plain healing; 0x0C Revive, 0x01 Cure Poison),
+//               effect (0 for plain healing; 0x0C Revive, 0x01 Cure Poison;
+//               with the low bits 2),
 //               +0x08 the range (1 one, 0xFF all), +0x09 the PP it costs,
 //               +0x0A the power (16 bits). The healing Psynergy are Cure,
 //               Ply, Wish, Boon and Fresh Breeze and their stronger kinds
@@ -32,11 +33,15 @@
 // the spell's element (func_0213bfd4: 256 + 1.28 times twice the power over
 // 100, at most 200 either way, in 256ths), truncated, plus a random 0 to 3;
 // no more than the HP missing, and nothing for one who is down (0 HP):
-// healing does not revive.
+// healing does not revive. Revive (number 213, 15 PP) brings one who is down
+// back with all HP (the battle's effect 0x0C, at 0x0213F460).
 //
-// Which spells are cast (plan()): until everyone alive has all their HP, or
+// Which spells are cast (plan()): first, while someone is down and someone
+// else knows Revive and has its PP, it is cast on them (by the one with the
+// most PP); without, they stay down. Then, until everyone alive has all their HP, or
 // no one can cast a healing spell any more, of every spell a member can
-// still pay for, the one that heals the most HP for each PP (counting only
+// still pay for (one who is down too: the quick heal is a rest, and a downed
+// member's PP are there to spend), the one that heals the most HP for each PP (counting only
 // HP that is missing), a spell for one on the most wounded (most HP
 // missing); of equal ones, the cheaper, then the caster with the most PP.
 //
@@ -60,13 +65,14 @@ struct HealSpell {
   int power = 0;
   bool all = false;    // The whole party (else one).
   int element = 4;     // 0 to 3, 4 for none.
+  bool revive = false;  // Revives one who is down, with all HP (else heals).
 };
 
 struct HealMember {
   int who = 0;  // The character's number (0 to 7).
   int hp = 0, max_hp = 0, pp = 0;
   std::array<int, 4> power{100, 100, 100, 100};  // Elemental power, by element.
-  std::vector<HealSpell> spells;                  // The healing Psynergy it knows.
+  std::vector<HealSpell> spells;                  // The healing and reviving Psynergy it knows.
 };
 
 struct HealCast {
@@ -83,6 +89,7 @@ class QuickHeal {
 
   static constexpr std::uint32_t kAbilities = 0x02062E14, kAbilitySize = 12, kAbilityMask = 0xFFF;
   static constexpr std::uint32_t kTargetParty = 2, kOnField = 0x40, kRestoresHp = 1, kRangeAll = 0xFF;
+  static constexpr std::uint32_t kCures = 2, kRevives = 0x0C;  // What it does (low bits), and the effect.
 
   static constexpr std::uint32_t kGameState = 0x0207B204;
   static constexpr std::uint32_t kCharacters = kGameState + 0x28, kCharacterSize = 0x15C;
@@ -95,7 +102,7 @@ class QuickHeal {
   static bool known_game(const GuestMemory& memory);
 
   // Ability `id` if it is a healing Psynergy usable on the field (restores
-  // HP, costs PP, has a power).
+  // HP, costs PP, has a power), or one that revives (Revive).
   static std::optional<HealSpell> heal_spell(const GuestMemory& memory, std::uint16_t id);
 
   // The party in its order (up to eight), with the healing Psynergy each
@@ -111,10 +118,12 @@ class QuickHeal {
   // gives the random part of each heal (0 to 3); without, 0.
   static std::vector<HealCast> plan(std::vector<HealMember>& party, const std::function<int()>& roll = {});
 
-  // Whether anyone alive is hurt, and whether anyone could heal (alive,
-  // with a healing spell and the PP for it).
+  // Whether anyone alive is hurt, and whether anyone could heal (with a
+  // healing spell and the PP for it, downed or not).
   static bool anyone_hurt(const std::vector<HealMember>& party);
   static bool can_heal(const std::vector<HealMember>& party);
+  // Whether someone is down and someone knows Revive and has its PP.
+  static bool can_revive(const std::vector<HealMember>& party);
 
   // Heals the party in memory now: the casts made, HP and PP written.
   // Empty when nothing was done.
