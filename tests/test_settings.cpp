@@ -355,16 +355,16 @@ TEST(settings_keep_the_version_skipped_in_the_launcher) {
   CHECK(t.toggle(key::kCheckUpdates));
 }
 
-TEST(settings_show_the_title_logo_on_the_touch_screen_by_default) {
+TEST(settings_leave_the_title_logo_off_the_touch_screen_by_default) {
   namespace key = bd::ui::key;
   Settings s(bd::ui::game_setting_definitions());
   const SettingDef* def = s.find(key::kTitleLogo);
   REQUIRE(def != nullptr);
   CHECK(def->kind == SettingKind::Toggle);
   CHECK(def->chapter == "Picture");
-  CHECK(s.toggle(key::kTitleLogo));
-  CHECK(s.set(key::kTitleLogo, "false").ok());
   CHECK(!s.toggle(key::kTitleLogo));
+  CHECK(s.set(key::kTitleLogo, "true").ok());
+  CHECK(s.toggle(key::kTitleLogo));
 }
 
 // Widescreen is a choice, Off, 16:9 or 16:10. It was a toggle: an older

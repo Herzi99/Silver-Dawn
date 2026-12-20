@@ -104,7 +104,7 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(toggle(key::kTitleLogo, "Picture", "Title logo",
                         "On the game's title, shows its logo from the top screen on the touch screen too, above "
                         "its text: most of use with Bottom screen only. With the graphics hardware.",
-                        true));
+                        false));
   defs.back().note = "on the touch screen";
   defs.push_back(choice(key::k3DDrawing, "Graphics", "3D drawing",
                         "Sets what draws 3D scenes: the graphics hardware (fast, sharper) or the processor (exact).",
