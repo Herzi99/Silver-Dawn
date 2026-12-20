@@ -52,11 +52,6 @@ const std::vector<float>& Mixer::mix() {
   return mixed_;
 }
 
-double Mixer::speed(std::size_t queued) {
-  const double off = (static_cast<double>(queued) - static_cast<double>(kTargetQueued)) / kTargetQueued;
-  return 1.0 + std::clamp(off * 0.005, -0.005, 0.005);
-}
-
 bool Mixer::record(const std::filesystem::path& file, std::string& error) {
   stop_recording();
 #ifdef _WIN32

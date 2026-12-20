@@ -214,6 +214,7 @@ add_library(bd_audio STATIC
   src/audio/music_pack.cpp
   src/audio/music_replacer.cpp
   src/audio/music_voice.cpp
+  src/audio/rate_control.cpp
   src/audio/ogg_writer.cpp
   src/audio/resampler.cpp
   src/audio/vorbis_file.cpp
