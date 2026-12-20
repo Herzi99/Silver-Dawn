@@ -201,6 +201,14 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
                                                         {"japanese", Language::Japanese}, {"english", Language::English}};
   for (const auto& [name, language] : languages) CHECK(s.set(bd::ui::key::kLanguage, name).ok() && bd::ui::game_language(s) == language);
   CHECK(!s.set(bd::ui::key::kLanguage, "klingon").ok() && bd::ui::game_language(s) == Language::English);
+  // The program's own language: automatic, or one of its five.
+  using Program = bd::i18n::Language;
+  CHECK(s.choice(bd::ui::key::kProgramLanguage) == "auto" && bd::ui::program_language(s) == bd::i18n::system_language());
+  const std::pair<const char*, Program> programs[] = {{"english", Program::English}, {"german", Program::German},
+                                                      {"italian", Program::Italian}, {"french", Program::French},
+                                                      {"spanish", Program::Spanish}};
+  for (const auto& [name, language] : programs)
+    CHECK(s.set(bd::ui::key::kProgramLanguage, name).ok() && bd::ui::program_language(s) == language);
   const bd::gfx::LayoutOptions defaults = bd::ui::layout_options(s);
   // Silver Dawn: the large touch screen by default, its top screen's picture on.
   CHECK(defaults.arrangement == bd::gfx::Arrangement::MainScreen && defaults.scaling == bd::gfx::Scaling::WholeNumbers);

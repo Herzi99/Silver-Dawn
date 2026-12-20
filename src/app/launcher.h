@@ -236,6 +236,11 @@ class Launcher {
   void coloured(bool good, const std::string& text) const;
   ImVec4 colour(bool good) const;
   bool button(const char* label, ImVec2 size = ImVec2(0, 0)) const;
+  // Goes on beside the last item for the button `label` (as button() draws
+  // it), or under it where the button would not fit: longer translations
+  // wrap instead of running past the card.
+  void beside(const char* label) const;
+  float button_width(const char* label) const;
   bool small_button(const char* label) const;
   // What the item just drawn does, for the message bar when it is hovered.
   void explain(const char* text);

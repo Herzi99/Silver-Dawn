@@ -1286,7 +1286,26 @@ void Launcher::coloured(bool good, const std::string& text) const {
   ImGui::PopStyleColor();
 }
 
-bool Launcher::button(const char* label, ImVec2 size) const { return menu::action_button(look(), label, size); }
+// The width button() gives `label` by itself.
+float Launcher::button_width(const char* label) const {
+  const float em = ImGui::GetFontSize();
+  if (look() != nullptr) ImGui::PushFont(app_.gui.outlined_font(), 0.0f);
+  const float text = ImGui::CalcTextSize(i18n::tr(label), nullptr, true).x;
+  if (look() != nullptr) ImGui::PopFont();
+  return text + (look() != nullptr ? em * 1.9f : ImGui::GetStyle().FramePadding.x * 2);
+}
+
+bool Launcher::button(const char* label, ImVec2 size) const {
+  // A width given is the least: a longer translation makes it wider.
+  if (size.x > 0.0f) size.x = std::max(size.x, button_width(label));
+  return menu::action_button(look(), label, size);
+}
+
+void Launcher::beside(const char* label) const {
+  const float width = button_width(label);
+  ImGui::SameLine();
+  if (ImGui::GetCursorPosX() + width > ImGui::GetWindowContentRegionMax().x) ImGui::NewLine();
+}
 
 bool Launcher::small_button(const char* label) const {
   return look() != nullptr ? menu::action_button(look(), label) : ImGui::SmallButton(i18n::tr(label));
@@ -1970,13 +1989,13 @@ void Launcher::draw_help() {
         log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
     }
     explain("Open the release's page on GitHub, with its notes and its downloads.");
-    ImGui::SameLine();
+    beside("Check now");
   }
   ImGui::BeginDisabled(app_.update.state() == UpdateCheck::State::Checking);
   if (button("Check now")) app_.update.start();
   ImGui::EndDisabled();
   explain("Ask GitHub now whether a newer version is out.");
-  ImGui::SameLine();
+  beside("All releases");
   if (button("All releases")) {
     if (!SDL_OpenURL(std::string(ui::kReleasesPage).c_str()))
       log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
@@ -1998,7 +2017,7 @@ void Launcher::draw_help() {
           "log folder. Attach the log; never the ROM, saves or other game files.");
   const std::filesystem::path file = log::file_path();
   if (!file.empty()) {
-    ImGui::SameLine();
+    beside("Open the log folder");
     if (button("Open the log folder")) open_folder(file.parent_path());
     explain("Open the folder the logs are in. The newest log is this run's.");
     note(i18n::trf("This run's log: {0}", {utf8(file)}));
@@ -2013,7 +2032,7 @@ void Launcher::draw_help() {
   if (!app_.translated_build) {
     if (button("Game setup")) page_ = Page::Setup;
     explain("What setting up the game needs, the game set up, and setting it up again.");
-    ImGui::SameLine();
+    beside("Debug");
   }
   if (button("Debug")) page_ = Page::Debug;
   explain("The frame log, the frame overlay and other tools to find out what is slow or wrong.");
@@ -2113,8 +2132,21 @@ void Launcher::draw_toggle(std::string_view key, std::initializer_list<std::stri
     for (std::string_view k : columns) {
       if (const platform::SettingDef* d = app_.settings.find(k)) widest = std::max(widest, ImGui::CalcTextSize(i18n::tr(d->label.c_str())).x);
     }
+    // On and Off (in the bold font, as chosen) must fit before the card's
+    // edge: with a longer translation the column moves left, and a label
+    // that reaches past it has its buttons on the next line.
+    const float em = ImGui::GetFontSize();
+    const float buttons = ImGui::CalcTextSize(i18n::tr("On")).x + ImGui::CalcTextSize(i18n::tr("Off")).x + em * 3.0f +
+                          ImGui::GetStyle().ItemSpacing.x;
     ImGui::PopFont();
-    ImGui::SameLine(std::max(ImGui::GetFontSize() * 9, ImGui::GetCursorStartPos().x + widest + ImGui::GetStyle().ItemSpacing.x * 2));
+    const float label_end = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + ImGui::GetScrollX();
+    const float column = std::min(std::max(em * 9, ImGui::GetCursorStartPos().x + widest + ImGui::GetStyle().ItemSpacing.x * 2),
+                                  ImGui::GetWindowContentRegionMax().x - buttons);
+    ImGui::SameLine(column);
+    if (const float x = ImGui::GetCursorPosX(); label_end + ImGui::GetStyle().ItemSpacing.x > x) {
+      ImGui::NewLine();
+      ImGui::SetCursorPosX(x);
+    }
     if (menu::choice_button(look(), "On", on) && !on) clicked = true;
     explain(def->help.c_str());
     ImGui::SameLine();
