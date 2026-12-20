@@ -1,8 +1,9 @@
 // Settings: values checked against their descriptions, the file, one-run
-// overrides; Bright Dawn's own settings; following the game builder.
+// overrides; Silver Dawn's own settings; following the game builder.
 #include <algorithm>
 #include <string>
 
+#include "core/i18n.h"
 #include "platform/settings.h"
 #include "temp_dir.h"
 #include "test.h"
@@ -157,11 +158,13 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
     CHECK(!def.label.empty() && !def.help.empty());
   }
   CHECK((s.chapters() ==
-         std::vector<std::string>{"Display", "Graphics", "Sound", "Game", "Controls", "Quality of life", "Builder", "Log"}));
+         std::vector<std::string>{"Picture", "Graphics", "Sound", "Game", "Controls", "Program", "Advanced"}));
   // Sharp pixels with smooth edges, the look of melonDS's display, by
   // default; 3D textures as on the DS.
   CHECK(bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::SharpSmoothEdges &&
         bd::ui::texture_filter(s) == bd::ui::TextureFilter::Sharp);
+  CHECK(s.set(bd::ui::key::kScreenFilter, "smooth_pixel_art").ok() &&
+        bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::SmoothPixelArt);
   CHECK(s.set(bd::ui::key::kScreenFilter, "sharp").ok() && bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::Sharp);
   CHECK(s.set(bd::ui::key::kScreenFilter, "smooth").ok() && bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::Smooth);
   CHECK(s.set(bd::ui::key::kTextures, "smooth").ok() && bd::ui::texture_filter(s) == bd::ui::TextureFilter::Smooth);
@@ -170,7 +173,7 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
   // that fills the screen as shown; or by the processor.
   CHECK(bd::ui::hardware_3d(s) && bd::ui::resolution_3d(s, 383) == 1 && bd::ui::resolution_3d(s, 384) == 2);
   CHECK(bd::ui::resolution_3d(s, 1080) == 5 && bd::ui::resolution_3d(s, 1440) == 7 && bd::ui::resolution_3d(s, 2160) == 11);
-  CHECK(bd::ui::resolution_3d(s, 4000) == 12);  // Silver Dawn: up to 12x (8x in Bright Dawn)
+  CHECK(bd::ui::resolution_3d(s, 4000) == 12);  // Silver Dawn: up to 12x (8x in Silver Dawn)
   CHECK(bd::ui::resolution_3d(s, 0) == 1);
   CHECK(s.set(bd::ui::key::k3DResolution, "3").ok() && bd::ui::resolution_3d(s, 1440) == 3);
   CHECK(s.set(bd::ui::key::k3DResolution, "12").ok() && bd::ui::resolution_3d(s, 1440) == 12);
@@ -181,18 +184,37 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
   CHECK(s.set(bd::ui::key::kEdgeMarking, "pixel").ok() && bd::ui::edge_marking(s) == bd::nds::EdgeMarking::OnePixel);
   CHECK(s.set(bd::ui::key::kEdgeMarking, "original").ok() &&
         bd::ui::edge_marking(s) == bd::nds::EdgeMarking::OriginalThickness);
-  // The console's language: English unless chosen, each choice the
-  // firmware's own value for it.
+  // The console's language: automatic (as the computer is set, in one of
+  // the game's languages) unless chosen, each choice the firmware's own
+  // value for it.
   using Language = bd::nds::UserSettings::Language;
-  CHECK(bd::ui::game_language(s) == Language::English);
+  CHECK(s.choice(bd::ui::key::kLanguage) == "auto");
+  {
+    const std::string_view code = bd::i18n::first_of(bd::i18n::system_languages(), {"en", "fr", "de", "it", "es"});
+    const Language automatic = code == "fr"   ? Language::French
+                               : code == "de" ? Language::German
+                               : code == "it" ? Language::Italian
+                               : code == "es" ? Language::Spanish
+                                              : Language::English;
+    CHECK(bd::ui::game_language(s) == automatic);
+  }
   const std::pair<const char*, Language> languages[] = {{"french", Language::French},   {"german", Language::German},
                                                         {"italian", Language::Italian}, {"spanish", Language::Spanish},
                                                         {"japanese", Language::Japanese}, {"english", Language::English}};
   for (const auto& [name, language] : languages) CHECK(s.set(bd::ui::key::kLanguage, name).ok() && bd::ui::game_language(s) == language);
   CHECK(!s.set(bd::ui::key::kLanguage, "klingon").ok() && bd::ui::game_language(s) == Language::English);
+  // The program's own language: automatic, or one of its five.
+  using Program = bd::i18n::Language;
+  CHECK(s.choice(bd::ui::key::kProgramLanguage) == "auto" && bd::ui::program_language(s) == bd::i18n::system_language());
+  const std::pair<const char*, Program> programs[] = {{"english", Program::English}, {"german", Program::German},
+                                                      {"italian", Program::Italian}, {"french", Program::French},
+                                                      {"spanish", Program::Spanish}};
+  for (const auto& [name, language] : programs)
+    CHECK(s.set(bd::ui::key::kProgramLanguage, name).ok() && bd::ui::program_language(s) == language);
   const bd::gfx::LayoutOptions defaults = bd::ui::layout_options(s);
-  // Silver Dawn: the large touch screen by default, its top screen's picture on.
-  CHECK(defaults.arrangement == bd::gfx::Arrangement::MainScreen && defaults.scaling == bd::gfx::Scaling::WholeNumbers);
+  // Silver Dawn: the side column by default (the large touch screen where
+  // the display is narrower: ui/recommended_settings.h), filling the window.
+  CHECK(defaults.arrangement == bd::gfx::Arrangement::SideColumn && defaults.scaling == bd::gfx::Scaling::Fit);
   CHECK(defaults.top_overlay && defaults.top_overlay_at == 0);
   CHECK(defaults.gap == 0 && !defaults.bottom_first);
   CHECK(s.set(bd::ui::key::kArrangement, "side_by_side").ok() && s.set(bd::ui::key::kScaling, "fill").ok());
@@ -216,7 +238,11 @@ TEST(control_bindings_default_to_input_defaults) {
   CHECK(same(bd::ui::keyboard_bindings(s), bd::input::default_keyboard_bindings()));
   CHECK(same(bd::ui::controller_bindings(s), bd::input::default_controller_bindings()));
   // Every DS button has a row, and no control is bound twice.
-  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 9);  // And the hotkeys: Bottom screen only, three speeds, five debug ones.
+  // And the hotkeys: Bottom screen only, the top screen's picture, full
+  // screen, scaling, three speeds, five debug ones.
+  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 12);
+  CHECK(s.value("controls.keyboard.full_screen") == "F11" && s.value("controls.keyboard.top_screen_picture") == "F10" &&
+        s.value("controls.keyboard.scaling") == "F12");
   CHECK(bd::ui::bound_twice(s, true).empty() && bd::ui::bound_twice(s, false).empty());
   // The bindings are not settings of a chapter: the Controls page draws them.
   CHECK(s.find("controls.keyboard.a") != nullptr && s.find("controls.keyboard.a")->chapter.empty());
@@ -246,8 +272,13 @@ TEST(control_bindings_are_read_and_saved_in_the_settings_file) {
   CHECK(t.set("controls.keyboard.start", "right shift").ok() && bd::ui::bound_twice(t, true).size() == 2);
   CHECK(bd::ui::bound_twice(t, false).empty());
   // Back to the defaults.
-  bd::ui::reset_controls(t);
+  CHECK(t.set("controls.keyboard.debug_pause", "P").ok());
+  bd::ui::reset_controls(t, false);
   CHECK(t.value("controls.keyboard.a") == "X" && t.value("controls.controller.b") == "a");
+  // The debug keys, in the Advanced chapter, are put back on their own.
+  CHECK(t.value("controls.keyboard.debug_pause") == "P");
+  bd::ui::reset_controls(t, true);
+  CHECK(t.value("controls.keyboard.debug_pause") == "F5");
   CHECK(bd::ui::bound_twice(t, true).empty());
 }
 
@@ -335,21 +366,22 @@ TEST(settings_keep_the_version_skipped_in_the_launcher) {
   CHECK(t.toggle(key::kCheckUpdates));
 }
 
-TEST(settings_show_the_title_logo_on_the_touch_screen_by_default) {
+TEST(settings_leave_the_title_logo_off_the_touch_screen_by_default) {
   namespace key = bd::ui::key;
   Settings s(bd::ui::game_setting_definitions());
   const SettingDef* def = s.find(key::kTitleLogo);
   REQUIRE(def != nullptr);
   CHECK(def->kind == SettingKind::Toggle);
-  CHECK(def->chapter == "Display");
-  CHECK(s.toggle(key::kTitleLogo));
-  CHECK(s.set(key::kTitleLogo, "false").ok());
+  CHECK(def->chapter == "Picture");
   CHECK(!s.toggle(key::kTitleLogo));
+  CHECK(s.set(key::kTitleLogo, "true").ok());
+  CHECK(s.toggle(key::kTitleLogo));
 }
 
-// Widescreen is a choice, Off, 16:9 or 16:10. It was a toggle: an older
-// file's "on" is 16:9 and its "off" Off, and the file then keeps the
-// choice's value. The widescreen HUD's setting is shown while it is not Off.
+// Widescreen is a choice, Automatic, Off, 16:9, 16:10 or 21:9. It was a
+// toggle: an older file's "on" is 16:9 and its "off" Off, and the file then
+// keeps the choice's value. The widescreen HUD's setting is shown while it
+// is not Off.
 TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
   namespace key = bd::ui::key;
   Settings s(bd::ui::game_setting_definitions());
@@ -357,7 +389,16 @@ TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
   const SettingDef* hud = s.find(key::kWidescreenHud);
   REQUIRE(def != nullptr && hud != nullptr);
   CHECK(def->kind == SettingKind::Choice && def->chapter == "Graphics");
-  CHECK(s.choice(key::kWidescreen) == "off" && bd::ui::widescreen(s) == bd::nds::kNotWide && !s.shown(*hud));
+  // Silver Dawn: Automatic by default (as wide as the window lets it be;
+  // 16:9 for the window's first shape), filling the window's width.
+  CHECK(s.choice(key::kWidescreen) == "auto" && bd::ui::widescreen_fills(s) && s.shown(*hud));
+  CHECK(bd::ui::widescreen(s) == bd::nds::kWide16x9 && bd::ui::layout_options(s).fill_width);
+  CHECK(s.set(key::kWidescreen, "off").ok() && bd::ui::widescreen(s) == bd::nds::kNotWide && !s.shown(*hud));
+  CHECK(!bd::ui::widescreen_fills(s) && !bd::ui::layout_options(s).fill_width);
+  // A file's explicit choice stays.
+  Settings kept(bd::ui::game_setting_definitions());
+  CHECK(kept.from_text("graphics.widescreen = 21:9\n").empty() && bd::ui::widescreen(kept) == bd::nds::kWide21x9);
+  CHECK(!bd::ui::widescreen_fills(kept));
   CHECK(s.set(key::kWidescreen, "16:10").ok() && bd::ui::widescreen(s) == bd::nds::kWide16x10 && s.shown(*hud));
   CHECK(bd::ui::layout_options(s).wide_width == bd::nds::kWide16x10.ds_width());
   CHECK(s.set(key::kWidescreen, "16:9").ok() && bd::ui::widescreen(s) == bd::nds::kWide16x9);
@@ -379,13 +420,14 @@ TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
   CHECK(off.set_for_run(key::kWidescreen, "on").ok() && bd::ui::widescreen(off) == bd::nds::kWide16x9);
   CHECK(off.set_for_run(key::kWidescreen, "16:10").ok() && bd::ui::widescreen(off) == bd::nds::kWide16x10);
   // The file says which values it takes: the choices, not the old ones.
-  CHECK(off.to_text().find("# One of off, 16:9, 16:10, 21:9. Default: off.\ngraphics.widescreen = off\n") !=
+  CHECK(off.to_text().find("# One of auto, off, 16:9, 16:10, 21:9. Default: auto.\ngraphics.widescreen = off\n") !=
         std::string::npos);
 }
 
 TEST(frame_rate_screen_asks_for_as_many_as_the_screen_refreshes) {
   Settings s(bd::ui::game_setting_definitions());
-  CHECK(bd::ui::frame_rate(s) == 0);
+  CHECK(bd::ui::frame_rate(s) == (bd::ui::kScreenFrameRateByDefault ? bd::ui::kMostFrameRate : 0));
+  CHECK(s.from_text("graphics.frame_rate = original\n").empty() && bd::ui::frame_rate(s) == 0);
   CHECK(s.from_text("graphics.frame_rate = 120\n").empty() && bd::ui::frame_rate(s) == 120);
   // Capped by the screen's refresh where the pictures are shown (vsync).
   CHECK(s.from_text("graphics.frame_rate = screen\n").empty() && bd::ui::frame_rate(s) == bd::ui::kMostFrameRate);

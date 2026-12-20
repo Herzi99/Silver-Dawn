@@ -1,17 +1,17 @@
 name: Bug or crash
-description: Bright Dawn crashes, will not start, or does something wrong outside the game (launcher, settings, window, builder).
+description: Silver Dawn crashes, will not start, or does something wrong outside the game (launcher, settings, window, builder).
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        **Attach the log; never the ROM, saves or other game files.** Bright Dawn's packages and this repository hold none of the game, and reports must not either: no ROM, no `.sav` files, no extracted or translated game files. Screenshots of a problem are fine.
+        **Attach the log; never the ROM, saves or other game files.** Silver Dawn's packages and this repository hold none of the game, and reports must not either: no ROM, no `.sav` files, no extracted or translated game files. Screenshots of a problem are fine.
 
-        The log is in `logs` in the user data folder (`%LOCALAPPDATA%\BrightDawn\logs` on Windows, `~/.local/share/bright-dawn/logs` on Linux); *Report a problem* in the launcher (Log) or the pause menu (Escape) opens it. The newest file is the last run's.
+        The log is in `logs` in the user data folder (`%LOCALAPPDATA%\SilverDawn\logs` on Windows, `~/.local/share/silver-dawn/logs` on Linux); *Report a problem* in the launcher (Log) or the pause menu (Escape) opens it. The newest file is the last run's.
   - type: input
     id: version
     attributes:
-      label: Bright Dawn version
+      label: Silver Dawn version
       description: The title of the pre-release, or the first line of the log.
       placeholder: 0.1.0-pre.12 (abc1234)
     validations:
@@ -49,7 +49,7 @@ body:
       label: What happened
       description: What you did, step by step, what you expected, and what happened instead.
       placeholder: |
-        1. Started bright-dawn, chose Play.
+        1. Started silver-dawn, chose Play.
         2. ...
     validations:
       required: true

@@ -1,7 +1,7 @@
 // The launcher: what the window program shows when it is started without a
 // ROM, so that a player never needs the command line.
 //
-// Until the game has been built for this version of Bright Dawn, it is the
+// Until the game has been set up for this version of Silver Dawn, it is the
 // setup instead: one page, in the program's own look (nothing of the game is
 // shown before the game is built), on which the player chooses their ROM and
 // builds the game, and only then goes on to the launcher. The launcher is
@@ -10,27 +10,36 @@
 // journal's parchment, and the game's font (app/menu_skin.h), on every page.
 // Its window is 4 by 3, as those pictures are, and is not resized.
 //
-// The launcher's pages, listed down the board's left side on each of them:
+// The launcher's pages, listed down the board's left side on each of them,
+// with the version below them:
 //   Play      the first page: the save (whose game, how far, how long
-//             played) and the ROM on strips of parchment, and the Play
-//             button; Escape, or a click on the message bar, opens the
-//             settings; when a newer version is out, a popup says so, once
-//             a start (ui::UpdateOffer);
-//   Build     choose the ROM (remembered), and build the game library from
-//             it, its code translated to C++ and compiled for this computer,
-//             following the builder as it goes; what it needs and the
-//             computer lacks is fetched for the build and removed after it;
-//             and download the music pack (as on the setup's page too);
+//             played), the game chosen (the original or a mod) with buttons
+//             to choose another game or add a mod, a line with a bar while
+//             the game is set up or a mod is adapted to a newer Silver Dusk,
+//             and the Play button; the ROM is chosen here only. Escape opens
+//             the settings; when a newer version is out, a popup says so,
+//             once a start (ui::UpdateOffer);
+//   Mods      play a mod (a patch, .xdelta, chosen or dropped on the
+//             window), make one (Silver Dusk's mod kit, opened with the
+//             ROM), and the games known, each with its save of its own;
 //   Settings  the settings book;
-//   Updates   whether a newer Bright Dawn is out on GitHub (asked when the
-//             launcher starts, unless switched off), and its page; when
-//             one is, the first page's message bar says so;
-//   Log       where this run's log is.
+//   What's new  after an update, for the first run only: what changed since
+//             the version the player had before (ui/whats_new.h), opened by
+//             itself once and listed above the others until it is clicked
+//             away; afterwards under Help & Info;
+//   Help      the version and whether a newer one is out on GitHub (asked
+//             when the launcher starts, unless switched off), reporting a
+//             problem and the log; and, under Advanced, the game's setup
+//             (the game library built from the ROM, its code translated to
+//             C++ and compiled for this computer; what it needs and the
+//             computer lacks is fetched for it and removed after it) and the
+//             tools to find out what is slow or wrong.
 #pragma once
 
 #include <deque>
 #include <filesystem>
 #include <initializer_list>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -67,7 +76,16 @@ class Launcher {
   LauncherChoice run();
 
  private:
-  enum class Page { Play, SilverDusk, Build, Settings, Updates, Log, Debug };
+  enum class Page { Play, Mods, Settings, Help, Setup, Debug, WhatsNew };
+  // The page of the list that is shown as chosen: Help for its own pages,
+  // and for What's new once it is no longer listed.
+  Page listed(Page page) const {
+    if (page == Page::WhatsNew) return whats_new_listed() ? page : Page::Help;
+    return page == Page::Setup || page == Page::Debug ? Page::Help : page;
+  }
+  // What's new is listed with the pages: after an update, until it is
+  // clicked away, for this run (App::WhatsNew).
+  bool whats_new_listed() const { return app_.whats_new.plan.show && !app_.whats_new.dismissed; }
   struct RomCheck {
     bool ok = false;
     std::string text;   // What it is, or what is wrong with it (in English, for the log).
@@ -87,13 +105,9 @@ class Launcher {
   // when it has none yet (a mod changed again in the town builder, say).
   std::filesystem::path save_path(std::uint32_t code_id) const;
   bool take_over_save(std::uint32_t from_code, const std::string& from_name);
-  // The game's menus from the ROM, now open, for the launcher's look.
-  void read_menu_art(const rom::Rom& rom);
-  // In the game's look when its menus could be read from the ROM, and the
-  // setup is done; null for ImGui's own.
-  const menu::Look* look() const {
-    return !setup_ && skin_.ready() && app_.gui.has_game_font() ? &look_ : nullptr;
-  }
+  // In the launcher's look (app/menu_widgets.h) once the setup is done;
+  // null for ImGui's own.
+  const menu::Look* look() const { return !setup_ ? &look_ : nullptr; }
   // What the save of the game in the ROM holds, if there is one.
   void read_save(std::string_view game_code);
   // Whether the setup has to be gone through first: the game is not built
@@ -102,6 +116,10 @@ class Launcher {
   bool needs_setup() const;
   void check_tools();
   void check_built_game();
+  // For a mod without a game library of its own: the release's code made
+  // from the original ROM among the games known, when it is not kept yet
+  // (app::release_code_path).
+  void keep_release_code();
   bool building() const { return fetch_ != nullptr || build_ != nullptr; }
   void begin_build_output();
   void add_output(std::string_view text);
@@ -115,40 +133,63 @@ class Launcher {
   void play(LauncherChoice& choice);
 
   void draw(LauncherChoice& choice, bool& done);
+  // The setup before the first game: the ROM chosen and the game set up,
+  // in the program's own look.
   void draw_setup();
-  // In the game's look, as its settings menu: the title on its ribbon, the
-  // page on the wooden board, and the message bar below it.
+  // In the launcher's look: on wooden planks, the column of pages on the
+  // left, the page beside it, and on all but the first page the message bar
+  // below it.
   void draw_dressed(LauncherChoice& choice, bool& done);
-  // The first page: the save and the ROM, on strips of parchment as the
-  // settings' lines are, and the Play button.
-  void draw_play_board(LauncherChoice& choice, bool& done);
+  // The column: the name, the list of pages, the card of updates, and the
+  // version at its foot.
+  void draw_page_list();
+  void draw_page(LauncherChoice& choice, bool& done);
   // The popup about a newer version (ui::UpdateOffer: once a start), and
   // the player's answer: its page, later, or skip this version.
   void draw_update_popup();
-  void draw_pages_dressed(LauncherChoice& choice, bool& done);
-  // The first page in the program's own look.
-  void draw_start(LauncherChoice& choice, bool& done);
   // A page on parchment, filling what is left of the current window.
   void begin_paper(const char* id);
   void end_paper();
+  // The first page: the save, the game chosen, how its setup goes, Play.
+  void draw_play(LauncherChoice& choice, bool& done);
+  // The line with a bar while the game is set up or a mod adapted; false
+  // when neither is going on and nothing came of it to say.
+  bool draw_status();
   void draw_rom_chooser();
   bool play_button(LauncherChoice& choice, bool& done, ImVec2 size);
-  // The save, in a line or two.
-  std::string save_text() const;
-  void draw_build();
+  // Why Play cannot be pressed now; empty when it can.
+  std::string play_blocked() const;
+  // The game chosen as the player knows it: "Original (Europe)", or
+  // 'Mod "Dennis' Town"'; and a few words about it.
+  std::string game_name(const KnownGame& game) const;
+  // The file dialog for a ROM (.nds) or a patch (.xdelta): what is chosen
+  // is taken as a file dropped on the window is.
+  void choose_file(bool patch);
+  bool dialog_open() const;
+  // On a page that needs a ROM, when none is chosen: a line that says so,
+  // with a button to the Play page, where it is chosen. False then.
+  bool rom_line();
+  // The save of a game, in a line: whose, how far, how long played.
+  std::string save_line(const KnownGame& game) const;
+  void draw_mods();
+  // The games known (games.txt), each with its save: chosen here, or a
+  // save taken over from another.
+  void draw_known_games();
+  void remember_game();
+  // The game's setup (under Help, Advanced): what it needs, the game
+  // library, and its build with its log.
+  void draw_game_setup();
   bool can_build() const;
   // The build's button (or Stop, and how far it is), and its result.
   void draw_build_controls();
-  // Silver Dusk's town builder (SilverDusk.exe next to the program): started
-  // with the chosen ROM; a ROM it writes is offered, built and played.
-  void draw_town_builder();
-  void draw_silver_dusk();
-  void start_town_builder();
+  // Silver Dusk with the chosen ROM: its mod kit, or with `editors`
+  // straight into its editors (--editor).
+  void start_town_builder(bool editors);
   void poll_town_builder();
   // Everything the build printed, in what is left of the page.
   void draw_build_output();
-  // The music pack: its button (or Stop, and how far it is), its result,
-  // and what is in the music folder now.
+  // The music pack, on the setup's page: its button (or Stop, and how far
+  // it is) and its result; the settings' Sound chapter has it too.
   void draw_music_pack();
   // Starts the music pack's download into the music folder, if it has a
   // link and none is running; the log says why it could not start.
@@ -156,13 +197,30 @@ class Launcher {
   // The link the music pack is downloaded from: --music-pack-url, or the
   // pack's own (ui/music_download.h); empty if there is none yet.
   std::string music_pack_link() const;
-  void draw_log();
-  // The check for a newer version, and its result.
-  void draw_updates();
+  // Help & Info: the version and updates, problems, and the way to the
+  // advanced pages.
+  void draw_help();
+  // What is new in this version (ui/whats_new.h): the changes in their
+  // groups, scrolled on a card, and the button that clicks the page away.
+  void draw_whats_new();
+  // Opens What's new, if it is listed and was not opened yet in this run.
+  void open_whats_new();
+  // What What's new lists: the changes since the version of before, after an
+  // update; else this version's own.
+  ui::WhatsNewPlan whats_new_view() const;
   // Whether the check found a newer version.
   bool update_found() const;
-  // Where a click on the first page's message bar goes.
-  Page bar_page() const { return update_found() ? Page::Updates : Page::Settings; }
+  // A release to update to: a newer one, or, for a test build (which
+  // cannot be compared with the releases), the newest.
+  bool update_offered() const;
+  // Whether this program can update itself to it: a release's package for
+  // this system, and a program that is not the developers' own build.
+  bool can_update() const;
+  void start_update();
+  // The card of updates, always in the column of pages: the newer version
+  // and Update now, how far the update or the check is, or that this one
+  // is the newest, with Check for updates.
+  void draw_update_card();
   // Tools to find out what is slow or wrong: the frame log.
   void draw_debug();
   // A setting that is on or off, in either look; its buttons lined up with
@@ -178,6 +236,11 @@ class Launcher {
   void coloured(bool good, const std::string& text) const;
   ImVec4 colour(bool good) const;
   bool button(const char* label, ImVec2 size = ImVec2(0, 0)) const;
+  // Goes on beside the last item for the button `label` (as button() draws
+  // it), or under it where the button would not fit: longer translations
+  // wrap instead of running past the card.
+  void beside(const char* label) const;
+  float button_width(const char* label) const;
   bool small_button(const char* label) const;
   // What the item just drawn does, for the message bar when it is hovered.
   void explain(const char* text);
@@ -189,17 +252,17 @@ class Launcher {
   bool setup_ = false;  // The setup is shown instead of the launcher.
   MenuSkin skin_;
   menu::Look look_;
-  bool skin_changed_ = false;  // The game font is to change before the next frame.
   std::string hint_;           // For the message bar, this frame.
   bool update_popup_ = false;  // The popup about a newer version is open.
   bool play_shown_ = false;    // The first page was shown last frame too.
+  bool update_asked_ = false;  // Update now was pressed: put in place as soon as it is ready.
+  Page shown_page_ = Page::Play;  // The page shown last frame.
   SettingsBook book_;
   std::filesystem::path rom_;
   // Typed by the player during a frame: chosen before the next.
   std::optional<std::filesystem::path> rom_asked_;
   RomCheck rom_check_;
   std::optional<ui::SaveSummary> save_;
-  bool font_dressed_ = false;  // The game's font is the program's now.
   std::string rom_typed_;
   // The file dialog answers from another thread.
   struct DialogAnswer {
@@ -213,6 +276,11 @@ class Launcher {
   std::filesystem::path library_;  // Where the game library is kept (for this ROM's code).
   std::uint32_t code_id_ = kReleaseCode;  // program_code_id of the chosen ROM.
   std::string game_code_;                 // Its game code (BO5P), when it is one.
+  bool mod_ = false;                      // It is a mod: its code changed, or made by Silver Dusk.
+  std::vector<KnownGame> games_;          // The games known, the chosen one first.
+  // Their saves, as last read (by ROM): read again when the Mods page is opened.
+  std::map<std::filesystem::path, std::optional<ui::SaveSummary>> game_saves_;
+  bool games_read_ = false;
   // The game chosen before this one, whose save can be taken over.
   std::optional<std::uint32_t> previous_code_;
   std::string previous_name_;
@@ -224,6 +292,12 @@ class Launcher {
   FoundTool python_;
   bool tools_checked_ = false;
   BuiltState built_state_ = BuiltState::None;
+  // A mod without a game library of its own, when the release's is set up:
+  // it plays with that one (release_ready_), what the mod changed
+  // interpreted, once the release's code is kept (borrowed_); no setup is
+  // needed for it.
+  bool release_ready_ = false;
+  bool borrowed_ = false;
   std::string built_detail_;
 
   std::unique_ptr<Fetch> fetch_;

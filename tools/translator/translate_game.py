@@ -131,7 +131,7 @@ def plan_modules(code_dir: Path) -> list:
                     entries.append((pointer & ~1, bool(pointer & 1)))
         modules.append({"name": f"overlay9_{ov['id']:04d}", "prefix": f"o9_{ov['id']:03d}",
                         "overlay": ov["id"], "regions": [("main", ov["load"], data)], "entries": entries})
-    # Bright Dawn's own BIOS code (src/nds/bios_rom.S), when the code folder
+    # Silver Dawn's own BIOS code (src/nds/bios_rom.S), when the code folder
     # has it: its interrupt entry then runs natively too.
     bios = manifest["bios9"]
     if bios is not None:
@@ -146,7 +146,7 @@ def plan_modules(code_dir: Path) -> list:
 
 # Places the game was seen to enter where no translation started: jumps through
 # tables and pointers that the analysis cannot follow. Addresses only, collected
-# from Bright Dawn's not-native logs (tools/gamebuilder/harvest_entries.py).
+# from Silver Dawn's not-native logs (tools/gamebuilder/harvest_entries.py).
 KNOWN_ENTRIES = Path(__file__).with_name("known_entries.txt")
 
 

@@ -86,6 +86,16 @@ std::filesystem::path game_library_build_path(const std::filesystem::path& user_
 // BO5P-<id>.sav for changed code.
 std::string save_file_name(std::string_view game_code, std::uint32_t code_id);
 
+// The release's code (its main program and overlays, as program_from_rom
+// gives them), kept in the user data folder when the release is played, so
+// that a mod without a game library of its own can run with the release's:
+// what the mod changed is interpreted, the rest runs translated
+// (nds::Console::set_code_reference). Made from the player's own ROM; it
+// stays on their computer.
+std::filesystem::path release_code_path(const std::filesystem::path& user_data);
+bool save_program_code(const std::filesystem::path& path, const nds::Program& program);
+std::optional<nds::Program> load_program_code(const std::filesystem::path& path);
+
 // The European ROM as Nintendo made it, untrimmed: the base every Silver Dusk
 // patch (.xdelta) is made against. CRC-32 and size of the whole file.
 inline constexpr std::uint32_t kReleaseRomCrc = 0xc92c3e10u;
@@ -124,6 +134,50 @@ std::optional<std::filesystem::path> newest_rom_written(const std::vector<std::f
                                                         std::filesystem::file_time_type now,
                                                         std::chrono::seconds settle,
                                                         std::filesystem::file_time_type* when = nullptr);
+
+// Whether a ROM was written by Silver Dusk's mod kit: it ends in the kit's
+// footer (its sdmark.go, "SDFOOT01" 32 bytes before the end).
+bool is_silver_dusk_rom(const std::filesystem::path& rom);
+
+// A game the launcher has had chosen: the original or a mod, each with its
+// own save (save_file_name). The launcher's Mods page lists them, kept in
+// games.txt in the user data folder, a line each: the game code, the code
+// (program_code_id, in hexadecimal), 1 for a mod or 0, and the ROM's path,
+// separated by tabs. Read from there, so that the list needs no ROM read.
+struct KnownGame {
+  std::filesystem::path rom;
+  std::string game_code;  // BO5P
+  std::uint32_t code_id = 0;
+  bool mod = false;
+};
+inline constexpr std::size_t kMostKnownGames = 16;
+std::filesystem::path known_games_file(const std::filesystem::path& user_data);
+// The list in the file; lines that cannot be read are left out.
+std::vector<KnownGame> read_known_games(const std::filesystem::path& file);
+// `game` first in the list (the one chosen last), each ROM once, at most
+// kMostKnownGames.
+std::vector<KnownGame> with_known_game(std::vector<KnownGame> games, const KnownGame& game);
+bool write_known_games(const std::filesystem::path& file, const std::vector<KnownGame>& games);
+// The code the list knew `game`'s ROM by, when the ROM has changed since (a
+// mod built again in Silver Dusk, after an update or by the player): its
+// save is that code's. Nothing when it is new or the same.
+std::optional<std::uint32_t> code_before(const std::vector<KnownGame>& games, const KnownGame& game);
+
+// Before an update: a copy of each save (saves/*.sav and their .backup) in
+// saves/before-<version>/, where none is there yet; nothing is overwritten
+// or removed. Returns how many were copied; `error` says what failed.
+std::size_t back_up_saves(const std::filesystem::path& user_data, const std::string& version, std::string& error);
+
+// What the game folder (game/ in the user data folder) holds that is no
+// longer needed: in the folders of changed codes (game/<id>/) not in `keep`,
+// the game set up, its build log and a half-written library ("*.new"), and
+// the folder when nothing else is in it; anywhere, a half-written library;
+// and copies of the library of older versions (bright-dawn-game-*.dll).
+// Only what the builder writes is listed: nothing else, never a save.
+std::vector<std::filesystem::path> stale_game_files(const std::filesystem::path& game_folder,
+                                                    const std::vector<std::uint32_t>& keep);
+// Removes them; returns how many were removed.
+std::size_t remove_stale_game_files(const std::filesystem::path& game_folder, const std::vector<std::uint32_t>& keep);
 
 // A path as UTF-8 text, for showing and for passing to programs.
 std::string utf8(const std::filesystem::path& path);

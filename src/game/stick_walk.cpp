@@ -67,7 +67,9 @@ FieldStep field_step(const StickPush& push, std::uint16_t camera_angle, std::int
 bool StickWalk::find_field(const GuestMemory& memory, Field& field) {
   if (memory.read32(kGameCodeAddress) != kGameCode || ((memory.read32(kVersionWord) >> 16) & 0xFF) != 0) return false;
   const std::uint32_t scene = memory.read32(kScenePointer);
-  if (!in_main_memory(scene) || memory.read32(scene) != kFieldControlTable) return false;
+  if (!in_main_memory(scene)) return false;
+  const std::uint32_t table = memory.read32(scene);
+  if (table != kFieldControlTable && table != kFieldControlTableAfterMenu) return false;
   if (read16(memory, kState + kModeOffset) == kOtherMode) return false;
   const std::uint32_t number =
       flag_set(memory, kSixthCharacterFlag) ? kSixthCharacter : read16(memory, kState + kCharacterOffset);

@@ -1,5 +1,5 @@
 name: Feature request
-description: Something Bright Dawn should do or do differently.
+description: Something Silver Dawn should do or do differently.
 labels: ["enhancement"]
 body:
   - type: markdown
@@ -16,6 +16,6 @@ body:
   - type: input
     id: version
     attributes:
-      label: Bright Dawn version
+      label: Silver Dawn version
       description: If it is about the version you play.
       placeholder: 0.1.0-pre.12 (abc1234)

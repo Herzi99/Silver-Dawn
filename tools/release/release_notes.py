@@ -5,11 +5,19 @@ The description is, in this order:
 
 1. The state of the project (.github/release-state.md): whether the game is
    playable, and what does not work yet.
-2. The big changes and additions since the last pre-release, read from the
-   commits between that pre-release's tag and the commit being released:
+2. The big changes and additions since the last pre-release: the curated
+   notes (.github/release-notes-next.md, written for players before a
+   release) where that file has text, with the link to every commit; else
+   read from the commits between that pre-release's tag and the commit being released:
    - each `Release-Note:` trailer of a commit is one entry;
    - a commit without one is listed by its subject;
-   - a commit with `Release-Note: none` is left out (small fixes, tidying).
+   - a commit with `Release-Note: none` is left out (small fixes, tidying);
+   - a `Release-Note-Withdrawn:` trailer names an entry of an earlier commit
+     that is not to be listed (something added and taken out again before a
+     release): that entry, by its text, or the commit by its subject;
+   - an entry may start with the kind of change it is, "New:", "Better:" or
+     "Fixed:", for the launcher's list of what is new (whats_new.py), which
+     groups the entries by it; the description leaves that word out.
 3. How to download and start it (.github/prerelease-notes.md).
 
 Only the standard library and git are used.
@@ -25,7 +33,18 @@ from pathlib import Path
 from typing import NamedTuple
 
 TRAILER = "Release-Note"
+WITHDRAWN = "Release-Note-Withdrawn"
 TAG_PATTERN = re.compile(r"^v\d+(?:\.\d+)*-pre\.(\d+)$")
+KIND_PATTERN = re.compile(r"^(New|Better|Fixed):\s*(.+)$", re.IGNORECASE | re.DOTALL)
+
+
+def split_kind(entry: str) -> tuple[str | None, str]:
+    """The kind an entry names itself ("new", "better", "fixed", or None)
+    and its text without it."""
+    match = KIND_PATTERN.match(entry.strip())
+    if not match:
+        return None, entry.strip()
+    return match.group(1).lower(), match.group(2).strip()
 
 
 def git(repo: Path, *args: str) -> str:
@@ -89,15 +108,19 @@ def changes(repo: Path, since: str | None, head: str) -> list[str]:
         repo,
         "log",
         "--no-merges",
-        f"--format=%s%x1f%(trailers:key={TRAILER},valueonly,separator=%x1f)%x1e",
+        f"--format=%s%x1f%(trailers:key={TRAILER},valueonly,separator=%x1f)"
+        f"%x1d%(trailers:key={WITHDRAWN},valueonly,separator=%x1f)%x1e",
         span,
     )
     entries: list[str] = []
+    withdrawn: set[str] = set()
     for record in log.split("\x1e"):
         record = record.strip("\n")
         if not record:
             continue
-        subject, *notes = record.split("\x1f")
+        listed, _, taken_back = record.partition("\x1d")
+        withdrawn.update(w.strip() for w in taken_back.split("\x1f") if w.strip())
+        subject, *notes = listed.split("\x1f")
         notes = [n.strip() for n in notes if n.strip()]
         if not notes:
             notes = [subject.strip()]
@@ -105,15 +128,19 @@ def changes(repo: Path, since: str | None, head: str) -> list[str]:
             if note.lower() == "none" or note in entries:
                 continue
             entries.append(note)
-    return entries
+    return [e for e in entries if e not in withdrawn]
 
 
 def compose(state: str, body: str, tag: str, since: Previous | None,
-            entries: list[str], repository: str | None) -> str:
+            entries: list[str], repository: str | None, curated: str = "") -> str:
     parts = [state.strip()]
-    if since:
+    if curated.strip():
+        lines = [curated.strip()]
+        if since and repository:
+            lines += ["", f"Every commit: https://github.com/{repository}/compare/{since.commit}...{tag}"]
+    elif since:
         lines = [f"## Changes since {since.tag}", ""]
-        lines += [f"- {e}" for e in entries] or ["- Nothing that changes what the program does."]
+        lines += [f"- {split_kind(e)[1]}" for e in entries] or ["- Nothing that changes what the program does."]
         if repository:
             lines += ["", f"Every commit: https://github.com/{repository}/compare/{since.commit}...{tag}"]
     else:
@@ -131,6 +158,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--repository", help="owner/name on GitHub, for the link to every commit")
     parser.add_argument("--state", type=Path, default=Path(".github/release-state.md"))
     parser.add_argument("--body", type=Path, default=Path(".github/prerelease-notes.md"))
+    parser.add_argument("--curated", type=Path, default=Path(".github/release-notes-next.md"),
+                        help="the notes written for players; used in place of the commits where it has text")
     parser.add_argument("--out", type=Path, help="where to write it (default: standard output)")
     args = parser.parse_args(argv)
 
@@ -142,6 +171,7 @@ def main(argv: list[str]) -> int:
         since,
         changes(args.repo, since.commit if since else None, args.head),
         args.repository,
+        args.curated.read_text(encoding="utf-8") if args.curated.is_file() else "",
     )
     if args.out:
         args.out.write_text(text, encoding="utf-8")

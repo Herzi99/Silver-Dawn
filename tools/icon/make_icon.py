@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Makes the program's icon files from src/app/icon/bright-dawn.svg:
+"""Makes the program's icon files from src/app/icon/silver-dawn.svg:
 
-- src/app/icon/bright-dawn.ico: the icon of the Windows program, drawn at
-  each size Windows asks for (bright-dawn.rc puts it in the .exe).
+- src/app/icon/silver-dawn.ico: the icon of the Windows program, drawn at
+  each size Windows asks for (silver-dawn.rc puts it in the .exe).
 - src/app/window_icon.h: the window's icon, as PNG files of a few sizes,
   for SDL_SetWindowIcon (app/main.cpp).
 
@@ -18,8 +18,8 @@ import cairosvg
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SVG = ROOT / "src" / "app" / "icon" / "bright-dawn.svg"
-ICO = ROOT / "src" / "app" / "icon" / "bright-dawn.ico"
+SVG = ROOT / "src" / "app" / "icon" / "silver-dawn.svg"
+ICO = ROOT / "src" / "app" / "icon" / "silver-dawn.ico"
 HEADER = ROOT / "src" / "app" / "window_icon.h"
 ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 WINDOW_SIZES = [256, 64, 32, 16]  # The first is the main image; SDL picks among them.
@@ -45,7 +45,7 @@ def ico() -> bytes:
 
 def header() -> str:
     lines = [
-        "// Made by tools/icon/make_icon.py from src/app/icon/bright-dawn.svg: do not edit.",
+        "// Made by tools/icon/make_icon.py from src/app/icon/silver-dawn.svg: do not edit.",
         "// The window's icon: PNG files, largest first.",
         "#pragma once",
         "",

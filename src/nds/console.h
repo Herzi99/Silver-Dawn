@@ -76,6 +76,14 @@ class Console : private runtime::System {
   // The console's language, its owner's details and its network address
   // (user_settings.h). Takes effect at the next direct_boot.
   void set_user_settings(const UserSettings& settings) { user_settings_ = settings; }
+
+  // The code the translations were made from, when it is not this program's
+  // own (a mod played with the release's game library): its main program
+  // and overlays are what the machine compares guest memory with, so that
+  // what the mod changed is interpreted and the rest runs translated. Must
+  // outlive the console; null: the program itself. Takes effect at the next
+  // direct_boot.
+  void set_code_reference(const Program* reference) { reference_ = reference; }
   const UserSettings& user_settings() const { return user_settings_; }
 
   // Places the program in memory and sets registers and memory the way the
@@ -117,6 +125,10 @@ class Console : private runtime::System {
   // buttons and the touch screen. Returning false ends the run
   // (StopReason::Asked).
   std::function<bool()> on_frame;
+  // Called as the first visible line of a frame begins, before the 2D
+  // engines take what they draw it from: what the game wrote in the vertical
+  // blank (its sprites, as it uploads them there) can still be changed.
+  std::function<void()> on_first_line;
 
   Arm9Bus& bus() { return bus_; }
   Arm9Io& io() { return io_; }
@@ -173,9 +185,11 @@ class Console : private runtime::System {
   void stop(std::uint32_t address, const std::string& what);
 
   const Program& program_;
+  const Program* reference_ = nullptr;
   // The main program as it is put in memory: what translations of the code
   // always in memory are checked against (runtime::Machine::add_program_code).
   std::vector<std::uint8_t> arm9_in_memory_;
+  std::vector<std::uint8_t> reference_arm9_;  // The reference's main program, as checked against.
   UserSettings user_settings_;
   Arm9Io io_;
   Arm9Bus bus_;
@@ -200,6 +214,7 @@ class Console : private runtime::System {
     std::uint8_t read8(std::uint32_t a) override { return bus_.read8(a); }
     std::uint16_t read16(std::uint32_t a) override { return bus_.read16(a); }
     std::uint32_t read32(std::uint32_t a) override { return bus_.read32(a); }
+    const std::uint8_t* plain_bytes(std::uint32_t a, std::uint32_t length) override { return bus_.plain_bytes(a, length); }
     void write8(std::uint32_t a, std::uint8_t v) override {
       machine_.watch_write(a);
       bus_.write8(a, v);

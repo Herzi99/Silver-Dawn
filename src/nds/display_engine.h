@@ -211,9 +211,12 @@ class DisplayEngine {
   static unsigned side_backgrounds(const std::uint32_t* words);
   // Of a line (plain_beyond(), private): a background fixed to the screen
   // that goes on plain at the left side (kPlainLeft << n) or the right
-  // (kPlainRight << n). For the graphics hardware in its Frame2D word 23,
+  // (kPlainRight << n); and one that is laid over the screen as a
+  // translucent sheet that goes on with its edge (kEdgeLeft << n,
+  // kEdgeRight << n). For the graphics hardware in its Frame2D word 23,
   // from bit kPlainShift.
   static constexpr unsigned kPlainLeft = 1, kPlainRight = 16, kPlainShift = 8;
+  static constexpr unsigned kEdgeLeft = 1u << 8, kEdgeRight = 16u << 8;
   std::uint16_t background_control(unsigned n) const { return background_control_[n & 3]; }
 
   // Widescreen: each line is drawn kSideColumns further on each side too,
@@ -229,7 +232,7 @@ class DisplayEngine {
   // the effects; without the processor's 3D picture. As many as the widest
   // aspect's side (21:9: 96 at 1x) and one more; a narrower one (16:9: 43)
   // shows only those nearest the screen.
-  static constexpr int kSideColumns = 97;  // Silver Dawn: 21:9's 96 and one more (44 in Bright Dawn).
+  static constexpr int kSideColumns = 97;  // Silver Dawn: 21:9's 96 and one more (44 in Silver Dawn).
   static_assert(kWide16x9.side_columns(1) < kSideColumns && kWide16x10.side_columns(1) < kSideColumns &&
                     kWide21x9.side_columns(1) < kSideColumns,
                 "the sides drawn reach as far as each aspect's picture");
@@ -364,7 +367,23 @@ class DisplayEngine {
   // middle). They are the picture's own pixels, not an edge pixel drawn
   // out; a picture with more at its edges (a text box, a frame) has
   // nothing there.
+  // Silver Dawn: and those (kEdgeLeft << n, kEdgeRight << n) that are not
+  // plain so but are laid over the screen as a translucent sheet: a first
+  // target of alpha blending, its picture at the screen's place (fixed to
+  // the screen, or through a matrix 256 across, not repeated, neither
+  // turned nor made larger, its left edge at the screen's), whose
+  // kEdgeColumns at that edge are all solid and of the edge pixel's colour,
+  // give or take kPlainSlack a part. A room darkened under a message, with
+  // the message's text on the same sheet: the sheet's edge colour goes on
+  // across the side (draw_edge()), so that the side is darkened as the
+  // screen is, without a seam at its edge.
   unsigned plain_beyond(int line);
+  static constexpr int kEdgeColumns = 8;
+  // Background `n` is a picture at the screen's place (see plain_beyond()),
+  // on this line.
+  bool at_screen_place(unsigned n);
+  // At a side: background `n`'s pixel at the screen's edge, in each column.
+  void draw_edge(unsigned n, int line);
   // Two steps of the DS's five bits a part (six bits here).
   static constexpr std::uint32_t kPlainSlack = 4;
   // Background `n`'s pixel at column x (0 to 255) of the picture fixed to
@@ -373,6 +392,10 @@ class DisplayEngine {
   unsigned plain_ = 0;  // plain_beyond() of the line being drawn.
   // Background `n` goes on plain at the side being drawn.
   bool plain_here(unsigned n) const { return ((plain_ >> n) & (origin_ < 0 ? kPlainLeft : kPlainRight)) != 0; }
+  // Background `n` goes on with its edge at the side being drawn.
+  bool edge_here(unsigned n) const {
+    return origin_ != 0 && ((plain_ >> n) & (origin_ < 0 ? kEdgeLeft : kEdgeRight)) != 0;
+  }
   static constexpr int kStreamedWidth = 512, kStreamedHeight = 128;
   void place(unsigned background, int x, std::uint32_t colour, bool from_3d = false, std::uint8_t alpha = 0);
   void draw_sprites(int line, bool window_pass);

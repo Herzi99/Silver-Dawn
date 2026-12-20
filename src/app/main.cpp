@@ -1,4 +1,4 @@
-// Bright Dawn: the game in a window.
+// Silver Dawn: the game in a window.
 //
 // Started without a ROM, it shows the launcher (app/launcher.h): the ROM is
 // chosen, the game built and the settings changed there, without the
@@ -7,7 +7,7 @@
 // directory, which the command line can change for one run, and every run
 // writes a log there (core/log.h).
 //
-// Built as bright-dawn, every instruction of the game is interpreted. Built
+// Built as silver-dawn, every instruction of the game is interpreted. Built
 // as bright-dawn-game (BD_TRANSLATED_GAME), the game's code translated to C++
 // from the user's own ROM is linked in and runs natively wherever it has
 // been translated, with the interpreter behind it.
@@ -57,6 +57,7 @@
 #include "rom/sdat.h"
 #include "translated_table.h"
 #include "ui/game_settings.h"
+#include "ui/recommended_settings.h"
 
 namespace {
 
@@ -91,7 +92,7 @@ constexpr bool same_button_order() {
 static_assert(same_button_order());
 
 constexpr const char* kUsage =
-    "Usage: bright-dawn [options] [ROM file, or a directory extracted from it]\n"
+    "Usage: silver-dawn [options] [ROM file, or a directory extracted from it]\n"
     "\n"
     "Without a ROM, the launcher is shown: choose the ROM, build the game, change the\n"
     "settings. With one, it is played at once.\n"
@@ -106,12 +107,16 @@ constexpr const char* kUsage =
     "  --bottom-only         the touch screen alone\n"
     "  --gap N               N DS pixels between the screens (0 to 96)\n"
     "  --touch-screen-first  the touch screen above (or left of) the other\n"
-    "  --fit                 fill the window instead of scaling by whole numbers\n"
+    "  --fit                 fill the window (the default)\n"
+    "  --whole               scale the screens by whole numbers instead of filling the\n"
+    "                        window\n"
     "  --fullscreen          start full screen\n"
+    "  --window-size WxH     open the window W by H pixels, not at the scale's size\n"
     "  --no-vsync            do not wait for the screen's refresh to show a picture\n"
     "  --screen-filter MODE  scaling the screens: sharp_smooth_edges (sharp pixels,\n"
-    "                        smooth edges; the default), smooth (bilinear) or\n"
-    "                        sharp (nearest)\n"
+    "                        smooth edges; the default), smooth_pixel_art (the\n"
+    "                        2D's slopes and curves smooth, its straight edges\n"
+    "                        sharp), smooth (bilinear) or sharp (nearest)\n"
     "  --textures MODE       3D scenes' textures: sharp (nearest, as on the DS),\n"
     "                        smooth (bilinear) or n64 (the N64's three-point)\n"
     "  --3d WAY              drawing 3D scenes: hardware (the graphics hardware; the\n"
@@ -119,17 +124,19 @@ constexpr const char* kUsage =
     "  --3d-resolution N     the graphics hardware's 3D at N times the DS's\n"
     "                        resolution (1 to 8), or auto (to fit the window)\n"
     "  --anti-aliasing MODE  smoothing of 3D edges with the graphics hardware above\n"
-    "                        1x and in widescreen: off (the default), msaa2, msaa4\n"
+    "                        1x and in widescreen: off, msaa2, msaa4 (the default)\n"
     "                        or msaa8\n"
     "  --edge-marking MODE   outlines the game draws around 3D models: original (as\n"
-    "                        wide as a DS pixel; the default), pixel (one pixel of\n"
-    "                        the 3D resolution) or off\n"
+    "                        wide as a DS pixel), pixel (one pixel of the 3D\n"
+    "                        resolution) or off (the default)\n"
     "  --widescreen [ASPECT] the 3D scene on the main screen wider, with the graphics\n"
     "                        hardware: 16:9 (a third wider; the default) or 16:10\n"
-    "                        (a fifth wider, as the Steam Deck's screen); off for none\n"
+    "                        (a fifth wider, as the Steam Deck's screen), 21:9, auto\n"
+    "                        (as wide as the window lets it be); off for none\n"
     "  --frame-rate RATE     the bottom screen's 3D drawn at 60, 90 or 120 pictures a\n"
     "                        second, blended between the game's (with the graphics\n"
-    "                        hardware), or original (the default)\n"
+    "                        hardware), screen (as many as the display shows) or\n"
+    "                        original (as the game draws them; the default)\n"
     "  --threads N           worker threads: auto (the default), off (everything on one\n"
     "                        thread), 2, 4 or 8\n"
     "  --mute                no sound\n"
@@ -144,7 +151,7 @@ constexpr const char* kUsage =
     "  --renderer WAY        drawing the window: vulkan (the default; the system's own\n"
     "                        where Vulkan cannot be used) or system\n"
     "  --log-level LEVEL     error, warning, info or debug\n"
-    "  --frame-log           write what each frame costs to bright-dawn-frames.csv,\n"
+    "  --frame-log           write what each frame costs to silver-dawn-frames.csv,\n"
     "                        next to the program\n"
     "  --frame-log-sync      the same, waiting for the graphics hardware after each\n"
     "                        pass, so that the log has each pass's real time\n"
@@ -167,6 +174,8 @@ constexpr const char* kUsage =
     "                        to 319, the DS's columns 0 to 255 in the middle\n"
     "  --stick X,Y@F[-L]     push a controller's left stick to X,Y (percent of its reach,\n"
     "                        -100 to 100, down positive) from frame F to frame L\n"
+    "  --wheel N@F           turn the mouse wheel N notches in frame F (down positive,\n"
+    "                        -9 to 9); may be given more than once\n"
     "  --capture FILE        with --frames, write the window's last frame to FILE (BMP)\n"
     "  --capture-every N     with --capture, also write every Nth frame, to FILE-N.bmp\n"
     "  --capture-from F      with --capture-every, from frame F on\n"
@@ -182,6 +191,14 @@ constexpr const char* kUsage =
     "                        the ARM9's registers) at each frame's end to FILE, a line a frame\n"
     "  --record-sound FILE   keep the program's sound in FILE (WAV, 16-bit stereo,\n"
     "                        48,000 samples a second)\n"
+    "  --launcher-page PAGE  without a ROM, show this page of the launcher, past the\n"
+    "                        setup (play, mods, settings, help, setup, debug); with\n"
+    "                        --frames and --capture, the launcher's last frame\n"
+    "  --menu-page PAGES     with --frames and --capture, open the game's menu at the\n"
+    "                        last frame and write a picture of each page, FILE-N.bmp\n"
+    "                        (comma-separated: [de:|en:|it:|fr:|es:]PAGE[@WxH], PAGE\n"
+    "                        one of main, settings, settings-N for the Nth chapter,\n"
+    "                        djinn, treasure, practice)\n"
     "  --music-pack-url URL  the launcher's music pack from URL (a Google Drive link,\n"
     "                        https:// or file://), to try a pack before its link is in\n"
     "  --interpret-only      do not use the translated code (bright-dawn-game only)\n"
@@ -234,16 +251,23 @@ void start_log(const App& a, const CommandLine& cl, int argc, char** argv,
     std::filesystem::create_directories(folder, ec);
     // The music folder is there from the start, to be filled.
     std::filesystem::create_directories(app::music_folder(a.user_data), ec);
-    const std::filesystem::path file = log::new_file_name(folder, "bright-dawn-");
+    const std::filesystem::path file = log::new_file_name(folder, "silver-dawn-");
     if (Status opened = log::open_file(file); !opened) {
       log_problem = opened.error().message;
     } else {
+      log::remove_old_files(folder, "silver-dawn-", static_cast<std::size_t>(a.settings.number(ui::key::kLogsKept)));
+      // The logs of the program before it was called silver-dawn go the
+      // same way, as many kept.
       log::remove_old_files(folder, "bright-dawn-", static_cast<std::size_t>(a.settings.number(ui::key::kLogsKept)));
       log::remove_old_files(folder, "not-native-", static_cast<std::size_t>(a.settings.number(ui::key::kLogsKept)));
       platform::log_crashes();
     }
   }
   log::info("start", std::string("Silver Dawn ") + BD_VERSION + (kHasTranslation ? ", the built game" : ""));
+  // After an update: the files of the version before, which waited until
+  // this one had started, are removed (app/self_update.h).
+  if (Result<std::filesystem::path> self = platform::executable_path(); self)
+    app::finish_update(self.value().parent_path());
   std::string line;
   for (int i = 0; i < argc; ++i) line += (i == 0 ? "" : " ") + std::string(argv[i]);
   log::info("start", "command line: " + line);
@@ -356,7 +380,7 @@ std::filesystem::path not_native_path() {
   const std::filesystem::path log_file = log::file_path();
   if (log_file.empty()) return {};
   std::u8string name = log_file.filename().u8string();
-  const std::u8string prefix = u8"bright-dawn-";
+  const std::u8string prefix = u8"silver-dawn-";
   if (name.rfind(prefix, 0) != 0) return {};
   return log_file.parent_path() / (u8"not-native-" + name.substr(prefix.size()));
 }
@@ -475,15 +499,40 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
               variant.empty() ? "the release" : "changed: its own game library and save");
   runtime::GameLibrary library;
   const TranslatedEntry* translation = kNoTranslations;
+  // The release's code: kept when the release is played; with it, a mod
+  // without a game library of its own runs with the release's (below).
+  std::optional<nds::Program> reference;
+  if (!a.user_data.empty() && game_code == "BO5P") {
+    const std::filesystem::path code_path = app::release_code_path(a.user_data);
+    if (variant.empty()) {
+      if (!std::filesystem::is_regular_file(code_path, ec)) {
+        if (app::save_program_code(code_path, loaded.value())) log::info("game", "the release's code is kept for mods");
+        else log::warning("game", "the release's code could not be kept for mods");
+      }
+    }
+  }
   if (!a.options.interpret_only) {
     if (a.translated_build) {
       translation = a.translation;
     } else if (a.settings.toggle(ui::key::kPlayBuilt) && !a.user_data.empty()) {
       const std::filesystem::path path = app::game_library_path(a.user_data, code_id, game_code);
-      if (std::filesystem::is_regular_file(path, ec)) {
+      // A mod without a game library of its own gets the release's: its
+      // translations were made from the release's code, so that code is what
+      // memory is compared with (not the mod's, which would let a
+      // translation run where the mod changed the code). Without the
+      // release's code kept, the mod is interpreted.
+      const bool borrowed = !variant.empty() && path == app::game_library_path(a.user_data);
+      if (borrowed) {
+        reference = app::load_program_code(app::release_code_path(a.user_data));
+        if (!reference)
+          log::info("game", "a mod with the release's game library, but the release's code is not kept yet "
+                            "(play the original game once): everything is interpreted");
+      }
+      if ((!borrowed || reference) && std::filesystem::is_regular_file(path, ec)) {
         if (library.open(path, BD_GAME_KEY)) {
           translation = library.table();
-          log::info("game", "the game library " + app::utf8(path) + ", built for " + library.built_for());
+          log::info("game", "the game library " + app::utf8(path) + ", built for " + library.built_for() +
+                                (borrowed ? "; the release's, for what this mod did not change" : ""));
         } else {
           log::warning("game", "the game library " + app::utf8(path) + " is not used: " + library.error());
         }
@@ -508,6 +557,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
   bool reset = false;
   for (;;) {
     nds::Console console(loaded.value(), translation);
+    if (reference) console.set_code_reference(&*reference);
     if (rom) console.insert_cartridge(rom.value().bytes());
     nds::UserSettings user = console.user_settings();
     user.language = ui::game_language(a.settings);
@@ -764,6 +814,25 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
   return played;
 }
 
+// What is new since the last run's version (ui/whats_new.h): decided here,
+// shown by the launcher. This version is written down at once, so that the
+// list is shown at one start only, however the run ends. Only a run with the
+// launcher counts (a ROM on the command line, or settings not kept, leave it
+// for the next).
+void note_whats_new(app::App& a, bool settings_existed) {
+  if (a.settings_path.empty() || !a.options.source.empty()) return;
+  const std::string seen = a.settings.value(ui::key::kSeenVersion);
+  a.whats_new.before = seen;
+  a.whats_new.plan = ui::plan_whats_new(seen, settings_existed, BD_VERSION, ui::embedded_release_notes());
+  if (a.whats_new.plan.show) {
+    std::size_t count = 0;
+    for (const ui::NotesSection* s : a.whats_new.plan.sections) count += s->count;
+    log::info("whats new", "since " + (seen.empty() ? std::string("a version of before the list") : seen) + ": " +
+                               std::to_string(count) + " changes, shown once");
+  }
+  if (seen != BD_VERSION) a.set_setting(ui::key::kSeenVersion, BD_VERSION);
+}
+
 int run(CommandLine& cl, int argc, char** argv) {
   App a{platform::Settings(ui::game_setting_definitions())};
   a.options = cl.options;
@@ -774,8 +843,11 @@ int run(CommandLine& cl, int argc, char** argv) {
   if (Result<std::filesystem::path> data = platform::user_data_dir(); data) a.user_data = data.value();
   else data_problem = data.error().message;
   std::vector<std::string> settings_problems;
+  bool settings_existed = false;
   if (!cl.no_settings && !a.user_data.empty()) {
     a.settings_path = ui::settings_file(a.user_data);
+    std::error_code ec;
+    settings_existed = std::filesystem::exists(a.settings_path, ec);
     Result<std::vector<std::string>> loaded = a.settings.load(a.settings_path);
     if (loaded) settings_problems = loaded.value();
     else settings_problems.push_back(loaded.error().message);
@@ -788,6 +860,7 @@ int run(CommandLine& cl, int argc, char** argv) {
   }
   i18n::set_language(ui::program_language(a.settings));
   start_log(a, cl, argc, argv, settings_problems, data_problem);
+  note_whats_new(a, settings_existed);
 
   SDL_SetAppMetadata("Silver Dawn", BD_VERSION, nullptr);
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
@@ -796,9 +869,10 @@ int run(CommandLine& cl, int argc, char** argv) {
   }
   int status = 0;
   {
-    const gfx::Point size = cl.have_source ? gfx::window_size(static_cast<int>(a.settings.number(ui::key::kScale)),
-                                                             ui::layout_options(a.settings))
-                                           : gfx::Point{gfx::kScreenWidth * 4, gfx::kScreenHeight * 4};
+    gfx::Point size = cl.have_source ? gfx::window_size(static_cast<int>(a.settings.number(ui::key::kScale)),
+                                                       ui::layout_options(a.settings))
+                                     : gfx::Point{gfx::kScreenWidth * 4, gfx::kScreenHeight * 4};
+    if (cl.options.window_width > 0) size = gfx::Point{cl.options.window_width, cl.options.window_height};
     if (!open_window(a, size, a.settings.choice(ui::key::kRenderer) == "vulkan")) {
       complain(nullptr, std::string("Cannot open a window: ") + SDL_GetError());
       SDL_Quit();
@@ -806,6 +880,39 @@ int run(CommandLine& cl, int argc, char** argv) {
     }
     SDL_SetWindowMinimumSize(a.window, gfx::kScreenWidth / 2, gfx::kScreenHeight / 2);
     log_system(a.renderer);
+    // The recommended settings (ui/recommended_settings.h), at the first
+    // start of a version that recommends anew: for the settings still as
+    // the program had them.
+    if (!a.settings_path.empty() && ui::recommended::due(a.settings)) {
+      const ui::Machine& m = a.machine();
+      log::writef(log::Level::Info, "settings",
+                  "recommended settings for a display of %d by %d, %s, MSAA up to %dx, device %s, %llu MB",
+                  m.display_width, m.display_height,
+                  m.graphics_hardware ? "the graphics hardware" : "no graphics hardware", m.most_msaa,
+                  m.device_type.empty() ? "unknown" : m.device_type.c_str(),
+                  static_cast<unsigned long long>(m.vram_bytes >> 20));
+      const std::vector<ui::Recommendation> taken = ui::recommended::apply_at_start(a.settings, m);
+      for (const ui::Recommendation& r : taken)
+        log::info("settings", "recommended: " + r.key + " = " + r.value + " (" + r.why + ")");
+      if (taken.empty()) log::info("settings", "recommended: nothing to change");
+      // Said once, when the game starts: which were set anew.
+      std::string names;
+      for (const ui::Recommendation& r : taken)
+        if (const platform::SettingDef* def = a.settings.find(r.key); def != nullptr && !def->chapter.empty())
+          names += (names.empty() ? "" : ", ") + std::string(i18n::tr(def->label.c_str()));
+      if (!names.empty())
+        a.settings_note = i18n::trf("Silver Dawn has set these settings to what suits this computer best: {0}. You "
+                                    "can change them in the settings.",
+                                    {names});
+      if (Status saved = a.settings.save(a.settings_path); !saved) log::warning("settings", saved.error().message);
+      // The window as the settings now have it, for a game started from
+      // the command line.
+      if (cl.have_source) {
+        const gfx::Point window =
+            gfx::window_size(static_cast<int>(a.settings.number(ui::key::kScale)), ui::layout_options(a.settings));
+        SDL_SetWindowSize(a.window, window.x, window.y);
+      }
+    }
     a.report.version = BD_VERSION;
     a.report.os = SDL_GetPlatform();
     if (const char* name = SDL_GetRendererName(a.renderer); name != nullptr) a.report.renderer = name;
@@ -883,7 +990,7 @@ int main(int argc, char** argv) {
     long long number = 0;
     const bool has_value = i + 1 < argc;
     if (arg == "--version") {
-      std::printf("bright-dawn %s\n", BD_VERSION);
+      std::printf("silver-dawn %s\n", BD_VERSION);
       return 0;
     } else if (arg == "--game-key") {
       std::printf("bright-dawn-game-key %s\n", BD_GAME_KEY);
@@ -934,7 +1041,7 @@ int main(int argc, char** argv) {
     } else if (arg == "--widescreen") {
       // An aspect after it is taken (it is never a ROM's path); else 16:9.
       const std::string next = has_value ? argv[i + 1] : "";
-      if (next == "16:9" || next == "16:10" || next == "21:9" || next == "off") {
+      if (next == "auto" || next == "16:9" || next == "16:10" || next == "21:9" || next == "off") {
         cl.overrides.emplace_back(ui::key::kWidescreen, next);
         ++i;
       } else {
@@ -980,12 +1087,24 @@ int main(int argc, char** argv) {
       }
       options.sticks.push_back(*stick);
       ++i;
+    } else if (arg == "--wheel" && has_value) {
+      const auto turn = input::parse_scripted_wheel(argv[i + 1]);
+      if (!turn) {
+        complain(nullptr, std::string("Not wheel notches and a frame: ") + argv[i + 1] + "\n\n" + kUsage);
+        return 1;
+      }
+      options.wheel.push_back(*turn);
+      ++i;
     } else if (arg == "--capture-from" && has_value && parse_number(argv[i + 1], 1, 1LL << 40, number)) {
       options.capture_from = static_cast<std::uint64_t>(number);
       ++i;
     } else if (arg == "--capture-every" && has_value && parse_number(argv[i + 1], 1, 1LL << 40, number)) {
       options.capture_every = static_cast<std::uint64_t>(number);
       ++i;
+    } else if (arg == "--launcher-page" && has_value) {
+      options.launcher_page = argv[++i];
+    } else if (arg == "--menu-page" && has_value) {
+      options.menu_page = argv[++i];
     } else if (arg == "--music-pack-url" && has_value) {
       options.music_pack_url = argv[++i];
     } else if (arg == "--state-hash" && has_value) {
@@ -1020,8 +1139,16 @@ int main(int argc, char** argv) {
       cl.overrides.emplace_back(ui::key::kTouchScreenFirst, "on");
     } else if (arg == "--fit") {
       cl.overrides.emplace_back(ui::key::kScaling, "fill");
+    } else if (arg == "--whole") {
+      cl.overrides.emplace_back(ui::key::kScaling, "whole");
     } else if (arg == "--fullscreen") {
       cl.overrides.emplace_back(ui::key::kFullscreen, "on");
+    } else if (arg == "--window-size" && has_value) {
+      int w = 0, h = 0;
+      if (std::sscanf(argv[++i], "%dx%d", &w, &h) == 2 && w > 0 && h > 0) {
+        cl.options.window_width = w;
+        cl.options.window_height = h;
+      }
     } else if (arg == "--no-vsync") {
       cl.overrides.emplace_back(ui::key::kVsync, "off");
     } else if (arg == "--no-settings") {
@@ -1050,8 +1177,8 @@ int main(int argc, char** argv) {
     complain(nullptr, "--capture needs --frames: it writes the last of them.");
     return 1;
   }
-  if (options.frames != 0 && !cl.have_source) {
-    complain(nullptr, "--frames needs a ROM: it is for playing one at once.");
+  if (options.frames != 0 && !cl.have_source && options.launcher_page.empty()) {
+    complain(nullptr, "--frames needs a ROM, or --launcher-page: it is for playing one at once.");
     return 1;
   }
   return run(cl, argc, argv);

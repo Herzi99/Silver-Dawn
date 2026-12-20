@@ -1,4 +1,4 @@
-// Bright Dawn's settings: each one described once, here. The settings book
+// Silver Dawn's settings: each one described once, here. The settings book
 // (the window program's settings screens) is made from these descriptions,
 // and so is the settings file, so a setting added here appears in both.
 #pragma once
@@ -18,6 +18,12 @@
 #include "platform/settings.h"
 
 namespace bd::ui {
+
+// Whether the frame rate is Screen by default (and recommended, and taken
+// once in place of Original at the start of a new version: ui/
+// recommended_settings.h). On since the in-between pictures keep each
+// model's bones matched in order while the camera moves.
+inline constexpr bool kScreenFrameRateByDefault = true;
 
 // The keys.
 namespace key {
@@ -67,6 +73,7 @@ inline constexpr std::string_view kWalkSpeed = "quality_of_life.walk_speed";
 inline constexpr std::string_view kEncounterRate = "quality_of_life.encounter_rate";
 inline constexpr std::string_view kUnsavedWarning = "quality_of_life.unsaved_warning";
 inline constexpr std::string_view kEnemyHp = "quality_of_life.enemy_hp";
+inline constexpr std::string_view kQuickHeal = "quality_of_life.quick_heal";
 inline constexpr std::string_view kMoreMemory = "game.more_memory";
 inline constexpr std::string_view kMoreTextureMemory = "game.more_texture_memory";
 inline constexpr std::string_view kAnalogWalking = "controls.analog_walking";
@@ -76,9 +83,25 @@ inline constexpr std::string_view kLogLevel = "log.level";
 inline constexpr std::string_view kLogsKept = "log.kept";
 // The launcher's Updates page: not in the settings book.
 inline constexpr std::string_view kCheckUpdates = "updates.check";
+// Updates downloaded and put in place by themselves when the launcher
+// finds one (app/self_update.h); off: offered only.
+inline constexpr std::string_view kAutoUpdate = "updates.auto";
 // The version turned down in the launcher's popup ("Skip this version"): a
 // tag, such as "v0.2.0"; empty for none.
 inline constexpr std::string_view kSkippedVersion = "updates.skipped_version";
+// The recommended settings' version last applied at a start
+// (ui/recommended_settings.h); 0 for none yet. Not in the settings book.
+inline constexpr std::string_view kRecommended = "program.recommended";
+// The settings whose value the program set itself (the recommendations,
+// the graphics lowered on a slow computer), comma-separated: until the
+// player sets one, the program may set it again. Not in the settings book.
+inline constexpr std::string_view kSetByProgram = "program.set_by_program";
+// Whether the note that the graphics were lowered was shown. Not in the
+// settings book.
+inline constexpr std::string_view kLoweredNoted = "program.lowered_noted";
+// The version the last run was (BD_VERSION): after an update, the launcher
+// shows once what is new since it (ui/whats_new.h).
+inline constexpr std::string_view kSeenVersion = "updates.seen_version";
 // The launcher's Debug page: not in the settings book.
 inline constexpr std::string_view kFrameLog = "debug.frame_log";
 inline constexpr std::string_view kFrameLogSync = "debug.frame_log_sync";
@@ -97,13 +120,20 @@ std::vector<platform::SettingDef> game_setting_definitions();
 // bindings, drawn by a page of their own (app/controls_page.h) rather than
 // from the definitions.
 inline constexpr std::string_view kControlsChapter = "Controls";
-// The chapter of the sound's settings, which ends with the music folder.
+// The chapter of the sound's settings, which ends with the music pack and
+// the music folder.
 inline constexpr std::string_view kSoundChapter = "Sound";
+// The chapter of what most players never need to change; it ends with the
+// debug keys. The game's menu may leave it out.
+inline constexpr std::string_view kAdvancedChapter = "Advanced";
 
 // Something the window does, bound like a DS button.
 enum class Hotkey {
   None,              // A DS button.
   BottomScreenOnly,  // The touch screen alone, or back to the screens before.
+  FullScreen,        // Full screen or a window (Alt+Enter too).
+  TopScreenPicture,  // The top screen's picture in the corner, on or off.
+  Scaling,           // Whole-number scaling or filling the window.
   // Fast forward: the game at its own speed, twice or three times as fast;
   // the speed stays until another is chosen.
   SpeedNormal,
@@ -129,6 +159,9 @@ struct Control {
   Hotkey hotkey = Hotkey::None;
 };
 const std::vector<Control>& controls();
+// Whether a hotkey is one of the debug ones (launcher, Debug page), whose
+// bindings are in the Advanced chapter rather than in Controls.
+bool debug_hotkey(Hotkey hotkey);
 // The bindings of DS buttons the settings give: one for each bound.
 std::vector<input::Binding> keyboard_bindings(const platform::Settings& settings);
 std::vector<input::Binding> controller_bindings(const platform::Settings& settings);
@@ -141,8 +174,9 @@ std::vector<std::pair<std::string, std::string>> bottom_screen_switch(const plat
 // The keys of the bindings (keyboard or controller) whose control is also
 // bound to another DS button.
 std::vector<std::string> bound_twice(const platform::Settings& settings, bool keyboard);
-// Every binding back to its default.
-void reset_controls(platform::Settings& settings);
+// Every binding back to its default; of the debug hotkeys only, or of the
+// rest only.
+void reset_controls(platform::Settings& settings, bool debug);
 
 // The screens' arrangement the settings ask for.
 // The language of the program's own texts (launcher, settings, menus).
@@ -166,9 +200,14 @@ nds::EdgeMarking edge_marking(const platform::Settings& settings);
 // Modern anti-aliasing of the 3D scenes with the graphics hardware (where
 // the DS's own smoothing is not drawn): MSAA's points a pixel, 1 for none.
 int msaa_samples(const platform::Settings& settings);
-// Widescreen's aspect (Off, 16:9 or 16:10): nds::kNotWide for Off. With
-// the graphics hardware only (the caller checks).
+// Widescreen's aspect (Off, 16:9, 16:10 or 21:9): nds::kNotWide for Off.
+// With the graphics hardware only (the caller checks). Automatic (Silver
+// Dawn): 16:9, the shape a window opens at; the game widens the screen to
+// the window it is shown in (widescreen_fills, gfx::fill_side).
 nds::WideAspect widescreen(const platform::Settings& settings);
+// Whether Widescreen is Automatic: as wide as the window lets the main
+// screen be.
+bool widescreen_fills(const platform::Settings& settings);
 // The pictures a second the bottom screen's 3D is drawn at (60 to
 // kMostFrameRate), or 0 for Original: as the game draws it.
 inline constexpr int kMostFrameRate = 240;  // Screen: as many as it refreshes, up to this.

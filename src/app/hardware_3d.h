@@ -69,7 +69,7 @@ namespace bd::app {
 
 class Hardware3D {
  public:
-  static constexpr int kLargestScale = 12;  // Silver Dawn: 12x for 4K (8x in Bright Dawn)
+  static constexpr int kLargestScale = 12;  // Silver Dawn: 12x for 4K (8x in Silver Dawn)
   // The captures the console keeps (nds::Display::kKept); one more is kept
   // here, the one being made.
   static constexpr std::size_t kConsoleKept = 4;
@@ -112,12 +112,24 @@ class Hardware3D {
   void set_anti_aliasing(int samples);
   int msaa_samples() const { return msaa_samples_; }  // As in use: 1 for none.
 
-  // At most `most` of its passes handed to the GPU and not yet done; 0 for
-  // no limit (the default). With more, a pass waits for the oldest. The
-  // pipelined main thread (docs/DEVELOPMENT.md, "The thread model") only
-  // hands work over, faster than a slow GPU (llvmpipe) does it: without a
-  // limit, the work waiting and what it holds grow without end.
+  // Smooth pixel art (Silver Dawn, Screen filtering): the screens' 2D
+  // pictures smoothed as compose.frag's smooth_2d() does (gfx/
+  // pixel_art_scale.h) as they are put together with the scene, above 1x;
+  // the scene itself is not.
+  void set_smooth_2d(bool on) { smooth_2d_ = on; }
+
+  // At most `most` pictures' passes handed to the GPU and not yet done; 0
+  // for no limit (the default). With more, picture_done() waits for the
+  // oldest picture's. The pipelined main thread (docs/DEVELOPMENT.md, "The
+  // thread model") only hands work over, faster than a slow GPU (llvmpipe)
+  // does it: without a limit, the work waiting and what it holds grow
+  // without end. Counted by pictures, not by passes: a picture of the title
+  // has four (its capture, both screens, the top screen made smaller), the
+  // field's two or three; a limit of passes made the title wait for the GPU
+  // within its own picture, each frame.
   void set_most_in_flight(unsigned most);
+  // A picture's passes are all handed over (it is about to be presented).
+  void picture_done();
   // How many pixels across the scene and the screens are at `scale`: 256
   // times it, or (wide) the aspect's width, an even number
   // (nds::WideAspect::picture_width: 342 at 1x at 16:9, 308 at 16:10).
@@ -163,6 +175,10 @@ class Hardware3D {
     // The 3D layer's scroll across on each line (nds::DisplayEngine::
     // scroll_3d()), by which the scene is moved; null for none.
     const std::array<std::int16_t, 192>* scroll_3d = nullptr;
+    // Smooth pixel art (set_smooth_2d): the scene is flat (a menu's letters
+    // and icons drawn in 3D, no perspective), so that it is smoothed as the
+    // 2D is, from the colour at each DS pixel's middle.
+    bool flat_scene = false;
   };
   // A screen (`which`: 0 the top, 1 the bottom) with `scene` (if any) and
   // the kept capture numbered `capture` (if not 0) put in, `scale` times as
@@ -237,7 +253,9 @@ class Hardware3D {
   // The compose shader's uniforms, as std140 lays them out.
   struct ComposeUniforms {
     float brightness[4];  // 1 towards white, 2 towards black; how far (0 to 1).
-    float options[4];  // 1 for a capture; 1 for the modern effects (modern_effects()).
+    // 1 for a capture; 1 for the modern effects (modern_effects()); for a
+    // screen, the scale for smooth_2d (set_smooth_2d), else 0.
+    float options[4];
     std::uint32_t capture[4];  // How a capture is made (shaders/compose.frag).
     std::uint32_t edge[4];     // The rasterizer's pixels: width, height, 0, 1 where they are the scene's.
     std::uint32_t fog[4];      // Fog: 1 with the scene (+2 alpha only), offset, step.
@@ -274,9 +292,19 @@ class Hardware3D {
 
   // Hands `commands` to the GPU, within set_most_in_flight()'s limit.
   bool submit(SDL_GPUCommandBuffer* commands);
+  // Until the passes of at most `most` pictures, this one's included, are
+  // in flight: waits for the oldest first.
   void wait_in_flight(std::size_t most);
+  // Passes of one picture past which the next waits all the same (a
+  // picture_done() not called, as in a test).
+  static constexpr std::size_t kMostPassesAPicture = 16;
   unsigned most_in_flight_ = 0;
-  std::deque<SDL_GPUFence*> in_flight_;
+  struct InFlight {
+    SDL_GPUFence* fence = nullptr;
+    std::uint64_t picture = 0;  // picture_ as it was handed over.
+  };
+  std::deque<InFlight> in_flight_;
+  std::uint64_t picture_ = 0;
 
   struct Kept {
     SDL_GPUTexture* texture = nullptr;
@@ -356,11 +384,19 @@ class Hardware3D {
   SDL_GPUGraphicsPipeline* outline_pipeline_ = nullptr;   // shaders/outline.frag
   SDL_GPUGraphicsPipeline* resolve_pipeline_ = nullptr;   // shaders/resolve.frag
   SDL_GPUGraphicsPipeline* blur_pipeline_ = nullptr;      // shaders/blur.frag
+  SDL_GPUGraphicsPipeline* pixel_art_pipeline_ = nullptr; // shaders/pixel_art.frag
+  // shaders/compose.frag made with SMOOTH_2D: with Smooth pixel art (smooth_2d()).
+  SDL_GPUGraphicsPipeline* compose_smooth_pipeline_ = nullptr;
+  bool smooth_failed_ = false;
+  // Makes the two pipelines of Smooth pixel art, when first used; false
+  // where they cannot be made.
+  bool smooth_pipelines();
   // Kept for the MSAA pipelines, made when asked for (set_anti_aliasing).
   SDL_GPUShader* scene_vertex_shader_ = nullptr;
   SDL_GPUShader* scene_fragment_shader_ = nullptr;
   SDL_GPUGraphicsPipeline* msaa_pipelines_[16] = {};  // As scene_pipelines_, with msaa_samples_ points.
   int msaa_samples_ = 1;
+  bool smooth_2d_ = false;
   SDL_GPUTexture* msaa_colour_ = nullptr;   // MSAA: the scene's colour, depths, numbers and depth
   SDL_GPUTexture* msaa_fog_ = nullptr;      // buffer with msaa_samples_ points a pixel; only the
   SDL_GPUTexture* msaa_numbers_ = nullptr;  // colour is kept (resolved into scene_target_).
@@ -376,6 +412,9 @@ class Hardware3D {
   SDL_GPUTexture* screen_ = nullptr;
   SDL_GPUTexture* bank_ = nullptr;  // A bank of video memory, 256 by 256, for a capture's second source.
   SDL_GPUTexture* sides_ = nullptr;  // Picture::sides, as screen_ holds the screen's pixels.
+  // Smooth pixel art: the edges across the corners of the screen's pixels and
+  // its sides' (shaders/pixel_art.frag).
+  SDL_GPUTexture* pixel_edges_ = nullptr;
   SDL_GPUTransferBuffer* transfer_ = nullptr;
   std::uint32_t transfer_size_ = 0;
   SDL_GPUBuffer* vertices_ = nullptr;

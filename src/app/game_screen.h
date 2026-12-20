@@ -7,7 +7,8 @@
 // (game/opening_skip.h), unless switched off in Settings, Quality of life.
 // On the field, a controller's left stick walks at any angle and pace
 // (game/stick_walk.h), unless switched off in Settings, Controls; elsewhere
-// it is the d-pad.
+// it is the d-pad. The mouse wheel opens the game's own menu on the field
+// and turns its pages (game/menu_wheel.h).
 // Escape, or a controller's guide button, pauses the game and opens the
 // menu: continue, the settings book, back to the launcher, quit. Settings
 // changed there take effect at once. Keys of the window itself: F11 or
@@ -18,6 +19,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <filesystem>
+#include <random>
 #include <SDL3/SDL.h>
 
 #include <array>
@@ -52,11 +55,15 @@
 #include "game/encounter_rate.h"
 #include "game/fought_enemies.h"
 #include "game/practice_battle.h"
+#include "game/menu_wheel.h"
+#include "game/quick_heal.h"
+#include "game/quick_heal_slot.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
 #include "game/stick_walk.h"
 #include "app/hardware_3d.h"
 #include "app/settings_book.h"
+#include "ui/recommended_settings.h"
 #include "ui/game_settings.h"
 #include "gfx/screen_layout.h"
 #include "nds/console.h"
@@ -126,10 +133,6 @@ class GameScreen {
     std::uint32_t bit;
   };
   enum class MenuPage { Main, Settings, Djinn, Treasure, Practice };
-  // The mouse wheel in the menu: whether it scrolls what is under it, and
-  // going a page on (or back).
-  bool menu_wheel_scrolls() const;
-  void turn_menu_page(int step);
 
   void apply_settings(bool first);
   bool handle_events();
@@ -158,6 +161,7 @@ class GameScreen {
     double walk_speed = 1;      // Walking on the field this many times as fast (the same).
     game::EncounterRate::Rate encounter_rate = game::EncounterRate::Rate::Normal;  // Random battles (the same).
     bool enemy_hp = false;  // The enemies' HP bars in battle (the same).
+    bool quick_heal = true;  // R and the slot heal the party (game/quick_heal.h).
     bool more_memory = true;
     bool more_texture_memory = true;  // A fourth texture slot (game/texture_slot_extension.h).
     int polygon_room = 4;  // Times the DS's polygons in a 3D picture (nds::GeometryEngine::set_room).  // The game's heap given the extra memory (game/heap_extension.h).
@@ -207,8 +211,16 @@ class GameScreen {
   void check_2d(int i, bool with_marks);
   // The scale of the graphics hardware's 3D for the screens as laid out.
   int scale_3d() const;
+  // The settings that make a frame cost most, as they are now, for the log.
+  std::string heavy_settings() const;
   // The processor draws the 3D pictures from the next frame on.
   void give_up_hardware(const char* why);
+  // Silver Dawn, Automatic widescreen: the aspect that fills the window as
+  // it is now (gfx::fill_side).
+  nds::WideAspect fill_aspect() const;
+  // The settings changed since they were applied, or the window did where
+  // the widescreen follows it.
+  bool settings_stale() const;
   // Screen i's picture `source` (the console's or the graphics hardware's),
   // enlarged without smoothing to `factor` times the DS screen's size, made
   // again when the factor changes or the screens do; nothing if it cannot be.
@@ -258,11 +270,18 @@ class GameScreen {
   std::atomic<std::uint64_t> djinn_low_{0};
   std::atomic<std::uint32_t> djinn_high_{0};
   std::atomic<bool> djinn_known_{false};
+  // The field has been reached since the title was left: before (the
+  // title, the list of saves), the side column shows no party, as the game
+  // holds none yet. Set on the emulation thread, cleared while the title
+  // is shown.
+  std::atomic<bool> field_seen_{false};
+  std::atomic<bool> field_or_battle_{true};  // The game shows the field or a battle now (draw()).
   // From the ROM, in the game's language: the kernel text (the Djinn's names
   // and the Djinn guide's words about them).
   std::vector<std::string> kernel_text_;
   game::DjinnCount::Found djinn_found() const;
   void draw_djinn_page();
+  void leave_tracker();
   // The treasure tracker: the ROM's chests, and which of their flags are
   // set (written by the game thread, read by the menu).
   std::vector<game::Chest> chests_;
@@ -278,9 +297,26 @@ class GameScreen {
   SDL_FRect djinn_plate_{};  // Where the side column's Djinn line is in the window.
   MenuPage menu_first_page_ = MenuPage::Main;  // The page the menu opens on, once.
   bool menu_page_alone_ = false;  // The menu was opened on its page: Back closes it.
+  bool menu_shot_ = false;        // --menu-page: the menu was opened for its pictures,
+  std::vector<std::string> menu_shots_;  // these pages',
+  std::size_t menu_shot_index_ = 0;      // this one shown now,
+  int menu_shot_frames_ = 0;             // and drawn so many times.
+  void start_menu_shot();
+  void write_menu_shot();
   // A picture of a Djinn of each element (Venus, Mercury, Mars, Jupiter),
-  // from the game's Djinn guide in the ROM.
+  // from the game's Djinn guide in the ROM, and its shape in white (for a
+  // Djinn still to find, drawn in one colour).
   std::array<SDL_Texture*, 4> djinn_pictures_{};
+  std::array<SDL_Texture*, 4> djinn_shapes_{};
+  // What the trackers' pages show: the Djinn page's element and chosen
+  // Djinn (its bit; -1 for none yet), whether the hint to where a Djinn
+  // still to find is was asked for; the treasure page's chosen place, and
+  // whether it is still to be chosen (when the page opens).
+  int djinn_element_ = 0;
+  int djinn_chosen_ = -1;
+  bool djinn_hint_ = false;
+  int treasure_place_ = -1;
+  bool treasure_place_chosen_ = false;
 
  public:
   void set_kernel_text(std::vector<std::string> text) { kernel_text_ = std::move(text); }
@@ -314,7 +350,7 @@ class GameScreen {
   FrameView view_;
   bool pipelined_ = false;
   static constexpr std::size_t kPipeDepth = 8;
-  static constexpr unsigned kGpuPassesAhead = 3;  // Frames handed over, at most, before the emulation waits.
+  static constexpr unsigned kGpuPicturesAhead = 2;  // Pictures handed to the GPU, at most, before the main thread waits.
   unsigned held_ = 0;  // How many hold the emulation (hold_emulation()).
   void hold_emulation();
   void release_emulation();
@@ -374,6 +410,14 @@ class GameScreen {
   SDL_Texture* top_ = nullptr;
   SDL_Texture* bottom_ = nullptr;
   gfx::ScreenFilter filter_ = gfx::ScreenFilter::SharpSmoothEdges;
+  // Smooth pixel art, the processor's pictures (gfx/pixel_art_scale.h):
+  // made `smoothed_factor_` times as large, top and bottom; used where
+  // `smoothed_now_`.
+  std::array<SDL_Texture*, 2> smoothed_{};
+  std::array<int, 2> smoothed_factor_{};
+  std::array<bool, 2> smoothed_now_{};
+  std::array<std::vector<std::uint32_t>, 2> smoothed_from_;  // The pictures they were made from,
+  std::array<int, 2> smoothed_made_at_{};                    // and at what factor (0: none yet).
   std::array<SDL_Texture*, 2> enlarged_{};  // Render targets: top, bottom.
   std::array<int, 2> enlarged_factor_{};
   std::array<int, 2> enlarged_width_{};
@@ -387,6 +431,10 @@ class GameScreen {
   // drawn as the DS's screen, with the rim light beside it).
   std::array<bool, 2> narrow_{};
   std::array<bool, 2> flat_{};  // No 3D on the screen (no scene, no capture): 2D only, as a menu.
+  // The touch screen counted as 2D only for the layout (draw()), and for how
+  // many pictures it has been otherwise.
+  bool bottom_2d_ = false;
+  int bottom_2d_frames_ = 0;
   bool rim_failed_ = false;
   int largest_texture_ = 4096;
   // The 3D scenes by the graphics hardware (Settings, Graphics): tried once
@@ -397,15 +445,19 @@ class GameScreen {
   bool wide_ = false;  // Widescreen, with the graphics hardware (Hardware3D::set_wide).
   nds::WideAspect aspect_ = nds::kNotWide;  // Its aspect (16:9 or 16:10); kNotWide when off.
   bool wide_hud_ = false;  // And its HUD at the wide screen's edges (nds::WideHud).
+  // Silver Dawn: Automatic widescreen, aspect_ as wide as the window lets
+  // the touch screen be (fill_aspect), with the graphics hardware.
+  bool wide_fills_ = false;
   // The title (nds/title_logo.h): the frame last looked at; the check; the
-  // logo found in the top screen's scene, the first
+  // logo last put together from a scene (found_logo_, kept to tell when it
+  // is the same) and the one shown, found in the top screen's scene, the first
   // line of the touch screen's own text, and the logo as a texture, with
   // the master brightness it was made with.
   bool title_logo_ = true;  // The setting.
   std::uint64_t title_frame_ = 0;
   nds::TitleCheck title_check_;
   bool title_shown_ = false;
-  nds::TitleLogo logo_;
+  nds::TitleLogo found_logo_, logo_;
   int text_top_ = nds::TitleLogo::kHeight;
   SDL_Texture* logo_texture_ = nullptr;
   bool logo_stale_ = false;
@@ -458,6 +510,16 @@ class GameScreen {
   std::set<std::string> unknown_controls_;  // Reported in the log already.
   SDL_Scancode bottom_only_key_ = SDL_SCANCODE_UNKNOWN;
   SDL_GamepadButton bottom_only_button_ = SDL_GAMEPAD_BUTTON_INVALID;
+  // The window's other hotkeys (Settings, Controls): full screen, the top
+  // screen's picture, scaling; by default F11, F10, F12 on keys only.
+  struct WindowKey {
+    ui::Hotkey hotkey;
+    SDL_Scancode key;
+    SDL_GamepadButton button;
+  };
+  std::vector<WindowKey> window_keys_;
+  // Does what a window hotkey does.
+  void window_hotkey(ui::Hotkey hotkey);
   std::array<std::uint8_t, gfx::kScreenWidth * gfx::kScreenHeight * 4> pixels_{};
   bool touching_ = false;
   gfx::Point touch_at_;
@@ -469,14 +531,61 @@ class GameScreen {
   std::string title_;
   std::uint64_t frames_run_ = 0, frames_this_second_ = 0, pictures_this_second_ = 0, second_started_ = 0;
   std::uint64_t rates_logged_ = 0, drops_logged_ = 0, drops_logged_at_ = 0;
+  // A computer too slow for the graphics as they are (count_rates()); the
+  // note at the foot of the window, and until when it is shown (SDL's
+  // ticks, ns; 0 for none).
+  ui::recommended::StepDown step_down_;
+  std::string note_;
+  std::uint64_t note_until_ = 0;
+  // Seconds in a row the game ran below kSlowFrames a second, and whether
+  // that was told (count_rates()).
+  static constexpr double kSlowFrames = 57;
+  static constexpr int kSlowSeconds = 5;
+  int slow_seconds_ = 0;
+  // For tests (SD_MENU_AT): the frames to open the menu at, the next, and
+  // the menu's pictures left before it closes by itself.
+  std::vector<std::uint64_t> menu_at_;
+  std::size_t menu_at_next_ = 0;
+  int scripted_menu_pictures_ = 0;
+  bool slow_told_ = false;
   bool captured_ = false;
   bool menu_open_ = false;
   MenuPage menu_page_ = MenuPage::Main;
   SettingsBook book_;
+  // The menu is drawn in the launcher's look (app/menu_widgets.h).
+  menu::Look menu_look_;
   GameEnd end_ = GameEnd::Running;
   // Start skips the story at the start of a new game, up to the title
   // (Settings, Quality of life).
   game::OpeningSkip opening_skip_;
+  // The mouse wheel's notches, from the window's events (main thread) to
+  // the game's buttons (the emulation thread), and the part of a notch a
+  // touchpad has turned so far.
+  game::MenuWheel menu_wheel_;
+  std::atomic<int> wheel_turns_{0};
+  std::atomic<bool> wheel_pressed_{false};  // The middle button, for MenuWheel's close.
+  float wheel_rest_ = 0;
+  // The quick heal (game/quick_heal.h): whether R was held in the last
+  // frame (emulation thread).
+  bool r_was_held_ = false;
+  bool slot_touched_ = false;  // A touch began on the slot (and is kept from the game).
+  game::QuickHealSlot heal_slot_;
+  bool slot_on_ = false, slot_usable_ = false, slot_cure_ = false;  // For the slot as each picture begins (emulation thread).
+  // The player's own R shortcut, kept while R is Cure; how long R has been Cure.
+  std::uint16_t player_r_ = 0;
+  bool have_player_r_ = false;
+  int cure_frames_ = 0;
+  bool cure_icon_read_ = false, cure_icon_kept_ = false;
+  std::filesystem::path cure_icon_file() const;
+  void keep_cure_icon(game::GuestMemory& video);
+  // Where the slot is on the DS's touch screen (x0, y0, x1, y1, 16 bits
+  // each; 0 while not shown), for the mouse's hand over it (main thread).
+  std::atomic<std::uint64_t> slot_box_{0};
+  bool over_slot_ = false;
+  SDL_Cursor* hand_cursor_ = nullptr;
+  void quick_heal(game::GuestMemory& memory, bool field);
+  static constexpr std::uint32_t kQuickHealButton = 1u << 8;  // R, as a bit of the DS's button register.
+  std::minstd_rand heal_random_{std::random_device{}()};  // The heals' random part.
   game::EncounterRate encounter_rate_;
   // The enemies this save has fought (for the training ground's own battles).
   game::FoughtEnemies fought_;
@@ -488,11 +597,23 @@ class GameScreen {
   game::PracticeSetup practice_choice_;
   bool practice_choice_loaded_ = false;
   void draw_practice_page();
+  // The menu's first page.
+  void draw_main_menu(ImGuiWindowFlags flags);
   bool was_skipping_ = false;
   game::StickWalk stick_walk_;
   // The party behind the leader (game/party_follow.h; Settings, Quality of
   // life), run by the machine around the field's frame.
   game::PartyFollow party_follow_;
+  // The field's per-frame call (game/party_follow.h's hook): the party's
+  // walk, and the quick heal's sound.
+  struct FieldHook : runtime::Machine::CallHook {
+    explicit FieldHook(GameScreen& s) : screen(s) {}
+    void before(runtime::Machine& machine) override;
+    void after(runtime::Machine& machine) override;
+    GameScreen& screen;
+  };
+  FieldHook field_hook_{*this};
+  bool heal_sound_wanted_ = false;  // Emulation thread.
   void connect_party_follow();
   game::StickWalk::Mode stick_mode_ = game::StickWalk::Mode::Idle;
   // The frame log, when it is on (debug/frame_log.h).

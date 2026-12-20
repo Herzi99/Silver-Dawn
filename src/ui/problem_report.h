@@ -15,7 +15,7 @@ inline constexpr std::string_view kBugForm = "bug.yml";
 // What is filled in; an empty field is left for the player. Each one is a
 // field of the form, by its id.
 struct ProblemReport {
-  std::string version;    // "version": Bright Dawn's version and build.
+  std::string version;    // "version": Silver Dawn's version and build.
   std::string os;         // "os": the operating system.
   std::string renderer;   // "renderer": what draws the window.
   std::string game_code;  // "game-code": BO5E, BO5P or BO5J.

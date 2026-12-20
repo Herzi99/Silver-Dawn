@@ -296,10 +296,12 @@ class Display {
   const WideHud& hud() const { return hud_; }
   // scene_between() from a copy: `renderer` set as the frame's (its
   // registers), `video` as it was, and `hud` the frame's. Made into `into`,
-  // with `hud_frame` for the HUD's work.
+  // with `hud_frame` for the HUD's work, with the textures of `textures_of`
+  // (the newest of the game's scenes; PolygonRenderer::build_between).
   static const HardwareScene* scene_between(const BetweenInputs& in, const WideHud& hud, double at,
                                             PolygonRenderer& renderer, const VideoMemory& video, HardwareScene& into,
-                                            GeometryEngine::Frame& hud_frame, BetweenStats& stats);
+                                            GeometryEngine::Frame& hud_frame, BetweenStats& stats,
+                                            const HardwareScene* textures_of = nullptr);
   static Brightness brightness_between(const BetweenInputs& in, double at);
 
   // A second camera (Silver Dawn): `kept`'s scene made again with its view

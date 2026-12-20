@@ -18,6 +18,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "nds/hardware_scene.h"
@@ -33,6 +34,11 @@ struct TitleLogo {
   std::vector<std::uint32_t> pixels;
   int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
   bool empty() const { return x1 <= x0 || y1 <= y0; }
+  // What it was put together from: a hash of its polygons (their corners,
+  // how they are drawn and shaded) and their textures, kept so that their
+  // pixels stay as they are. 0 before any.
+  std::uint64_t source = 0;
+  std::vector<std::shared_ptr<const std::vector<std::uint32_t>>> textures;
 };
 
 // Whether `scene` has the title's logo: after a polygon with perspective
@@ -43,6 +49,10 @@ struct TitleLogo {
 // corner of its DS pixel; a later one not drawn where an earlier one keeps
 // its depth (as the DS's depth test, at the same depth); translucent pixels
 // blended over what is there.
+//
+// The title draws the same logo in every frame of the top screen: where
+// `logo` was put together from the same polygons and textures (its
+// source), it is left as it is, not drawn again.
 bool find_title_logo(const HardwareScene& scene, TitleLogo& logo);
 
 // The first line of the screen's own text and buttons in `scene` (the
@@ -74,7 +84,12 @@ class TitleCheck {
   // A frame of the game: the screen the main engine is on (0 the top, 1 the
   // touch screen); the capture made in it (0 for none) and whether its
   // scene has the logo; and the capture the top screen shows (0 for none).
-  void frame(int main_screen, std::uint64_t capture, bool scene_has_logo, std::uint64_t top_shows);
+  // `number`: the frame's number, where frames can be missed (run but not
+  // shown, as on a slow computer); 0 counts each call as the next frame.
+  // Across frames missed the main engine is on the other screen after an
+  // odd number of them, on the same after an even one.
+  void frame(int main_screen, std::uint64_t capture, bool scene_has_logo, std::uint64_t top_shows,
+             std::uint64_t number = 0);
   bool title() const { return turning() && logo_frames_ > 0; }
   // Whether the 3D has gone to both screens in turn for kTurns frames.
   bool turning() const { return turns_ >= kTurns; }
@@ -85,9 +100,14 @@ class TitleCheck {
 
  private:
   // The top screen shows each of its captures for two frames (the second
-  // time by the second engine), so the logo counts for three.
-  static constexpr int kLogoFrames = 3;
+  // time by the second engine), so the logo would count for three; it
+  // counts for half a second, so that frames missed (their captures never
+  // looked at) do not make the title come and go.
+  static constexpr int kLogoFrames = 30;
+  // More frames missed than this: the turns start again.
+  static constexpr std::uint64_t kMostMissed = 4;
   int last_main_ = -1;
+  std::uint64_t last_number_ = 0;
   int turns_ = 0;
   std::uint64_t logo_captures_[2] = {};  // The captures of the last two scenes with the logo.
   int logo_frames_ = 0;                  // Frames the top screen's logo still counts.

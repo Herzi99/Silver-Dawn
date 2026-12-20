@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "audio/mixer.h"
+#include "audio/rate_control.h"
 #include "audio/music_pack.h"
 #include "audio/music_replacer.h"
 #include "audio/music_voice.h"
@@ -337,10 +338,126 @@ TEST(mixer_paces_music_by_the_console_and_records_the_mix) {
   CHECK(bytes.size() == 44 + (frames + loud.size() / 2) * 4);
   CHECK(bytes[0] == 'R' && bytes[8] == 'W' && bytes[24] == (Mixer::kRate & 0xFF) && bytes[25] == (Mixer::kRate >> 8));
 
-  CHECK(Mixer::speed(Mixer::kTargetQueued) == 1.0);
-  CHECK(Mixer::speed(Mixer::kTargetQueued * 2) > 1.0 && Mixer::speed(0) < 1.0);
-  CHECK(Mixer::speed(Mixer::kTargetQueued * 100) <= 1.005 && Mixer::speed(0) >= 0.995);
   CHECK(!Mixer::too_far_behind(Mixer::kTargetQueued * 2) && Mixer::too_far_behind(Mixer::kTargetQueued * 9));
+}
+
+namespace {
+
+// A device that plays `speed` times 48,000 frames a second from a queue,
+// fed `frames_per_second` of the game with a frame's sound each (the
+// console's 32,728 a second at 48,000: 802 a frame at 59.83). Returns the
+// times its queue ran empty in `seconds`, the speed last asked, the least
+// and most speed asked, and the least and most queued in the second half.
+struct Played {
+  int empty = 0;
+  double speed = 1, slowest = 1e9, fastest = 0, lowest = 1e9, highest = 0;
+};
+struct Device {
+  double queued = 0;
+};
+Played play_for(bd::audio::RateControl& rate, Device& device, double frames_per_second, double seconds) {
+  Played p;
+  const double step = 1.0 / frames_per_second;
+  const double per_frame = Mixer::kRate / 59.8261;  // A console frame's sound at 48,000.
+  for (double t = 0; t < seconds; t += step) {
+    p.speed = rate.frame(static_cast<std::size_t>(device.queued), static_cast<std::size_t>(per_frame), step);
+    p.slowest = std::min(p.slowest, p.speed);
+    p.fastest = std::max(p.fastest, p.speed);
+    device.queued += per_frame;
+    device.queued -= p.speed * Mixer::kRate * step;
+    if (device.queued <= 0) {
+      ++p.empty;
+      device.queued = 0;
+    }
+    if (t > seconds / 2) {
+      p.lowest = std::min(p.lowest, device.queued);
+      p.highest = std::max(p.highest, device.queued);
+    }
+  }
+  return p;
+}
+
+}  // namespace
+
+TEST(rate_control_keeps_the_queue_near_its_target_within_a_percent) {
+  using bd::audio::RateControl;
+  // At the console's speed, from the target and from a full queue: the
+  // speed stays within 1 %, the queue settles near the target and never
+  // runs empty once filled.
+  RateControl rate(Mixer::kTargetQueued);
+  Device device{static_cast<double>(Mixer::kTargetQueued)};
+  Played p = play_for(rate, device, 59.8261, 30);
+  CHECK(p.empty == 0);
+  CHECK(p.slowest > 0.99 && p.fastest < 1.01);
+  CHECK(p.lowest > Mixer::kTargetQueued * 0.5 && p.highest < Mixer::kTargetQueued * 1.5);
+  rate.reset();
+  device.queued = Mixer::kTargetQueued * 4.0;
+  p = play_for(rate, device, 59.8261, 30);
+  CHECK(p.speed > 0.99 && p.fastest <= 1.01);
+  CHECK(p.highest < Mixer::kTargetQueued * 4);
+  // Paced by a 59.94 Hz display: sound comes 0.2 % faster; still within 1 %.
+  rate.reset();
+  device.queued = Mixer::kTargetQueued;
+  p = play_for(rate, device, 59.94, 60);
+  CHECK(p.empty == 0 && p.speed > 1.0 && p.fastest < 1.01);
+  CHECK(!rate.stretching());
+  // No gap between frames: nothing measured, the speed as it was.
+  const double before = rate.speed();
+  CHECK(rate.frame(Mixer::kTargetQueued, 800, 0) == before);
+}
+
+TEST(rate_control_is_not_stretched_by_a_stall_or_a_pause) {
+  using bd::audio::RateControl;
+  // A window made full screen: one frame 300 ms late, then the game at its
+  // speed again. The queue has run dry; the speed is never below 0.98,
+  // during the stall or after it.
+  RateControl rate(Mixer::kTargetQueued);
+  Device device{static_cast<double>(Mixer::kTargetQueued)};
+  play_for(rate, device, 59.8261, 3);
+  const double per_frame = Mixer::kRate / 59.8261;
+  device.queued = std::max(0.0, device.queued - Mixer::kRate * 0.3);
+  const double after_stall = rate.frame(static_cast<std::size_t>(device.queued), static_cast<std::size_t>(per_frame), 0.3);
+  CHECK(after_stall >= 0.98 && after_stall <= 1.0);
+  CHECK(rate.stalls() == 1 && !rate.stretching());
+  device.queued += per_frame;
+  Played p = play_for(rate, device, 59.8261, 5);
+  CHECK(p.slowest >= 0.98 && p.fastest <= 1.01);
+  CHECK(!rate.stretching());
+  // A few slow frames after it (the window's new targets made): not
+  // stretched either.
+  p = play_for(rate, device, 30, 0.5);
+  CHECK(p.slowest >= 0.98 && !rate.stretching());
+  p = play_for(rate, device, 59.8261, 2);
+  CHECK(p.slowest >= 0.98);
+  // A pause: reset; the same.
+  rate.reset();
+  device.queued = 0;
+  p = play_for(rate, device, 59.8261, 3);
+  CHECK(p.slowest >= 0.98 && !rate.stretching());
+}
+
+TEST(rate_control_stretches_the_sound_only_when_the_game_stays_slow) {
+  using bd::audio::RateControl;
+  // At 48 frames a second (80 % of the console's speed), as a slow title
+  // screen. For the first kSustain seconds: not stretched, within 1.5 %.
+  RateControl rate(Mixer::kTargetQueued);
+  Device device{static_cast<double>(Mixer::kTargetQueued)};
+  play_for(rate, device, 59.8261, 2);
+  Played p = play_for(rate, device, 47.8, RateControl::kSustain - 0.5);
+  CHECK(!rate.stretching() && p.slowest >= 0.98);
+  // Then stretched, slowly (kLowering a second), and never below kFloor.
+  p = play_for(rate, device, 47.8, 1.5);
+  CHECK(rate.stretching());
+  CHECK(p.slowest >= 1.0 - RateControl::kLowering * 1.5 - 0.02);
+  p = play_for(rate, device, 47.8, 20);
+  CHECK(std::abs(rate.supply() - 47.8 / 59.8261) < 0.02);
+  CHECK(p.slowest >= RateControl::kFloor * (1 - RateControl::kFine) * (1 - RateControl::kCatch) - 1e-9);
+  CHECK(p.speed < RateControl::kFloor + 0.02);
+  // At the console's speed again: near 1 within 0.3 s, not stretched.
+  p = play_for(rate, device, 59.8261, 0.3);
+  CHECK(!rate.stretching() && p.speed >= 0.98);
+  p = play_for(rate, device, 59.8261, 5);
+  CHECK(p.slowest >= 0.98 && p.fastest <= 1.01);
 }
 
 TEST(music_voice_seeks_within_its_loop) {

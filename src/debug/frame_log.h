@@ -1,5 +1,5 @@
 // The frame log (launcher, Debug page): what each frame costs, column by
-// column, for bright-dawn-frames.csv (debug/frame_log_file.h).
+// column, for silver-dawn-frames.csv (debug/frame_log_file.h).
 //
 // One column is "current" at any moment. A Scope makes its column current
 // and, when it ends, gives the time back to the column that was current

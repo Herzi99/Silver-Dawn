@@ -10,7 +10,7 @@ MAIN_LOAD = 0x02000000
 OVERLAYS = [(0, 0x02010000), (1, 0x02010000), (2, 0x02020000)]  # id, load address
 
 code = Path(sys.argv[1])
-lines = ["# Bright Dawn code manifest, version 1",
+lines = ["# Silver Dawn code manifest, version 1",
          f"arm9 load=0x{MAIN_LOAD:08x} entry=0x{MAIN_LOAD:08x} file=arm9.bin"]
 for number, load in OVERLAYS:
     name = f"overlay9_{number:04d}.bin"

@@ -1,6 +1,6 @@
 # Development
 
-How Bright Dawn is built, packaged and released, and how its tools are used.
+How Silver Dawn is built, packaged and released, and how its tools are used.
 Players do not need any of this: they download a pre-release (see the
 [README](../README.md)).
 
@@ -13,12 +13,36 @@ run). That run builds and checks `main` as a push does; if every check
 passes, its release job publishes the packages it built on the repository's
 Releases page, for Windows and Linux (64-bit), tagged `vX.Y.Z-pre.N` with the
 run's number. A run asked for on another branch is checked, not published.
-Builds that are not published say `dev` in their version. A package holds what a player needs and nothing else:
-`bright-dawn`, this project's licence, the licences of the third-party code
-built into it (`licenses/`), and `builder/`, with which the launcher builds
-the game library (see below): the translator and the few headers the
-translated code is compiled with. No ROM, no game data, and none of the
-tests, developer documents or tools beyond the builder's.
+Builds that are not published say `dev` in their version. A package holds
+one folder, `Silver Dawn`, with what a player needs and nothing else:
+`silver-dawn` (the only program at the top), `README.txt`
+(`tools/release/README.txt`), this project's licence, the licences of the
+third-party code built into it (`licenses/`), `Silver Dusk/` with Silver
+Dusk's mod kit, and `builder/`, with which the launcher sets the game up
+(see below): the translator and the few headers the translated code is
+compiled with. No ROM, no game data, and none of the tests, developer
+documents or tools beyond the builder's. The release lists the packages'
+SHA-256 in `SHA256SUMS.txt`.
+
+An installed Silver Dawn updates itself (`src/app/self_update.h`): when the
+launcher's check finds a newer release, *Update now* (under the list of
+pages, and on Help & Info) downloads the release's package for the system
+(`silver-dawn-<system>-x86_64`, or `bright-dawn-...` for releases from
+before the name), checks its size and SHA-256 (GitHub's digest of the
+asset, else `SHA256SUMS.txt`), unpacks it in `update.download` next to the
+program, and moves its files into the program's folder: each file it
+replaces is renamed to `<name>.old` first (a running program can be renamed
+on Windows, not overwritten), and files of older packages the new one does
+not have there (`bright-dawn.exe`, Silver Dusk beside the program) are put
+aside the same way. Then the new program is started and the launcher
+closes; the new program removes the `.old` files listed in
+`update-old.txt` once it has started. A step that fails puts everything
+back. *Update automatically* (Settings, Program; off by default) does it by
+itself while the launcher's first page is shown. Saves, settings and the
+game set up are in the user data folder and are not touched. In the user
+data folder's `game/`, the launcher removes the game set up for mods that
+are no longer among the games it knows (`games.txt`): a mod changed again
+in Silver Dusk has new code, and a game library of its own, each time.
 
 A pre-release's description starts with the state of the project
 (`.github/release-state.md`: whether the game is playable, and what does not
@@ -31,9 +55,31 @@ checks shows in its summary the description a release made from it would
 get; the changes listed are those since the last pre-release, however many
 pushes to `main` there were in between.
 
-## Using bright-dawn
+The same entries are built into the program, for the launcher's page *What's
+new*, shown once after an update with the changes since the version the
+player had before (`src/ui/whats_new.h`). `tools/release/whats_new.py` writes
+them at every build (one section a pre-release in the history, and one for
+the build itself), so the CI build checks out every commit and tag. The page
+groups them into new, better and fixed: an entry may name its group by
+starting with `New:`, `Better:` or `Fixed:` (the release's description leaves
+that word out); otherwise the group is guessed from its words. Entries for
+developers only (tests, the project map, reverts, work in progress) are not
+shown there.
 
-Start `bright-dawn` without anything else. The first time, and again after an
+Players read notes written for them in place of those entries, where there
+are some: `docs/whats_new/next.<lang>.md` for the coming version (lang: `de`,
+`en`, `fr`, `it`, `es`), with the groups as headings (`## New`, `## Better`,
+`## Fixed`, or the same in the file's language) and a `- ` line for each
+change. Write them before a release; a version takes them as they were at
+its commit if they changed since the pre-release before it, so they need no
+new name afterwards (a file `<tag>.<lang>.md`, such as
+`v0.1.0-pre.71.de.md`, is used instead where there is one). The launcher
+shows them in the player's language, else in English, else the entries from
+the commits; versions skipped are merged.
+
+## Using silver-dawn
+
+Start `silver-dawn` without anything else. The first time, and again after an
 update, it opens the setup, in the program's own look: choose your ROM (it is
 remembered), and build the game from it (next section), following the build's
 log. Then it opens its launcher, in a 4 by 3 window that is not resized: its
@@ -47,11 +93,11 @@ and message bar, the travel journal's parchment), and works with the mouse,
 the keys and a controller: the arrow keys or the pad go between the list of
 pages, the page and the message bar, starting on Play; Enter or the
 controller's bottom button chooses. The pictures and the game's font are read from your ROM; nothing
-of the game comes with Bright Dawn. Started with a ROM, it plays it at once,
+of the game comes with Silver Dawn. Started with a ROM, it plays it at once,
 built or not:
 
 ```bash
-build/bright-dawn path/to/your-rom.nds
+build/silver-dawn path/to/your-rom.nds
 ```
 
 | Input | DS |
@@ -61,6 +107,7 @@ build/bright-dawn path/to/your-rom.nds
 | Q, W | L, R |
 | Enter, Right Shift | Start, Select |
 | Left mouse button on the touch screen | The stylus |
+| Mouse wheel | On the field, opens the game's menu (as X); in it, down goes to the next page of its bar and up to the one before (as Right and Left) |
 | A controller | By position, as on the DS: the right face button is A, the bottom one B, the top one X, the left one Y; the shoulders and triggers L and R; the pad the directions, and the left stick too (on the field it walks, see below) |
 
 These are the defaults. Settings, Controls binds another key or controller
@@ -89,7 +136,7 @@ as in the game; the European release (BO5P, version 0) only, with
 others the stick is the d-pad. `--stick X,Y@F[-L]` pushes it in a scripted
 run (percent, -100 to 100).
 
-*Party walks behind* (Settings, Quality of life; 3 by default, Off, 1, 2 or
+*Party walks behind* (Settings, Game; 3 by default, Off, 1, 2 or
 3): on the field the front row of the party walks behind the leader, as in
 the earlier Golden Sun games (`src/game/party_follow.h`). The DS has neither
 the time nor the memory for it, so it is the program's: the machine runs it
@@ -110,8 +157,21 @@ switches between whole-number scaling and filling the window. The title bar
 shows the game's frames a second (the console's rate is 59.83) and the
 pictures shown a second.
 
-*Screen filtering* (Settings, Display) says how the screens are scaled to the
-window. By default each DS pixel stays a crisp block, every one the same size,
+*Screen filtering* (Settings, Picture) says how the screens are scaled to the
+window. With *Smooth pixel art* (Silver Dawn) the 2D pictures are made
+larger in the way of xBR level 2 (`gfx/pixel_art_scale.h`; Hyllian's, MIT,
+`third_party/xbr/NOTICE.txt`): for each corner of each DS pixel its
+neighbours decide whether an edge runs across it, at 45 degrees or at half
+or twice that slope, and the part of the pixel past the edge's line takes the
+neighbour's colour, mixed over one output pixel; straight edges and flat
+areas stay as they are, and no colour is made that is not a mix of two
+neighbours. With the graphics hardware it is done as the screen is put
+together with the 3D, at the 3D's resolution (`compose.frag`,
+`smooth_2d()`): the pixels that show the scene all count as one colour, so
+the 3D is never smoothed, but the 2D's edges over it are; with the processor
+(or the system's own renderer) the processor makes each screen 2 to 4 times
+as large, and the rest is as for sharp pixels with smooth edges. With *Sharp
+pixels, smooth edges*, the default, each DS pixel stays a crisp block, every one the same size,
 with the edges between them softened over one window pixel: the look of
 melonDS's display. The screen is enlarged without smoothing to the next whole
 multiple of its size, then smoothed (bilinear) down to the window, both by the
@@ -127,6 +187,38 @@ its neighbours in the atlas, nor across a polygon's seam (below); polygons
 drawn without perspective, as a game draws its HUD in 3D, keep their texels
 either way.
 
+*Recommended settings* (`ui/recommended_settings.h`): at the first start of
+a version that recommends anew (`program.recommended` below
+`recommended::kVersion`), the program looks at the display the window is on
+(its desktop mode), the Vulkan device (the MSAA it takes, its type and its
+memory) and vsync, and sets what suits them, for each setting still at its
+default or at an earlier version's default (never one the player changed,
+nor one the command line sets for the run): on a display
+1.5 times as wide as high or wider the side column, else the large touch
+screen; widescreen as wide as the room the touch screen has (beside the
+column: a 16:9 display has none, 21:9 has 16:9); the Widescreen HUD wide;
+filling the window; the window as large as fits nine tenths of the display's
+width and 85 hundredths of its height, in whole times the DS's size; MSAA
+4x, 2x on an integrated device or one with less than 2 GB, none on llvmpipe,
+at most what the device takes (the frame rate stays Original for now: the
+3D drawn between the game's pictures still makes figures flicker). The log
+says what was chosen and why. The settings the program set itself are kept
+in `program.set_by_program` until the player sets one. On a computer too
+slow for them (`recommended::StepDown`: below 57 frames a second for five
+seconds of play in a row, not the first ten seconds, not with the menu open,
+held or fast), it turns off the frame rate above the game's and MSAA, then,
+the next times, lowers the 3D resolution a step (To fit the window: to the
+step below the one in use, at most 3x; then down to 2x), ten seconds apart,
+only where the program set them or they are at their defaults, and says so
+once at the foot of the window. Settings, Picture, *Recommended settings* sets
+every picture and graphics setting anew (the rest to their defaults; full
+screen stays), after asking. With the large touch screen, the top screen's
+small picture never covers a touch screen that shows neither the field nor
+a battle (the name entry, the menus, the story's pages, as the game's own
+scene tells them, `game::MenuWheel::shown`): it goes
+beside it where the window has room, else the two are laid out one above the
+other (`gfx::LayoutOptions::bottom_2d`).
+
 The settings are kept in `settings.txt` in the per-user data directory
 (`%LOCALAPPDATA%\SilverDawn` on Windows, `~/.local/share/silver-dawn` on
 Linux), a text file with each setting described. Every run writes a log to
@@ -141,10 +233,10 @@ its end it counts the frames whose 3D the graphics hardware drew and the
 frames the processor drew instead, with the reason. It is
 written about once a minute and when the game ends.
 Please attach it when reporting a problem: *Report a problem* (the
-launcher's Log page, or the pause menu) opens the bug form on GitHub with the
+launcher's Help & Info page, or the pause menu) opens the bug form on GitHub with the
 version, system, renderer, game code and built game or interpreter filled in
 (`src/ui/problem_report.h`), and the logs folder. `--log-level debug` (or Settings,
-Log) records more.
+Advanced, Log) records more.
 
 The launcher's *Updates* page says whether a newer release is out. When the
 launcher starts, a release build (version `x.y.z-pre.N` or `x.y.z`) asks
@@ -240,8 +332,8 @@ about what music files are made to. *Replacement music* (`sound.music_pack`,
 (`sound.music_volume`) sets its level. Files are decoded as they play by
 stb_vorbis (`third_party/stb`).
 
-The setup page and the launcher's Build page offer the music pack: *Download
-the music pack* fetches a ZIP archive of such files from Google Drive and puts
+The setup page and the settings' Sound chapter offer the music pack: *Download*
+fetches a ZIP archive of such files from Google Drive and puts
 it in the music folder (`src/app/music_download.h`). On the setup page, *Download
 the music pack too* (ticked at first, shown while the pack has a link) starts
 that download together with the build, where the music folder has no music
@@ -262,7 +354,7 @@ before its link is in.
 
 To find out what makes a frame slow, switch on the *Frame log* on the
 launcher's Debug page (or start with `--frame-log`). From the next start of
-the game, `bright-dawn-frames.csv` next to the program has a line for each
+the game, `silver-dawn-frames.csv` next to the program has a line for each
 frame: the time of each part in microseconds (the game's code, the geometry
 engine, making the scene, the 2D engines, each upload and pass for the
 graphics hardware, the screen filter, present and the waits), which add up to
@@ -299,7 +391,7 @@ brackets) and work only while their setting is on.
   frame-log row to `captures/frame-N.bmp` and `frame-N.csv` in the user data
   folder (never next to the program or in the repository).
 - *Performance report* (or `--perf-report FILE`): at the end, one JSON file,
-  `bright-dawn-performance.json` next to the program, that Claude can read
+  `silver-dawn-performance.json` next to the program, that Claude can read
   (`src/debug/perf_report.h`). It runs the frame log's timing without
   writing the CSV; with `--frame-log-sync` (sync mode) the GPU's passes are
   timed too.
@@ -378,9 +470,9 @@ log and the report, and its workarounds are applied unless *GPU workarounds*
 is off. An entry is added only when a report proves the issue; the table is
 empty for now.
 
-Bright Dawn draws through Vulkan where the computer has it, and through the
+Silver Dawn draws through Vulkan where the computer has it, and through the
 system's own renderer (Direct3D on Windows, OpenGL elsewhere) where it does
-not: *Drawing* (Settings, Display) or `--renderer system` chooses the latter.
+not: *Drawing* (Settings, Advanced) or `--renderer system` chooses the latter.
 The log says which one is used. With Vulkan, the graphics hardware also draws
 the 3D scenes, at *3D resolution* (Settings, Graphics; `--3d-resolution`)
 times the DS's, by default the least that fills the screen as shown; *3D
@@ -438,9 +530,9 @@ over a 2D background too. A device without the count asked for gets the
 nearest it has (a software Vulkan device has 4x alone), and the log says
 so. The 2D stays sharp. In battles the 3D reaches the screen through a
 display capture at the DS's resolution, so MSAA changes little there.
-*Widescreen (3D)* (Settings, Graphics: *Off*, the default,
-*16:9* or *16:10*; `--widescreen` for 16:9, `--widescreen 16:10` for
-16:10) shows the touch screen (the bottom screen) with the 3D scene at that
+*Widescreen (3D)* (Settings, Graphics: *Automatic*, the default, *Off*,
+*16:9*, *16:10* or *21:9*; `--widescreen` for 16:9, `--widescreen 16:10`
+for 16:10, `--widescreen auto` for Automatic) shows the touch screen (the bottom screen) with the 3D scene at that
 aspect with the graphics hardware: the scene goes on 43 DS pixels further
 on each side at 16:9 (342 across), 26 at 16:10 (308 across, for screens
 of 16:10 such as the Steam Deck's), the 2D picture stays 256 by 192 in the
@@ -448,6 +540,21 @@ middle, and the top screen always stays 4:3 (also when the game puts its
 3D scene there); the stylus touches the
 middle (and the HUD's moved icons, below). A settings file of an older
 version that has the setting `on` is read as 16:9.
+*Automatic* (Silver Dawn) makes the aspect from the window: the side is
+the width the arrangement leaves the touch screen at the window's height
+(`gfx::fill_side`: all of it alone; beside the top screen or the side
+column, the rest), in whole DS pixels rounded down, from 0 (4:3) to
+21:9's 96 (`nds::kWidestSide`, as far as the sides are drawn), as the
+aspect `nds::wide_aspect_with_side` (256 plus two sides to 192, so that
+`side_columns` gives the side back). `GameScreen::settings_stale` makes
+it anew when the window's size changes (a resize, full screen), as when a
+setting does; the window itself is made as for 16:9. Filling the window,
+the touch screen is stretched by what its whole DS pixels leave of the
+width (`LayoutOptions::fill_width`, under a DS pixel at each side), and
+the side column takes the width the touch screen leaves, down to a
+quarter of the DS's width (`kSideColumnLeast`), so that the screens meet
+the window's edges. Past 21:9 (a 32:9 window with the touch screen alone)
+or narrower than 4:3 there are bars at the sides or above and below.
 Every widened size and test comes from the one aspect value
 (`nds::WideAspect`): a side is a whole number of DS pixels at every scale
 (`side_columns`, the aspect's exact side rounded up: 43 at 16:9, 26 at
@@ -522,7 +629,7 @@ limits: the view-plane test also moves people at the sides as if they were
 on screen, so they can stand in other places than on the DS; at 1x the
 polygon edges are not smoothed.
 
-*Title logo on the touch screen* (Settings, Display; on by default) shows
+*Title logo* on the touch screen (Settings, Picture; off by default) shows
 the title's logo on the touch screen too, above its own text ("Touch the
 Touch Screen" and the copyright), which matters most with *Bottom screen
 only*. On the DS the logo is part of the top screen's 3D scene: two flat
@@ -533,7 +640,10 @@ picture (`nds/title_logo`, `GameScreen::draw_title_logo`): from the top
 screen's scene as the graphics hardware has it, each texel shaded as
 `scene.frag` shades it and taken at its DS pixel's top left corner, the
 shadow not over the logo (the DS's depth test at one depth), with the touch
-screen's master brightness. It is as large as on the top screen, in the
+screen's master brightness. It is put together only when its polygons or
+textures change (a hash of them, `TitleLogo::source`), not in each frame of
+the top screen: drawn each time, it cost the window several milliseconds a
+frame on the title. It is as large as on the top screen, in the
 middle across, and in the middle of the lines above the touch screen's own
 text (the top of the flat polygons of its scene, 123 on the title), 4 DS
 pixels from it and from the top; smaller only where it would not fit. It is
@@ -634,7 +744,15 @@ recompilations): the game's matrices are blended, not its pictures.
   nearest on the screen, where that one is nearest to it too; the others
   are new. By order alone, when one of a pair left the view (walking east
   in the cave), the other was blended from the first one's place for a
-  picture: one mushroom where two were, or one in the air. The engine itself
+  picture: one mushroom where two were, or one in the air. In the same
+  order, as many in both scenes, each moved less than `kOrderJump` (13 DS
+  pixels) on the screen, they stay matched in order: a model's bones (a
+  hand, its fingers) have one key and lie close together, and while the
+  camera moved one bone came nearer another's place than its own; matched
+  by place they were blended from each other's, and people's hands and
+  clothes broke up in the pictures between, flickering while the leader
+  walked (in Patcher's Place 52 of 1,266 groups were cuts and only 790
+  blended; now none and 1,264). The engine itself
   tells the groups apart: no hook in the translated code is needed. On the
   cave save about 177 groups make a field scene and 700 a battle scene; 98%
   are matched.
@@ -648,7 +766,13 @@ recompilations): the game's matrices are blended, not its pictures.
   place in a straight line. The projection (on the field it holds the
   camera) is blended part by part. The scene is then made again by the
   geometry engine's copy with the blended clip matrices and drawn by the
-  graphics hardware like any other. A matrix with shear is blended too:
+  graphics hardware like any other. Its textures are the newest scene's,
+  by each polygon's texture and palette words
+  (`PolygonRenderer::build_between`), not video memory as it is when the
+  picture is made: the game changes the textures and palettes of its next
+  scene (the people's steps, their faces) during the frames between, and
+  pictures between made from video memory then showed the next scene's
+  textures on this one's people, flickering. A matrix with shear is blended too:
   the battle's characters are made of bones, and their vertices held by
   one bone under an unevenly scaled parent have shear of up to 11°;
   without a blend for them, those parts stepped at 30 a second while the
@@ -993,8 +1117,8 @@ and the processor and compares them; it needs a Vulkan device, and is
 skipped without one. Mesa's software device will do: on Ubuntu,
 `mesa-vulkan-drivers`.
 
-The program's icon is `src/app/icon/bright-dawn.svg`. The Windows program
-carries it (`bright-dawn.ico`, put in by `bright-dawn.rc`) and the window
+The program's icon is `src/app/icon/silver-dawn.svg`. The Windows program
+carries it (`silver-dawn.ico`, put in by `silver-dawn.rc`) and the window
 shows it (`src/app/window_icon.h`); after a change to the SVG, run
 `tools/icon/make_icon.py` (needs `cairosvg` and Pillow) to make those again.
 
@@ -1017,7 +1141,7 @@ textures and are never to be committed (`*.scene` is ignored by git).
 `bd_gpu_tests` with `BD_FAILED_SCENES=DIR` writes a dump of each test
 scene that differs.
 
-`bright-dawn --help` lists the options. Some change a setting for one run
+`silver-dawn --help` lists the options. Some change a setting for one run
 (`--scale`, `--side-by-side`, `--textures smooth` or `n64`, ...); `--no-settings` uses
 the defaults. `--hold` and `--touch` press a button or touch the screen over
 given frames (`--touch-wide` also at the sides of a wide touch screen, X from
@@ -1296,9 +1420,13 @@ emulation thread takes a copy at the start of each frame.
 one (llvmpipe) does it later. Without a limit, the work handed over and what
 it holds (Vulkan's descriptor sets, uniform buffers) grew until the process
 had no memory mappings left. With the emulation on its own thread, the
-GPU's passes wait for the oldest when 3 are in flight
-(`Hardware3D::set_most_in_flight()`), and each picture waits for the
-swapchain before present.
+main thread waits, before it presents a picture, until the GPU has done
+the passes of all but the last 2 pictures (`Hardware3D::set_most_in_flight()`,
+`picture_done()`), and each picture waits for the swapchain before present.
+The limit counts pictures, not passes: a limit of 3 passes made the title
+screen (4 passes a picture: its capture, both screens, the top screen made
+smaller for the small top screen) wait for the GPU within its own picture,
+each frame, so that the CPU's and the GPU's work no longer overlapped there.
 
 **Determinism.** The emulation runs exactly the same code at the same
 emulated times with any number of threads: only host work moved. The input
@@ -1419,10 +1547,10 @@ millisecond at most, on the emulation thread.
 
 ## Building the game from your ROM
 
-`bright-dawn` interprets every instruction of the game. The game builder makes
+`silver-dawn` interprets every instruction of the game. The game builder makes
 the game library instead (`bright-dawn-game.dll` on Windows,
 `bright-dawn-game.so` on Linux): the game's code translated to C++ and
-compiled for your computer, which `bright-dawn` loads when it plays, with the
+compiled for your computer, which `silver-dawn` loads when it plays, with the
 interpreter behind it for whatever was not translated. The translation is
 made from your ROM, on your computer; it is the game's own code, so it is
 never in this repository or in a package.
@@ -1433,7 +1561,7 @@ and its output, with a button to stop it. Nothing needs installing first:
 - **The compiler** is Zig 0.16.0 (its Clang), downloaded from the Python
   Package Index for the build, its checksum checked, into a temporary folder
   that is deleted afterwards with everything else the build made. *Compiler*
-  (Settings, Builder) names one of your own instead, such as `clang++` or
+  (Settings, Advanced, Setup) names one of your own instead, such as `clang++` or
   `g++`.
 - **Python**, which runs the builder and the translator: on Windows, if none
   is installed, Python 3.13 is downloaded from NuGet for the build (checked
@@ -1443,21 +1571,21 @@ and its output, with a button to stop it. Nothing needs installing first:
 The build needs about 2 GB of free space while it runs, and a few minutes on
 four cores. Only the library stays, in `game` in the user data folder, with
 `build.log`, everything the build printed, beside it. A library is used only
-by a `bright-dawn` with the same game key (`bright-dawn --game-key`): a key
+by a `silver-dawn` with the same game key (`silver-dawn --game-key`): a key
 of the builder's files the library is made from (the translator, the game
 builder and the runtime files under `builder/src/runtime`). An update that
 changes none of them needs no new build; one that changes any of them does,
-and the launcher asks for it. Settings, Game, *Play the built game* turns it off; `--interpret-only`
+and the launcher asks for it. Settings, Advanced, *Play the built game* turns it off; `--interpret-only`
 does the same for one run.
 
 From a source tree or a package, the same builder runs from the command line:
 
 ```bash
-python3 tools/gamebuilder/build_game.py path/to/your-rom.nds --program build/bright-dawn
+python3 tools/gamebuilder/build_game.py path/to/your-rom.nds --program build/silver-dawn
 ```
 
-`--program` is the `bright-dawn` the library is for: it reads the game's code
-out of the ROM (`bright-dawn --extract-code ROM FOLDER`) and names the version.
+`--program` is the `silver-dawn` the library is for: it reads the game's code
+out of the ROM (`silver-dawn --extract-code ROM FOLDER`) and names the version.
 `--out` chooses where the library goes, `--compiler` a compiler of your own,
 `--keep-temp` keeps the temporary folder for a look inside.
 
@@ -1467,7 +1595,7 @@ seconds instead of 24, unthrottled). See [docs/BOOT.md](BOOT.md).
 
 ## Building
 
-Requirements: CMake 3.20+ and a C++20 compiler. The window, `bright-dawn`,
+Requirements: CMake 3.20+ and a C++20 compiler. The window, `silver-dawn`,
 uses SDL 3: the build downloads release 3.4.12 from the SDL project, checks it
 against its SHA-256 and builds it in (`-DBD_SYSTEM_SDL=ON` uses an installed
 SDL 3 instead; `-DBD_BUILD_APP=OFF` leaves the window out). On Linux, SDL
@@ -1475,7 +1603,7 @@ needs the development headers of the window systems it should support, for
 example on Ubuntu `libx11-dev libxext-dev libxrandr-dev libxcursor-dev
 libxi-dev libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev
 wayland-protocols libegl-dev libudev-dev`; without them it builds for none
-(`bright-dawn --video-drivers` lists what a build has). The tests that execute DS code
+(`silver-dawn --video-drivers` lists what a build has). The tests that execute DS code
 also need Python 3.10+ and Clang with its ARM backend, LLD and llvm-objcopy;
 without them those tests are listed as disabled and everything else builds. Verified with GCC 13 and Clang 18
 on Linux and with MSVC 2022 on Windows (CI). macOS should work but is
@@ -1583,9 +1711,9 @@ src/runtime    Runs translated code, with the interpreter behind it
 src/nds        The console around the processor: memory, registers, interrupts, timing, BIOS calls
 src/gfx        Where the screens go in a window; their pixels for the window system
 src/input      Bindings of keys and controller buttons, scripted input
-src/ui         Bright Dawn's settings, described; following the game builder
+src/ui         Silver Dawn's settings, described; following the game builder
 src/debug      The frame log, the frame stepper, the performance report, the known GPU issues and the asset dump
-src/app        bright-dawn: the window (SDL 3), launcher, settings book, game screen
+src/app        silver-dawn: the window (SDL 3), launcher, settings book, game screen
 tools/gamebuilder  Builds bright-dawn-game from the user's ROM
 tools/translator   Machine code to C++
 tools/release      Writes the description of each pre-release

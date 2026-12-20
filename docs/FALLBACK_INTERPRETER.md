@@ -251,7 +251,7 @@ What the numbers say:
   unchanged, but slow for large functions on first use.
 - Interrupts are taken in interpreted code before any instruction, and in
   translated code where it polls for them (calls, loops' back edges). Either
-  way the interrupt entry, Bright Dawn's own BIOS code, runs translated when
+  way the interrupt entry, Silver Dawn's own BIOS code, runs translated when
   the game library holds it (the builder translates it with the game).
 - An exception return in translated code leaves translated code: what follows
   it is interpreted until the next call into translated code, unless it lands

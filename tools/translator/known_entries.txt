@@ -1,6 +1,6 @@
 # Places Golden Sun: Dark Dawn (BO5P) was seen to enter where the translator found
 # no function by itself. Addresses only: '<address> arm|thumb'. More come from
-# Bright Dawn's not-native logs with tools/gamebuilder/harvest_entries.py.
+# Silver Dawn's not-native logs with tools/gamebuilder/harvest_entries.py.
 
 0x02041fd4 arm
 0x01ff9b64 thumb

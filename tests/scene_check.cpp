@@ -1,4 +1,4 @@
-// bd_scene_check: a 3D scene dumped from the game (bright-dawn --dump-3d)
+// bd_scene_check: a 3D scene dumped from the game (silver-dawn --dump-3d)
 // drawn by the processor and by the graphics hardware, compared, at 1x.
 //
 //   bd_scene_check DUMP [--out DIR] [--scale N] [--time N] [--outlines off|one|original]

@@ -1,0 +1,105 @@
+// The mouse wheel as the quick way into Golden Sun: Dark Dawn's own menu
+// (Silver Dawn). On the field a turn of the wheel opens the game's menu, as
+// X does; in the menu, a turn down goes to the next page of its bar
+// (Psynergy, Djinn, Items, Status, ...), as Right does, and a turn up to
+// the one before, as Left does; in a page opened from the bar (A) a turn
+// moves the choice the way that screen's choices run: along a row (the
+// party's members, a member's Psynergy, items and what to do with one) as
+// Right and Left do, elsewhere (the Djinn's rows, the save files, screens
+// not seen yet) down and up, as Down and Up do. A press of the wheel (the
+// middle button) is B: it closes the menu from its bar, and goes back from
+// a page opened from it. In a battle a turn
+// goes through the battle's commands (down: the next, as Right does; up: as
+// Left), and a press does nothing: that menu is not to be closed.
+// Everywhere else (the title, the save files' screen) a turn does nothing:
+// on the save files' screen X would delete one.
+//
+// The wheel does not reach the game itself: each turn is pressed for the
+// game, kPressFrames frames, then let go kGapFrames frames, so that the game
+// sees a press each time (it reads the buttons once a frame, and a press
+// only when a button goes down).
+//
+// What is shown is told by the scene the game runs, the object at
+// kScenePointer, by its virtual table: the field's (kFieldTables), one for
+// each page of the menu's bar (kPageTables, in the bar's order), and
+// kTurningTable while the bar goes from one page to the next. A page opened
+// from the bar (A) is a scene of its own, not in these: it is told by the
+// bar having been shown since the field last was. These were seen on the
+// European game (BO5P): X on the world map, then Right through the nine
+// pages and back to the first.
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+#include "game/opening_skip.h"
+
+namespace bd::game {
+
+class MenuWheel {
+ public:
+  // The buttons, as bits of the DS's button register (input::bit()).
+  static constexpr std::uint32_t kB = 1u << 1, kRight = 1u << 4, kLeft = 1u << 5, kUp = 1u << 6, kDown = 1u << 7, kX = 1u << 10;
+
+  static constexpr std::uint32_t kScenePointer = 0x020792FC;
+  // The field's scene: as a save is loaded, and as it is made again when
+  // the menu closes.
+  static constexpr std::array<std::uint32_t, 2> kFieldTables{0x021DCFAC, 0x021E0E3C};
+  // The bar's pages: Psynergy, Djinn, Items, Status, Encyclopedia, Djinn
+  // lexicon, Atlas, Settings, Save (Right goes from the last to the first).
+  static constexpr std::array<std::uint32_t, 9> kPageTables{0x021DF858, 0x021DF790, 0x021DFB50, 0x021DFB28, 0x021DF920,
+                                                            0x021DF8F8, 0x021DF8D0, 0x021DF880, 0x021DF8A8};
+  static constexpr std::uint32_t kTurningTable = 0x021DF714;
+  // Screens opened from the bar whose choices run along a row, as the
+  // scene's virtual table tells them (seen pressing A, Right and Down
+  // through the menu): Psynergy's "whose Psynergy" row and a member's
+  // Psynergy; Items' "whose items" row, a member's items and what to do with
+  // one (and the scenes going from one to the next). A turn there is Right
+  // or Left; in any other screen opened from the bar (the Djinn's rows, one
+  // for each member, the save files, ...) Down or Up.
+  static constexpr std::array<std::uint32_t, 7> kRowTables{0x021E0448, 0x021FBF34, 0x021E0614, 0x021DFB78,
+                                                           0x021E0CC0, 0x021FBE54, 0x021DF808};
+
+  static constexpr std::uint32_t kPressFrames = 4, kGapFrames = 4;
+  // After X, the menu takes this long at most to show its first page; turns
+  // in the meantime are not kept (the one that opened it is spent).
+  static constexpr std::uint32_t kMostOpeningFrames = 60;
+  // Turns kept to go on with at most, each way: a quick spin of the wheel
+  // does not leave the menu turning its pages for seconds.
+  static constexpr int kMostWaiting = 3;
+
+  enum class Shown { Field, Page, Turning, Other };
+  static Shown shown(const GuestMemory& memory);
+  // In a screen opened from the bar (Shown::Other): the button a turn down
+  // presses, kRight along a row, else kDown (up: kLeft or kUp).
+  static std::uint32_t next_button(const GuestMemory& memory);
+
+  // Once a frame, before the game's next one: `turns` are the notches the
+  // wheel was turned since the last frame (down positive), `held` what the
+  // player holds; returns what the game is to be given. `allowed`: false
+  // while a battle runs: turns then press Right and Left for the battle's
+  // commands, and a press of the wheel is dropped. `close`: the wheel was
+  // pressed, which closes the menu if a page of its bar is shown (or once
+  // the bar has turned to one); elsewhere it does nothing.
+  std::uint32_t frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed, bool close = false);
+
+  // Whole notches from SDL's wheel amounts, which a touchpad gives in parts:
+  // `rest` keeps what is left over between calls. `y` is up positive (as
+  // SDL gives it), the notches down positive; `flipped`: the system turns
+  // the wheel's direction round (SDL_MOUSEWHEEL_FLIPPED).
+  static int notches(float& rest, float y, bool flipped);
+
+  int waiting() const { return waiting_; }
+  // The button whose press began in the last frame(), or 0 (for the log).
+  std::uint32_t began() const { return began_; }
+
+ private:
+  int waiting_ = 0;
+  bool closing_ = false;
+  bool in_battle_ = false;  // The last frame() was in a battle.
+  bool in_menu_ = false;    // The menu's bar was shown since the field last was.
+  std::uint32_t pressing_ = 0, began_ = 0;  // The button being pressed, or let go.
+  std::uint32_t press_left_ = 0, gap_left_ = 0, opening_left_ = 0;
+};
+
+}  // namespace bd::game

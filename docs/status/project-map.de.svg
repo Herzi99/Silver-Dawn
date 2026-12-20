@@ -9,7 +9,7 @@
 <g class="none"><circle cx="430" cy="22" r="6"></circle><text x="442" y="27">Nicht begonnen</text></g>
 <g transform="translate(0 44)">
 <g class="group"><rect x="10" y="10" width="980" height="170" rx="10"></rect><text x="26" y="32">Einmal pro Version: das Spiel aus deiner ROM bauen</text></g>
-<g class="group"><rect x="10" y="200" width="980" height="430" rx="10"></rect><text x="26" y="222">Bei jedem Start: das Programm bright-dawn</text></g>
+<g class="group"><rect x="10" y="200" width="980" height="430" rx="10"></rect><text x="26" y="222">Bei jedem Start: das Programm silver-dawn</text></g>
 <g class="box done"><rect x="30" y="50" width="150" height="58" rx="8"></rect><text x="45" y="74">Deine ROM</text><text class="sub" x="45" y="93">bringst du selbst mit</text></g>
 <g class="box done"><rect x="220" y="50" width="160" height="58" rx="8"></rect><text x="235" y="74">rom</text><text class="sub" x="235" y="93">lesen, prüfen, entpacken</text></g>
 <g class="box done"><rect x="420" y="50" width="160" height="58" rx="8"></rect><text x="435" y="74">Übersetzer</text><text class="sub" x="435" y="93">ARM-Code nach C++</text></g>

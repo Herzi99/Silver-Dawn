@@ -48,7 +48,10 @@ Console::Console(const Program& program, const TranslatedEntry* translated)
   polygon_renderer_.attach(io_);
   display_.attach(io_);
   display_.main_engine().set_main_memory(bus_.main_memory(), Arm9Bus::kMainRamSize);
-  video_timing_.on_line_begins = [this](unsigned line) { display_.line_begins(line); };
+  video_timing_.on_line_begins = [this](unsigned line) {
+    if (line == 0 && on_first_line) on_first_line();
+    display_.line_begins(line);
+  };
   video_timing_.on_line_done = [this](unsigned line) { display_.line_done(line); };
   // A DMA channel can be set to feed the 3D engine's queue whenever it is
   // less than half full.
@@ -150,12 +153,27 @@ Status Console::direct_boot() {
   second_processor_.report_buttons(keypad_.second_processor_register(touched_));
   sound_driver_.start_up();
 
-  for (const OverlayCode& overlay : program_.overlays)
+  // What the translations are compared with: this program's code, or the
+  // reference's (set_code_reference) where it has the same overlay. An
+  // overlay the reference lacks has no translations to compare.
+  const Program& code = reference_ != nullptr ? *reference_ : program_;
+  for (const OverlayCode& overlay : code.overlays)
     machine_.add_overlay(overlay.id, overlay.load_address, overlay.image.data(), overlay.image.size());
   // The main program, and the blocks its start-up code copies elsewhere: the
   // game changes some of that code as it runs.
-  for (const rom::Arm9Block& block : rom::arm9_blocks(arm9, program_.arm9_load_address))
-    machine_.add_program_code(block.address, arm9.data() + block.offset, block.size);
+  // (the reference's with the same field cleared as the program's above).
+  if (reference_ != nullptr) {
+    reference_arm9_ = reference_->arm9;
+    if (const auto params = rom::find_module_params(reference_arm9_)) {
+      const std::size_t field = params->offset + 0x14;
+      if (field + 4 <= reference_arm9_.size())
+        reference_arm9_[field] = reference_arm9_[field + 1] = reference_arm9_[field + 2] = reference_arm9_[field + 3] = 0;
+    }
+  }
+  const std::vector<std::uint8_t>& code_arm9 = reference_ != nullptr ? reference_arm9_ : arm9;
+  const std::uint32_t code_address = reference_ != nullptr ? reference_->arm9_load_address : program_.arm9_load_address;
+  for (const rom::Arm9Block& block : rom::arm9_blocks(code_arm9, code_address))
+    machine_.add_program_code(block.address, code_arm9.data() + block.offset, block.size);
 
   // Processor: System mode with interrupts masked, and a stack for each of
   // the three modes a program uses.

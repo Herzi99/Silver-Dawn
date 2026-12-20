@@ -124,4 +124,29 @@ std::string system_program(const char* name) {
 #endif
 }
 
+bool start_detached(const std::vector<std::string>& args, std::string& error) {
+  if (args.empty()) {
+    error = "nothing to run";
+    return false;
+  }
+  std::vector<const char*> argv;
+  for (const std::string& a : args) argv.push_back(a.c_str());
+  argv.push_back(nullptr);
+  const SDL_PropertiesID props = SDL_CreateProperties();
+  SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, argv.data());
+  SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_NULL);
+  SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_NULL);
+  SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER, SDL_PROCESS_STDIO_NULL);
+  SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+  SDL_Process* process = SDL_CreateProcessWithProperties(props);
+  SDL_DestroyProperties(props);
+  if (process == nullptr) {
+    error = SDL_GetError();
+    return false;
+  }
+  // Let go of, not ended: it runs on.
+  SDL_DestroyProcess(process);
+  return true;
+}
+
 }  // namespace bd::app

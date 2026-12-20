@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Collect known entries for the translator from Bright Dawn's not-native logs.
+"""Collect known entries for the translator from Silver Dawn's not-native logs.
 
 Usage: harvest_entries.py [--write] LOG...
 
-Each log (not-native-*.log, next to Bright Dawn's other logs) lists the places
+Each log (not-native-*.log, next to Silver Dawn's other logs) lists the places
 a run entered the interpreter. A place where "no translated code starts here"
 is an entry the translator could not find by itself: the game was seen to jump
 there. Places already in tools/translator/known_entries.txt are left out, and

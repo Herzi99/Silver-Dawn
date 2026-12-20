@@ -68,29 +68,29 @@ TEST(log_writes_lines_of_the_level_and_above_to_its_file) {
 TEST(log_files_get_new_names_and_old_ones_are_removed) {
   Restore restore;
   TempDir dir;
-  const std::filesystem::path first = bd::log::new_file_name(dir.path(), "bright-dawn-");
+  const std::filesystem::path first = bd::log::new_file_name(dir.path(), "silver-dawn-");
   const std::string name = first.filename().string();
-  // bright-dawn-YYYYMMDD-HHMMSS.log
-  CHECK(name.size() == std::string("bright-dawn-20261116-140322.log").size());
-  CHECK(name.rfind("bright-dawn-", 0) == 0 && name.substr(name.size() - 4) == ".log");
+  // silver-dawn-YYYYMMDD-HHMMSS.log
+  CHECK(name.size() == std::string("silver-dawn-20261116-140322.log").size());
+  CHECK(name.rfind("silver-dawn-", 0) == 0 && name.substr(name.size() - 4) == ".log");
   dir.write(name, "");
   // The same second again: a number is added.
-  const std::filesystem::path second = bd::log::new_file_name(dir.path(), "bright-dawn-");
+  const std::filesystem::path second = bd::log::new_file_name(dir.path(), "silver-dawn-");
   CHECK(second != first && second.filename().string().find("-2.log") != std::string::npos);
 
-  for (const char* n : {"bright-dawn-20250101-000000.log", "bright-dawn-20250101-000000-2.log",
-                        "bright-dawn-20250101-000000-10.log", "bright-dawn-20240101-120000.log",
-                        "bright-dawn-20260101-120000.log"})
+  for (const char* n : {"silver-dawn-20250101-000000.log", "silver-dawn-20250101-000000-2.log",
+                        "silver-dawn-20250101-000000-10.log", "silver-dawn-20240101-120000.log",
+                        "silver-dawn-20260101-120000.log"})
     dir.write(n, "");
   // Not log files of this name: left alone.
-  for (const char* n : {"bright-dawn-notes.log", "other-20200101-000000.log", "bright-dawn-20200101-000000.txt"})
+  for (const char* n : {"silver-dawn-notes.log", "other-20200101-000000.log", "silver-dawn-20200101-000000.txt"})
     dir.write(n, "");
-  CHECK(bd::log::remove_old_files(dir.path(), "bright-dawn-", 3) == 3);
+  CHECK(bd::log::remove_old_files(dir.path(), "silver-dawn-", 3) == 3);
   const auto there = [&](const char* n) { return std::filesystem::exists(dir.path() / n); };
   // The oldest go: by time, then by number (2 before 10).
-  CHECK(!there("bright-dawn-20240101-120000.log") && !there("bright-dawn-20250101-000000.log") &&
-        !there("bright-dawn-20250101-000000-2.log"));
-  CHECK(there("bright-dawn-20250101-000000-10.log") && there("bright-dawn-20260101-120000.log") && there(name.c_str()));
-  CHECK(there("bright-dawn-notes.log") && there("other-20200101-000000.log") && there("bright-dawn-20200101-000000.txt"));
-  CHECK(bd::log::remove_old_files(dir.path(), "bright-dawn-", 3) == 0);
+  CHECK(!there("silver-dawn-20240101-120000.log") && !there("silver-dawn-20250101-000000.log") &&
+        !there("silver-dawn-20250101-000000-2.log"));
+  CHECK(there("silver-dawn-20250101-000000-10.log") && there("silver-dawn-20260101-120000.log") && there(name.c_str()));
+  CHECK(there("silver-dawn-notes.log") && there("other-20200101-000000.log") && there("silver-dawn-20200101-000000.txt"));
+  CHECK(bd::log::remove_old_files(dir.path(), "silver-dawn-", 3) == 0);
 }

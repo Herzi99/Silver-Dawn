@@ -1,6 +1,6 @@
 // One frame's 3D, as the program drew it or made a scene of it, written to a
 // file and read back: to find, without the game, where the graphics
-// hardware's drawing and the processor's part (`bright-dawn --dump-3d`,
+// hardware's drawing and the processor's part (`silver-dawn --dump-3d`,
 // tests/scene_check.cpp).
 //
 // The file holds the game's textures and screens: it is made on the

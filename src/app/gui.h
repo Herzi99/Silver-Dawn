@@ -1,6 +1,6 @@
 // The window program's own screens are drawn with Dear ImGui over SDL's
 // renderer. This sets it up for the window, keeps its size in step with the
-// display's scale, and gives it Bright Dawn's look.
+// display's scale, and gives it Silver Dawn's look.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -38,8 +38,9 @@ class Gui {
   // with null. Between frames only.
   void set_game_font(std::shared_ptr<const assets::Font> font);
   bool has_game_font() const { return plain_ != nullptr; }
-  // The game font outlined, as in the game's menus, and plain; the
-  // program's own font when there is no game font.
+  // The game font outlined, as in the game's menus, and plain. Without a
+  // game font: in the launcher's look the system's font, bold and regular
+  // (load_look_fonts), else the program's own.
   ImFont* outlined_font() const;
   ImFont* plain_font() const;
   // The size nearest to `wanted` at which the font draws sharply: with the
@@ -49,6 +50,11 @@ class Gui {
  private:
   void apply_style();
   static void apply_game_look(ImGuiStyle& style);
+  // The launcher's look reads best in a smooth font, as the mod kit's: the
+  // system's own (Segoe UI on Windows; Noto Sans, DejaVu Sans or Liberation
+  // Sans elsewhere), with the program's for characters it lacks. None found:
+  // the program's own.
+  void load_look_fonts();
 
   SDL_Window* window_ = nullptr;
   SDL_Renderer* renderer_ = nullptr;
@@ -60,6 +66,9 @@ class Gui {
   GameFontSource outlined_source_;
   ImFont* plain_ = nullptr;
   ImFont* outlined_ = nullptr;
+  // The system's font for the launcher's look, regular and bold.
+  ImFont* look_regular_ = nullptr;
+  ImFont* look_bold_ = nullptr;
 };
 
 }  // namespace bd::app

@@ -44,15 +44,21 @@ add_executable(bd_tests
   test_save_summary.cpp
   test_party_view.cpp
   test_update_check.cpp
+  test_whats_new.cpp
   test_music_download.cpp
   test_asset_dump.cpp
   test_workers.cpp
   test_frame_pipe.cpp
   test_pixel_kernels.cpp
+  test_pixel_art.cpp
+  test_recommended_settings.cpp
   ${PROJECT_SOURCE_DIR}/src/app/frame_packet.cpp
   ${PROJECT_SOURCE_DIR}/src/app/texture_pack.cpp
   test_texture_pack.cpp
   test_opening_skip.cpp
+  test_menu_wheel.cpp
+  test_quick_heal.cpp
+  test_quick_heal_slot.cpp
   test_stick_walk.cpp
   test_encounter_rate.cpp
   test_battle_enemies.cpp
@@ -193,12 +199,12 @@ add_subdirectory(guest)
 
 # The window program starts and names its build. (What it shows is checked
 # through the libraries it is made of; opening a window needs a screen.)
-if(TARGET bright-dawn)
-  add_test(NAME app_reports_its_build COMMAND bright-dawn --version)
+if(TARGET silver-dawn)
+  add_test(NAME app_reports_its_build COMMAND silver-dawn --version)
   set_tests_properties(app_reports_its_build PROPERTIES
-    PASS_REGULAR_EXPRESSION "^bright-dawn [0-9]+[.][0-9]+[.][0-9]+-[a-z0-9.]+( [(][0-9a-f]+[)])?\n$")
+    PASS_REGULAR_EXPRESSION "^silver-dawn [0-9]+[.][0-9]+[.][0-9]+-[a-z0-9.]+( [(][0-9a-f]+[)])?\n$")
   # And the key of the files a built game depends on, for the game builder.
-  add_test(NAME app_reports_its_game_key COMMAND bright-dawn --game-key)
+  add_test(NAME app_reports_its_game_key COMMAND silver-dawn --game-key)
   set_tests_properties(app_reports_its_game_key PROPERTIES PASS_REGULAR_EXPRESSION "^bright-dawn-game-key [0-9a-f]+\n$")
 endif()
 
@@ -206,7 +212,7 @@ endif()
 # device if there is one (else skipped).
 # The launcher's file work (builds, patches, saves of changed games).
 if(BD_BUILD_APP)
-  add_executable(bd_app_tests test_main.cpp test_build_tools.cpp)
+  add_executable(bd_app_tests test_main.cpp test_build_tools.cpp test_self_update.cpp)
   target_link_libraries(bd_app_tests PRIVATE bd_app)
   set_target_properties(bd_app_tests PROPERTIES BD_SYSTEM_LIBC ON)
   add_test(NAME app_files COMMAND bd_app_tests)
@@ -222,7 +228,7 @@ if(BD_BUILD_APP)
   set_tests_properties(gpu PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
-# A 3D scene dumped from the game (bright-dawn --dump-3d), drawn by the
+# A 3D scene dumped from the game (silver-dawn --dump-3d), drawn by the
 # processor and the graphics hardware and compared. Not a test: it needs a
 # dump, which holds the game's textures and is never in the repository.
 if(BD_BUILD_APP)

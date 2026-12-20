@@ -174,10 +174,20 @@ class PolygonRenderer {
   }
   // The same into `into`, for a scene drawn between two of the game's
   // (Display::scene_between): scene() and the frame log stay as they are.
-  // Its serial is its own, never one of scene()'s.
+  // Its serial is its own, never one of scene()'s. With `textures_of` (the
+  // game's newer scene, that the polygons are of), each polygon takes the
+  // texture that scene had for the same texture and palette words, not
+  // what video memory holds now: the game changes textures and palettes
+  // for its next scene (people's steps, their faces) before the pictures
+  // between are made, and those would flicker with the next scene's
+  // textures on this one's polygons. Video memory only for words that
+  // scene did not have.
   const HardwareScene& build_between(HardwareScene& into, const GeometryEngine::Frame& frame, const VideoMemory& video,
-                                     bool wide = false) {
-    return build_into(into, frame, video, wide);
+                                     bool wide = false, const HardwareScene* textures_of = nullptr) {
+    textures_of_ = textures_of;
+    const HardwareScene& made = build_into(into, frame, video, wide);
+    textures_of_ = nullptr;
+    return made;
   }
   // Called with each texture build_scene() decodes, the first time its
   // contents are seen (and again if it was let go of): its size and its
@@ -388,6 +398,10 @@ class PolygonRenderer {
   std::unordered_map<std::uint64_t, Decoded> decoded_;
   std::size_t decoded_bytes_ = 0;
   std::unordered_map<std::uint64_t, std::uint32_t> scene_textures_;  // This scene's, by texture and palette words.
+  // build_between(): the newer scene whose textures are taken, and its, by
+  // texture and palette words.
+  const HardwareScene* textures_of_ = nullptr;
+  std::unordered_map<std::uint64_t, std::uint32_t> textures_of_words_;
   // The polygons in the last pair of runs of a translucent polygon of full
   // alpha (its runs from pair_runs_), which more such polygons can join.
   static constexpr std::size_t kMostInPair = 128;

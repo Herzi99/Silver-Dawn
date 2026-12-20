@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "tools/status/project_map.json"
 SVG = ROOT / "docs/status/project-map.svg"
 README = ROOT / "README.md"
-ICON = ROOT / "src/app/icon/bright-dawn.svg"
+ICON = ROOT / "src/app/icon/silver-dawn.svg"
 SVG_IN_README = "docs/status/project-map.svg"
 START = ("<!-- project-map:start: made by tools/status/render_map.py from "
          "tools/status/project_map.json; change that file, not this part -->")

@@ -43,10 +43,16 @@ inline constexpr int kScreenWidth = 256, kScreenHeight = 192;
 // window's full height on the right, the top screen in a column at its left,
 // at the column's top, kSideColumnShare of the height high; below it the
 // rest of the column is free (ScreenLayout::panel). With the touch screen
-// 16:9 wide, the pair is about 21:9.
+// 16:9 wide, the pair is about 21:9. Filling the window (Scaling::Fit), the
+// touch screen is at the window's full height where the column can be
+// kSideColumnLeast of the DS's width or more, and the column takes the
+// width it leaves, so that there are no bars: wider, the top screen keeps
+// its size, in the column's middle, and the panel grows with the column;
+// narrower, the top screen is as wide as the column, at 4:3.
 enum class Arrangement { Stacked, SideBySide, BottomOnly, MainScreen, StackedMain, SideColumn };
 inline constexpr double kTopOverlayShare = 0.3;
 inline constexpr double kSideColumnShare = 0.4;
+inline constexpr double kSideColumnLeast = 0.25;
 inline constexpr double kStackedTopScale = 0.5;
 enum class Scaling { WholeNumbers, Fit };
 
@@ -57,11 +63,22 @@ struct LayoutOptions {
   bool bottom_first = false;  // The touch screen above (or left of) the other.
   bool top_overlay = true;    // MainScreen: the top screen shown over the touch screen's top edge,
   int top_overlay_at = 0;     // in the middle (0), at the left (-1) or at the right (1).
+  // MainScreen (Silver Dawn): the touch screen shows neither the field nor
+  // a battle now (the name entry, the menus), where the top screen's picture
+  // would cover what is touched: it goes beside the touch screen where the
+  // window has room for it at half its size or more, else the two are laid
+  // out as StackedMain.
+  bool bottom_2d = false;
   bool stretch_2d = false;    // On a wide screen, a picture of the DS's width (2D menus) stretched across it.
   int wide_screen = -1;       // The screen shown wide: 0 the top, 1 the touch screen, 2 both, -1 neither.
   // A wide screen's width in DS pixels, at the DS's 192 lines
   // (nds::WideAspect::ds_width(): 342 at 16:9, 308 at 16:10).
   double wide_width = kScreenWidth;
+  // Silver Dawn, Automatic widescreen (fill_side): filling the window
+  // (Scaling::Fit), a wide touch screen is made wider by what its whole DS
+  // pixels leave of the window's width, up to a DS pixel at each side, so
+  // that it meets the window's edges (or the column's) exactly.
+  bool fill_width = false;
 };
 
 struct Rect {
@@ -89,6 +106,19 @@ struct Point {
 // with no area gets screens with no area.
 ScreenLayout lay_out(int width, int height, const LayoutOptions& options);
 
+// Silver Dawn, Automatic widescreen: the side, in whole DS pixels, by which
+// the touch screen is made wider than the DS's at each side so that the
+// arrangement fills a window of `width` by `height` pixels: the touch
+// screen's height is the window's (or its share of it in a stack), and it
+// takes the width the arrangement leaves it (all of it alone; beside the
+// other screen or the column, the rest), at the scale the window is filled
+// at (by whole numbers: the largest whole scale of the height). Rounded
+// down (LayoutOptions::fill_width makes up the rest), and from 0 (the DS's
+// 4:3, where the window is narrower than that) to `most` (the widest the
+// widescreen draws; past it there are bars at the sides, but in the side
+// column, which takes them). `options.wide_width` does not matter.
+int fill_side(int width, int height, const LayoutOptions& options, int most);
+
 // The window size that shows the screens at `scale` (1 or more) with no
 // border.
 Point window_size(int scale, const LayoutOptions& options);
@@ -105,6 +135,11 @@ enum class ScreenFilter {
   Smooth,  // Bilinear from the screen's own pixels: soft throughout.
   Sharp,   // Nearest: each DS pixel a block, some a pixel wider at sizes that are not whole numbers
            // (as melonDS shows the screens with its filter off).
+  // Silver Dawn: the 2D pictures' diagonal and curved edges drawn smooth,
+  // their straight edges sharp (gfx/pixel_art_scale.h), as they are made
+  // larger; the 3D drawn by the graphics hardware as it is. Then as
+  // SharpSmoothEdges to the window.
+  SmoothPixelArt,
 };
 
 // The whole multiple of the screen's size to enlarge it to before

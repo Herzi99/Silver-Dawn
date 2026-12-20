@@ -2,12 +2,15 @@
 #include "app/game_screen.h"
 #include "app/frame_overlay.h"
 #include "app/system_info.h"
+#include "app/menu_widgets.h"
+#include "app/tracker_look.h"
 
 #include <algorithm>
 #include <bit>
 #include <cinttypes>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <fstream>
@@ -19,14 +22,15 @@
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/frame_log.h"
+#include "gfx/pixel_art_scale.h"
 #include "gfx/png_file.h"
 #include "gfx/screen_image.h"
 #include "imgui.h"
-#include "imgui_internal.h"
 #include "nds/scene_blend.h"
 #include "nds/scene_dump.h"
 #include "ui/game_settings.h"
 #include "ui/party_view.h"
+#include "ui/recommended_settings.h"
 
 namespace bd::app {
 
@@ -37,6 +41,17 @@ static_assert(input::bit(input::DsButton::A) == game::OpeningSkip::kA &&
               input::bit(input::DsButton::Start) == game::OpeningSkip::kStart);
 
 namespace {
+
+// The screen filter's name, for the log and the reports.
+const char* filter_name(gfx::ScreenFilter filter) {
+  switch (filter) {
+    case gfx::ScreenFilter::SharpSmoothEdges: return "sharp pixels, smooth edges";
+    case gfx::ScreenFilter::Smooth: return "smooth";
+    case gfx::ScreenFilter::Sharp: return "sharp";
+    case gfx::ScreenFilter::SmoothPixelArt: return "smooth pixel art";
+  }
+  return "sharp";
+}
 
 // The console's main memory, for the skip of the opening and the stick's
 // walk.
@@ -53,17 +68,51 @@ class ConsoleMemory : public game::GuestMemory {
   nds::Console& console_;
 };
 
+// The rest of the console's memory (its video memory, palettes, sprites and
+// registers), through its bus, for game::QuickHealSlot.
+class ConsoleVideo : public game::GuestMemory {
+ public:
+  explicit ConsoleVideo(nds::Console& console) : console_(console) {}
+  std::uint32_t read32(std::uint32_t address) const override { return console_.bus().read32(address); }
+  void write32(std::uint32_t address, std::uint32_t value) override { console_.bus().write32(address, value); }
+
+ private:
+  nds::Console& console_;
+};
+
 }  // namespace
 
 GameScreen::GameScreen(App& app, nds::Console& console, bool can_go_back)
     : app_(app), console_(&console), can_go_back_(can_go_back) {
   book_.set_music_folder(music_folder(app_.user_data));
+  book_.set_app(&app_);
+  menu_look_ = menu::Look{nullptr, app_.renderer, &app_.gui};
+  book_.set_look(&menu_look_);
   connect_texture_pack();
   connect_party_follow();
 }
 
+void GameScreen::FieldHook::before(runtime::Machine& machine) {
+  screen.party_follow_.before(machine);
+  // The quick heal's sound, played by the game's own code on the field.
+  if (screen.heal_sound_wanted_) {
+    screen.heal_sound_wanted_ = false;
+    if (!machine.call_guest_first(game::QuickHeal::kPlaySound,
+                                  {game::QuickHeal::kHealSound, game::QuickHeal::kHealVolume, 0, 0}, nullptr))
+      log::debug("game", "quick heal: its sound could not be played");
+  }
+}
+
+void GameScreen::FieldHook::after(runtime::Machine& machine) { screen.party_follow_.after(machine); }
+
 void GameScreen::connect_party_follow() {
-  console_->machine().set_call_hook(game::PartyFollow::kHookAddress, &party_follow_);
+  console_->machine().set_call_hook(game::PartyFollow::kHookAddress, &field_hook_);
+  // The quick heal's slot drawn again as each picture begins: the game
+  // writes its sprites in the vertical blank, after apply_input.
+  console_->on_first_line = [this] {
+    ConsoleVideo video(*console_);
+    heal_slot_.frame(video, slot_on_, slot_usable_, slot_cure_);
+  };
 }
 
 GameScreen::~GameScreen() {
@@ -78,13 +127,21 @@ GameScreen::~GameScreen() {
   if (side_menu_texture_ != nullptr) SDL_DestroyTexture(side_menu_texture_);
   for (SDL_Texture* t : djinn_pictures_)
     if (t != nullptr) SDL_DestroyTexture(t);
+  for (SDL_Texture* t : djinn_shapes_)
+    if (t != nullptr) SDL_DestroyTexture(t);
   if (top_ != nullptr) SDL_DestroyTexture(top_);
   if (bottom_ != nullptr) SDL_DestroyTexture(bottom_);
   for (SDL_Texture* t : enlarged_)
     if (t != nullptr) SDL_DestroyTexture(t);
+  for (SDL_Texture* t : smoothed_)
+    if (t != nullptr) SDL_DestroyTexture(t);
   for (SDL_Texture* t : rim_chain_)
     if (t != nullptr) SDL_DestroyTexture(t);
   if (logo_texture_ != nullptr) SDL_DestroyTexture(logo_texture_);
+  if (hand_cursor_ != nullptr) {
+    SDL_SetCursor(SDL_GetDefaultCursor());
+    SDL_DestroyCursor(hand_cursor_);
+  }
 }
 
 void GameScreen::detach() {
@@ -95,6 +152,7 @@ void GameScreen::detach() {
     console_->sound_driver().sequences().on_wave = nullptr;
     console_->polygon_renderer().on_new_texture = nullptr;
     console_->machine().set_call_hook(0, nullptr);
+    console_->on_first_line = nullptr;
   }
   if (music_) music_->stop_all();
   if (dump_) dump_->finish_recordings();
@@ -115,6 +173,7 @@ void GameScreen::connect_sound() {
       dump_->sequence(player, music_ ? music_->catalog().identify(memory, at) : std::string(), data, replaced);
     return replaced;
   };
+
 }
 
 void GameScreen::connect_dump() {
@@ -161,7 +220,7 @@ void GameScreen::watch_battle() {
     }
   const std::uint32_t scene = console_->bus().main_read(game::PartyFollow::kScenePointer, 4);
   const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
-                     console_->bus().main_read(scene, 4) == game::PartyFollow::kFieldControlTable;
+                     game::PartyFollow::is_field_table(console_->bus().main_read(scene, 4));
   // Begun: its music started (not one still named from before), and the
   // field is gone; the music starts while the field is still shown.
   if (battle_began) battle_coming_ = true;
@@ -261,6 +320,7 @@ void GameScreen::use_texture_pack() {
 void GameScreen::attach(nds::Console& console) {
   detach();
   console_ = &console;
+  field_seen_.store(false);  // A game started anew: on its title.
   save_edits_ = console.save_memory().statistics().bytes_written + console.save_memory().statistics().sectors_erased;
   saved_at_frame_ = frames_run_;
   unsaved_frames_.store(0);
@@ -402,6 +462,12 @@ void GameScreen::apply_settings(bool first) {
   bottom_only_key_ = bottom_key.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(bottom_key.c_str());
   bottom_only_button_ =
       bottom_button.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(bottom_button.c_str());
+  window_keys_.clear();
+  for (const ui::Hotkey h : {ui::Hotkey::FullScreen, ui::Hotkey::TopScreenPicture, ui::Hotkey::Scaling}) {
+    const std::string k = ui::hotkey_binding(s, h, true), b = ui::hotkey_binding(s, h, false);
+    window_keys_.push_back({h, k.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(k.c_str()),
+                            b.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(b.c_str())});
+  }
   // The debug hotkeys (launcher, Debug page), each while its setting is on.
   pause_step_ = s.toggle(key::kPauseStep) || app_.options.pause_at != 0;
   overlay_allowed_ = s.toggle(key::kFrameOverlay);
@@ -444,6 +510,7 @@ void GameScreen::apply_settings(bool first) {
   for (SDL_Texture* texture : {top_, bottom_})
     SDL_SetTextureScaleMode(texture, filter_ == gfx::ScreenFilter::Smooth ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
   enlarged_stale_ = {true, true};
+  hardware_.set_smooth_2d(filter_ == gfx::ScreenFilter::SmoothPixelArt);
   // The 3D scenes: by the graphics hardware where it can, else here.
   bool hardware = ui::hardware_3d(s) && (workarounds_ & debug::kWorkaroundProcessor3D) == 0;
   if (hardware && !hardware_tried_) {
@@ -490,8 +557,13 @@ void GameScreen::apply_settings(bool first) {
   if (!hardware) shown_3d_ = {};
   // Widescreen: the main engine's screen wider (16:9 or 16:10), where the
   // graphics hardware draws.
+  // Automatic (Silver Dawn): as wide as the window lets the touch screen
+  // be in the arrangement, made anew as the window changes (settings_stale).
   const nds::WideAspect was_aspect = aspect_;
-  aspect_ = hardware ? ui::widescreen(s) : nds::kNotWide;
+  wide_fills_ = hardware && ui::widescreen_fills(s);
+  aspect_ = wide_fills_ ? fill_aspect() : hardware ? ui::widescreen(s) : nds::kNotWide;
+  if (wide_fills_ && aspect_ != was_aspect)
+    log::writef(log::Level::Info, "game", "widescreen to fill the window: %d DS pixels across", static_cast<int>(aspect_.ds_width()));
   wide_ = aspect_.wide();
   hardware_.set_wide(aspect_);
   hardware_.set_anti_aliasing(ui::msaa_samples(s));
@@ -516,6 +588,15 @@ void GameScreen::apply_settings(bool first) {
   // camera.
   side_camera_ = hardware && layout_.arrangement == gfx::Arrangement::SideColumn;
   if (const char* e = std::getenv("SD_AO")) hardware_.set_depth_shading(static_cast<std::uint32_t>(std::atoi(e)));
+  if (first)
+    if (const char* e = std::getenv("SD_MENU_AT"))  // For tests: frames to open the menu at.
+      for (const char* at = e; *at != 0;) {
+        char* end = nullptr;
+        const unsigned long long frame = std::strtoull(at, &end, 10);
+        if (end == at) break;
+        menu_at_.push_back(frame);
+        at = *end == ',' ? end + 1 : end;
+      }
   if (first)
     if (const char* e = std::getenv("SD_CAMERA"))  // For tests: tilt,turn,back.
       std::sscanf(e, "%lf,%lf,%lf", &camera_.tilt, &camera_.turn, &camera_.back);
@@ -569,10 +650,15 @@ void GameScreen::apply_settings(bool first) {
     }
   }
   const long long scale = s.number(key::kScale);
-  if (first || scale != scale_applied_ || aspect_ != was_aspect) {
+  // Automatic widescreen follows the window, never the window it: the
+  // window is made as for 16:9 (ui::widescreen).
+  if (first || scale != scale_applied_ || (aspect_ != was_aspect && !wide_fills_)) {
     scale_applied_ = scale;
-    if ((SDL_GetWindowFlags(app_.window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) == 0) {
-      const gfx::Point size = gfx::window_size(static_cast<int>(scale), layout_);
+    if ((SDL_GetWindowFlags(app_.window) & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)) == 0 &&
+        (app_.options.window_width == 0 || !first)) {
+      gfx::LayoutOptions shape = layout_;
+      if (wide_fills_) shape.wide_width = ui::widescreen(s).ds_width();
+      const gfx::Point size = gfx::window_size(static_cast<int>(scale), shape);
       SDL_SetWindowSize(app_.window, size.x, size.y);
     }
   }
@@ -586,9 +672,7 @@ void GameScreen::apply_settings(bool first) {
                                                                       : "the touch screen alone",
                 layout_.bottom_first ? ", touch screen first" : "",
                 layout_.scaling == gfx::Scaling::WholeNumbers ? "whole-number scaling" : "filling the window",
-                filter_ == gfx::ScreenFilter::SharpSmoothEdges ? "sharp pixels, smooth edges"
-                : filter_ == gfx::ScreenFilter::Smooth         ? "smooth"
-                                                               : "sharp",
+                filter_name(filter_),
                 layout_.gap,
                 textures == ui::TextureFilter::Smooth       ? "smooth"
                 : textures == ui::TextureFilter::ThreePoint ? "three-point"
@@ -604,7 +688,7 @@ bool GameScreen::frame() {
   keep_capture();
   if (!handle_events()) return false;
   if (menu_open_ && !run_menu()) return false;
-  if (app_.settings.revision() != settings_seen_) apply_settings(false);
+  if (settings_stale()) apply_settings(false);
   read_input();
   const bool capture_last = app_.options.frames != 0 && frames_run_ == app_.options.frames && !app_.options.capture.empty();
   const bool capture_now = capture_last || (app_.options.capture_every != 0 && !app_.options.capture.empty() &&
@@ -765,7 +849,10 @@ bool GameScreen::emulation_frame() {
     held = pipe_->was_held();
   }
   // The time held (the menu, a setting changed) is no frame's.
-  if (held) emulation_clock_.restart(SDL_GetTicksNS());
+  if (held) {
+    emulation_clock_.restart(SDL_GetTicksNS());
+    audio_.restart();  // Its sound starts again cleanly, not stretched.
+  }
   emulation_clock_.set_speed(speed_now());
   ++frames_run_;
   update_music();
@@ -848,7 +935,7 @@ void GameScreen::run_pipelined() {
   for (;;) {
     if (!handle_events()) break;
     if (menu_open_ && !hold([&] { return run_menu(); })) break;
-    if (app_.settings.revision() != settings_seen_) hold([&] {
+    if (settings_stale()) hold([&] {
         apply_settings(false);
         return true;
       });
@@ -977,6 +1064,9 @@ void GameScreen::show_packet(FramePacket& packet, bool unthrottled) {
 // pictures) faster than a slow one does it; without a wait, the work and what
 // it holds would pile up without end. Only the main thread waits here.
 void GameScreen::wait_for_swapchain() {
+  // The picture's passes are all handed over: the GPU's backlog is counted
+  // by pictures (Hardware3D::set_most_in_flight).
+  hardware_.picture_done();
   if (app_.gpu == nullptr) return;
   frame_log::Scope frame_log_scope(frame_log::kVsyncWait);
   SDL_WaitForGPUSwapchain(app_.gpu, app_.window);
@@ -1101,9 +1191,7 @@ void GameScreen::write_row(const Row& row) {
     int w = 0, h = 0;
     SDL_GetWindowSizeInPixels(app_.window, &w, &h);
     const int scale = scale_3d();
-    const char* filter = filter_ == gfx::ScreenFilter::SharpSmoothEdges ? "sharp pixels, smooth edges"
-                         : filter_ == gfx::ScreenFilter::Smooth         ? "smooth"
-                                                                        : "sharp";
+    const char* filter = filter_name(filter_);
     char line[1024];
     std::snprintf(line, sizeof line,
                   "Silver Dawn frame log | GPU driver: %s, %s | device: %s | window: %d x %d | 3D resolution: %dx "
@@ -1187,9 +1275,16 @@ bool GameScreen::handle_window_key(const SDL_KeyboardEvent& k) {
     switch_bottom_screen_only();
     return true;
   }
-  if (k.scancode == SDL_SCANCODE_F11 || (k.scancode == SDL_SCANCODE_RETURN && (k.mod & SDL_KMOD_ALT) != 0)) {
-    app_.set_setting(key::kFullscreen, app_.settings.toggle(key::kFullscreen) ? "off" : "on");
+  // Alt+Enter: full screen, whatever is bound to it.
+  if (k.scancode == SDL_SCANCODE_RETURN && (k.mod & SDL_KMOD_ALT) != 0) {
+    window_hotkey(ui::Hotkey::FullScreen);
     return true;
+  }
+  for (const WindowKey& w : window_keys_) {
+    if (k.scancode != SDL_SCANCODE_UNKNOWN && k.scancode == w.key) {
+      window_hotkey(w.hotkey);
+      return true;
+    }
   }
   if (k.scancode == SDL_SCANCODE_TAB) {
     // Large touch screen, one above the other with the touch screen larger,
@@ -1202,18 +1297,96 @@ bool GameScreen::handle_window_key(const SDL_KeyboardEvent& k) {
                                                                 : "side_column");
     return true;
   }
-  if (k.scancode == SDL_SCANCODE_F10) {
-    app_.set_setting(key::kTopOverlay, app_.settings.toggle(key::kTopOverlay) ? "off" : "on");
-    return true;
-  }
-  if (k.scancode == SDL_SCANCODE_F12) {
-    app_.set_setting(key::kScaling, app_.settings.choice(key::kScaling) == "whole" ? "fill" : "whole");
-    return true;
-  }
   return false;
 }
 
+void GameScreen::window_hotkey(ui::Hotkey hotkey) {
+  switch (hotkey) {
+    case ui::Hotkey::FullScreen:
+      app_.set_setting(key::kFullscreen, app_.settings.toggle(key::kFullscreen) ? "off" : "on");
+      break;
+    case ui::Hotkey::TopScreenPicture:
+      app_.set_setting(key::kTopOverlay, app_.settings.toggle(key::kTopOverlay) ? "off" : "on");
+      break;
+    case ui::Hotkey::Scaling:
+      app_.set_setting(key::kScaling, app_.settings.choice(key::kScaling) == "whole" ? "fill" : "whole");
+      break;
+    default: break;
+  }
+}
+
+// --menu-page: one of its pages, [language:]page[@WIDTHxHEIGHT] (de, en,
+// it, fr, es; main, settings or settings-N, djinn, treasure, practice), shown.
+void GameScreen::start_menu_shot() {
+  std::string item = menu_shots_[menu_shot_index_];
+  if (const std::size_t colon = item.find(':'); colon != std::string::npos) {
+    const std::string language = item.substr(0, colon);
+    i18n::set_language(language == "de"   ? i18n::Language::German
+                       : language == "it" ? i18n::Language::Italian
+                       : language == "fr" ? i18n::Language::French
+                       : language == "es" ? i18n::Language::Spanish
+                                          : i18n::Language::English);
+    item = item.substr(colon + 1);
+  }
+  if (const std::size_t at = item.find('@'); at != std::string::npos) {
+    int width = 0, height = 0;
+    if (std::sscanf(item.c_str() + at + 1, "%dx%d", &width, &height) == 2 && width > 0 && height > 0) {
+      SDL_SetWindowSize(app_.window, width, height);
+      SDL_SyncWindow(app_.window);
+    }
+    item = item.substr(0, at);
+  }
+  menu_page_ = item == "djinn"      ? MenuPage::Djinn
+               : item == "treasure" ? MenuPage::Treasure
+               : item == "practice" ? MenuPage::Practice
+               : item.rfind("settings", 0) == 0 ? MenuPage::Settings
+                                                : MenuPage::Main;
+  if (item.size() > 9 && item.rfind("settings-", 0) == 0)
+    book_.set_chapter(static_cast<std::size_t>(std::max(1, std::atoi(item.c_str() + 9)) - 1));
+  practice_choice_loaded_ = false;
+  djinn_hint_ = false;
+}
+
+// Its picture: to --capture, or with more than one page to FILE-N.bmp, N
+// counting them from 1.
+void GameScreen::write_menu_shot() {
+  if (app_.options.capture.empty()) return;
+  std::filesystem::path file = app_.options.capture;
+  if (menu_shots_.size() > 1)
+    file.replace_filename(file.stem().string() + "-" + std::to_string(menu_shot_index_ + 1) + file.extension().string());
+  SDL_Surface* surface = SDL_RenderReadPixels(app_.renderer, nullptr);
+  if (surface == nullptr) return;
+  if (SDL_SaveBMP(surface, file.string().c_str())) log::info("window", "the menu's picture was written to " + file.string());
+  SDL_DestroySurface(surface);
+}
+
 bool GameScreen::handle_events() {
+  // --menu-page: the menu opened on its pages for their pictures, at the
+  // last frame.
+  if (!app_.options.menu_page.empty() && !menu_shot_ && app_.options.frames != 0 &&
+      frames_run_ + 1 >= app_.options.frames) {
+    menu_shot_ = true;
+    menu_shot_frames_ = 0;
+    std::string list = app_.options.menu_page;
+    for (std::size_t at = 0; at <= list.size();) {
+      const std::size_t comma = std::min(list.find(',', at), list.size());
+      if (comma > at) menu_shots_.push_back(list.substr(at, comma - at));
+      at = comma + 1;
+    }
+    if (!menu_shots_.empty()) {
+      start_menu_shot();
+      menu_first_page_ = menu_page_;
+      menu_open_ = true;
+    }
+  }
+  // For tests: the menu opened at these frames, for a few of its pictures
+  // each (SD_MENU_AT=FRAME,FRAME...).
+  if (!menu_open_ && menu_at_next_ < menu_at_.size() && view_.frame >= menu_at_[menu_at_next_]) {
+    ++menu_at_next_;
+    menu_open_ = true;
+    scripted_menu_pictures_ = 10;
+    log::info("game", "the menu is opened, for a test");
+  }
   if (practice_wanted_.exchange(false)) {
     menu_first_page_ = MenuPage::Practice;
     menu_open_ = true;
@@ -1240,20 +1413,31 @@ bool GameScreen::handle_events() {
         else if (debug_hotkey(SDL_SCANCODE_UNKNOWN, static_cast<SDL_GamepadButton>(event.gbutton.button))) break;
         else if (bottom_only_button_ != SDL_GAMEPAD_BUTTON_INVALID && event.gbutton.button == bottom_only_button_)
           switch_bottom_screen_only();
+        else
+          for (const WindowKey& w : window_keys_)
+            if (w.button != SDL_GAMEPAD_BUTTON_INVALID && event.gbutton.button == w.button) window_hotkey(w.hotkey);
         break;
       case SDL_EVENT_MOUSE_MOTION:
         break;
       case SDL_EVENT_MOUSE_WHEEL:
-        // The mouse wheel opens the menu (turned on there, it goes through
-        // its pages). The field's camera is not moved by the mouse: it can
-        // only show what the game drew for its own view, and turned or
-        // tilted the floor goes missing and everything seems to fall
-        // through it.
-        if (event.wheel.y != 0) menu_open_ = true;
+        // The mouse wheel goes to the game's own menu: it opens it on the
+        // field and turns its pages (game/menu_wheel.h), on the emulation
+        // thread with the buttons. The field's camera is not moved by the
+        // mouse: it can only show what the game drew for its own view, and
+        // turned or tilted the floor goes missing and everything seems to
+        // fall through it.
+        if (const int notches = game::MenuWheel::notches(wheel_rest_, event.wheel.y,
+                                                         event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED);
+            notches != 0)
+          wheel_turns_.fetch_add(notches);
         break;
       case SDL_EVENT_MOUSE_BUTTON_DOWN: {
-        // The middle button: the game's own camera again.
-        if (event.button.button == SDL_BUTTON_MIDDLE) camera_ = {};
+        // The middle button: the game's own camera again, and in the game's
+        // menu a press of the wheel closes it (game/menu_wheel.h).
+        if (event.button.button == SDL_BUTTON_MIDDLE) {
+          camera_ = {};
+          wheel_pressed_ = true;
+        }
         // The side column's Djinn line: the Djinn page.
         const SDL_FPoint at{event.button.x, event.button.y};
         if (event.button.button == SDL_BUTTON_LEFT && djinn_plate_.w > 0 && SDL_PointInRectFloat(&at, &djinn_plate_)) {
@@ -1347,6 +1531,7 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   const std::string walk = app_.settings.choice(key::kWalkSpeed);
   c.walk_speed = walk == "1.5" ? 1.5 : walk == "2" ? 2 : walk == "3" ? 3 : 1;
   c.enemy_hp = app_.settings.toggle(key::kEnemyHp);
+  c.quick_heal = app_.settings.toggle(key::kQuickHeal);
   c.more_memory = app_.settings.toggle(key::kMoreMemory);
   c.more_texture_memory = app_.settings.toggle(key::kMoreTextureMemory);
   const std::string room = app_.settings.choice(key::kPolygonRoom);
@@ -1406,6 +1591,22 @@ GameScreen::LiveInput GameScreen::sample_input(const nds::HudPlan& plan) {
   if (wide_hud_ && layout_.wide_screen == 1) moves = touch_moves(plan);
   float wx = 0, wy = 0;
   const SDL_MouseButtonFlags buttons = SDL_GetMouseState(&wx, &wy);
+  // Over the quick heal's slot the mouse shows a hand: a click there heals.
+  {
+    bool over = false;
+    const std::uint64_t box = slot_box_.load();
+    float rx = 0, ry = 0;
+    if (box != 0 && SDL_GetMouseFocus() == app_.window && SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry))
+      if (const auto point = gfx::touch_point(screens_, rx, ry, moves)) {
+        const auto side = [&](int n) { return static_cast<int>((box >> (16 * n)) & 0xFFFF); };
+        over = point->x >= side(0) && point->y >= side(1) && point->x < side(2) && point->y < side(3);
+      }
+    if (over != over_slot_) {
+      over_slot_ = over;
+      if (over && hand_cursor_ == nullptr) hand_cursor_ = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
+      SDL_SetCursor(over && hand_cursor_ != nullptr ? hand_cursor_ : SDL_GetDefaultCursor());
+    }
+  }
   if ((buttons & SDL_BUTTON_LMASK) != 0 && SDL_GetMouseFocus() == app_.window) {
     float rx = 0, ry = 0;
     if (SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry)) {
@@ -1477,11 +1678,87 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     if (stick_mode_ == game::StickWalk::Mode::Pad) log::debug("input", "the left stick is the d-pad");
   }
   held = opening_skip_.frame(memory, held, config.skip_opening);
+  // The mouse wheel's turns as presses for the game's own menu (opened on
+  // the field, its pages turned), and in a battle through its commands.
+  {
+    const int turns = wheel_turns_.exchange(0) + input::scripted_wheel(app_.options.wheel, frames_run_);
+    held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty(), wheel_pressed_.exchange(false));
+    if (const std::uint32_t began = menu_wheel_.began(); began != 0)
+      log::info("input", began == game::MenuWheel::kB       ? "a press of the mouse wheel goes back (B)"
+                         : began == game::MenuWheel::kX     ? "the mouse wheel opens the game's menu (X)"
+                         : began == game::MenuWheel::kRight ? "the mouse wheel goes right (Right)"
+                         : began == game::MenuWheel::kLeft  ? "the mouse wheel goes left (Left)"
+                         : began == game::MenuWheel::kDown  ? "the mouse wheel goes down (Down)"
+                                                            : "the mouse wheel goes up (Up)");
+  }
+  // The quick heal (game/quick_heal.h): on the field R is it, not the
+  // game's Psynergy shortcut on R; elsewhere R is the game's. A click or a
+  // touch on its slot is it too.
+  // Its slot, the R shortcut's, shows it (game/quick_heal_slot.h) while the
+  // field's shortcuts are on the touch screen: only then is the player free
+  // to act (not in a scene of the story, a message or a menu), and only
+  // then does it heal. A touch on the slot is the quick heal too, and does
+  // not reach the game.
+  {
+    const bool field = game::MenuWheel::shown(memory) == game::MenuWheel::Shown::Field;
+    // The slot is drawn whenever the game shows it at the top right, also
+    // while the field comes back (from the menu: it slides in before the
+    // field is the scene again); never in a battle.
+    const bool on = config.quick_heal && game::QuickHeal::known_game(memory) && game::BattleEnemies::read(memory).empty();
+    ConsoleVideo video(*console_);
+    const std::vector<game::HealMember> party = on ? game::QuickHeal::read_party(memory) : std::vector<game::HealMember>{};
+    // R is Cure for the game while the field is shown and the quick heal is
+    // on, so that it draws Cure's icon in the slot (kept by the slot); the
+    // player's own R back everywhere else (the menu, where it is chosen and
+    // the game saved: a saved Cure on R would be cast by R, which the game
+    // cannot do) and when the quick heal is off.
+    if (game::QuickHeal::known_game(memory)) {
+      const std::uint16_t r = game::read16(memory, game::QuickHeal::kShortcutR);
+      if (config.quick_heal && field) {
+        if (r != game::QuickHeal::kCureShortcut) {
+          player_r_ = r;
+          have_player_r_ = true;
+          game::write16(memory, game::QuickHeal::kShortcutR, game::QuickHeal::kCureShortcut);
+          cure_frames_ = 0;
+        } else if (cure_frames_ < 1000) {
+          ++cure_frames_;
+        }
+      } else if (have_player_r_ && r == game::QuickHeal::kCureShortcut) {
+        game::write16(memory, game::QuickHeal::kShortcutR, player_r_);
+        have_player_r_ = false;
+        cure_frames_ = 0;
+      }
+    }
+    slot_on_ = on;
+    slot_usable_ = on && (game::QuickHeal::can_heal(party) || game::QuickHeal::can_revive(party));
+    slot_cure_ = cure_frames_ >= 2;
+    heal_slot_.frame(video, slot_on_, slot_usable_, slot_cure_);
+    keep_cure_icon(video);
+    bool wanted = false;
+    const bool r = (held & kQuickHealButton) != 0;
+    if (config.quick_heal && (field || heal_slot_.showing())) {
+      if (r && !r_was_held_) wanted = true;
+      held &= ~kQuickHealButton;
+    }
+    r_was_held_ = r;
+    const bool on_slot = touching && heal_slot_.showing() && at.x >= heal_slot_.x0() && at.x < heal_slot_.x1() &&
+                         at.y >= heal_slot_.y0() && at.y < heal_slot_.y1();
+    if (on_slot && !slot_touched_) wanted = true;
+    slot_touched_ = touching && (slot_touched_ || on_slot);
+    if (slot_touched_) touching = false;
+    slot_box_.store(heal_slot_.showing() ? static_cast<std::uint64_t>(heal_slot_.x0()) |
+                                               static_cast<std::uint64_t>(heal_slot_.y0()) << 16 |
+                                               static_cast<std::uint64_t>(heal_slot_.x1()) << 32 |
+                                               static_cast<std::uint64_t>(heal_slot_.y1()) << 48
+                                         : 0);
+    if (wanted && config.quick_heal) quick_heal(memory, field && heal_slot_.showing());
+  }
   encounter_rate_.frame(memory, config.encounter_rate);
   {
     const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
     const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
-                       memory.read32(scene) == game::PartyFollow::kFieldControlTable;
+                       game::PartyFollow::is_field_table(memory.read32(scene));
+    if (field) field_seen_.store(true);
     practice_.frame(memory, field, game::BattleEnemies::read(memory));
     if (practice_.take_asking()) practice_wanted_.store(true);
     if (std::string note = practice_.take_note(); !note.empty()) log::info("game", note);
@@ -1489,6 +1766,9 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   {
     std::vector<game::BattleEnemy> enemies = game::BattleEnemies::read(memory);
     if (!enemies.empty()) fought_.saw(enemies);
+    // The field or a battle on the touch screen: else (the name entry, the
+    // menus, the story's pages) the top screen's small picture not over it.
+    field_or_battle_.store(game::MenuWheel::shown(memory) == game::MenuWheel::Shown::Field || !enemies.empty());
     if (!config.enemy_hp) enemies.clear();
     const std::lock_guard<std::mutex> lock(enemies_mutex_);
     enemies_ = std::move(enemies);
@@ -1509,7 +1789,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   // opening, whose memory the game lays out in its own ways.
   const std::uint32_t scene_now = memory.read32(game::PartyFollow::kScenePointer);
   const bool in_field = scene_now >= 0x02000000u && scene_now < 0x02400000u &&
-                        memory.read32(scene_now) == game::PartyFollow::kFieldControlTable;
+                        game::PartyFollow::is_field_table(memory.read32(scene_now));
   if (config.more_memory && in_field && frames_run_ % 120 == 0) {
     console_->bus().enable_extra_ram();
     const game::HeapExtension::Result r = game::HeapExtension::extend(memory);
@@ -1556,6 +1836,79 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   console_->polygon_renderer().set_fine_positions(config.fine_positions);
   console_->display().set_wide_hud(config.hud_shift);
   console_->display().set_modern_effects(config.modern_effects);
+}
+
+// Cure's icon as the game drew it, kept in the user data folder for the
+// next start (game/quick_heal_slot.h): 1024 bytes of palette entries, then
+// 256 colours of 16 bits.
+std::filesystem::path GameScreen::cure_icon_file() const {
+  return app_.user_data.empty() ? std::filesystem::path() : app_.user_data / "quick_heal_icon.bin";
+}
+
+void GameScreen::keep_cure_icon(game::GuestMemory& video) {
+  if (!cure_icon_read_) {
+    cure_icon_read_ = true;
+    if (const std::filesystem::path file = cure_icon_file(); !file.empty()) {
+      std::ifstream in(file, std::ios::binary);
+      game::QuickHealSlot::IconPicture icon{};
+      std::array<std::uint8_t, 512> bytes{};
+      if (in.read(reinterpret_cast<char*>(icon.data()), icon.size()) && in.read(reinterpret_cast<char*>(bytes.data()), bytes.size())) {
+        std::array<std::uint16_t, 256> colours{};
+        for (std::size_t i = 0; i < colours.size(); ++i)
+          colours[i] = static_cast<std::uint16_t>(bytes[2 * i] | (bytes[2 * i + 1] << 8));
+        heal_slot_.load_cure_icon(icon, colours);
+      }
+    }
+  }
+  if (cure_icon_kept_) return;
+  game::QuickHealSlot::IconPicture icon{};
+  std::array<std::uint16_t, 256> colours{};
+  if (!heal_slot_.cure_icon(video, icon, colours)) return;
+  cure_icon_kept_ = true;
+  if (const std::filesystem::path file = cure_icon_file(); !file.empty()) {
+    std::ofstream out(file, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(icon.data()), static_cast<std::streamsize>(icon.size()));
+    for (const std::uint16_t c : colours) {
+      const char two[2] = {static_cast<char>(c & 0xFF), static_cast<char>(c >> 8)};
+      out.write(two, 2);
+    }
+    if (out) log::info("game", "quick heal: Cure's icon kept for the next start");
+  }
+}
+
+void GameScreen::quick_heal(game::GuestMemory& memory, bool field) {
+  using game::QuickHeal;
+  if (!field || !QuickHeal::known_game(memory)) {
+    log::info("game", "quick heal: not now (only on the field, while the player can move)");
+    return;
+  }
+  const std::vector<game::HealMember> party = QuickHeal::read_party(memory);
+  const bool revive = QuickHeal::can_revive(party);
+  if (!QuickHeal::anyone_hurt(party) && !revive) {
+    log::info("game", "quick heal: nobody is hurt (or can be revived)");
+    return;
+  }
+  if (!QuickHeal::can_heal(party) && !revive) {
+    log::info("game", "quick heal: nobody can heal (no healing Psynergy or not enough PP)");
+    return;
+  }
+  const std::vector<game::HealCast> casts = QuickHeal::heal(memory, [this] { return static_cast<int>(heal_random_() % 4); });
+  std::vector<std::string> names, spells;
+  for (const game::HealMember& m : party) names.push_back(QuickHeal::name(memory, m.who) + (m.hp == 0 ? " (down)" : ""));
+  if (kernel_text_.size() > QuickHeal::kAbilityNames)
+    spells.assign(kernel_text_.begin() + static_cast<std::ptrdiff_t>(QuickHeal::kAbilityNames), kernel_text_.end());
+  int pp = 0;
+  if (!casts.empty()) heal_sound_wanted_ = true;
+  for (const game::HealCast& c : casts) {
+    log::info("game", "quick heal: " + QuickHeal::describe(c, names, spells));
+    pp += c.spell.pp;
+  }
+  const std::vector<game::HealMember> after = QuickHeal::read_party(memory);
+  log::info("game", "quick heal: " + std::to_string(casts.size()) + " spell(s), " + std::to_string(pp) + " PP" +
+                        (QuickHeal::anyone_hurt(after) ? "; not everyone is healed (not enough PP)" : "; everyone is healed") +
+                        (std::any_of(after.begin(), after.end(), [](const game::HealMember& m) { return m.hp == 0; })
+                             ? "; someone is still down (no Revive, or not enough PP for it)"
+                             : ""));
 }
 
 void GameScreen::upload_screens(bool bottom_later) {
@@ -1631,6 +1984,9 @@ void GameScreen::draw_screen(int i, const Between* between) {
     }
     if (scene != nullptr && i == 1 && !figures_.empty())
       scene = with_figures(scene, amount, between == nullptr && camera_turned() ? &turned_view_ : nullptr);
+    // Smooth pixel art: a flat scene (a menu's letters and icons in 3D) is
+    // smoothed as the 2D is.
+    picture.flat_scene = scene != nullptr && !in_perspective(*scene);
     bool failed = false;
     SDL_Texture* t =
         hardware_.draw(i, picture, scene, capture, &fill.lines, brightness, scale_3d(), failed, amount);
@@ -1652,7 +2008,49 @@ void GameScreen::draw_screen(int i, const Between* between) {
                    (lines.by_hardware ? lines.second_engine : picture.sides == nullptr);
     }
   }
-  if (shown_3d_[n] == nullptr) upload(i == 0 ? top_ : bottom_, *view.screens[n]);
+  smoothed_now_[n] = false;
+  if (shown_3d_[n] != nullptr) return;
+  // Smooth pixel art: the processor's picture made larger here, to the
+  // whole multiple at or above the window's scale, at most 4 (and at least
+  // 2); draw() takes it from there as SharpSmoothEdges does.
+  const std::vector<std::uint32_t>& screen = *view.screens[n];
+  if (filter_ == gfx::ScreenFilter::SmoothPixelArt && screen.size() == pixels_.size() / 4) {
+    frame_log::Scope frame_log_scope(frame_log::kUpload);
+    const int factor = std::clamp(static_cast<int>(std::ceil(screens_.scale - 0.001)), 2, 4);
+    SDL_Texture*& t = smoothed_[n];
+    if (t != nullptr && smoothed_factor_[n] != factor) {
+      SDL_DestroyTexture(t);
+      t = nullptr;
+    }
+    if (t == nullptr) {
+      smoothed_made_at_[n] = 0;
+      t = SDL_CreateTexture(app_.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                            gfx::kScreenWidth * factor, gfx::kScreenHeight * factor);
+      if (t != nullptr) {
+        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_NONE);
+        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
+      }
+      smoothed_factor_[n] = factor;
+    }
+    if (t != nullptr) {
+      // Made again only when the picture changed (menus and text boxes
+      // stand still for many frames).
+      if (smoothed_from_[n] != screen || smoothed_made_at_[n] != factor) {
+        smoothed_from_[n] = screen;
+        smoothed_made_at_[n] = factor;
+        gfx::to_rgba_bytes(screen.data(), screen.size(), pixels_.data());
+        std::vector<std::uint32_t> rgba(screen.size());
+        std::memcpy(rgba.data(), pixels_.data(), pixels_.size());
+        const std::vector<std::uint32_t> larger =
+            gfx::pixel_art::scaled(rgba.data(), gfx::kScreenWidth, gfx::kScreenHeight, factor);
+        frame_log::state().counts.screen_bytes += larger.size() * 4;
+        SDL_UpdateTexture(t, nullptr, larger.data(), gfx::kScreenWidth * factor * 4);
+      }
+      smoothed_now_[n] = true;
+      return;
+    }
+  }
+  upload(i == 0 ? top_ : bottom_, screen);
 }
 
 bool GameScreen::draw_between(double at, bool first) {
@@ -1668,7 +2066,7 @@ bool GameScreen::draw_between(double at, bool first) {
       if (p->between) {
         between_renderer_.set_registers(p->registers);
         between.scene = nds::Display::scene_between(p->between_inputs, p->hud, at, between_renderer_, p->video,
-                                                    between_scene_, between_hud_frame_, between_stats_);
+                                                    between_scene_, between_hud_frame_, between_stats_, &p->scene);
         between_renderer_.forget_textures_if_many();
       } else {
         between_stats_ = {};
@@ -1697,8 +2095,12 @@ bool GameScreen::draw_between(double at, bool first) {
   const double step_ns = 1e9 * static_cast<double>(platform::FrameClock::kCyclesPerFrame) /
                          static_cast<double>(platform::FrameClock::kCyclesPerSecond);
   // The screen shows the game's newest capture, or (in the frame that makes
-  // it) the one before.
-  if (fill.fill == nds::Display::Fill::kCapture && chain_.number != 0 &&
+  // it) the one before. Only of the touch screen's own scene: not where the
+  // newest scene is the top screen's (the title, its 3D on both screens in
+  // turn: the touch screen showed the top screen's logo in every other
+  // picture).
+  const bool own_scene = main_screen() == 1 && !title_check_.turning();
+  if (own_scene && fill.fill == nds::Display::Fill::kCapture && chain_.number != 0 &&
       (fill.capture == chain_.number || fill.capture == chain_.before) && chain_.recipe.source != 1) {
     const bool go_on = chain_.made_ns != 0 && now > chain_.made_ns &&
                        static_cast<double>(now - chain_.made_ns) < 3 * step_ns;
@@ -1808,6 +2210,16 @@ int GameScreen::scale_3d() const {
   return ui::resolution_3d(app_.settings, static_cast<int>(std::max(screens_.top.h, screens_.bottom.h)));
 }
 
+nds::WideAspect GameScreen::fill_aspect() const {
+  int width = 0, height = 0;
+  SDL_GetCurrentRenderOutputSize(app_.renderer, &width, &height);
+  return nds::wide_aspect_with_side(gfx::fill_side(width, height, layout_, nds::kWidestSide));
+}
+
+bool GameScreen::settings_stale() const {
+  return app_.settings.revision() != settings_seen_ || (wide_fills_ && fill_aspect() != aspect_);
+}
+
 void GameScreen::give_up_hardware(const char* why) {
   log::warning("3d", std::string("the graphics hardware failed to ") + why +
                          ", so the processor draws the 3D pictures from now on");
@@ -1822,6 +2234,7 @@ void GameScreen::give_up_hardware(const char* why) {
   side_camera_ = false;
   scenes_recorded_ = false;
   wide_ = false;
+  wide_fills_ = false;
   aspect_ = nds::kNotWide;
   hardware_.set_wide(nds::kNotWide);
   console_->geometry().set_wide(nds::kNotWide);
@@ -1854,8 +2267,8 @@ void GameScreen::begin_pipelined() {
   emulation_clock_ = platform::FrameClock{};
   emulation_drops_ = 0;
   // The main thread hands the GPU work without doing any of the emulation's:
-  // at most a few passes ahead of it (Hardware3D::set_most_in_flight).
-  hardware_.set_most_in_flight(kGpuPassesAhead);
+  // at most a few pictures ahead of it (Hardware3D::set_most_in_flight).
+  hardware_.set_most_in_flight(kGpuPicturesAhead);
   publish_config();
 }
 
@@ -1961,6 +2374,20 @@ void GameScreen::draw() {
     update_title();
   }
   // With widescreen, the touch screen is the wide one, always (apply_settings).
+  // The touch screen without the field or a battle (the name entry, the
+  // menus, the story's pages, as the game's own scene tells) for half a
+  // second or more: the top screen's small picture not over it (gfx::
+  // LayoutOptions::bottom_2d), nor back over it at once, so that a fade
+  // between two pictures does not move it.
+  const bool flat_now = !field_or_battle_.load();
+  if (flat_now == bottom_2d_) {
+    bottom_2d_frames_ = 0;
+  } else if (++bottom_2d_frames_ >= 30) {
+    bottom_2d_ = flat_now;
+    bottom_2d_frames_ = 0;
+    log::writef(log::Level::Debug, "window", "the touch screen %s", flat_now ? "shows no field: the top screen's picture is not over it" : "shows the field");
+  }
+  layout_.bottom_2d = bottom_2d_;
   screens_ = gfx::lay_out(width, height, layout_);
   // Each screen: the graphics hardware's picture where it made one (at a
   // whole multiple of the DS screen's size), else the console's own. For
@@ -1971,7 +2398,10 @@ void GameScreen::draw() {
   std::array<SDL_Texture*, 2> shown{top_, bottom_};
   for (std::size_t i = 0; i < 2; ++i) {
     if (shown_3d_[i] != nullptr) shown[i] = shown_3d_[i];
-    if (filter_ != gfx::ScreenFilter::SharpSmoothEdges || enlarging_failed_) continue;
+    else if (smoothed_now_[i]) shown[i] = smoothed_[i];
+    if ((filter_ != gfx::ScreenFilter::SharpSmoothEdges && filter_ != gfx::ScreenFilter::SmoothPixelArt) ||
+        enlarging_failed_)
+      continue;
     float w = 0, h = 0;
     SDL_GetTextureSize(shown[i], &w, &h);
     // By its lines: a wide picture is wider than 256 times that.
@@ -2166,6 +2596,15 @@ void GameScreen::set_menu_assets(const rom::Rom& rom) {
     SDL_SetTextureBlendMode(djinn_pictures_[e], SDL_BLENDMODE_BLEND);
     SDL_SetTextureScaleMode(djinn_pictures_[e], SDL_SCALEMODE_LINEAR);
     SDL_UpdateTexture(djinn_pictures_[e], nullptr, picture.value().rgba.data(), 128 * 4);
+    // Its shape: white where it is drawn, as clear as it is.
+    std::vector<std::uint8_t> shape = picture.value().rgba;
+    for (std::size_t i = 0; i + 3 < shape.size(); i += 4) shape[i] = shape[i + 1] = shape[i + 2] = 255;
+    if (djinn_shapes_[e] != nullptr) SDL_DestroyTexture(djinn_shapes_[e]);
+    djinn_shapes_[e] = SDL_CreateTexture(app_.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, 128, 128);
+    if (djinn_shapes_[e] == nullptr) continue;
+    SDL_SetTextureBlendMode(djinn_shapes_[e], SDL_BLENDMODE_BLEND);
+    SDL_SetTextureScaleMode(djinn_shapes_[e], SDL_SCALEMODE_LINEAR);
+    SDL_UpdateTexture(djinn_shapes_[e], nullptr, shape.data(), 128 * 4);
   }
 }
 
@@ -2174,8 +2613,13 @@ void GameScreen::draw_panel() {
   if (r.w < 8 || r.h < 8 || console_ == nullptr) return;
   if (side_menu_.loaded()) {
     // The party, as a menu of the game's own pieces.
+    // None before a game is loaded: what memory holds on the title is no
+    // party of the player's (the title's scene is a field too: only one
+    // reached after it counts).
+    if (title_shown_) field_seen_.store(false);
     const std::vector<ui::PartyMember> party =
-        ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize));
+        field_seen_.load() ? ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize))
+                           : std::vector<ui::PartyMember>();
     if (side_menu_texture_ == nullptr) {
       side_menu_texture_ = SDL_CreateTexture(app_.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
                                              SideMenu::kWidth, SideMenu::kHeight);
@@ -2227,20 +2671,22 @@ void GameScreen::update_title() {
   const int main = main_screen();
   bool has_logo = false;
   if (title_check_.turning() && view_.scene != nullptr && (title_logo_ || wide_)) {
-    nds::TitleLogo found;
-    has_logo = nds::find_title_logo(*view_.scene, found);
+    // Put together again only where its polygons or textures changed.
+    has_logo = nds::find_title_logo(*view_.scene, found_logo_);
     if (has_logo) {
-      if (found.pixels != logo_.pixels || found.x0 != logo_.x0 || found.y0 != logo_.y0 || found.x1 != logo_.x1 ||
-          found.y1 != logo_.y1) {
-        logo_ = std::move(found);
+      if (found_logo_.source != logo_.source &&
+          (found_logo_.pixels != logo_.pixels || found_logo_.x0 != logo_.x0 || found_logo_.y0 != logo_.y0 ||
+           found_logo_.x1 != logo_.x1 || found_logo_.y1 != logo_.y1)) {
+        logo_ = found_logo_;
         logo_stale_ = true;
       }
+      logo_.source = found_logo_.source;
     } else {
       text_top_ = nds::text_top(*view_.scene);
     }
   }
   const nds::Display::ScreenFill* top = view_.fills[0];
-  title_check_.frame(main, view_.capture, has_logo, top != nullptr ? top->capture : 0);
+  title_check_.frame(main, view_.capture, has_logo, top != nullptr ? top->capture : 0, view_.frame + 1);
   const bool shown = title_check_.title() && !logo_.empty();
   if (shown != title_shown_) {
     title_shown_ = shown;
@@ -2383,8 +2829,69 @@ void GameScreen::count_rates(bool new_frame, bool shown) {
   ++rates_logged_;
   const log::Level level = rates_logged_ % 60 == 0 ? log::Level::Info : log::Level::Debug;
   log::writef(level, "game", "frame %" PRIu64 ": %.1f frames/s, %.1f pictures/s", view_.frame, frames, pictures);
+  // Slower than the console for kSlowSeconds seconds in a row (not after a
+  // pause, a menu, or while fast or unthrottled): told once, with the
+  // settings that cost most.
+  const bool normal = !app_.options.unthrottled && clock_.speed() == 1 && emulation_clock_.speed() == 1;
+  slow_seconds_ = normal && seconds < 1.5 && frames > 1 && frames < kSlowFrames ? slow_seconds_ + 1 : 0;
+  if (slow_seconds_ == kSlowSeconds && !slow_told_) {
+    slow_told_ = true;
+    log::writef(log::Level::Warning, "game",
+                "the game runs slower than the console (%.1f of 59.8 frames a second for %d seconds); "
+                "its sound is stretched. Settings that cost most here: %s",
+                frames, kSlowSeconds, heavy_settings().c_str());
+  }
   second_started_ = now;
   frames_this_second_ = pictures_this_second_ = 0;
+  // A computer too slow for the graphics as they are (ui::recommended::
+  // StepDown, at kSlowFrames as above): only the seconds counted above, and
+  // not the first ten of a run (the game and its pictures being set up),
+  // nor those with the menu open, held or fast.
+  const bool counts = normal && seconds < 1.5 && frames > 1 && rates_logged_ > 10 && !menu_open_ &&
+                      !stepper_.paused() && speed_now() <= 1 && pictures > 0 && !app_.settings_path.empty();
+  if (!counts) {
+    step_down_.skip();
+    return;
+  }
+  const std::vector<ui::Recommendation> lowered = step_down_.second(app_.settings, frames, scale_3d());
+  if (lowered.empty()) return;
+  std::vector<std::string> keys;
+  for (const ui::Recommendation& r : lowered) {
+    log::info("settings", "lowered for a smooth game: " + r.key + " = " + r.value + " (" + r.why + ")");
+    keys.push_back(r.key);
+  }
+  // Said once, for some seconds.
+  if (!app_.settings.toggle(key::kLoweredNoted)) {
+    (void)app_.settings.set(key::kLoweredNoted, "on");
+    keys.emplace_back(key::kLoweredNoted);
+    note_ = i18n::tr("Silver Dawn has lowered the graphics a little so that the game runs smoothly; you can change "
+                     "them in the settings.");
+    note_until_ = now + 8'000'000'000ull;
+  }
+  app_.settings_changed(keys, false);
+}
+
+std::string GameScreen::heavy_settings() const {
+  const platform::Settings& s = app_.settings;
+  const bool hardware = hardware_.is_open() && !hardware_failed_ && ui::hardware_3d(s);
+  std::string out;
+  const auto add = [&out](const std::string& what) { out += (out.empty() ? "" : "; ") + what; };
+  if (!hardware) {
+    add("3D drawn by the processor (Graphics, 3D drawing: the graphics hardware is faster)");
+  } else {
+    if (scale_3d() > 2)
+      add("3D resolution " + std::to_string(scale_3d()) + " times (" + s.choice(key::k3DResolution) + ")");
+    if (ui::msaa_samples(s) > 1) add("anti-aliasing " + std::to_string(ui::msaa_samples(s)) + " times");
+    if (frame_rate_ != 0) add("frame rate above the game's");
+    if (wide_) add("widescreen");
+    if (side_camera_) add("the side column's second camera");
+  }
+  if (title_shown_ && title_logo_) add("the title logo on the touch screen (on the title)");
+  if (texture_pack_.size() != 0) add("a texture pack");
+  if (ui::texture_filter(s) != ui::TextureFilter::Sharp) add("smoothed 3D textures");
+  if (s.choice(key::kWorkerThreads) == "off") add("worker threads off");
+  if (out.empty()) out = "none in particular (the computer may be busy, or too slow for the game)";
+  return out;
 }
 
 bool GameScreen::run_menu() {
@@ -2394,6 +2901,15 @@ bool GameScreen::run_menu() {
   menu_page_ = menu_first_page_;
   menu_page_alone_ = menu_first_page_ != MenuPage::Main;
   menu_first_page_ = MenuPage::Main;
+  // The treasure page opens on the place the player was last at.
+  treasure_place_chosen_ = false;
+  // The menu in the launcher's look while it is open; the game's own
+  // overlays keep the program's.
+  app_.gui.set_game_look(true);
+  struct OwnLookAgain {
+    Gui& gui;
+    ~OwnLookAgain() { gui.set_game_look(false); }
+  } own_look_again{app_.gui};
   // Nothing held while the menu is open.
   console_->keypad().set_held(0);
   if (touching_) {
@@ -2401,20 +2917,18 @@ bool GameScreen::run_menu() {
     console_->set_touch(false, 0, 0);
   }
   while (menu_open_) {
+    if (scripted_menu_pictures_ > 0 && --scripted_menu_pictures_ == 0) {
+      menu_open_ = false;
+      break;
+    }
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-      if (!(event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.y != 0 && !menu_wheel_scrolls())) app_.gui.process_event(event);
+      // The mouse wheel scrolls what is under it, as anywhere else.
+      app_.gui.process_event(event);
       if (event.type == SDL_EVENT_QUIT && leave_anyway(false)) {
         log::info("window", "closed");
         end_ = GameEnd::Quit;
         return false;
-      }
-      // The mouse wheel goes through the menu's pages (down: the next),
-      // unless it is over something that scrolls, which it then scrolls.
-      if (event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.y != 0 && !menu_wheel_scrolls() &&
-          !book_.waiting_for_input() && menu_page_ != MenuPage::Practice) {
-        turn_menu_page(event.wheel.y < 0 ? 1 : -1);
-        continue;
       }
       if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !book_.waiting_for_input()) {
         if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
@@ -2433,117 +2947,231 @@ bool GameScreen::run_menu() {
       if (event.type == SDL_EVENT_GAMEPAD_ADDED) add_gamepad(event.gdevice.which);
       if (event.type == SDL_EVENT_GAMEPAD_REMOVED) remove_gamepad(event.gdevice.which);
     }
-    if (app_.settings.revision() != settings_seen_) apply_settings(false);
+    if (settings_stale()) apply_settings(false);
     draw();
     app_.gui.begin_frame();
     draw_menu();
     app_.gui.end_frame();
+    // --menu-page: each page's picture once the menu has settled (ImGui
+    // lays out a window in its first frames); after the last, the end.
+    if (menu_shot_ && !menu_shots_.empty() && ++menu_shot_frames_ == 4) {
+      write_menu_shot();
+      menu_shot_frames_ = 0;
+      if (menu_shot_index_ + 1 < menu_shots_.size()) {
+        ++menu_shot_index_;
+        start_menu_shot();
+      } else {
+        end_ = GameEnd::Quit;
+      }
+    }
     SDL_RenderPresent(app_.renderer);
     if (!vsync_) SDL_Delay(15);
     if (end_ != GameEnd::Running) return false;
   }
   log::info("game", "continued");
   clock_.restart(SDL_GetTicksNS());
+  if (!pipelined_) audio_.restart();  // Pipelined, the emulation thread does (emulation_frame).
   second_started_ = SDL_GetTicksNS();
   frames_this_second_ = pictures_this_second_ = 0;
   return true;
 }
 
-bool GameScreen::menu_wheel_scrolls() const {
-  // The window under the mouse, or one around it, can scroll up or down.
-  for (const ImGuiWindow* w = GImGui != nullptr ? GImGui->HoveredWindow : nullptr; w != nullptr; w = w->ParentWindow)
-    if (w->ScrollMax.y > 0) return true;
-  return false;
-}
-
-void GameScreen::turn_menu_page(int step) {
-  std::vector<MenuPage> pages{MenuPage::Main};
-  if (djinn_known_.load()) pages.push_back(MenuPage::Djinn);
-  if (treasure_known_.load() && !chests_.empty()) pages.push_back(MenuPage::Treasure);
-  pages.push_back(MenuPage::Settings);
-  std::size_t at = 0;
-  for (std::size_t i = 0; i < pages.size(); ++i)
-    if (pages[i] == menu_page_) at = i;
-  const std::size_t n = pages.size();
-  menu_page_ = pages[(at + n + static_cast<std::size_t>(step + static_cast<int>(n))) % n];
-  menu_page_alone_ = false;
-}
-
 void GameScreen::draw_menu() {
+  const menu::Look* look = &menu_look_;
   const ImGuiViewport* view = ImGui::GetMainViewport();
+  const float em = ImGui::GetFontSize();
   // The game is dimmed behind the menu.
-  ImGui::GetBackgroundDrawList()->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y),
-                                                IM_COL32(0, 0, 0, 150));
+  ImDrawList* back = ImGui::GetBackgroundDrawList();
+  back->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y), IM_COL32(10, 15, 28, 160));
   const ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
-                                 ImGuiWindowFlags_NoSavedSettings;
+                                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground;
   if (menu_page_ == MenuPage::Main) {
-    const float width = ImGui::GetFontSize() * 18;
-    ImGui::SetNextWindowPos(ImVec2(view->Pos.x + view->Size.x / 2, view->Pos.y + view->Size.y / 2), ImGuiCond_Always,
-                            ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(width, 0));
-    ImGui::Begin("Paused", nullptr, flags | ImGuiWindowFlags_AlwaysAutoResize);
-    const ImVec2 button(-1, 0);
-    if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-    if (ImGui::Button(i18n::tr("Continue"), button)) menu_open_ = false;
-    if (djinn_known_.load()) {
-      const std::string label = i18n::trf("Djinn found: {0} of {1}", {std::to_string(game::DjinnCount::staying(djinn_found())),
-                                                                       std::to_string(game::DjinnCount::kInGame)});
-      if (ImGui::Button((label + "##djinn").c_str(), button)) menu_page_ = MenuPage::Djinn;
-    }
-    if (treasure_known_.load() && !chests_.empty()) {
-      const std::string label =
-          i18n::trf("Treasure found: {0} of {1}", {std::to_string(treasure_found()), std::to_string(chests_.size())});
-      if (ImGui::Button((label + "##treasure").c_str(), button)) menu_page_ = MenuPage::Treasure;
-    }
-    if (ImGui::Button(i18n::tr("Settings"), button)) menu_page_ = MenuPage::Settings;
-    if (ImGui::Button(i18n::tr("Report a problem"), button)) report_problem(app_);
-    if (ImGui::IsItemHovered())
-      ImGui::SetTooltip("%s", i18n::tr("Opens the form for a problem report on GitHub, and the log folder.\n"
-                        "Attach the log; never the ROM, saves or other game files."));
-    if (can_go_back_ && ImGui::Button(i18n::tr("Back to the launcher"), button) && leave_anyway(true)) {
-      log::info("game", "back to the launcher");
-      end_ = GameEnd::ToLauncher;
-    }
-    if (ImGui::Button(i18n::tr("Quit"), button) && leave_anyway(false)) {
-      log::info("game", "quit from the menu");
-      end_ = GameEnd::Quit;
-    }
+    draw_main_menu(flags);
+    return;
+  }
+  if (menu_page_ == MenuPage::Djinn || menu_page_ == MenuPage::Treasure) {
+    // The trackers: a board of the design's shape (4:3), as large as the
+    // window allows, that draws its own background and frame.
+    const float w = std::min(view->Size.x * 0.9f, view->Size.y * 0.9f * 4 / 3);
+    ImGui::SetNextWindowPos(ImVec2(view->Pos.x + (view->Size.x - w) / 2, view->Pos.y + (view->Size.y - w * 3 / 4) / 2));
+    ImGui::SetNextWindowSize(ImVec2(w, w * 3 / 4));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
+    ImGui::Begin(menu_page_ == MenuPage::Djinn ? "###djinn" : "###treasure", nullptr,
+                 flags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PopStyleVar(2);
+    if (menu_page_ == MenuPage::Djinn) draw_djinn_page();
+    else draw_treasure_page();
     ImGui::End();
     return;
   }
-  ImGui::SetNextWindowPos(ImVec2(view->Pos.x + view->Size.x * 0.05f, view->Pos.y + view->Size.y * 0.05f));
-  ImGui::SetNextWindowSize(ImVec2(view->Size.x * 0.9f, view->Size.y * 0.9f));
-  if (menu_page_ == MenuPage::Djinn) {
-    ImGui::Begin("Djinn", nullptr, flags);
-    draw_djinn_page();
-    ImGui::End();
-    return;
-  }
-  if (menu_page_ == MenuPage::Treasure) {
-    ImGui::Begin("Treasure", nullptr, flags);
-    draw_treasure_page();
-    ImGui::End();
-    return;
-  }
+  // Settings and the practice battle: the launcher's planks on a board in a
+  // gold frame, nearly as large as the window.
+  const float margin = std::floor(std::max(em * 0.6f, std::min(view->Size.x, view->Size.y) * 0.035f));
+  const ImRect board(ImVec2(view->Pos.x + margin, view->Pos.y + margin),
+                     ImVec2(view->Pos.x + view->Size.x - margin, view->Pos.y + view->Size.y - margin));
+  menu::draw_board(back, board, true);
+  ImGui::SetNextWindowPos(board.Min);
+  ImGui::SetNextWindowSize(board.GetSize());
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::floor(em * 1.2f), std::floor(em * 1.0f)));
+  ImGui::Begin(menu_page_ == MenuPage::Practice ? "###practice" : "###settings", nullptr,
+               flags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  ImGui::PopStyleVar();
   if (menu_page_ == MenuPage::Practice) {
-    ImGui::Begin("Practice", nullptr, flags);
     draw_practice_page();
     ImGui::End();
     return;
   }
-  ImGui::Begin("Settings", nullptr, flags);
-  if (ImGui::Button(i18n::tr("Back"))) menu_page_ = MenuPage::Main;
-  ImGui::SameLine();
-  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-  ImGui::TextWrapped("%s", i18n::tr("Changes take effect at once and are kept."));
+  // The head: Back, and the page's name; below it the book, as the
+  // launcher's settings page has it; at the foot the message bar, with the
+  // help of the setting under the pointer.
+  {
+    // Above the book's column, in the middle with it.
+    const float room = ImGui::GetContentRegionAvail().x;
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::floor((room - std::min(room, std::floor(em * SettingsBook::kLineWidth))) / 2));
+  }
+  if (menu::ribbon_button(look, "Back", false, ImVec2(0.0f, std::floor(em * 2.1f)), true)) menu_page_ = MenuPage::Main;
+  ImGui::SameLine(0.0f, em);
+  ImGui::BeginGroup();
+  ImGui::PushTextWrapPos(0.0f);
+  ImGui::PushFont(app_.gui.outlined_font(), em * 1.3f);
+  ImGui::PushStyleColor(ImGuiCol_Text, menu::colour::kLight);
+  ImGui::TextUnformatted(i18n::tr("Settings"));
   ImGui::PopStyleColor();
+  ImGui::PopFont();
+  ImGui::PopTextWrapPos();
+  ImGui::EndGroup();
+  ImGui::Dummy(ImVec2(0, std::floor(em * 0.2f)));
+  const float bar_height = std::floor(em * 2.7f);
+  ImGui::BeginChild("book", ImVec2(0, std::max(em * 4, ImGui::GetContentRegionAvail().y - bar_height - em * 0.6f)),
+                    ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
   app_.settings_changed(book_.draw(app_.settings));
+  ImGui::EndChild();
+  const std::string& help = book_.hovered_help();
+  const ImVec2 bar_min(ImGui::GetCursorScreenPos().x, ImGui::GetCursorScreenPos().y + em * 0.6f - ImGui::GetStyle().ItemSpacing.y);
+  // As wide as the book's lines, under them.
+  const float bar_room = ImGui::GetContentRegionAvail().x;
+  const float bar_width = std::min(bar_room, std::floor(em * SettingsBook::kLineWidth));
+  const float bar_left = bar_min.x + std::floor((bar_room - bar_width) / 2);
+  const ImRect bar(ImVec2(bar_left, bar_min.y), ImVec2(bar_left + bar_width, bar_min.y + bar_height));
+  menu::message_bar(look, ImGui::GetWindowDrawList(), bar, help.empty() ? std::string(i18n::tr("Changes take effect at once and are kept.")) : help);
+  ImGui::End();
+}
+
+// The menu's first page, as the design has it: a board of dark wood with a
+// card of parchment on it, the pages as ribbons, and below a line the
+// buttons that leave.
+void GameScreen::draw_main_menu(ImGuiWindowFlags flags) {
+  namespace colour = menu::colour;
+  using Djinn = game::DjinnCount;
+  const menu::Look* look = &menu_look_;
+  const ImGuiViewport* view = ImGui::GetMainViewport();
+  const float em = ImGui::GetFontSize();
+  const float width = std::floor(std::min(view->Size.x - em * 2, em * 27));
+  ImGui::SetNextWindowPos(ImVec2(view->Pos.x + view->Size.x / 2, view->Pos.y + view->Size.y / 2), ImGuiCond_Always,
+                          ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, std::max(em * 6, view->Size.y - em * 2)));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::floor(em * 0.9f), std::floor(em * 0.9f)));
+  // The window's title in the program's language; its id stays the same.
+  ImGui::Begin((std::string(i18n::tr("Paused")) + "###paused").c_str(), nullptr, flags | ImGuiWindowFlags_AlwaysAutoResize);
+  ImGui::PopStyleVar();
+  {
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    list->PushClipRect(window->Pos, ImVec2(window->Pos.x + window->Size.x, window->Pos.y + window->Size.y), false);
+    menu::draw_board(list, ImRect(window->Pos, ImVec2(window->Pos.x + window->Size.x, window->Pos.y + window->Size.y)), false);
+    list->PopClipRect();
+  }
+  menu::begin_card(look, menu::Card::Paper);
+  menu::heading(look, "Paused");
+  ImGui::Dummy(ImVec2(0, std::floor(em * 0.1f)));
+  // Lower ribbons where the window is short, so that all of it shows.
+  const ImVec2 ribbon(-1.0f, std::floor(em * (view->Size.y < em * 34 ? 2.1f : 2.6f)));
+  if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+  if (menu::ribbon_button(look, "Continue", true, ribbon, true)) menu_open_ = false;
+  if (djinn_known_.load()) {
+    const Djinn::Found found = djinn_found();
+    const std::string count = i18n::trf("{0} of {1}", {std::to_string(Djinn::staying(found)), std::to_string(Djinn::kInGame)});
+    if (menu::ribbon_button(look, "Djinn", false, ribbon, true, count.c_str())) menu_page_ = MenuPage::Djinn;
+    // Each element's Djinn found, in its colour, under the count.
+    std::string counts[4];
+    float room = 0;
+    for (int e = 0; e < 4; ++e) {
+      int have = 0;
+      for (int n = 0; n < Djinn::kPerElement; ++n)
+        have += found.test(static_cast<std::size_t>(Djinn::bit(Djinn::kElements[static_cast<std::size_t>(e)], n))) ? 1 : 0;
+      counts[e] = std::to_string(have);
+      room += em * 1.3f + ImGui::CalcTextSize(counts[e].c_str()).x;
+    }
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, em));
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    float x = at.x + ImGui::GetItemRectSize().x - em * 0.9f - room;
+    for (int e = 0; e < 4; ++e) {
+      list->AddCircleFilled(ImVec2(x + em * 0.35f, at.y + em * 0.5f), em * 0.35f, seal::kElements[e], 16);
+      list->AddText(ImVec2(x + em * 0.85f, at.y), ImGui::GetColorU32(colour::kInk), counts[e].c_str());
+      x += em * 1.3f + ImGui::CalcTextSize(counts[e].c_str()).x;
+    }
+  }
+  if (treasure_known_.load() && !chests_.empty()) {
+    const std::string count = i18n::trf("{0} of {1}", {std::to_string(treasure_found()), std::to_string(chests_.size())});
+    if (menu::ribbon_button(look, "Chests", false, ribbon, true, count.c_str())) menu_page_ = MenuPage::Treasure;
+  }
+  if (menu::ribbon_button(look, "Settings", false, ribbon, true)) menu_page_ = MenuPage::Settings;
+  menu::rule(look);
+  // The buttons that leave the game, in a row where they fit, else one
+  // above the other.
+  struct Leave {
+    const char* label;
+    int what;
+  };
+  std::vector<Leave> leave = {{"Report a problem", 0}};
+  if (can_go_back_) leave.push_back({"Back to the launcher", 1});
+  leave.push_back({"Quit", 2});
+  const float spacing = ImGui::GetStyle().ItemSpacing.x;
+  const float room = ImGui::GetContentRegionAvail().x;
+  const float each = std::floor((room - spacing * static_cast<float>(leave.size() - 1)) / static_cast<float>(leave.size()));
+  bool row = true;
+  for (const Leave& l : leave)
+    if (ImGui::CalcTextSize(i18n::tr(l.label)).x + em * 1.8f > each) row = false;
+  for (std::size_t i = 0; i < leave.size(); ++i) {
+    if (row && i != 0) ImGui::SameLine();
+    const bool pressed = menu::choice_button(look, leave[i].label, false, ImVec2(row ? each : -FLT_MIN, std::floor(em * 2.2f)));
+    if (leave[i].what == 0) {
+      if (pressed) report_problem(app_);
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", i18n::tr("Opens the form for a problem report on GitHub, and the log folder.\n"
+                                         "Attach the log; never the ROM, saves or other game files."));
+    } else if (pressed && leave_anyway(leave[i].what == 1)) {
+      if (leave[i].what == 1) {
+        log::info("game", "back to the launcher");
+        end_ = GameEnd::ToLauncher;
+      } else {
+        log::info("game", "quit from the menu");
+        end_ = GameEnd::Quit;
+      }
+    }
+  }
+  menu::end_card(look);
+  // How to go back, on the wood below the card.
+  ImGui::Dummy(ImVec2(0, std::floor(em * 0.05f)));
+  const char* esc = i18n::tr("Esc: back to the game");
+  ImGui::PushFont(app_.gui.plain_font(), std::floor(em * 0.86f));
+  const float esc_width = ImGui::CalcTextSize(esc).x;
+  if (esc_width < ImGui::GetContentRegionAvail().x)
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::floor((ImGui::GetContentRegionAvail().x - esc_width) / 2));
+  ImGui::PushStyleColor(ImGuiCol_Text, colour::kPaper);
+  ImGui::TextUnformatted(esc);
+  ImGui::PopStyleColor();
+  ImGui::PopFont();
   ImGui::End();
 }
 
 void GameScreen::draw_practice_page() {
   using game::PracticeBattle;
   using game::PracticeSetup;
+  const menu::Look* look = &menu_look_;
+  const float em = ImGui::GetFontSize();
   PracticeSetup& c = practice_choice_;
   if (!practice_choice_loaded_) {
     c = practice_.setup();
@@ -2552,65 +3180,110 @@ void GameScreen::draw_practice_page() {
   const std::vector<ui::PartyMember> party =
       ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize));
   const std::map<std::uint32_t, std::string> fought = fought_.all();
-
   const game::PracticeBattle::Records records = practice_.records();
-  ImGui::TextWrapped("%s", i18n::tr("A practice battle: choose the enemies, their strength and who fights. "
-                                    "It gives a quarter of the experience, times the strength. The first win over "
-                                    "a kind of enemy at 200 percent or more also gives its coins (times the strength) and its item, once."));
-  ImGui::Spacing();
   int total = 0;
   for (const PracticeSetup::Enemy& e : c.enemies) total += e.count;
 
-  // Left: the enemies the save has fought; right: the battle.
-  const float half = ImGui::GetContentRegionAvail().x * 0.5f - ImGui::GetStyle().ItemSpacing.x;
-  const float list_height = ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() * 2.5f;
-  ImGui::BeginChild("fought", ImVec2(half, list_height), ImGuiChildFlags_Borders);
-  ImGui::TextDisabled("%s", i18n::tr("Enemies you have fought"));
-  if (fought.empty()) ImGui::TextWrapped("%s", i18n::tr("None yet: enemies are listed once you have fought them."));
+  // All of it in one column in the middle, no wider than reads well.
+  {
+    const float room = ImGui::GetContentRegionAvail().x;
+    const float column = std::min(room, std::floor(em * 80));
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::floor((room - column) / 2));
+    ImGui::BeginChild("column", ImVec2(column, 0), ImGuiChildFlags_NavFlattened,
+                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  }
+  // The head: the page's name, and what a practice battle gives.
+  menu::heading(look, "Practice battle");
+  menu::begin_card(look, menu::Card::Paper);
+  menu::small_text(look, i18n::tr("A practice battle: choose the enemies, their strength and who fights. "
+                                  "It gives a quarter of the experience, times the strength. The first win over "
+                                  "a kind of enemy at 200 percent or more also gives its coins (times the strength) and its item, once."));
+  menu::end_card(look);
+
+  // Left: the enemies the save has fought; right: the battle. One above
+  // the other where the window is narrow. Each on a card, its list scrolled.
+  const ImGuiStyle& style = ImGui::GetStyle();
+  const float foot = std::floor(em * 2.5f) + style.ItemSpacing.y * 2;
+  const ImVec2 room = ImGui::GetContentRegionAvail();
+  const bool stacked = room.x < em * 32;
+  const float area = std::max(em * 8, room.y - foot);
+  const ImVec2 column(stacked ? room.x : std::floor((room.x - style.ItemSpacing.x) / 2),
+                      stacked ? std::floor((area - style.ItemSpacing.y) / 2) : area);
+  const auto begin_column = [&](const char* id, const char* title) {
+    ImGui::BeginChild(id, column, ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
+    menu::begin_card(look, menu::Card::Paper);
+    menu::title(look, title);
+    const float inner = ImGui::GetContentRegionAvail().y - std::floor(em * 0.85f) - style.ItemSpacing.y;
+    ImGui::BeginChild("list", ImVec2(0, std::max(em * 3, inner)), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+    ImGui::PushTextWrapPos(0.0f);
+  };
+  const auto end_column = [&] {
+    ImGui::PopTextWrapPos();
+    ImGui::EndChild();
+    menu::end_card(look);
+    ImGui::EndChild();
+  };
+
+  begin_column("fought", "Enemies you have fought");
+  if (fought.empty()) menu::small_text(look, "None yet: enemies are listed once you have fought them.");
   for (const auto& [id, name] : fought) {
     if (id < PracticeBattle::kFirstEnemy || id >= PracticeBattle::kFirstEnemy + PracticeBattle::kEnemyCount) continue;
     const bool full = total >= PracticeBattle::kMostEnemies || static_cast<int>(c.enemies.size()) >= PracticeBattle::kSlots;
     const bool in = std::any_of(c.enemies.begin(), c.enemies.end(), [&](const PracticeSetup::Enemy& e) { return e.id == id; });
-    ImGui::BeginDisabled(full || in);
-    std::string label = name;
+    std::string detail;
     if (const auto b = records.beaten.find(id); b != records.beaten.end())
-      label += "   " + i18n::trf("beaten at {0}%", {std::to_string(b->second)});
-    if (const auto r = records.rewarded.find(id); r == records.rewarded.end() || !r->second) label += "   *";
-    if (ImGui::Selectable((label + "##e" + std::to_string(id)).c_str(), in)) c.enemies.push_back({id, 1});
+      detail = i18n::trf("beaten at {0}%", {std::to_string(b->second)});
+    if (const auto r = records.rewarded.find(id); r == records.rewarded.end() || !r->second) detail += detail.empty() ? "*" : "  *";
+    ImGui::BeginDisabled(full || in);
+    if (menu::list_button(look, ("##e" + std::to_string(id)).c_str(), name, in, detail)) c.enemies.push_back({id, 1});
     ImGui::EndDisabled();
   }
-  if (!fought.empty()) ImGui::TextDisabled("%s", i18n::tr("*: its reward is still to be won"));
-  ImGui::EndChild();
-  ImGui::SameLine();
-  ImGui::BeginChild("battle", ImVec2(0, list_height), ImGuiChildFlags_Borders);
-  ImGui::TextDisabled("%s", i18n::trf("The enemies ({0} of {1})", {std::to_string(total), std::to_string(PracticeBattle::kMostEnemies)}).c_str());
+  if (!fought.empty()) menu::small_text(look, "*: its reward is still to be won");
+  end_column();
+
+  if (!stacked) ImGui::SameLine();
+  begin_column("battle", i18n::trf("The enemies ({0} of {1})", {std::to_string(total), std::to_string(PracticeBattle::kMostEnemies)}).c_str());
+  const float step = std::floor(em * 2.0f);
   for (std::size_t i = 0; i < c.enemies.size(); ++i) {
     PracticeSetup::Enemy& e = c.enemies[i];
     ImGui::PushID(static_cast<int>(i));
     const auto name = fought.find(e.id);
+    // The name, and at the right how many: fewer, more, or none.
+    const std::string count = std::to_string(e.count);
+    const float controls = step * 3 + ImGui::CalcTextSize("00").x + style.ItemSpacing.x * 4;
+    // In line with the buttons' text (theirs is padded so).
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(em * 0.95f, em * 0.42f));
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(name != fought.end() ? name->second.c_str() : std::to_string(e.id).c_str());
-    ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.55f);
+    ImGui::PopStyleVar();
+    ImGui::PushTextWrapPos(std::max(ImGui::GetCursorPosX() + em * 4, ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - controls));
+    menu::label(look, name != fought.end() ? name->second.c_str() : std::to_string(e.id).c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::SameLine();
+    const float left = ImGui::GetContentRegionAvail().x;
+    if (left > controls) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + left - controls);
     ImGui::BeginDisabled(e.count <= 1);
-    if (ImGui::SmallButton("-")) --e.count;
+    if (menu::action_button(look, "-", ImVec2(step, 0))) --e.count;
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::Text("%d", e.count);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(em * 0.95f, em * 0.42f));
+    ImGui::AlignTextToFramePadding();
+    ImGui::PopStyleVar();
+    menu::label(look, count.c_str());
     ImGui::SameLine();
     ImGui::BeginDisabled(e.count >= PracticeBattle::kMostOfOne || total >= PracticeBattle::kMostEnemies);
-    if (ImGui::SmallButton("+")) ++e.count;
+    if (menu::action_button(look, "+", ImVec2(step, 0))) ++e.count;
     ImGui::EndDisabled();
     ImGui::SameLine();
-    bool gone = ImGui::SmallButton("x");
+    const bool gone = menu::action_button(look, "x", ImVec2(step, 0));
     ImGui::PopID();
     if (gone) {
       c.enemies.erase(c.enemies.begin() + static_cast<std::ptrdiff_t>(i));
       break;
     }
   }
-  ImGui::Separator();
-  ImGui::TextDisabled("%s", i18n::tr("Strength of the enemies (level and stats)"));
-  ImGui::SetNextItemWidth(-1);
+  menu::rule(look);
+  menu::title(look, "Strength of the enemies (level and stats)");
+  ImGui::SetNextItemWidth(-FLT_MIN);
   ImGui::SliderInt("##strength", &c.strength, PracticeBattle::kLeastStrength, PracticeBattle::kMostStrength, "%d %%");
   if (!c.enemies.empty()) {
     const auto f = records.fastest.find(PracticeBattle::key(c));
@@ -2619,40 +3292,52 @@ void GameScreen::draw_practice_page() {
       char time[32];
       std::snprintf(time, sizeof time, "%llu:%02llu", static_cast<unsigned long long>(seconds / 60),
                     static_cast<unsigned long long>(seconds % 60));
-      ImGui::TextUnformatted(i18n::trf("Quickest win with this choice: {0}", {time}).c_str());
+      menu::label(look, i18n::trf("Quickest win with this choice: {0}", {time}).c_str());
     } else {
-      ImGui::TextDisabled("%s", i18n::tr("Not won yet with this choice."));
+      menu::small_text(look, "Not won yet with this choice.");
     }
   }
-  ImGui::Separator();
-  ImGui::TextDisabled("%s", i18n::tr("Who fights (click in the order they are to stand; up to four)"));
+  menu::rule(look);
+  menu::title(look, "Who fights (click in the order they are to stand; up to four)");
   for (const ui::PartyMember& m : party) {
     const auto at = std::find(c.party.begin(), c.party.end(), m.who);
     const bool in = at != c.party.end();
-    std::string label = m.name + "  " + i18n::trf("Lv {0}", {std::to_string(m.level)});
-    if (in) label = std::to_string(at - c.party.begin() + 1) + ". " + label;
+    const std::string label = in ? std::to_string(at - c.party.begin() + 1) + ". " + m.name : m.name;
     ImGui::BeginDisabled(!in && c.party.size() >= 4);
-    if (ImGui::Selectable((label + "##p" + std::to_string(m.who)).c_str(), in)) {
+    if (menu::list_button(look, ("##p" + std::to_string(m.who)).c_str(), label, in, i18n::trf("Lv {0}", {std::to_string(m.level)}))) {
       if (in) c.party.erase(at);
       else c.party.push_back(m.who);
     }
     ImGui::EndDisabled();
   }
-  if (c.party.empty()) ImGui::TextDisabled("%s", i18n::tr("None chosen: the party as it stands."));
-  ImGui::EndChild();
+  if (c.party.empty()) menu::small_text(look, "None chosen: the party as it stands.");
+  end_column();
 
-  ImGui::Spacing();
+  // The foot: Done (once an enemy is chosen), Cancel, and what comes next.
+  const float button = std::floor(em * 2.5f);
   ImGui::BeginDisabled(c.enemies.empty());
-  if (ImGui::Button(i18n::tr("Done"), ImVec2(ImGui::GetFontSize() * 10, 0))) {
+  if (menu::gold_button(look, "Done", ImVec2(0, button), false)) {
     practice_.set(c);
     log::info("game", "practice battle chosen");
     menu_open_ = false;
   }
   ImGui::EndDisabled();
   ImGui::SameLine();
-  if (ImGui::Button(i18n::tr("Cancel"), ImVec2(ImGui::GetFontSize() * 10, 0))) menu_open_ = false;
-  ImGui::SameLine();
-  ImGui::TextDisabled("%s", i18n::tr("Then answer the keeper in the game."));
+  if (menu::action_button(look, "Cancel", ImVec2(0, button))) menu_open_ = false;
+  ImGui::SameLine(0.0f, em);
+  const char* next = i18n::tr("Then answer the keeper in the game.");
+  ImGui::PushFont(app_.gui.plain_font(), std::floor(em * 0.9f));
+  const float y = ImGui::GetCursorPosY();
+  const float wrap = ImGui::GetContentRegionAvail().x;
+  const float h = ImGui::CalcTextSize(next, nullptr, false, wrap).y;
+  ImGui::SetCursorPosY(y + std::max(0.0f, (button - h) / 2));
+  ImGui::PushTextWrapPos(0.0f);
+  ImGui::PushStyleColor(ImGuiCol_Text, menu::colour::kLight);
+  ImGui::TextUnformatted(next);
+  ImGui::PopStyleColor();
+  ImGui::PopTextWrapPos();
+  ImGui::PopFont();
+  ImGui::EndChild();
 }
 
 game::Treasure::Opened GameScreen::treasure_opened() const {
@@ -2673,19 +3358,67 @@ int GameScreen::treasure_found() const {
   return count;
 }
 
+// The trackers' Back: to the menu's first page, or out of the menu when it
+// was opened on the tracker (from the side column).
+void GameScreen::leave_tracker() {
+  if (menu_page_alone_) menu_open_ = false;
+  else menu_page_ = MenuPage::Main;
+}
+
+namespace {
+
+// A title as the design has it, in capitals (the program's languages need
+// no more than A to Z for that).
+std::string capitals(std::string text) {
+  for (char& c : text)
+    if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+  return text;
+}
+
+// The trackers' left column's head: Back at its left, the page's title in
+// the middle of the column (moved right if Back is in its way).
+bool tracker_head(const seal::Look& look, float column_width, const std::string& title) {
+  ImDrawList* draw = ImGui::GetWindowDrawList();
+  const char* back = i18n::tr("Back");
+  const float back_width = seal::text_size(look, 13, back, true).x / look.u + 26;
+  const bool pressed =
+      seal::pill(look, "##back", look.at(38, 40), look.at(38 + back_width, 66), back, 13, seal::kGold, 0, seal::kBright);
+  const ImVec2 size = seal::text_size(look, 22, title, true, 1.8f);
+  const float x = std::max(38 + column_width / 2 - size.x / look.u / 2, 38 + back_width + 10);
+  seal::text(draw, look, look.at(x, 38), 22, seal::kBright, title, true, 1.8f);
+  return pressed;
+}
+
+// The middle of a seal: the number found, large, and below it "of n ...".
+void seal_middle(const seal::Look& look, ImVec2 centre, int found, const std::string& below) {
+  ImDrawList* draw = ImGui::GetWindowDrawList();
+  const std::string number = std::to_string(found);
+  const ImVec2 n = seal::text_size(look, 40, number, true), b = seal::text_size(look, 15, below);
+  const float top = centre.y - (n.y + b.y) / 2;
+  seal::text(draw, look, ImVec2(centre.x - n.x / 2, top), 40, seal::kStrong, number, true);
+  seal::text(draw, look, ImVec2(centre.x - b.x / 2, top + n.y), 15, seal::kQuiet, below);
+}
+
+// The scrollbars of the trackers' lists, in the board's colours.
+void push_tracker_scrollbar(const seal::Look& look) {
+  ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, IM_COL32(0, 0, 0, 0));
+  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, seal::kDarkGold);
+  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, seal::kGold);
+  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, seal::kBright);
+  ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, look.s(8));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+}
+
+void pop_tracker_scrollbar() {
+  ImGui::PopStyleVar(2);
+  ImGui::PopStyleColor(4);
+}
+
+}  // namespace
+
 void GameScreen::draw_treasure_page() {
-  if (ImGui::Button(i18n::tr("Back"))) {
-    if (menu_page_alone_) menu_open_ = false;
-    else menu_page_ = MenuPage::Main;
-  }
-  ImGui::SameLine();
-  ImGui::TextUnformatted(
-      i18n::trf("Treasure found: {0} of {1}", {std::to_string(treasure_found()), std::to_string(chests_.size())}).c_str());
-  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-  ImGui::TextWrapped("%s", i18n::tr("Every chest of the game, by place, in the order of the story. Point at one to see what was in it."));
-  ImGui::PopStyleColor();
-  ImGui::Separator();
-  ImGui::BeginChild("##treasure_grid");
+  ImDrawList* draw = ImGui::GetWindowDrawList();
+  const seal::Look look = seal::board(draw, ImGui::GetWindowPos(), ImGui::GetWindowSize());
   const game::Treasure::Opened opened = treasure_opened();
   const auto is_open = [&](const game::Chest& chest) {
     return opened.test(static_cast<std::size_t>(chest.flag - game::Treasure::kFirstFlag));
@@ -2700,16 +3433,24 @@ void GameScreen::draw_treasure_page() {
     return name;
   };
   // The places in the order of the story (the game's place names are in
-  // that order), the chests without a known place last.
-  std::vector<int> places;
-  for (const game::Chest& chest : chests_)
-    if (std::find(places.begin(), places.end(), chest.place) == places.end()) places.push_back(chest.place);
-  std::sort(places.begin(), places.end(), [](int a, int b) {
+  // that order), the chests without a known place last; how many chests
+  // each has, and how many of them are open.
+  struct Place {
+    int place = -1, have = 0, all = 0;
+  };
+  std::vector<Place> places;
+  for (const game::Chest& chest : chests_) {
+    auto p = std::find_if(places.begin(), places.end(), [&](const Place& q) { return q.place == chest.place; });
+    if (p == places.end()) p = places.insert(places.end(), Place{chest.place});
+    ++p->all;
+    p->have += is_open(chest) ? 1 : 0;
+  }
+  std::sort(places.begin(), places.end(), [](const Place& a, const Place& b) {
     const auto key = [](int p) {
       if (p == game::Treasure::kIslandNearTonfon) return 65.5;  // After Tonfon.
       return p < 0 ? 1e9 : static_cast<double>(p);
     };
-    return key(a) < key(b);
+    return key(a.place) < key(b.place);
   });
   const auto place_name = [&](int place) -> std::string {
     if (place == game::Treasure::kIslandNearTonfon) return i18n::tr("An island near Tonfon");
@@ -2717,63 +3458,100 @@ void GameScreen::draw_treasure_page() {
       return place_names_[static_cast<std::size_t>(place)];
     return i18n::tr("Other places");
   };
-  const float cell = ImGui::GetFrameHeight() * 1.25f;
-  const float name_width = std::min(ImGui::GetContentRegionAvail().x * 0.38f, ImGui::GetFontSize() * 15);
-  ImDrawList* draw = ImGui::GetWindowDrawList();
-  for (const int place : places) {
-    int have = 0, all = 0;
-    for (const game::Chest& chest : chests_)
-      if (chest.place == place) {
-        ++all;
-        have += is_open(chest) ? 1 : 0;
-      }
-    // A line for each place, as in a tracker: its name and count, its chests.
-    const ImVec2 line = ImGui::GetCursorScreenPos();
-    const bool done = have == all;
-    ImGui::PushStyleColor(ImGuiCol_Text, done ? ImVec4(0.93f, 0.78f, 0.33f, 1) : ImGui::GetStyleColorVec4(ImGuiCol_Text));
-    ImGui::TextUnformatted(place_name(place).c_str());
-    ImGui::PopStyleColor();
-    ImGui::SameLine(name_width - ImGui::CalcTextSize("00/00").x);
-    ImGui::TextDisabled("%d/%d", have, all);
-    ImGui::SetCursorScreenPos(ImVec2(line.x + name_width + 8, line.y - (cell - ImGui::GetTextLineHeight()) / 2));
-    const float right = line.x + ImGui::GetContentRegionAvail().x;
-    bool first = true;
+  // On opening, the last place in the story with a chest opened: where the
+  // player is most likely to be.
+  const bool scroll_to_chosen = !treasure_place_chosen_;
+  if (!treasure_place_chosen_ && !places.empty()) {
+    treasure_place_ = places.front().place;
+    for (const Place& p : places)
+      if (p.have > 0 && p.place >= 0) treasure_place_ = p.place;
+    treasure_place_chosen_ = true;
+  }
+  int total = 0;
+  for (const Place& p : places) total += p.have;
+
+  // Left: the title, a ring of all the chests opened, and the chosen
+  // place's chests with what was in them.
+  if (tracker_head(look, 250, capitals(i18n::tr("Chests")))) leave_tracker();
+  const ImVec2 centre = look.at(163, 193);
+  draw->AddCircleFilled(centre, look.s(110), seal::kPanel, 96);
+  draw->AddCircle(centre, look.s(110), seal::kDarkGold, 96, look.s(2));
+  draw->AddCircle(centre, look.s(92), seal::kPanelEdge, 96, look.s(14));
+  if (total > 0 && !chests_.empty())
+    seal::arc(draw, centre, look.s(92), -90, -90 + 360.0f * static_cast<float>(total) / static_cast<float>(chests_.size()), seal::kBright,
+              look.s(14));
+  seal_middle(look, centre, total, i18n::trf("of {0} opened", {std::to_string(chests_.size())}));
+
+  draw->AddRectFilled(look.at(38, 320), look.at(288, 538), seal::kPanel, look.s(10));
+  draw->AddRect(look.at(38, 320), look.at(288, 538), seal::kPanelEdge, look.s(10), 0, std::max(1.0f, look.s(1)));
+  push_tracker_scrollbar(look);
+  ImGui::SetCursorScreenPos(look.at(50, 330));
+  ImGui::BeginChild("##chests", ImVec2(look.s(232), look.s(200)), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+  {
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    const float width = 232 - 10;  // Room for the scrollbar.
+    ImVec2 at = ImGui::GetCursorScreenPos();
+    const float name_height = seal::wrapped(list, look, at, width, 16, seal::kBright, place_name(treasure_place_));
+    seal::wrapped(list, look, ImVec2(at.x + 1, at.y), width, 16, seal::kBright, place_name(treasure_place_));  // Bold.
+    float y = name_height + 8;
     for (const game::Chest& chest : chests_) {
-      if (chest.place != place) continue;
-      if (!first) {
-        ImGui::SameLine(0, 4);
-        if (ImGui::GetCursorScreenPos().x + cell > right) ImGui::SetCursorScreenPos(ImVec2(line.x + name_width + 8, ImGui::GetCursorScreenPos().y + cell + 4));
-      }
-      first = false;
-      const bool has = is_open(chest);
-      const ImVec2 at = ImGui::GetCursorScreenPos();
-      ImGui::InvisibleButton(("##chest" + std::to_string(chest.flag)).c_str(), ImVec2(cell, cell));
-      const bool hovered = ImGui::IsItemHovered();
-      const ImVec2 end(at.x + cell, at.y + cell);
-      // A small chest: a lid over a box, gold when opened.
-      const ImU32 wood = has ? IM_COL32(150, 92, 40, 255) : IM_COL32(48, 50, 60, 255);
-      const ImU32 band = has ? IM_COL32(236, 196, 84, 255) : IM_COL32(84, 88, 100, 255);
-      const float pad = cell * 0.12f, lid = at.y + cell * 0.42f;
-      draw->AddRectFilled(ImVec2(at.x + pad, at.y + pad * 1.6f), ImVec2(end.x - pad, lid), wood, cell * 0.18f,
-                          ImDrawFlags_RoundCornersTop);
-      draw->AddRectFilled(ImVec2(at.x + pad, lid + 1), ImVec2(end.x - pad, end.y - pad), wood);
-      draw->AddRect(ImVec2(at.x + pad, at.y + pad * 1.6f), ImVec2(end.x - pad, end.y - pad), band, cell * 0.1f, 0, 1.5f);
-      draw->AddLine(ImVec2(at.x + pad, lid), ImVec2(end.x - pad, lid), band, 1.5f);
-      draw->AddRectFilled(ImVec2(at.x + cell * 0.44f, lid - cell * 0.06f), ImVec2(at.x + cell * 0.56f, lid + cell * 0.1f), band);
-      if (!has) {
-        const char* mark = "?";
-        const ImVec2 size = ImGui::CalcTextSize(mark);
-        draw->AddText(ImVec2(at.x + (cell - size.x) / 2, end.y - pad - size.y), IM_COL32(220, 220, 230, 255), mark);
-      }
-      if (hovered) {
-        draw->AddRect(at, end, IM_COL32(255, 240, 180, 255), 4.0f, 0, 2.0f);
-        if (has) ImGui::SetTooltip("%s", content(chest).c_str());
-        else ImGui::SetTooltip("%s", i18n::tr("Not opened yet"));
-      }
+      if (chest.place != treasure_place_) continue;
+      const bool open = is_open(chest);
+      const ImVec2 row(at.x, at.y + look.s(y));
+      seal::chest(list, row, ImVec2(row.x + look.s(28), row.y + look.s(24)), open);
+      const std::string label = open ? content(chest) : std::string(i18n::tr("Not opened yet"));
+      const float h = seal::text_size(look, 14, label, true).y / look.u;
+      seal::text(list, look, ImVec2(row.x + look.s(36), row.y + look.s((24 - h) / 2)), 14, open ? seal::kText : seal::kUnknown,
+                 label, true);
+      y += 24 + 8;
     }
-    ImGui::Separator();
+    ImGui::Dummy(ImVec2(look.s(width), look.s(y)));
   }
   ImGui::EndChild();
+
+  // Right: every place, a line each with its count and a bar, to choose.
+  seal::text(draw, look, look.at(314, 38), 13, seal::kQuiet, i18n::tr("Places in the order of the story"));
+  ImGui::SetCursorScreenPos(look.at(306, 62));
+  ImGui::BeginChild("##places", ImVec2(look.s(424), look.s(476)), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+  {
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, look.s(4)));
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    const float width = 424 - 12;
+    for (const Place& p : places) {
+      const ImVec2 at = ImGui::GetCursorScreenPos();
+      const ImVec2 end(at.x + look.s(width), at.y + look.s(50));
+      const bool chosen = p.place == treasure_place_;
+      if (ImGui::InvisibleButton(("##place" + std::to_string(p.place)).c_str(), ImVec2(end.x - at.x, end.y - at.y)))
+        treasure_place_ = p.place;
+      const bool hovered = ImGui::IsItemHovered() || ImGui::IsItemFocused();
+      if (chosen && scroll_to_chosen) ImGui::SetScrollHereY(0.3f);
+      if (chosen) list->AddRectFilled(at, end, seal::kChosen, look.s(10));
+      else if (hovered) list->AddRectFilled(at, end, seal::faded(seal::kChosen, 0.5f), look.s(10));
+      if (chosen || hovered)
+        list->AddRect(at, end, chosen ? seal::kRing : seal::faded(seal::kRing, 0.45f), look.s(10), 0, look.s(2));
+      // The name and count, and below them the bar of the chests opened.
+      const std::string count = std::to_string(p.have) + " / " + std::to_string(p.all);
+      const bool done = p.have == p.all;
+      const ImVec2 c = seal::text_size(look, 15, count, true);
+      const float star = done ? 18 : 0;
+      const float right = at.x + look.s(width - 14 - star);
+      seal::text(list, look, ImVec2(right - c.x, at.y + look.s(7)), 15, seal::kStrong, count, true);
+      if (done) seal::star(list, ImVec2(right + look.s(10), at.y + look.s(7) + c.y / 2), look.s(7), seal::kStrong);
+      list->PushClipRect(at, ImVec2(right - c.x - look.s(8), end.y), true);
+      seal::text(list, look, ImVec2(at.x + look.s(14), at.y + look.s(7)), 15, done ? seal::kBright : seal::kText,
+                 place_name(p.place), true);
+      list->PopClipRect();
+      const ImVec2 bar(at.x + look.s(14), at.y + look.s(36));
+      const float bar_width = look.s(width - 28);
+      list->AddRectFilled(bar, ImVec2(bar.x + bar_width, bar.y + look.s(6)), seal::kPanelEdge, look.s(3));
+      if (p.have > 0)
+        list->AddRectFilled(bar, ImVec2(bar.x + bar_width * static_cast<float>(p.have) / static_cast<float>(p.all), bar.y + look.s(6)),
+                            seal::kBright, look.s(3));
+    }
+    ImGui::PopStyleVar();
+  }
+  ImGui::EndChild();
+  pop_tracker_scrollbar();
 }
 
 game::DjinnCount::Found GameScreen::djinn_found() const {
@@ -2782,68 +3560,137 @@ game::DjinnCount::Found GameScreen::djinn_found() const {
 
 void GameScreen::draw_djinn_page() {
   using Djinn = game::DjinnCount;
-  if (ImGui::Button(i18n::tr("Back"))) {
-    if (menu_page_alone_) menu_open_ = false;
-    else menu_page_ = MenuPage::Main;
-  }
-  const Djinn::Found found = djinn_found();
-  ImGui::SameLine();
-  ImGui::TextUnformatted(i18n::trf("Djinn found: {0} of {1}", {std::to_string(Djinn::staying(found)), std::to_string(Djinn::kInGame)}).c_str());
-  ImGui::Separator();
-  static constexpr const char* kElementNames[] = {"Venus", "Mercury", "Mars", "Jupiter"};
-  static constexpr ImU32 kColours[] = {IM_COL32(214, 168, 72, 255), IM_COL32(84, 160, 226, 255), IM_COL32(226, 92, 64, 255),
-                                       IM_COL32(170, 110, 220, 255)};
-  ImGui::BeginChild("##djinn_grid");
-  // Nine to a row, as the game's own lists of Djinn, each a picture of its
-  // element's Djinn: in colour when found, a shadow with "?" when not.
-  const float avail = ImGui::GetContentRegionAvail().x;
-  const float cell = std::clamp((avail - 8 * 6) / 9, 32.0f, 96.0f);
   ImDrawList* draw = ImGui::GetWindowDrawList();
+  const seal::Look look = seal::board(draw, ImGui::GetWindowPos(), ImGui::GetWindowSize());
+  const Djinn::Found found = djinn_found();
+  static constexpr const char* kElementNames[] = {"Venus", "Mercury", "Mars", "Jupiter"};
+  const auto has = [&](int bit) { return found.test(static_cast<std::size_t>(bit)); };
+  const auto name_of = [&](int bit) {
+    const std::size_t at = static_cast<std::size_t>(Djinn::kFirstName + bit);
+    return at < kernel_text_.size() ? kernel_text_[at] : std::string();
+  };
+  int have[4] = {};
+  for (int e = 0; e < 4; ++e)
+    for (int n = 0; n < Djinn::kPerElement; ++n) have[e] += has(Djinn::bit(Djinn::kElements[static_cast<std::size_t>(e)], n)) ? 1 : 0;
+  Djinn::agree(djinn_element_, djinn_chosen_);
+
+  // Left: the title; the seal, a quarter for each element filled as far as
+  // its Djinn are found, around the number found; each element's count.
+  if (tracker_head(look, 270, capitals(i18n::tr("Djinn")))) leave_tracker();
+  const ImVec2 centre = look.at(173, 208);
+  draw->AddCircleFilled(centre, look.s(124), seal::kPanel, 96);
+  draw->AddCircle(centre, look.s(124), seal::kDarkGold, 96, look.s(2));
+  seal::dashed_circle(draw, centre, look.s(84), look.s(3), look.s(5), seal::kDarkGold, look.s(1.5f));
   for (int e = 0; e < 4; ++e) {
-    const auto element = Djinn::kElements[static_cast<std::size_t>(e)];
-    int have = 0;
-    for (int n = 0; n < Djinn::kPerElement; ++n) have += found.test(static_cast<std::size_t>(Djinn::bit(element, n))) ? 1 : 0;
-    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kColours[e]));
-    ImGui::Text("%s  %d/%d", i18n::tr(kElementNames[e]), have, Djinn::kPerElement);
-    ImGui::PopStyleColor();
-    for (int n = 0; n < Djinn::kPerElement; ++n) {
-      const int bit = Djinn::bit(element, n);
-      const bool has = found.test(static_cast<std::size_t>(bit));
-      const std::size_t name_at = static_cast<std::size_t>(Djinn::kFirstName + bit);
-      const std::size_t about_at = static_cast<std::size_t>(Djinn::kFirstAbout + bit);
-      const std::string name = name_at < kernel_text_.size() ? kernel_text_[name_at] : std::string();
-      if (n % 9 != 0) ImGui::SameLine(0, 6);
-      const ImVec2 at = ImGui::GetCursorScreenPos();
-      ImGui::InvisibleButton(("##djinn" + std::to_string(bit)).c_str(), ImVec2(cell, cell));
-      const bool hovered = ImGui::IsItemHovered();
-      const ImVec2 end(at.x + cell, at.y + cell);
-      // A frame in the element's colour; darker when not found.
-      draw->AddRectFilled(at, end, has ? IM_COL32(28, 34, 46, 255) : IM_COL32(20, 22, 28, 255), 6);
-      draw->AddRect(at, end, hovered ? IM_COL32(255, 240, 180, 255) : (has ? kColours[e] : IM_COL32(70, 74, 86, 255)), 6, 0,
-                    hovered ? 2.5f : 1.5f);
-      if (SDL_Texture* picture = djinn_pictures_[static_cast<std::size_t>(e)]) {
-        const ImTextureRef tex(static_cast<ImTextureID>(reinterpret_cast<std::intptr_t>(picture)));
-        const float inset = cell * 0.08f;
-        draw->AddImage(tex, ImVec2(at.x + inset, at.y + inset), ImVec2(end.x - inset, end.y - inset), ImVec2(0, 0), ImVec2(1, 1),
-                       has ? IM_COL32_WHITE : IM_COL32(0, 0, 0, 170));
-      }
-      if (!has) {
-        const char* mark = "?";
-        const ImVec2 size = ImGui::CalcTextSize(mark);
-        draw->AddText(ImVec2(at.x + (cell - size.x) / 2, at.y + (cell - size.y) / 2), IM_COL32(220, 220, 230, 255), mark);
-      }
-      if (hovered) {
-        if (has)
-          ImGui::SetTooltip("%s\n\n%s", name.c_str(), about_at < kernel_text_.size() ? kernel_text_[about_at].c_str() : "");
-        else if (const char* place = game::djinn_place(bit))
-          ImGui::SetTooltip("%s\n%s", i18n::tr("Not found yet"), i18n::tr(place));
-        else
-          ImGui::SetTooltip("%s", i18n::tr("Not found yet"));
-      }
+    const float from = -90.0f + 90.0f * static_cast<float>(e) + 3;
+    const float part = std::max(static_cast<float>(have[e]) / Djinn::kPerElement, 0.001f);
+    seal::arc(draw, centre, look.s(104), from, from + 84, seal::mixed(seal::kElements[e], seal::kPanel, 0.22f), look.s(16));
+    seal::arc(draw, centre, look.s(104), from, from + 84 * part, seal::kElements[e], look.s(16));
+  }
+  seal_middle(look, centre, Djinn::staying(found), i18n::trf("of {0} found", {std::to_string(Djinn::kInGame)}));
+  for (int e = 0; e < 4; ++e) {
+    const float x = 38 + static_cast<float>(e % 2) * 142, y = 352 + static_cast<float>(e / 2) * 26;
+    draw->AddCircleFilled(look.at(x + 6, y + 9), look.s(6), seal::kElements[e], 16);
+    seal::text(draw, look, look.at(x + 18, y), 14, seal::kText, i18n::tr(kElementNames[e]));
+    const std::string count = std::to_string(have[e]) + " / " + std::to_string(Djinn::kPerElement);
+    const ImVec2 c = seal::text_size(look, 14, count, true);
+    seal::text(draw, look, ImVec2(look.at(x + 128, y).x - c.x, look.at(x, y).y), 14, seal::kStrong, count, true);
+  }
+
+  // Right: a tab for each element, and its Djinn, two to a line.
+  const float tab = (404.0f - 18) / 4;
+  for (int e = 0; e < 4; ++e) {
+    const float x = 326 + static_cast<float>(e) * (tab + 6);
+    const bool on = e == djinn_element_;
+    if (seal::pill(look, ("##element" + std::to_string(e)).c_str(), look.at(x, 38), look.at(x + tab, 74), i18n::tr(kElementNames[e]),
+                   14, seal::kElements[e], on ? seal::kElements[e] : 0, on ? IM_COL32_WHITE : seal::kElements[e]) &&
+        e != djinn_element_) {
+      // Another element: its first Djinn is the chosen one.
+      djinn_element_ = e;
+      djinn_chosen_ = -1;
+      djinn_hint_ = false;
+      Djinn::agree(djinn_element_, djinn_chosen_);
     }
-    ImGui::Spacing();
+  }
+  draw->AddRectFilled(look.at(326, 84), look.at(730, 388), seal::kPanel, look.s(10));
+  draw->AddRect(look.at(326, 84), look.at(730, 388), seal::kPanelEdge, look.s(10), 0, std::max(1.0f, look.s(1)));
+  const auto element = Djinn::kElements[static_cast<std::size_t>(djinn_element_)];
+  for (int n = 0; n < Djinn::kPerElement; ++n) {
+    const int bit = Djinn::bit(element, n);
+    const bool got = has(bit);
+    const float x = 337 + static_cast<float>(n % 2) * 196, y = 93 + static_cast<float>(n / 2) * 32;
+    const ImVec2 at = look.at(x, y), end = look.at(x + 186, y + 30);
+    ImGui::SetCursorScreenPos(at);
+    if (ImGui::InvisibleButton(("##djinn" + std::to_string(bit)).c_str(), ImVec2(end.x - at.x, end.y - at.y))) {
+      djinn_chosen_ = bit;
+      djinn_hint_ = false;
+    }
+    const bool hovered = ImGui::IsItemHovered() || ImGui::IsItemFocused();
+    if (bit == djinn_chosen_) draw->AddRect(at, end, seal::kRing, look.s(8), 0, look.s(2));
+    else if (hovered) draw->AddRect(at, end, seal::faded(seal::kRing, 0.45f), look.s(8), 0, look.s(2));
+    // The element's Djinn from the game's guide: in colour when found, its
+    // shape in pale ink when not.
+    SDL_Texture* picture = got ? djinn_pictures_[static_cast<std::size_t>(djinn_element_)]
+                               : djinn_shapes_[static_cast<std::size_t>(djinn_element_)];
+    if (picture != nullptr) {
+      const ImTextureRef tex(static_cast<ImTextureID>(reinterpret_cast<std::intptr_t>(picture)));
+      draw->AddImage(tex, look.at(x + 7, y + 2), look.at(x + 33, y + 28), ImVec2(0, 0), ImVec2(1, 1),
+                     got ? IM_COL32_WHITE : seal::faded(seal::kUnknown, 0.6f));
+    }
+    const std::string label = got ? name_of(bit) : std::string("???");
+    const ImVec2 t = seal::text_size(look, 14, label, true);
+    seal::text(draw, look, ImVec2(look.at(x + 40, 0).x, at.y + (end.y - at.y - t.y) / 2), 14, got ? seal::kText : seal::kUnknown,
+               label, true);
+    if (got) seal::tick(draw, look.at(x + 164, y + 8), look.at(x + 178, y + 22), seal::kTick, look.s(2.4f));
+  }
+
+  // Below: the chosen Djinn, and where it is found (for one still to find,
+  // only when asked: the hint would give it away).
+  draw->AddLine(look.at(326, 400), look.at(730, 400), seal::kDarkGold, std::max(1.0f, look.s(1)));
+  Djinn::agree(djinn_element_, djinn_chosen_);
+  const int chosen_element = djinn_element_;
+  const bool got = has(djinn_chosen_);
+  const std::string name = got ? name_of(djinn_chosen_) : std::string(i18n::tr("Unknown Djinn"));
+  const ImVec2 n = seal::text_size(look, 20, name, true);
+  seal::text(draw, look, look.at(326, 408), 20, seal::kElements[chosen_element], name, true);
+  const std::string state =
+      std::string(i18n::tr(kElementNames[chosen_element])) + " \xC2\xB7 " + i18n::tr(got ? "Found" : "Not found yet");
+  const ImVec2 st = seal::text_size(look, 13, state);
+  seal::text(draw, look, ImVec2(look.at(326, 0).x + n.x + look.s(10), look.at(0, 408).y + n.y - st.y - look.s(2)), 13, seal::kQuiet,
+             state);
+  const char* place = game::djinn_place(djinn_chosen_);
+  push_tracker_scrollbar(look);
+  ImGui::SetCursorScreenPos(look.at(326, 408 + n.y / look.u + 4));
+  ImGui::BeginChild("##about", ImVec2(look.s(404), look.at(0, 538).y - ImGui::GetCursorScreenPos().y), ImGuiChildFlags_None,
+                    ImGuiWindowFlags_NoBackground);
+  {
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float width = 404 - 12;
+    float y = 0;
+    if (place != nullptr && (got || djinn_hint_))
+      y += seal::wrapped(list, look, at, width, 14, seal::kText, i18n::trf("Where: {0}", {i18n::tr(place)})) + 4;
+    if (got) {
+      const std::size_t about = static_cast<std::size_t>(Djinn::kFirstAbout + djinn_chosen_);
+      if (about < kernel_text_.size()) {
+        // The guide's lines are broken for the DS's box: here they flow.
+        std::string words = kernel_text_[about];
+        std::replace(words.begin(), words.end(), '\n', ' ');
+        y += seal::wrapped(list, look, ImVec2(at.x, at.y + look.s(y)), width, 14, seal::kQuiet, words);
+      }
+    } else if (place != nullptr && !djinn_hint_) {
+      const char* ask = i18n::tr("Show a hint to where it is");
+      const float w = seal::text_size(look, 13, ask, true).x / look.u + 28;
+      if (seal::pill(look, "##hint", ImVec2(at.x, at.y + look.s(2)), ImVec2(at.x + look.s(w), at.y + look.s(30)), ask, 13, seal::kGold, 0,
+                     seal::kBright))
+        djinn_hint_ = true;
+      y += 32;
+      ImGui::SetCursorScreenPos(at);
+    }
+    ImGui::Dummy(ImVec2(look.s(width), look.s(y)));
   }
   ImGui::EndChild();
+  pop_tracker_scrollbar();
 }
 
 bool GameScreen::debug_hotkey(SDL_Scancode code, SDL_GamepadButton button) {
@@ -2892,7 +3739,7 @@ bool GameScreen::hold_if_paused() {
   for (;;) {
     if (!handle_events()) return false;
     if (menu_open_ && !run_menu()) return false;
-    if (app_.settings.revision() != settings_seen_) apply_settings(false);
+    if (settings_stale()) apply_settings(false);
     draw();
     if (capture_asked_) capture_this_frame();
     if (overlay_shown_) draw_overlay();
@@ -2918,6 +3765,33 @@ void GameScreen::draw_overlay() {
 }
 
 void GameScreen::draw_speed() {
+  // A note at the foot of the window, in the program's own text (umlauts
+  // too): the graphics lowered (count_rates()), or the settings set anew at
+  // this start (App::settings_note).
+  if (note_until_ == 0 && !app_.settings_note.empty()) {
+    note_ = std::move(app_.settings_note);
+    app_.settings_note.clear();
+    note_until_ = SDL_GetTicksNS() + 12'000'000'000ull;
+  }
+  if (note_until_ != 0 && !menu_open_) {
+    if (SDL_GetTicksNS() >= note_until_) {
+      note_until_ = 0;
+    } else {
+      app_.gui.begin_frame();
+      const ImGuiViewport* view = ImGui::GetMainViewport();
+      ImGui::SetNextWindowPos(ImVec2(view->WorkPos.x + view->WorkSize.x * 0.5f, view->WorkPos.y + view->WorkSize.y - 12),
+                              ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+      ImGui::SetNextWindowBgAlpha(0.85f);
+      ImGui::PushTextWrapPos(view->WorkSize.x * 0.8f);
+      ImGui::Begin("##note", nullptr,
+                   ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize |
+                       ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
+      ImGui::TextUnformatted(note_.c_str());
+      ImGui::End();
+      ImGui::PopTextWrapPos();
+      app_.gui.end_frame();
+    }
+  }
   const unsigned speed = speed_now();
   if (speed <= 1 || overlay_shown_) return;
   draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
@@ -3182,15 +4056,16 @@ void GameScreen::write_perf_report() {
     const auto path_2d = [&](int i) { return (i == 0 ? last.top_2d_gpu : last.bottom_2d_gpu) ? "gpu" : "processor"; };
     int w = 0, h = 0;
     SDL_GetWindowSizeInPixels(app_.window, &w, &h);
-    const char* filter = filter_ == gfx::ScreenFilter::SharpSmoothEdges ? "sharp pixels, smooth edges"
-                         : filter_ == gfx::ScreenFilter::Smooth         ? "smooth"
-                                                                        : "sharp";
+    const char* filter = filter_name(filter_);
+    // Automatic: "auto 356" (DS pixels across), else the aspect's name.
+    const std::string aspect_name =
+        wide_fills_ ? "auto " + std::to_string(static_cast<int>(aspect_.ds_width())) : std::string(aspect_.name());
     char summary[512];
     std::snprintf(summary, sizeof summary,
                   "scale %lld, 3D %dx (%s), widescreen %s (HUD %s), 3D by %s, 2D top %s / bottom %s, filter %s, "
                   "textures %s, window %d x %d%s, vsync %s",
                   st.number(key::kScale), hardware ? scale_3d() : 1, st.choice(key::k3DResolution).c_str(),
-                  std::string(aspect_.name()).c_str(), st.choice(key::kWidescreenHud).c_str(), hardware ? "gpu" : "processor", path_2d(0),
+                  aspect_name.c_str(), st.choice(key::kWidescreenHud).c_str(), hardware ? "gpu" : "processor", path_2d(0),
                   path_2d(1), filter, st.choice(key::kTextures).c_str(), w, h,
                   fullscreen_applied_ ? " full screen" : "", vsync_mode_.c_str());
     t.text("summary", summary);
@@ -3198,7 +4073,7 @@ void GameScreen::write_perf_report() {
     t.text("resolution_3d_setting", st.choice(key::k3DResolution));
     t.number("resolution_3d", hardware ? scale_3d() : 1);
     t.flag("widescreen", wide_);
-    t.text("widescreen_aspect", std::string(aspect_.name()));
+    t.text("widescreen_aspect", aspect_name);
     t.text("widescreen_hud", st.choice(key::kWidescreenHud));
     t.text("renderer_3d", hardware ? "gpu" : "processor");
     t.text("renderer_2d_top", path_2d(0));

@@ -23,11 +23,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
-            asset: bright-dawn-linux-x86_64.tar.gz
+            asset: silver-dawn-linux-x86_64.tar.gz
             tar: czf
             format: ""
           - os: windows-2022
-            asset: bright-dawn-windows-x86_64.zip
+            asset: silver-dawn-windows-x86_64.zip
             tar: cf
             format: --format=zip
     runs-on: ${{ matrix.os }}
@@ -36,6 +36,11 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Every commit and tag: the launcher's list of what is new is made
+          # from the release notes since the earlier pre-releases
+          # (tools/release/whats_new.py).
+          fetch-depth: 0
       # The guest test image is cross-compiled for ARM with Clang and LLD.
       # SDL, built into the window program, needs the headers of the window
       # systems, controllers and sound systems it is to support; it loads
@@ -66,34 +71,39 @@ jobs:
         run: ctest --test-dir build -C Release --output-on-failure
       - name: Package
         run: |
-          cmake --install build --config Release --prefix package/bright-dawn
-          # Silver Dusk's town builder (MIT, built on DawnLab), from its own
-          # release, pinned and checked: the launcher's Silver Dusk page opens
-          # the ROM in it and builds and plays the ROM it writes.
-          sd_tag=0.2.8Beta
+          # One folder, "Silver Dawn", with the program, its licences, a
+          # README, the builder (with which the launcher sets the game up)
+          # and Silver Dusk in a folder of its own: the program is the only
+          # one at the top, to be started.
+          pkg="package/Silver Dawn"
+          cmake --install build --config Release --prefix "$pkg"
+          # Silver Dusk's mod kit (MIT, built on DawnLab), from its own
+          # release, pinned and checked: the launcher's Mods page opens the
+          # ROM in it and sets up and plays the ROM it writes.
+          sd_tag=0.2.9Beta
           sd_url=https://github.com/Herzi99/SilverDusk/releases/download/$sd_tag
+          mkdir -p "$pkg/Silver Dusk"
           if [ "$RUNNER_OS" = Windows ]; then
             curl -fsSL -o silverdusk.zip "$sd_url/SilverDusk-Windows.zip"
-            echo "f2263c56331a12d8c6f88b5258e6606f838ecc559faf2e6fee19b53a0abb8e9a  silverdusk.zip" | sha256sum -c -
-            (cd package/bright-dawn && cmake -E tar xf ../../silverdusk.zip)
-            sd_files="SilverDusk.exe SilverDusk_Baukasten.html"
+            echo "7cbb600c40b2dcfecc678a9a7f8303a06f415f95fd78ed3bb5dadc5fd7f55198  silverdusk.zip" | sha256sum -c -
+            (cd "$pkg/Silver Dusk" && cmake -E tar xf ../../../silverdusk.zip)
+            sd_files=$'Silver Dusk/SilverDusk.exe\nSilver Dusk/SilverDusk_Baukasten.html'
           else
             curl -fsSL -o silverdusk.tar.gz "$sd_url/SilverDusk-Linux.tar.gz"
-            echo "18f4dbd2f7a0e719643b4c1f7c1063db3d49dc2bde6ca242e683c121d61eff9e  silverdusk.tar.gz" | sha256sum -c -
-            tar -xzf silverdusk.tar.gz -C package/bright-dawn silverdusk
-            sd_files="silverdusk"
+            echo "52184778b3836c62225a353cba592c391f3032e0d790a99154433e4472dfc604  silverdusk.tar.gz" | sha256sum -c -
+            tar -xzf silverdusk.tar.gz -C "$pkg/Silver Dusk" silverdusk
+            sd_files="Silver Dusk/silverdusk"
           fi
           { curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$sd_tag/LICENSE"; echo;
             curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$sd_tag/NOTICE.md"; } \
-            > package/bright-dawn/licenses/SilverDusk.txt
-          # Only what a player needs: the program, its licences, Silver Dusk's
-          # town builder, and the builder, with which the launcher builds the
-          # game library.
+            > "$pkg/licenses/SilverDusk.txt"
+          # Only what a player needs: the program, its licences, the README,
+          # Silver Dusk, and the builder.
           exe=""; if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
-          expected=$( (printf '%s\n' LICENSE.txt "bright-dawn$exe" licenses/DearImGui.txt licenses/SDL3.txt licenses/melonDS.txt \
-            licenses/SkyEmu.txt licenses/libogg.txt licenses/libvorbis.txt licenses/stb.txt licenses/SilverDusk.txt;
-            printf '%s\n' $sd_files) | LC_ALL=C sort)
-          actual=$(cd package/bright-dawn && find . -type f -not -path './builder/*' | sed 's|^[.]/||' | LC_ALL=C sort)
+          expected=$( (printf '%s\n' LICENSE.txt README.txt "silver-dawn$exe" licenses/DearImGui.txt licenses/SDL3.txt \
+            licenses/melonDS.txt licenses/SkyEmu.txt licenses/libogg.txt licenses/libvorbis.txt licenses/stb.txt \
+            licenses/xBR.txt licenses/SilverDusk.txt; printf '%s\n' "$sd_files") | LC_ALL=C sort)
+          actual=$(cd "$pkg" && find . -type f -not -path './builder/*' | sed 's|^[.]/||' | LC_ALL=C sort)
           if [ "$actual" != "$expected" ]; then
             echo "The package holds:"; echo "$actual"; echo "It should hold:"; echo "$expected"; exit 1
           fi
@@ -103,16 +113,16 @@ jobs:
           builder_expected=$( (printf '%s\n' LICENSE src/runtime/ds_cpu.h src/runtime/translated_table.h \
             src/runtime/game_library.h src/runtime/game_library_glue.cpp; git ls-files tools/gamebuilder tools/translator) \
             | LC_ALL=C sort)
-          builder_actual=$(cd package/bright-dawn/builder && find . -type f | sed 's|^[.]/||' | LC_ALL=C sort)
+          builder_actual=$(cd "$pkg/builder" && find . -type f | sed 's|^[.]/||' | LC_ALL=C sort)
           if [ "$builder_actual" != "$builder_expected" ]; then
             echo "The builder holds:"; echo "$builder_actual"; echo "It should hold:"; echo "$builder_expected"; exit 1
           fi
           py=python3; if [ "$RUNNER_OS" = Windows ]; then py=python; fi
-          "$py" package/bright-dawn/builder/tools/gamebuilder/build_game.py --help > /dev/null
-          package/bright-dawn/bright-dawn --version
-          package/bright-dawn/bright-dawn --game-key
+          "$py" "$pkg/builder/tools/gamebuilder/build_game.py" --help > /dev/null
+          "$pkg/silver-dawn" --version
+          "$pkg/silver-dawn" --game-key
           # The window must be able to open on the systems the package is for.
-          drivers=$(package/bright-dawn/bright-dawn --video-drivers)
+          drivers=$("$pkg/silver-dawn" --video-drivers)
           echo "$drivers"
           if [ "$RUNNER_OS" = Linux ]; then
             echo "$drivers" | grep -qx x11 && echo "$drivers" | grep -qx wayland
@@ -120,7 +130,7 @@ jobs:
             echo "$drivers" | grep -qx windows
           fi
           cd package
-          cmake -E tar ${{ matrix.tar }} ${{ matrix.asset }} ${{ matrix.format }} -- bright-dawn
+          cmake -E tar ${{ matrix.tar }} ${{ matrix.asset }} ${{ matrix.format }} -- "Silver Dawn"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
@@ -206,6 +216,10 @@ jobs:
         run: |
           python3 -m unittest discover -s tools/status -v
           python3 tools/status/render_map.py --check
+      # Every text the program shows has its German, Italian, French and
+      # Spanish (tools/check_translations.py).
+      - name: Check the translations
+        run: python3 tools/check_translations.py
       # Players bring their own ROM: nothing taken or made from it may be in
       # the repository, whatever its name (tools/ci/check_no_game_data.py).
       - name: Check the repository holds no game data
@@ -220,7 +234,7 @@ jobs:
           if [ -n "$left" ]; then echo "In the source archive:"; echo "$left"; exit 1; fi
       - name: Write the notes
         run: |
-          version=$(sed -n 's/^project(BrightDawn VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          version=$(sed -n 's/^project(SilverDawn VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           test -n "$version"
           python3 tools/release/release_notes.py --tag "v${version}-pre.${GITHUB_RUN_NUMBER}" \
             --repository "$GITHUB_REPOSITORY" --out release-notes.md
@@ -246,7 +260,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: bright-dawn-*
+          pattern: silver-dawn-*
           path: dist
           merge-multiple: true
       - uses: actions/download-artifact@v4
@@ -256,10 +270,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(sed -n 's/^project(BrightDawn VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          version=$(sed -n 's/^project(SilverDawn VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           test -n "$version"
           tag="v${version}-pre.${GITHUB_RUN_NUMBER}"
-          (cd dist && sha256sum bright-dawn-* > SHA256SUMS.txt)
+          (cd dist && sha256sum silver-dawn-* > SHA256SUMS.txt)
           gh release create "$tag" dist/* \
             --prerelease \
             --target "$GITHUB_SHA" \
@@ -286,7 +300,7 @@ jobs:
                   "url": url,
                   "description": (
                       "Golden Sun: Dark Dawn als natives PC-Spiel, mit Silver Dusk eingebaut.\n"
-                      "Herunterladen: bright-dawn-windows-x86_64.zip, entpacken, bright-dawn.exe starten "
+                      "Herunterladen: silver-dawn-windows-x86_64.zip, entpacken, silver-dawn.exe starten "
                       "und die eigene ROM ins Fenster ziehen.\n\n"
                       "Golden Sun: Dark Dawn as a native PC game, with Silver Dusk built in."),
                   "color": 0xC0C8D8,

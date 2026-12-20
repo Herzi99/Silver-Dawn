@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Build the game library from your own ROM: Golden Sun: Dark Dawn's code
-translated to C++ and compiled for this computer, for Bright Dawn to load.
+translated to C++ and compiled for this computer, for Silver Dawn to load.
 
 usage: build_game.py <rom> --program PATH [--out FILE] [--jobs N]
                      [--compiler COMMAND] [--temp DIR] [--keep-temp]
                      [--stop-on-stdin-eof]
        build_game.py --code DIR --program PATH ...
 
---program is the Bright Dawn program the library is for (bright-dawn, or
-bright-dawn.exe): it checks the ROM and writes out its program code, and it
+--program is the Silver Dawn program the library is for (silver-dawn, or
+silver-dawn.exe): it checks the ROM and writes out its program code, and it
 names the version the library is built for.
 
 Steps, each announced as "== N/5. <name>":
@@ -23,7 +23,7 @@ Steps, each announced as "== N/5. <name>":
   3. Translating it to C++ (tools/translator/translate_game.py).
   4. Compiling it, a file at a time, --jobs at once.
   5. Linking the game library: one file, by default bright-dawn-game.dll (or
-     .so) in the "game" folder of Bright Dawn's per-user data directory.
+     .so) in the "game" folder of Silver Dawn's per-user data directory.
 
 Everything else happens in a temporary folder that is removed afterwards,
 however the build ends (--keep-temp keeps it): the compiler, the extracted
@@ -36,7 +36,7 @@ Needs Python 3.10 or later, an internet connection for the compiler (about
 temporary folder.
 
 --stop-on-stdin-eof is for a program that runs the builder and reads its
-output (Bright Dawn's own builder page): the build stops, with the programs
+output (Silver Dawn's own builder page): the build stops, with the programs
 it started, when the standard input is closed, so that it stops when that
 program asks it to or ends.
 """
@@ -268,7 +268,7 @@ def download(url: str, sha256: str, target: Path) -> None:
                 percent = done * 100 // total
                 if percent // 5 != shown // 5:
                     shown = percent
-                    # As Make reports progress, which Bright Dawn's builder page follows.
+                    # As Make reports progress, which Silver Dawn's builder page follows.
                     OUT.say(f"[{percent:3d}%] {done // (1 << 20)} of {total // (1 << 20)} MB")
     if digest.hexdigest() != sha256:
         raise BuildError(f"the download is not what was expected (SHA-256 {digest.hexdigest()}, "
@@ -305,7 +305,7 @@ def get_zig(temp: Path) -> tuple:
 
 def compile_all(compiler: list, env, sources: list, objects: Path, flags: list, jobs: int) -> list:
     """Compiles every source, `jobs` at once. Reports each as Ninja does
-    ("[done/total] ..."), which Bright Dawn's builder page follows."""
+    ("[done/total] ..."), which Silver Dawn's builder page follows."""
     objects.mkdir(parents=True, exist_ok=True)
     outputs = []
     work = []
@@ -363,7 +363,7 @@ def main(argv: list) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("rom", type=Path, nargs="?", help="your Golden Sun: Dark Dawn ROM")
     parser.add_argument("--code", type=Path, help="program code already extracted, instead of a ROM")
-    parser.add_argument("--program", type=Path, required=True, help="the Bright Dawn program the library is for")
+    parser.add_argument("--program", type=Path, required=True, help="the Silver Dawn program the library is for")
     parser.add_argument("--out", type=Path, help=f"the library to write (default: game/{LIBRARY_NAME} in the "
                                                  "user data directory)")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="files compiled at once "
@@ -405,7 +405,7 @@ def main(argv: list) -> int:
     try:
         out = (args.out if args.out else user_data_dir() / "game" / LIBRARY_NAME).resolve()
         OUT.open_log(out.parent / "build.log")
-        OUT.say(f"Bright Dawn game builder, {time.strftime('%Y-%m-%d %H:%M:%S')}")
+        OUT.say(f"Silver Dawn game builder, {time.strftime('%Y-%m-%d %H:%M:%S')}")
         OUT.say(f"Python {platform.python_version()} on {platform.platform()} ({platform.machine()})")
         OUT.say(f"Builder: {HERE}")
         OUT.say(f"Program: {program}")
@@ -425,7 +425,7 @@ def main(argv: list) -> int:
 
         if args.temp:
             args.temp.mkdir(parents=True, exist_ok=True)
-        temp = Path(tempfile.mkdtemp(prefix="bright-dawn-build-", dir=args.temp))
+        temp = Path(tempfile.mkdtemp(prefix="silver-dawn-build-", dir=args.temp))
         OUT.say(f"Temporary folder: {temp}")
         free = shutil.disk_usage(temp).free
         if free < LEAST_FREE_SPACE:

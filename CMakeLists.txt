@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(BrightDawn VERSION 0.1.0 LANGUAGES C CXX)
+project(SilverDawn VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,7 +10,7 @@ option(BD_BUILD_TESTS "Build the unit tests" ON)
 option(BD_SANITIZE "Build with AddressSanitizer and UBSan (GCC/Clang)" OFF)
 option(BD_SANITIZE_THREAD "Build with ThreadSanitizer (GCC/Clang); not with BD_SANITIZE" OFF)
 option(BD_WERROR "Treat compiler warnings as errors" OFF)
-option(BD_BUILD_APP "Build the game window, bright-dawn (needs SDL 3)" ON)
+option(BD_BUILD_APP "Build the game window, silver-dawn (needs SDL 3)" ON)
 option(BD_SYSTEM_SDL "Use an installed SDL 3 instead of building the pinned release" OFF)
 option(BD_STATIC_RUNTIME "Link the C/C++ runtime statically, for release packages" OFF)
 
@@ -63,7 +63,7 @@ string(SUBSTRING "${bd_game_hash}" 0 16 BD_GAME_KEY)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${bd_game_inputs})
 configure_file(src/core/version.h.in ${CMAKE_BINARY_DIR}/generated/core/version.h @ONLY)
 
-# Shared compile settings. Every Bright Dawn target links this.
+# Shared compile settings. Every Silver Dawn target links this.
 add_library(bd_build_flags INTERFACE)
 if(MSVC)
   target_compile_options(bd_build_flags INTERFACE /W4 /permissive- /utf-8)
@@ -97,6 +97,8 @@ add_library(bd_core STATIC
   src/core/checksum.cpp
   src/core/i18n.cpp
   src/core/i18n_de.cpp
+  src/core/i18n_es.cpp
+  src/core/i18n_fr.cpp
   src/core/i18n_it.cpp
   src/core/log.cpp
   src/core/pixel_kernels.cpp
@@ -214,6 +216,7 @@ add_library(bd_audio STATIC
   src/audio/music_pack.cpp
   src/audio/music_replacer.cpp
   src/audio/music_voice.cpp
+  src/audio/rate_control.cpp
   src/audio/ogg_writer.cpp
   src/audio/resampler.cpp
   src/audio/vorbis_file.cpp
@@ -303,19 +306,42 @@ if(MSVC)
 else()
   target_compile_options(bd_stb_image_write PRIVATE -w -O2)
 endif()
-add_library(bd_gfx STATIC src/gfx/png_file.cpp src/gfx/screen_image.cpp src/gfx/screen_layout.cpp)
+add_library(bd_gfx STATIC src/gfx/pixel_art_scale.cpp src/gfx/png_file.cpp src/gfx/screen_image.cpp src/gfx/screen_layout.cpp)
 target_link_libraries(bd_gfx PUBLIC bd_core PRIVATE bd_stb_image_write)
 add_library(bd_input STATIC src/input/bindings.cpp)
 target_link_libraries(bd_input PUBLIC bd_core)
-# What Bright Dawn knows of the game itself: the skip of the opening,
+# What Silver Dawn knows of the game itself: the skip of the opening,
 # walking with the stick and the party walking behind the leader.
-add_library(bd_game STATIC src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp src/game/encounter_rate.cpp src/game/battle_enemies.cpp src/game/fought_enemies.cpp src/game/practice_battle.cpp src/game/djinn_count.cpp src/game/djinn_places.cpp src/game/treasure.cpp src/game/heap_extension.cpp src/game/texture_slot_extension.cpp)
+add_library(bd_game STATIC src/game/menu_wheel.cpp src/game/quick_heal.cpp src/game/quick_heal_slot.cpp src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp src/game/encounter_rate.cpp src/game/battle_enemies.cpp src/game/fought_enemies.cpp src/game/practice_battle.cpp src/game/djinn_count.cpp src/game/djinn_places.cpp src/game/treasure.cpp src/game/heap_extension.cpp src/game/texture_slot_extension.cpp)
 target_link_libraries(bd_game PUBLIC bd_core bd_runtime bd_rom)
 # What the window program's own screens show and keep, without the screens:
 # the settings and their descriptions, and following the game builder.
+# What is new in this version, for the launcher's page shown after an
+# update (ui/whats_new.h): made from the commits' release notes by
+# tools/release/whats_new.py at every build, which writes the file only when
+# it changed. Without Python, or outside a git checkout, the list is empty.
+set(bd_whats_new ${CMAKE_BINARY_DIR}/generated/ui/whats_new_notes.cpp)
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+  add_custom_target(bd_whats_new_notes
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/release/whats_new.py --repo ${CMAKE_SOURCE_DIR}
+            --version ${PROJECT_VERSION} --build-id ${BD_BUILD_ID} --out ${bd_whats_new}
+    BYPRODUCTS ${bd_whats_new}
+    COMMENT "Listing what is new in this version"
+    VERBATIM)
+endif()
+if(NOT EXISTS ${bd_whats_new})
+  file(WRITE ${bd_whats_new} "#include \"ui/whats_new.h\"\nnamespace bd::ui {\n"
+       "std::span<const NotesSection> embedded_release_notes() { return {}; }\n}  // namespace bd::ui\n")
+endif()
 add_library(bd_ui STATIC src/ui/build_progress.cpp src/ui/game_settings.cpp src/ui/problem_report.cpp
-            src/ui/save_summary.cpp src/ui/party_view.cpp src/ui/update_check.cpp src/ui/music_download.cpp)
+            src/ui/recommended_settings.cpp
+            src/ui/save_summary.cpp src/ui/party_view.cpp src/ui/update_check.cpp src/ui/music_download.cpp
+            src/ui/whats_new.cpp ${bd_whats_new})
 target_link_libraries(bd_ui PUBLIC bd_platform bd_gfx bd_input bd_assets)
+if(TARGET bd_whats_new_notes)
+  add_dependencies(bd_ui bd_whats_new_notes)
+endif()
 
 add_executable(bdtool tools/bdtool/main.cpp tools/bdtool/boot.cpp)
 target_link_libraries(bdtool PRIVATE bd_rom bd_platform bd_nds)
@@ -362,7 +388,7 @@ if(BD_BUILD_APP)
     target_compile_options(bd_imgui PRIVATE -w)
   endif()
 
-  # The window program, but for main.cpp, which bright-dawn and
+  # The window program, but for main.cpp, which silver-dawn and
   # bright-dawn-game each compile for themselves.
   add_library(bd_app STATIC
     src/app/app.cpp
@@ -380,6 +406,7 @@ if(BD_BUILD_APP)
     src/app/launcher.cpp
     src/app/menu_skin.cpp
     src/app/side_menu.cpp
+    src/app/tracker_look.cpp
     src/app/character_layer.cpp
     src/app/texture_pack.cpp
     src/app/menu_widgets.cpp
@@ -388,7 +415,8 @@ if(BD_BUILD_APP)
     src/app/frame_overlay.cpp
     src/app/controls_page.cpp
     src/app/update_check.cpp
-    src/app/music_download.cpp)
+    src/app/music_download.cpp
+    src/app/self_update.cpp)
   target_include_directories(bd_app PUBLIC src)
   # The build type, for the performance report (empty when none was named).
   target_compile_definitions(bd_app PRIVATE "BD_BUILD_TYPE=\"$<CONFIG>\"")
@@ -414,12 +442,12 @@ if(BD_BUILD_APP)
   # carries the icon too.
   set(BD_PROGRAM_ICON "")
   if(WIN32)
-    set(BD_PROGRAM_ICON src/app/icon/bright-dawn.rc)
+    set(BD_PROGRAM_ICON src/app/icon/silver-dawn.rc)
   endif()
-  add_executable(bright-dawn WIN32 src/app/main.cpp ${BD_PROGRAM_ICON})
-  target_link_libraries(bright-dawn PRIVATE bd_app)
-  set_target_properties(bright-dawn PROPERTIES BD_SYSTEM_LIBC ON)
-  bd_main_stack(bright-dawn)
+  add_executable(silver-dawn WIN32 src/app/main.cpp ${BD_PROGRAM_ICON})
+  target_link_libraries(silver-dawn PRIVATE bd_app)
+  set_target_properties(silver-dawn PROPERTIES BD_SYSTEM_LIBC ON)
+  bd_main_stack(silver-dawn)
 
   # The game with its code translated to C++, from the user's own ROM by
   # tools/gamebuilder/build_game.py. The translation is derived from the
@@ -459,13 +487,14 @@ endif()
 # copies of their code, which the program contains, as must the BSD licences
 # of libogg and libvorbis; SDL's zlib licence does not ask for it, but it is
 # shipped too.
-if(TARGET bright-dawn)
-  install(TARGETS bright-dawn RUNTIME DESTINATION .)
+if(TARGET silver-dawn)
+  install(TARGETS silver-dawn RUNTIME DESTINATION .)
   install(FILES third_party/imgui/LICENSE.txt DESTINATION licenses RENAME DearImGui.txt)
   install(FILES third_party/stb/LICENSE.txt DESTINATION licenses RENAME stb.txt)
   install(FILES ${bd_libogg_SOURCE_DIR}/COPYING DESTINATION licenses RENAME libogg.txt)
   install(FILES ${bd_libvorbis_SOURCE_DIR}/COPYING DESTINATION licenses RENAME libvorbis.txt)
   install(FILES third_party/melonds/NOTICE.txt DESTINATION licenses RENAME melonDS.txt)
+  install(FILES third_party/xbr/NOTICE.txt DESTINATION licenses RENAME xBR.txt)
   if(NOT BD_SYSTEM_SDL)
     install(FILES ${sdl3_SOURCE_DIR}/LICENSE.txt DESTINATION licenses RENAME SDL3.txt)
   endif()
@@ -482,6 +511,7 @@ if(TARGET bright-dawn)
           PATTERN "__pycache__" EXCLUDE PATTERN "*.pyc" EXCLUDE)
 endif()
 install(FILES LICENSE DESTINATION . RENAME LICENSE.txt)
+install(FILES tools/release/README.txt DESTINATION .)
 install(FILES third_party/skyemu/LICENSE DESTINATION licenses RENAME SkyEmu.txt)
 
 if(BD_BUILD_TESTS)

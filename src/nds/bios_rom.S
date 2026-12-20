@@ -1,4 +1,4 @@
-@ The code Bright Dawn puts where the DS main processor's BIOS would be.
+@ The code Silver Dawn puts where the DS main processor's BIOS would be.
 @
 @ This is not Nintendo's BIOS and contains none of it. It is the small part of
 @ a BIOS that has to run as code on the processor, because the program's own

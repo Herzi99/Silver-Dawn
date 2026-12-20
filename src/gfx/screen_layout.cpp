@@ -52,6 +52,12 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
     const double whole = std::floor(std::min((width + 0.5) / size.x, (height + 0.5) / size.y));
     if (whole >= 1) scale = whole;
   }
+  if (options.arrangement == Arrangement::SideColumn && options.scaling == Scaling::Fit) {
+    // Silver Dawn: the column made narrower, down to kSideColumnLeast, where
+    // the window is too narrow for it at the full height.
+    const double least = size.x - kScreenWidth * (kSideColumnShare - kSideColumnLeast);
+    scale = std::min(static_cast<double>(width) / least, static_cast<double>(height) / size.y);
+  }
   layout.scale = scale;
   layout.top_wide = top_is_wide(options) && options.arrangement != Arrangement::BottomOnly &&
                     options.arrangement != Arrangement::MainScreen && options.arrangement != Arrangement::SideColumn;
@@ -59,10 +65,25 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
   layout.wide_width = std::max<double>(options.wide_width, kScreenWidth);
   layout.stretch_2d = options.stretch_2d;
 
-  const Size scaled = unscaled_size(options, scale);
+  Size scaled = unscaled_size(options, scale);
   const double h = kScreenHeight * scale;
-  const double top_w = top_width(options, scale), bottom_w = bottom_width(options, scale);
+  const double top_w = top_width(options, scale);
+  double bottom_w = bottom_width(options, scale), column = kScreenWidth * kSideColumnShare * scale;
   const double gap = std::max(options.gap, 0) * scale;
+  if (options.arrangement == Arrangement::SideColumn && options.scaling == Scaling::Fit) {
+    // Silver Dawn: the column takes the window's width the touch screen
+    // leaves (more or less than its share), but never less than its least.
+    column = std::max(width - bottom_w - gap, kScreenWidth * kSideColumnLeast * scale);
+    scaled.x = column + gap + bottom_w;
+  } else if (options.scaling == Scaling::Fit && width > scaled.x) {
+    // Silver Dawn: a wide touch screen made wider by the window's width its
+    // whole DS pixels leave, where that is a DS pixel or less at each side.
+    const double free = width - scaled.x;
+    if (options.fill_width && bottom_is_wide(options) && free <= 2 * scale + 0.5) {
+      bottom_w += free;
+      scaled.x = width;
+    }
+  }
   const double left = (width - scaled.x) / 2, top = (height - scaled.y) / 2;
   if (options.arrangement == Arrangement::BottomOnly) {
     layout.top = Rect{left + bottom_w / 2, top + h / 2, 0, 0};
@@ -79,6 +100,22 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
     const double x = options.top_overlay_at < 0   ? l + margin
                      : options.top_overlay_at > 0 ? right - small_w - margin
                                                   : (l + right - small_w) / 2;
+    if (options.top_overlay && options.bottom_2d) {
+      // Beside the touch screen, never over it.
+      const double bar_left = std::max(left, 0.0), bar_right = std::max(width - (left + bottom_w), 0.0);
+      const bool at_right = options.top_overlay_at > 0 ? bar_right >= bar_left * 0.5 : bar_right > bar_left;
+      const double bar = at_right ? bar_right : bar_left;
+      const double across = std::min(small_w, bar - 2 * margin);
+      if (across >= small_w / 2) {
+        const double down = across * kScreenHeight / kScreenWidth;
+        layout.top = Rect{at_right ? width - bar_right + margin : bar_left - across - margin, std::max(top, 0.0) + margin,
+                          across, down};
+        return layout;
+      }
+      LayoutOptions stacked = options;
+      stacked.arrangement = Arrangement::StackedMain;
+      return lay_out(width, height, stacked);
+    }
     if (options.top_overlay) {
       layout.top = Rect{x, std::max(top, 0.0) + margin, small_w, small_h};
       layout.top_over_bottom = true;
@@ -89,11 +126,14 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
   }
   if (options.arrangement == Arrangement::SideColumn) {
     // The column at the left, the touch screen at the right, both at the
-    // full height; the top screen at the column's top, 4:3.
-    const double column = kScreenWidth * kSideColumnShare * scale;
-    layout.top = Rect{left, top, column, h * kSideColumnShare};
+    // full height; the top screen at the column's top, 4:3, in its middle
+    // where the column is wider (filling the window), as wide as it where
+    // it is narrower.
+    const double top_across = std::min(kScreenWidth * kSideColumnShare * scale, column);
+    const double top_down = top_across * kScreenHeight / kScreenWidth;
+    layout.top = Rect{left + (column - top_across) / 2, top, top_across, top_down};
     layout.bottom = Rect{left + column + gap, top, bottom_w, h};
-    layout.panel = Rect{left, top + h * kSideColumnShare, column, h * (1 - kSideColumnShare)};
+    layout.panel = Rect{left, top + top_down, column, h - top_down};
     return layout;
   }
   if (options.arrangement == Arrangement::StackedMain) {
@@ -117,6 +157,29 @@ ScreenLayout lay_out(int width, int height, const LayoutOptions& options) {
   layout.top = options.bottom_first ? second : first;
   layout.bottom = options.bottom_first ? first : second;
   return layout;
+}
+
+int fill_side(int width, int height, const LayoutOptions& options, int most) {
+  if (width <= 0 || height <= 0 || most <= 0) return 0;
+  LayoutOptions narrow = options;
+  narrow.wide_screen = 1;
+  narrow.wide_width = kScreenWidth;
+  // The height does not change with the touch screen's width.
+  const Size size = unscaled_size(narrow);
+  double scale = height / size.y;
+  if (options.scaling == Scaling::WholeNumbers) {
+    const double whole = std::floor((height + 0.5) / size.y);
+    if (whole >= 1) scale = whole;
+  }
+  // What the rest of the arrangement takes of the width, in DS pixels.
+  const double gap = std::max(options.gap, 0);
+  const double others = options.arrangement == Arrangement::SideColumn   ? gap + kScreenWidth * kSideColumnShare
+                        : options.arrangement == Arrangement::SideBySide ? gap + kScreenWidth
+                                                                         : 0.0;
+  const double across = width / scale - others;
+  const double side = std::floor((across - kScreenWidth) / 2 + 1e-6);
+  if (side <= 0) return 0;
+  return side >= most ? most : static_cast<int>(side);
 }
 
 Point window_size(int scale, const LayoutOptions& options) {
@@ -183,7 +246,7 @@ int prescale_factor(double scale, int largest_texture) {
 }
 
 int enlarge_factor(ScreenFilter filter, double scale, int largest_texture, int made_at) {
-  if (filter != ScreenFilter::SharpSmoothEdges || made_at < 1) return made_at;
+  if ((filter != ScreenFilter::SharpSmoothEdges && filter != ScreenFilter::SmoothPixelArt) || made_at < 1) return made_at;
   // The smallest whole multiple of the picture at or above the scale, so that
   // each of its pixels stays a block and the smoothing only shrinks.
   const int at_least = prescale_factor(scale, 1 << 30);
