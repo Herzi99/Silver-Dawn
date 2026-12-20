@@ -521,6 +521,11 @@ class GameScreen {
   static constexpr double kSlowFrames = 57;
   static constexpr int kSlowSeconds = 5;
   int slow_seconds_ = 0;
+  // For tests (SD_MENU_AT): the frames to open the menu at, the next, and
+  // the menu's pictures left before it closes by itself.
+  std::vector<std::uint64_t> menu_at_;
+  std::size_t menu_at_next_ = 0;
+  int scripted_menu_pictures_ = 0;
   bool slow_told_ = false;
   bool captured_ = false;
   bool menu_open_ = false;
