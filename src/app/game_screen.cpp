@@ -92,13 +92,26 @@ GameScreen::GameScreen(App& app, nds::Console& console, bool can_go_back)
   connect_party_follow();
 }
 
+void GameScreen::FieldHook::before(runtime::Machine& machine) {
+  screen.party_follow_.before(machine);
+  // The quick heal's sound, played by the game's own code on the field.
+  if (screen.heal_sound_wanted_) {
+    screen.heal_sound_wanted_ = false;
+    if (!machine.call_guest_first(game::QuickHeal::kPlaySound,
+                                  {game::QuickHeal::kHealSound, game::QuickHeal::kHealVolume, 0, 0}, nullptr))
+      log::debug("game", "quick heal: its sound could not be played");
+  }
+}
+
+void GameScreen::FieldHook::after(runtime::Machine& machine) { screen.party_follow_.after(machine); }
+
 void GameScreen::connect_party_follow() {
-  console_->machine().set_call_hook(game::PartyFollow::kHookAddress, &party_follow_);
+  console_->machine().set_call_hook(game::PartyFollow::kHookAddress, &field_hook_);
   // The quick heal's slot drawn again as each picture begins: the game
   // writes its sprites in the vertical blank, after apply_input.
   console_->on_first_line = [this] {
     ConsoleVideo video(*console_);
-    heal_slot_.frame(video, slot_on_, slot_usable_);
+    heal_slot_.frame(video, slot_on_, slot_usable_, slot_cure_);
   };
 }
 
@@ -1694,12 +1707,36 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     const bool on = config.quick_heal && game::QuickHeal::known_game(memory) && game::BattleEnemies::read(memory).empty();
     ConsoleVideo video(*console_);
     const std::vector<game::HealMember> party = on ? game::QuickHeal::read_party(memory) : std::vector<game::HealMember>{};
+    // R is Cure for the game while the field is shown and the quick heal is
+    // on, so that it draws Cure's icon in the slot (kept by the slot); the
+    // player's own R back everywhere else (the menu, where it is chosen and
+    // the game saved: a saved Cure on R would be cast by R, which the game
+    // cannot do) and when the quick heal is off.
+    if (game::QuickHeal::known_game(memory)) {
+      const std::uint16_t r = game::read16(memory, game::QuickHeal::kShortcutR);
+      if (config.quick_heal && field) {
+        if (r != game::QuickHeal::kCureShortcut) {
+          player_r_ = r;
+          have_player_r_ = true;
+          game::write16(memory, game::QuickHeal::kShortcutR, game::QuickHeal::kCureShortcut);
+          cure_frames_ = 0;
+        } else if (cure_frames_ < 1000) {
+          ++cure_frames_;
+        }
+      } else if (have_player_r_ && r == game::QuickHeal::kCureShortcut) {
+        game::write16(memory, game::QuickHeal::kShortcutR, player_r_);
+        have_player_r_ = false;
+        cure_frames_ = 0;
+      }
+    }
     slot_on_ = on;
     slot_usable_ = on && (game::QuickHeal::can_heal(party) || game::QuickHeal::can_revive(party));
-    heal_slot_.frame(video, slot_on_, slot_usable_);
+    slot_cure_ = cure_frames_ >= 2;
+    heal_slot_.frame(video, slot_on_, slot_usable_, slot_cure_);
+    keep_cure_icon(video);
     bool wanted = false;
     const bool r = (held & kQuickHealButton) != 0;
-    if (config.quick_heal && field) {
+    if (config.quick_heal && (field || heal_slot_.showing())) {
       if (r && !r_was_held_) wanted = true;
       held &= ~kQuickHealButton;
     }
@@ -1801,6 +1838,44 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   console_->display().set_modern_effects(config.modern_effects);
 }
 
+// Cure's icon as the game drew it, kept in the user data folder for the
+// next start (game/quick_heal_slot.h): 1024 bytes of palette entries, then
+// 256 colours of 16 bits.
+std::filesystem::path GameScreen::cure_icon_file() const {
+  return app_.user_data.empty() ? std::filesystem::path() : app_.user_data / "quick_heal_icon.bin";
+}
+
+void GameScreen::keep_cure_icon(game::GuestMemory& video) {
+  if (!cure_icon_read_) {
+    cure_icon_read_ = true;
+    if (const std::filesystem::path file = cure_icon_file(); !file.empty()) {
+      std::ifstream in(file, std::ios::binary);
+      game::QuickHealSlot::IconPicture icon{};
+      std::array<std::uint8_t, 512> bytes{};
+      if (in.read(reinterpret_cast<char*>(icon.data()), icon.size()) && in.read(reinterpret_cast<char*>(bytes.data()), bytes.size())) {
+        std::array<std::uint16_t, 256> colours{};
+        for (std::size_t i = 0; i < colours.size(); ++i)
+          colours[i] = static_cast<std::uint16_t>(bytes[2 * i] | (bytes[2 * i + 1] << 8));
+        heal_slot_.load_cure_icon(icon, colours);
+      }
+    }
+  }
+  if (cure_icon_kept_) return;
+  game::QuickHealSlot::IconPicture icon{};
+  std::array<std::uint16_t, 256> colours{};
+  if (!heal_slot_.cure_icon(video, icon, colours)) return;
+  cure_icon_kept_ = true;
+  if (const std::filesystem::path file = cure_icon_file(); !file.empty()) {
+    std::ofstream out(file, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(icon.data()), static_cast<std::streamsize>(icon.size()));
+    for (const std::uint16_t c : colours) {
+      const char two[2] = {static_cast<char>(c & 0xFF), static_cast<char>(c >> 8)};
+      out.write(two, 2);
+    }
+    if (out) log::info("game", "quick heal: Cure's icon kept for the next start");
+  }
+}
+
 void GameScreen::quick_heal(game::GuestMemory& memory, bool field) {
   using game::QuickHeal;
   if (!field || !QuickHeal::known_game(memory)) {
@@ -1823,6 +1898,7 @@ void GameScreen::quick_heal(game::GuestMemory& memory, bool field) {
   if (kernel_text_.size() > QuickHeal::kAbilityNames)
     spells.assign(kernel_text_.begin() + static_cast<std::ptrdiff_t>(QuickHeal::kAbilityNames), kernel_text_.end());
   int pp = 0;
+  if (!casts.empty()) heal_sound_wanted_ = true;
   for (const game::HealCast& c : casts) {
     log::info("game", "quick heal: " + QuickHeal::describe(c, names, spells));
     pp += c.spell.pp;

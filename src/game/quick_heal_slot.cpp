@@ -74,7 +74,8 @@ void QuickHealSlot::write_picture(GuestMemory& video, std::uint32_t tiles, const
     }
 }
 
-bool QuickHealSlot::compose(const Picture& game, Picture& out) {
+bool QuickHealSlot::compose(const Picture& game, Picture& out, const IconPicture* icon,
+                            const std::array<std::uint8_t, 256>* remap) {
   const auto at = [&](int x, int y) { return game[static_cast<std::size_t>(y * kFrameWidth + x)]; };
   // The square's top row and its outer column; the element's right edge.
   int top = -1;
@@ -102,6 +103,21 @@ bool QuickHealSlot::compose(const Picture& game, Picture& out) {
       const int from = x <= kMiddle || shadow ? x : kDivider - x;
       out[static_cast<std::size_t>(y * kFrameWidth + x + move)] = at(from, y);
     }
+  }
+  if (icon != nullptr) {
+    // As the game places its icon sprite over the frame, moved with the
+    // square, within the square's interior.
+    for (int y = 0; y < 32; ++y)
+      for (int x = 0; x < 32; ++x) {
+        std::uint8_t v = (*icon)[static_cast<std::size_t>(y * 32 + x)];
+        const int fx = kIconDx + x, row = kIconDy + y;  // In the frame sprite.
+        if (v == 0 || fx < kInteriorX || fx > kDivider - kInteriorX || row < top + kInteriorY ||
+            row >= top + kInteriorY + kIconHeight)
+          continue;
+        if (remap != nullptr) v = (*remap)[v];
+        out[static_cast<std::size_t>(row * kFrameWidth + move + fx)] = v;
+      }
+    return true;
   }
   for (int y = 0; y < kIconHeight; ++y)
     for (int x = 0; x < kIconWidth; ++x) {
@@ -156,9 +172,9 @@ bool QuickHealSlot::find(const GuestMemory& video, Found& found) const {
 }
 
 bool QuickHealSlot::palette_free(const GuestMemory& video) const {
-  for (unsigned k = 0; k < kColours; ++k) {
+  for (unsigned k = 0; k < kMostIconColours; ++k) {
     const std::uint16_t c = half(video, kSpritePalette + 2 * (kFirstColour + k));
-    if (c != 0 && c != kIconColours[k] && c != grey(kIconColours[k])) return false;
+    if (c != 0 && c != colours_[k]) return false;
   }
   return true;
 }
@@ -182,11 +198,32 @@ void QuickHealSlot::put_back(GuestMemory& video) {
   icon_tiles_ = 0;
   icon_games_.clear();
   if (colours_written_ && palette_free(video))
-    for (unsigned k = 0; k < kColours; ++k) set_half(video, kSpritePalette + 2 * (kFirstColour + k), 0);
+    for (unsigned k = 0; k < kMostIconColours; ++k) set_half(video, kSpritePalette + 2 * (kFirstColour + k), 0);
   colours_written_ = false;
+  colours_.fill(0);
+  made_as_ = -1;
 }
 
-bool QuickHealSlot::frame(GuestMemory& video, bool shown, bool usable) {
+void QuickHealSlot::load_cure_icon(const IconPicture& icon, const std::array<std::uint16_t, 256>& colours) {
+  if (have_cure_) return;
+  cure_icon_ = icon;
+  cure_colours_ = colours;
+  for (const std::uint8_t v : icon)
+    if (v != 0 && colours[v] == 0) return;  // A colour not known: not used.
+  have_cure_ = cure_loaded_ = true;
+  made_as_ = -1;
+}
+
+bool QuickHealSlot::cure_icon(const GuestMemory& video, IconPicture& icon, std::array<std::uint16_t, 256>& colours) const {
+  if (!have_cure_ || cure_loaded_) return false;
+  icon = cure_icon_;
+  colours.fill(0);
+  for (const std::uint8_t v : icon)
+    if (v != 0) colours[v] = static_cast<std::uint16_t>(half(video, kSpritePalette + 2u * v) | 0x8000);
+  return true;
+}
+
+bool QuickHealSlot::frame(GuestMemory& video, bool shown, bool usable, bool cure) {
   showing_ = false;
   if (!shown) {
     put_back(video);
@@ -194,19 +231,8 @@ bool QuickHealSlot::frame(GuestMemory& video, bool shown, bool usable) {
   }
   Found found;
   if (!find(video, found) || !palette_free(video)) return false;
-  Picture now{};
-  read_picture(video, found.tiles, now);
-  if (!(found.tiles == written_at_ && now == written_)) {
-    Picture made{};
-    if (!compose(now, made)) return false;
-    games_ = now;
-    written_ = made;
-    written_at_ = found.tiles;
-    write_picture(video, found.tiles, made);
-  }
-  for (unsigned k = 0; k < kColours; ++k)
-    set_half(video, kSpritePalette + 2 * (kFirstColour + k), usable ? kIconColours[k] : grey(kIconColours[k]));
-  colours_written_ = true;
+  // The icon sprite: hidden, its tiles emptied (the game's kept when it
+  // draws them anew); Cure's kept when R is Cure.
   if (found.icon >= 0) {
     const std::uint32_t address = kSprites + 8 * static_cast<std::uint32_t>(found.icon);
     const std::uint32_t w0 = video.read32(address);
@@ -216,7 +242,6 @@ bool QuickHealSlot::frame(GuestMemory& video, bool shown, bool usable) {
       icon_hidden_ = w0 | 0x0200;  // Not drawn.
       video.write32(address, icon_hidden_);
     }
-    // Its tiles empty: the game's kept when it draws them anew.
     std::vector<std::uint32_t> now_icon(kIconBytes / 4);
     bool empty = true;
     for (std::uint32_t k = 0; k < kIconBytes; k += 4) {
@@ -227,8 +252,64 @@ bool QuickHealSlot::frame(GuestMemory& video, bool shown, bool usable) {
       if (!empty || icon_games_.empty()) icon_games_ = now_icon;
       icon_tiles_ = found.icon_tiles;
       for (std::uint32_t k = 0; k < kIconBytes; k += 4) video.write32(found.icon_tiles + k, 0);
+      if (!empty && cure) {
+        // 32 by 32 in 256 colours: four tiles across, 64 bytes each.
+        for (int y = 0; y < 32; ++y)
+          for (int x = 0; x < 32; ++x) {
+            const std::uint32_t at = static_cast<std::uint32_t>(((y / 8) * 4 + x / 8) * 64 + (y % 8) * 8 + x % 8);
+            cure_icon_[static_cast<std::size_t>(y * 32 + x)] = static_cast<std::uint8_t>(now_icon[at / 4] >> (8 * (at % 4)));
+          }
+        have_cure_ = true;
+        cure_loaded_ = false;
+        made_as_ = -1;
+      }
     }
   }
+  // Cure's icon, greyed through grey copies of its colours; else Silver
+  // Dawn's own.
+  std::array<std::uint8_t, 256> remap{};
+  std::array<std::uint16_t, kMostIconColours> colours{};
+  unsigned used = 0;
+  bool cure_icon = have_cure_;
+  if (cure_icon && cure_loaded_)
+    for (int v = 1; v < 256 && cure_icon; ++v)
+      if (const std::uint16_t c = cure_colours_[static_cast<std::size_t>(v)];
+          (c & 0x8000) != 0 && (half(video, kSpritePalette + 2 * static_cast<std::uint32_t>(v)) & 0x7FFF) != (c & 0x7FFF))
+        cure_icon = false;
+  if (cure_icon && !usable) {
+    for (const std::uint8_t v : cure_icon_) {
+      if (v == 0 || remap[v] != 0) continue;
+      if (used == kMostIconColours) {
+        cure_icon = false;
+        break;
+      }
+      colours[used] = grey(half(video, kSpritePalette + 2 * v));
+      remap[v] = static_cast<std::uint8_t>(kFirstColour + used++);
+    }
+  }
+  if (!cure_icon) {
+    used = kColours;
+    for (unsigned k = 0; k < kColours; ++k) colours[k] = usable ? kIconColours[k] : grey(kIconColours[k]);
+  }
+  const int made_as = cure_icon ? (usable ? 1 : 2) : 0;  // Silver Dawn's greys by its colours alone.
+  Picture now{};
+  read_picture(video, found.tiles, now);
+  if (!(found.tiles == written_at_ && now == written_) || made_as != made_as_) {
+    const Picture& game = found.tiles == written_at_ && now == written_ ? games_ : now;
+    Picture made{};
+    if (!compose(game, made, cure_icon ? &cure_icon_ : nullptr, cure_icon && !usable ? &remap : nullptr)) return false;
+    games_ = game;
+    written_ = made;
+    written_at_ = found.tiles;
+    made_as_ = made_as;
+    write_picture(video, found.tiles, made);
+  }
+  for (unsigned k = 0; k < kMostIconColours; ++k) {
+    const std::uint16_t c = k < used ? colours[k] : 0;
+    set_half(video, kSpritePalette + 2 * (kFirstColour + k), c);
+    colours_[k] = c;
+  }
+  colours_written_ = true;
   showing_ = true;
   // The square, where it is now drawn on the touch screen.
   int least = kFrameWidth, most = -1;

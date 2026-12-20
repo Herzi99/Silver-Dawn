@@ -169,3 +169,69 @@ TEST(quick_heal_slot_changes_the_sprites_and_puts_them_back) {
   QuickHealSlot::read_picture(m, tiles, now);
   CHECK(now == r_element());
 }
+
+TEST(quick_heal_slot_shows_cures_icon_as_the_game_draws_it) {
+  // Cure's icon: a square of entry 0x40 in the icon sprite's pixels, where
+  // the game puts its icons over the interior.
+  QuickHealSlot::IconPicture icon{};
+  for (int y = 8; y < 20; ++y)
+    for (int x = 10; x < 20; ++x) icon[static_cast<std::size_t>(y * 32 + x)] = 0x40;
+  icon[0] = 0x41;  // Outside the interior: left out.
+  Picture out{};
+  REQUIRE(QuickHealSlot::compose(r_element(), out, &icon));
+  constexpr int kMove = 12;
+  CHECK(at(out, 10 - 3 + kMove, 8 + 4) == 0x40);
+  CHECK(at(out, 19 - 3 + kMove, 19 + 4) == 0x40);
+  for (const std::uint8_t v : out) CHECK(v != 0x41 && v < QuickHealSlot::kFirstColour);
+  // Greyed: through the map given.
+  std::array<std::uint8_t, 256> remap{};
+  remap[0x40] = QuickHealSlot::kFirstColour;
+  REQUIRE(QuickHealSlot::compose(r_element(), out, &icon, &remap));
+  CHECK(at(out, 10 - 3 + kMove, 8 + 4) == QuickHealSlot::kFirstColour);
+}
+
+TEST(quick_heal_slot_keeps_cures_icon_and_greys_it) {
+  Memory m;
+  m.words[QuickHealSlot::kDisplayControl] = (1u << 12) | (1u << 4);
+  const std::uint32_t frame_a0 = (1u << 14) | (1u << 13) | (256 - 8), frame_a1 = (3u << 14) | 219;
+  const std::uint32_t icon_a0 = (1u << 13) | (256 - 4), icon_a1 = (2u << 14) | 216;
+  m.words[QuickHealSlot::kSprites + 8 * 3] = frame_a0 | (frame_a1 << 16);
+  m.words[QuickHealSlot::kSprites + 8 * 3 + 4] = 144;
+  m.words[QuickHealSlot::kSprites + 8 * 1] = icon_a0 | (icon_a1 << 16);
+  m.words[QuickHealSlot::kSprites + 8 * 1 + 4] = 48;
+  for (std::uint32_t i = 0; i < 128; ++i)
+    if (i != 1 && i != 3) m.words[QuickHealSlot::kSprites + 8 * i] = 0x0200;
+  const std::uint32_t tiles = QuickHealSlot::kSpriteTiles + 144 * 32, icon_tiles = QuickHealSlot::kSpriteTiles + 48 * 32;
+  QuickHealSlot::write_picture(m, tiles, r_element());
+  // Entry 0x40 (a colour of the game's palette) in the icon's tile 5
+  // (second row, second column: pixels 8 to 15 both ways).
+  for (std::uint32_t k = 0; k < 64; k += 4) m.words[icon_tiles + 5 * 64 + k] = 0x40404040u;
+  m.words[QuickHealSlot::kSpritePalette + 0x80] = 0x7C1F;  // Entry 0x40.
+
+  QuickHealSlot slot;
+  CHECK(slot.frame(m, true, true, true));
+  CHECK(slot.has_cure_icon());
+  Picture now{};
+  QuickHealSlot::read_picture(m, tiles, now);
+  CHECK(at(now, 8 - 3 + 12, 8 + 4) == 0x40);  // Cure's own entry.
+  // Greyed: a grey copy of its colour in the slot's entries.
+  CHECK(slot.frame(m, true, false, true));
+  QuickHealSlot::read_picture(m, tiles, now);
+  CHECK(at(now, 8 - 3 + 12, 8 + 4) == QuickHealSlot::kFirstColour);
+  CHECK((m.read32(QuickHealSlot::kSpritePalette + 2 * QuickHealSlot::kFirstColour) & 0xFFFF) == QuickHealSlot::grey(0x7C1F));
+  // Kept for the next start, with its colours; loaded, used while the
+  // palette is the same.
+  QuickHealSlot::IconPicture icon{};
+  std::array<std::uint16_t, 256> colours{};
+  REQUIRE(slot.cure_icon(m, icon, colours));
+  CHECK(colours[0x40] == (0x7C1F | 0x8000));
+  QuickHealSlot next;
+  next.load_cure_icon(icon, colours);
+  CHECK(next.has_cure_icon());
+  QuickHealSlot::write_picture(m, tiles, r_element());
+  for (unsigned k = 0; k < QuickHealSlot::kMostIconColours; k += 2)
+    m.words[QuickHealSlot::kSpritePalette + 2 * (QuickHealSlot::kFirstColour + k)] = 0;  // A new start.
+  CHECK(next.frame(m, true, true, false));
+  QuickHealSlot::read_picture(m, tiles, now);
+  CHECK(at(now, 8 - 3 + 12, 8 + 4) == 0x40);
+}

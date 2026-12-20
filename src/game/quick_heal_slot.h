@@ -20,9 +20,15 @@
 // own pixels as it made them: the square alone, its right half the mirror
 // of its left half (so that its right side is an outer edge, as its left
 // is; the shadow rows go on to the new right end), moved right so that its
-// right edge is where the tab's was, the icon in its interior (in colours
-// of the sprite palette's free entries, kFirstColour on: free while they
-// are 0 or this icon's); and the Psynergy's icon sprite is hidden. The game
+// right edge is where the tab's was, the icon in its interior; and the
+// Psynergy's icon sprite is hidden. The icon is the game's own for Cure:
+// while the quick heal is on, R is Cure for the game on the field
+// (game::QuickHeal::kShortcutR), so the game draws Cure's icon there, which
+// is kept as it was drawn (and from one start to the next, by the program).
+// Until then, Silver Dawn's own picture is shown (in colours of the sprite
+// palette's free entries, kFirstColour on: free while they are 0 or what
+// this wrote there; greyed, Cure's icon is drawn with grey copies of its
+// colours there). The game
 // still sees its own sprites: only what they show changes, so the slot
 // scales, moves (the widescreen HUD) and fades with the game's picture. The
 // tiles are written only when the game's change (it draws them anew when R
@@ -66,14 +72,31 @@ class QuickHealSlot {
 
   // The frame as a picture of palette entries (0: none), row by row.
   using Picture = std::array<std::uint8_t, kFrameWidth * kFrameHeight>;
-  // The game's frame made into the quick heal's (with the icon in colours
-  // from kFirstColour); false if it does not look like the R slot's.
-  static bool compose(const Picture& game, Picture& out);
+  // The game's own Psynergy icon (the icon sprite's pixels, row by row): the
+  // quick heal shows the game's icon for Cure when it has it.
+  using IconPicture = std::array<std::uint8_t, 32 * 32>;
+  static constexpr unsigned kMostIconColours = 16;  // Entries from kFirstColour the slot may use.
+  // The game's frame made into the quick heal's, with `icon` (its entries
+  // through `remap`, if given) in the square's interior as the game places
+  // it, or else Silver Dawn's own (in colours from kFirstColour); false if
+  // it does not look like the R slot's.
+  static bool compose(const Picture& game, Picture& out, const IconPicture* icon = nullptr,
+                      const std::array<std::uint8_t, 256>* remap = nullptr);
 
   // Once a frame on the field (`shown`: the slot is to show the quick heal;
   // `usable`: someone can heal, else greyed). Returns whether the slot was
   // found and shows it. With `shown` false, what was changed is put back.
-  bool frame(GuestMemory& video, bool shown, bool usable);
+  // `cure`: the game's R shortcut is Cure now (game::QuickHeal::kCureShortcut),
+  // so that the icon it draws in the slot is Cure's, to keep and show.
+  bool frame(GuestMemory& video, bool shown, bool usable, bool cure = false);
+  bool has_cure_icon() const { return have_cure_; }
+  // Cure's icon kept from an earlier start (the game draws its R slot once
+  // as the field is first shown, before R can be made Cure), with the
+  // colours of the entries it uses: used only while the palette still has
+  // them (bit 15 set for each entry it uses). And as now kept, with those
+  // colours (false if none, or only the one loaded).
+  void load_cure_icon(const IconPicture& icon, const std::array<std::uint16_t, 256>& colours);
+  bool cure_icon(const GuestMemory& video, IconPicture& icon, std::array<std::uint16_t, 256>& colours) const;
   // Whether the slot showed the quick heal in the last frame() (and where,
   // on the DS's touch screen: x0 up to x1, y0 up to y1).
   bool showing() const { return showing_; }
@@ -112,6 +135,14 @@ class QuickHealSlot {
   std::uint32_t icon_tiles_ = 0;
   std::vector<std::uint32_t> icon_games_;
   bool colours_written_ = false;
+  std::array<std::uint16_t, kMostIconColours> colours_{};  // What was written there.
+  // Cure's icon as the game drew it, and how the frame was last made (0
+  // Silver Dawn's icon, 1 Cure's, 2 Cure's greyed).
+  IconPicture cure_icon_{};
+  bool have_cure_ = false;
+  bool cure_loaded_ = false;  // From an earlier start, not yet seen drawn.
+  std::array<std::uint16_t, 256> cure_colours_{};
+  int made_as_ = -1;
 };
 
 }  // namespace bd::game

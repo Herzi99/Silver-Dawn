@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <filesystem>
 #include <random>
 #include <SDL3/SDL.h>
 
@@ -569,7 +570,14 @@ class GameScreen {
   bool r_was_held_ = false;
   bool slot_touched_ = false;  // A touch began on the slot (and is kept from the game).
   game::QuickHealSlot heal_slot_;
-  bool slot_on_ = false, slot_usable_ = false;  // For the slot as each picture begins (emulation thread).
+  bool slot_on_ = false, slot_usable_ = false, slot_cure_ = false;  // For the slot as each picture begins (emulation thread).
+  // The player's own R shortcut, kept while R is Cure; how long R has been Cure.
+  std::uint16_t player_r_ = 0;
+  bool have_player_r_ = false;
+  int cure_frames_ = 0;
+  bool cure_icon_read_ = false, cure_icon_kept_ = false;
+  std::filesystem::path cure_icon_file() const;
+  void keep_cure_icon(game::GuestMemory& video);
   // Where the slot is on the DS's touch screen (x0, y0, x1, y1, 16 bits
   // each; 0 while not shown), for the mouse's hand over it (main thread).
   std::atomic<std::uint64_t> slot_box_{0};
@@ -596,6 +604,16 @@ class GameScreen {
   // The party behind the leader (game/party_follow.h; Settings, Quality of
   // life), run by the machine around the field's frame.
   game::PartyFollow party_follow_;
+  // The field's per-frame call (game/party_follow.h's hook): the party's
+  // walk, and the quick heal's sound.
+  struct FieldHook : runtime::Machine::CallHook {
+    explicit FieldHook(GameScreen& s) : screen(s) {}
+    void before(runtime::Machine& machine) override;
+    void after(runtime::Machine& machine) override;
+    GameScreen& screen;
+  };
+  FieldHook field_hook_{*this};
+  bool heal_sound_wanted_ = false;  // Emulation thread.
   void connect_party_follow();
   game::StickWalk::Mode stick_mode_ = game::StickWalk::Mode::Idle;
   // The frame log, when it is on (debug/frame_log.h).

@@ -98,6 +98,20 @@ class QuickHeal {
   static constexpr std::uint32_t kPartyOrder = kGameState + 0x2BEE;
   static constexpr int kMostCasts = 64;  // A plan ends here whatever is left (never reached).
 
+  // The Psynergy shortcuts L and R (kShortcutR: 16 bits, the ability's
+  // number in the low 12 and 0x1000 when one is set; 0 for none), and R as
+  // the quick heal sets it while it is on, so that the game draws Cure's
+  // icon in R's slot (QuickHealSlot keeps it). The player's own R is put
+  // back while the menu's pages are shown (where R is chosen, and the game
+  // saved) and when the quick heal is switched off.
+  static constexpr std::uint32_t kShortcutR = 0x0207DE68;
+  static constexpr std::uint16_t kCureShortcut = 0x10C6;
+  // The game's function that plays a sound (func_0202e610: number, volume,
+  // 0, 0), and the sound the menu plays as Cure heals (overlay 326, at
+  // 0x021F9E20: Psynergy that restores HP).
+  static constexpr std::uint32_t kPlaySound = 0x0202E610;
+  static constexpr std::uint32_t kHealSound = 0x4006803F, kHealVolume = 0x3C;
+
   // Whether the game is the one these addresses are for.
   static bool known_game(const GuestMemory& memory);
 
