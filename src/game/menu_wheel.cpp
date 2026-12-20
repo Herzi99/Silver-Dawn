@@ -18,6 +18,13 @@ MenuWheel::Shown MenuWheel::shown(const GuestMemory& memory) {
   return Shown::Other;
 }
 
+std::uint32_t MenuWheel::next_button(const GuestMemory& memory) {
+  const std::uint32_t scene = memory.read32(kScenePointer);
+  if (!((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u))) return kDown;
+  const std::uint32_t table = memory.read32(scene);
+  return std::find(kRowTables.begin(), kRowTables.end(), table) != kRowTables.end() ? kRight : kDown;
+}
+
 std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed, bool close) {
   began_ = 0;
   if (close && allowed) closing_ = true;
@@ -93,7 +100,8 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
       return held;
     case Shown::Other:
       // A page opened from the menu's bar (its lists, a member's status,
-      // ...): the turns go down and up through it, a press each. Anywhere
+      // ...): the turns move its choice, a press each, along a row (Right,
+      // Left) or down and up (Down, Up). Anywhere
       // else (the title, the save files' screen, ...) they do nothing.
       // A press of the wheel goes back, as B does.
       if (!in_menu_ || opening_left_ > 0) break;
@@ -102,13 +110,11 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
         waiting_ = 0;
         return press(kB);
       }
-      if (waiting_ > 0) {
-        --waiting_;
-        return press(kDown);
-      }
-      if (waiting_ < 0) {
-        ++waiting_;
-        return press(kUp);
+      if (waiting_ != 0) {
+        const bool row = next_button(memory) == kRight;
+        const bool down = waiting_ > 0;
+        waiting_ += down ? -1 : 1;
+        return press(row ? (down ? kRight : kLeft) : (down ? kDown : kUp));
       }
       return held;
   }

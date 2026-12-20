@@ -377,9 +377,10 @@ TEST(settings_leave_the_title_logo_off_the_touch_screen_by_default) {
   CHECK(s.toggle(key::kTitleLogo));
 }
 
-// Widescreen is a choice, Off, 16:9 or 16:10. It was a toggle: an older
-// file's "on" is 16:9 and its "off" Off, and the file then keeps the
-// choice's value. The widescreen HUD's setting is shown while it is not Off.
+// Widescreen is a choice, Automatic, Off, 16:9, 16:10 or 21:9. It was a
+// toggle: an older file's "on" is 16:9 and its "off" Off, and the file then
+// keeps the choice's value. The widescreen HUD's setting is shown while it
+// is not Off.
 TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
   namespace key = bd::ui::key;
   Settings s(bd::ui::game_setting_definitions());
@@ -387,7 +388,16 @@ TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
   const SettingDef* hud = s.find(key::kWidescreenHud);
   REQUIRE(def != nullptr && hud != nullptr);
   CHECK(def->kind == SettingKind::Choice && def->chapter == "Graphics");
-  CHECK(s.choice(key::kWidescreen) == "off" && bd::ui::widescreen(s) == bd::nds::kNotWide && !s.shown(*hud));
+  // Silver Dawn: Automatic by default (as wide as the window lets it be;
+  // 16:9 for the window's first shape), filling the window's width.
+  CHECK(s.choice(key::kWidescreen) == "auto" && bd::ui::widescreen_fills(s) && s.shown(*hud));
+  CHECK(bd::ui::widescreen(s) == bd::nds::kWide16x9 && bd::ui::layout_options(s).fill_width);
+  CHECK(s.set(key::kWidescreen, "off").ok() && bd::ui::widescreen(s) == bd::nds::kNotWide && !s.shown(*hud));
+  CHECK(!bd::ui::widescreen_fills(s) && !bd::ui::layout_options(s).fill_width);
+  // A file's explicit choice stays.
+  Settings kept(bd::ui::game_setting_definitions());
+  CHECK(kept.from_text("graphics.widescreen = 21:9\n").empty() && bd::ui::widescreen(kept) == bd::nds::kWide21x9);
+  CHECK(!bd::ui::widescreen_fills(kept));
   CHECK(s.set(key::kWidescreen, "16:10").ok() && bd::ui::widescreen(s) == bd::nds::kWide16x10 && s.shown(*hud));
   CHECK(bd::ui::layout_options(s).wide_width == bd::nds::kWide16x10.ds_width());
   CHECK(s.set(key::kWidescreen, "16:9").ok() && bd::ui::widescreen(s) == bd::nds::kWide16x9);
@@ -409,7 +419,7 @@ TEST(settings_widescreen_is_an_aspect_and_an_old_on_is_16_9) {
   CHECK(off.set_for_run(key::kWidescreen, "on").ok() && bd::ui::widescreen(off) == bd::nds::kWide16x9);
   CHECK(off.set_for_run(key::kWidescreen, "16:10").ok() && bd::ui::widescreen(off) == bd::nds::kWide16x10);
   // The file says which values it takes: the choices, not the old ones.
-  CHECK(off.to_text().find("# One of off, 16:9, 16:10, 21:9. Default: off.\ngraphics.widescreen = off\n") !=
+  CHECK(off.to_text().find("# One of auto, off, 16:9, 16:10, 21:9. Default: auto.\ngraphics.widescreen = off\n") !=
         std::string::npos);
 }
 

@@ -1155,12 +1155,16 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "Pantalla"},
       {"Widescreen (3D)",
        "Panorámico (3D)"},
-      {"With the graphics hardware, shows the 3D scene on the main screen wider: 16:9 (a third wider) or "
-       "16:10 (a fifth wider, as the Steam Deck's screen). The 2D pictures stay 4:3, but for the HUD "
+      {"With the graphics hardware, shows the 3D scene on the main screen wider: Automatic (as wide as the "
+       "window and the screens' arrangement let it be, up to 21:9, with no black bars), 16:9 (a third wider), "
+       "16:10 (a fifth wider, as the Steam Deck's screen) or 21:9. The 2D pictures stay 4:3, but for the HUD "
        "(Widescreen HUD).",
-       "Con la tarjeta gráfica, muestra la escena 3D de la pantalla principal más ancha: 16:9 (un tercio más "
-       "ancha) o 16:10 (un quinto más ancha, como la pantalla de la Steam Deck). Las imágenes 2D siguen en "
-       "4:3, salvo la interfaz (Interfaz panorámica)."},
+       "Con la tarjeta gráfica, muestra la escena 3D de la pantalla principal más ancha: Automático (tan ancha "
+       "como lo permitan la ventana y la disposición de las pantallas, hasta 21:9, sin franjas negras), 16:9 "
+       "(un tercio más ancha), 16:10 (un quinto más ancha, como la pantalla de la Steam Deck) o 21:9. Las "
+       "imágenes 2D siguen en 4:3, salvo la interfaz (Interfaz panorámica)."},
+      {"Automatic (fill the window)",
+       "Automático (llena la ventana)"},
       {"21:9 (ultrawide)",
        "21:9 (ultrapanorámico)"},
       {"Widescreen HUD",
@@ -1262,6 +1266,18 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
       {"In a battle, shows each enemy's HP, as a number and a bar, at the right of the battle screen.",
        "En combate, muestra los PV de cada enemigo, en número y en barra, a la derecha de la pantalla de "
        "combate."},
+      {"Quick heal",
+       "Curación rápida"},
+      {"the icon at the top right, or R",
+       "el icono de arriba a la derecha o R"},
+      {"On the field, a click or touch on the heal icon at the top right of the touch screen, or R, "
+       "heals the whole party with the healing Psynergy its members know, as if each spell were cast "
+       "from the menu: it costs their PP. Those who are down are not revived. The icon takes the "
+       "place of a Psynergy put on R.",
+       "En el mapa, un clic o un toque en el icono de curación arriba a la derecha de la pantalla "
+       "táctil, o R, cura a todo el grupo con la Psinergia curativa que conocen sus miembros, como "
+       "si cada hechizo se lanzara desde el menú: cuesta sus PP. Quienes están derrotados no se "
+       "reaniman. El icono ocupa el lugar de una Psinergia asignada a R."},
       {"Djinn found: {0} of {1}",
        "Djinn encontrados: {0} de {1}"},
       {"Not found yet",
@@ -1455,6 +1471,10 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "Dónde: {0}"},
       {"Show a hint to where it is",
        "Mostrar una pista de dónde está"},
+      {"{0} of {1}",
+       "{0} de {1}"},
+      {"Esc: back to the game",
+       "Esc: volver al juego"},
       {"Paused",
        "En pausa"},
       {"Practice battle",
@@ -1613,8 +1633,8 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "Lo que ha cambiado desde {0}, tu versión anterior."},
       {"What changed in this version.",
        "Lo que ha cambiado en esta versión."},
-      {"The changes are listed in English, as the release notes are written.",
-       "Los cambios aparecen en inglés, como las notas de la versión."},
+      {"Changes without a text in your language are listed in English.",
+       "Los cambios sin texto en tu idioma aparecen en inglés."},
       {"This version has no list of its changes.",
        "Esta versión no tiene lista de cambios."},
       {"Got it",

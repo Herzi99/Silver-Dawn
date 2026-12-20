@@ -3,7 +3,10 @@
 // X does; in the menu, a turn down goes to the next page of its bar
 // (Psynergy, Djinn, Items, Status, ...), as Right does, and a turn up to
 // the one before, as Left does; in a page opened from the bar (A) a turn
-// goes down or up through it, as Down and Up do. A press of the wheel (the
+// moves the choice the way that screen's choices run: along a row (the
+// party's members, a member's Psynergy, items and what to do with one) as
+// Right and Left do, elsewhere (the Djinn's rows, the save files, screens
+// not seen yet) down and up, as Down and Up do. A press of the wheel (the
 // middle button) is B: it closes the menu from its bar, and goes back from
 // a page opened from it. In a battle a turn
 // goes through the battle's commands (down: the next, as Right does; up: as
@@ -47,6 +50,15 @@ class MenuWheel {
   static constexpr std::array<std::uint32_t, 9> kPageTables{0x021DF858, 0x021DF790, 0x021DFB50, 0x021DFB28, 0x021DF920,
                                                             0x021DF8F8, 0x021DF8D0, 0x021DF880, 0x021DF8A8};
   static constexpr std::uint32_t kTurningTable = 0x021DF714;
+  // Screens opened from the bar whose choices run along a row, as the
+  // scene's virtual table tells them (seen pressing A, Right and Down
+  // through the menu): Psynergy's "whose Psynergy" row and a member's
+  // Psynergy; Items' "whose items" row, a member's items and what to do with
+  // one (and the scenes going from one to the next). A turn there is Right
+  // or Left; in any other screen opened from the bar (the Djinn's rows, one
+  // for each member, the save files, ...) Down or Up.
+  static constexpr std::array<std::uint32_t, 7> kRowTables{0x021E0448, 0x021FBF34, 0x021E0614, 0x021DFB78,
+                                                           0x021E0CC0, 0x021FBE54, 0x021DF808};
 
   static constexpr std::uint32_t kPressFrames = 4, kGapFrames = 4;
   // After X, the menu takes this long at most to show its first page; turns
@@ -58,6 +70,9 @@ class MenuWheel {
 
   enum class Shown { Field, Page, Turning, Other };
   static Shown shown(const GuestMemory& memory);
+  // In a screen opened from the bar (Shown::Other): the button a turn down
+  // presses, kRight along a row, else kDown (up: kLeft or kUp).
+  static std::uint32_t next_button(const GuestMemory& memory);
 
   // Once a frame, before the game's next one: `turns` are the notches the
   // wheel was turned since the last frame (down positive), `held` what the
@@ -82,7 +97,7 @@ class MenuWheel {
   int waiting_ = 0;
   bool closing_ = false;
   bool in_battle_ = false;  // The last frame() was in a battle.
-  bool in_menu_ = false;    // The menu's bar was shown since the field last was.  // The wheel was pressed while the bar was turning.
+  bool in_menu_ = false;    // The menu's bar was shown since the field last was.
   std::uint32_t pressing_ = 0, began_ = 0;  // The button being pressed, or let go.
   std::uint32_t press_left_ = 0, gap_left_ = 0, opening_left_ = 0;
 };

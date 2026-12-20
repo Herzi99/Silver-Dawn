@@ -43,10 +43,16 @@ inline constexpr int kScreenWidth = 256, kScreenHeight = 192;
 // window's full height on the right, the top screen in a column at its left,
 // at the column's top, kSideColumnShare of the height high; below it the
 // rest of the column is free (ScreenLayout::panel). With the touch screen
-// 16:9 wide, the pair is about 21:9.
+// 16:9 wide, the pair is about 21:9. Filling the window (Scaling::Fit), the
+// touch screen is at the window's full height where the column can be
+// kSideColumnLeast of the DS's width or more, and the column takes the
+// width it leaves, so that there are no bars: wider, the top screen keeps
+// its size, in the column's middle, and the panel grows with the column;
+// narrower, the top screen is as wide as the column, at 4:3.
 enum class Arrangement { Stacked, SideBySide, BottomOnly, MainScreen, StackedMain, SideColumn };
 inline constexpr double kTopOverlayShare = 0.3;
 inline constexpr double kSideColumnShare = 0.4;
+inline constexpr double kSideColumnLeast = 0.25;
 inline constexpr double kStackedTopScale = 0.5;
 enum class Scaling { WholeNumbers, Fit };
 
@@ -68,6 +74,11 @@ struct LayoutOptions {
   // A wide screen's width in DS pixels, at the DS's 192 lines
   // (nds::WideAspect::ds_width(): 342 at 16:9, 308 at 16:10).
   double wide_width = kScreenWidth;
+  // Silver Dawn, Automatic widescreen (fill_side): filling the window
+  // (Scaling::Fit), a wide touch screen is made wider by what its whole DS
+  // pixels leave of the window's width, up to a DS pixel at each side, so
+  // that it meets the window's edges (or the column's) exactly.
+  bool fill_width = false;
 };
 
 struct Rect {
@@ -94,6 +105,19 @@ struct Point {
 // The screens' places in a window of `width` by `height` pixels. A window
 // with no area gets screens with no area.
 ScreenLayout lay_out(int width, int height, const LayoutOptions& options);
+
+// Silver Dawn, Automatic widescreen: the side, in whole DS pixels, by which
+// the touch screen is made wider than the DS's at each side so that the
+// arrangement fills a window of `width` by `height` pixels: the touch
+// screen's height is the window's (or its share of it in a stack), and it
+// takes the width the arrangement leaves it (all of it alone; beside the
+// other screen or the column, the rest), at the scale the window is filled
+// at (by whole numbers: the largest whole scale of the height). Rounded
+// down (LayoutOptions::fill_width makes up the rest), and from 0 (the DS's
+// 4:3, where the window is narrower than that) to `most` (the widest the
+// widescreen draws; past it there are bars at the sides, but in the side
+// column, which takes them). `options.wide_width` does not matter.
+int fill_side(int width, int height, const LayoutOptions& options, int most);
 
 // The window size that shows the screens at `scale` (1 or more) with no
 // border.

@@ -240,6 +240,169 @@ TEST(touch_maps_onto_the_middle_of_a_wide_touch_screen) {
   CHECK(right.has_value() && right->x == 255 && right->y == 191);
 }
 
+namespace {
+
+// The black left round what is shown (Silver Dawn, Automatic widescreen):
+// the window's pixels from each edge to the nearest screen (or the side
+// column), in window pixels.
+struct Bars {
+  double left = 0, right = 0, top = 0, bottom = 0;
+};
+Bars bars_of(const bd::gfx::ScreenLayout& layout, int width, int height) {
+  double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const bd::gfx::Rect& r : {layout.top, layout.bottom, layout.panel}) {
+    if (r.w <= 0 || r.h <= 0) continue;
+    x0 = std::min(x0, r.x);
+    y0 = std::min(y0, r.y);
+    x1 = std::max(x1, r.x + r.w);
+    y1 = std::max(y1, r.y + r.h);
+  }
+  return {x0, width - x1, y0, height - y1};
+}
+bool no_bars(const Bars& b) {
+  return std::abs(b.left) < 0.01 && std::abs(b.right) < 0.01 && std::abs(b.top) < 0.01 && std::abs(b.bottom) < 0.01;
+}
+
+// The options as the game sets them for Automatic widescreen in a window
+// of `width` by `height` (GameScreen::fill_aspect), and their side.
+bd::gfx::LayoutOptions filling(bd::gfx::Arrangement arrangement, int width, int height, int& side,
+                               bd::gfx::Scaling scaling = bd::gfx::Scaling::Fit) {
+  bd::gfx::LayoutOptions o;
+  o.arrangement = arrangement;
+  o.scaling = scaling;
+  o.fill_width = true;
+  side = bd::gfx::fill_side(width, height, o, bd::nds::kWidestSide);
+  const bd::nds::WideAspect aspect = bd::nds::wide_aspect_with_side(side);
+  o.wide_screen = aspect.wide() ? 1 : -1;
+  o.wide_width = aspect.ds_width();
+  return o;
+}
+
+}  // namespace
+
+// Silver Dawn, Automatic widescreen: the touch screen made as wide as the
+// window lets it be fills the window, in every arrangement and at every
+// common window size, with no black bars; but where the window is wider
+// than the widest the widescreen draws (21:9's 448 DS pixels: bars at the
+// sides only, but in the side column, which takes them), or narrower than
+// 4:3 leaves the touch screen (bars above and below only; the side column
+// narrows to its least first).
+TEST(automatic_widescreen_fills_the_window_in_every_arrangement) {
+  using namespace bd::gfx;
+  const std::pair<int, int> sizes[] = {{1920, 1080}, {2560, 1440}, {3440, 1440}, {5120, 1440}, {1280, 800}, {1024, 768}};
+  for (const Arrangement arrangement : {Arrangement::Stacked, Arrangement::SideBySide, Arrangement::BottomOnly,
+                                        Arrangement::MainScreen, Arrangement::StackedMain, Arrangement::SideColumn}) {
+    for (const auto& [width, height] : sizes) {
+      int side = 0;
+      const LayoutOptions o = filling(arrangement, width, height, side);
+      const ScreenLayout layout = lay_out(width, height, o);
+      const Bars b = bars_of(layout, width, height);
+      const bool widest = side == bd::nds::kWidestSide, narrow = side == 0;
+      const bool sides_ok = (widest && arrangement != Arrangement::SideColumn) ||
+                            (std::abs(b.left) < 0.01 && std::abs(b.right) < 0.01);
+      const bool ends_ok = narrow || (std::abs(b.top) < 0.01 && std::abs(b.bottom) < 0.01);
+      if (!sides_ok || !ends_ok)
+        std::printf("    arrangement %d, %d by %d, side %d: bars %g %g %g %g\n", static_cast<int>(arrangement), width,
+                    height, side, b.left, b.right, b.top, b.bottom);
+      CHECK(sides_ok && ends_ok);
+      // Never more than a DS pixel stretched at each side.
+      if (layout.bottom_wide) CHECK(layout.bottom.w <= (o.wide_width + 2) * layout.scale + 0.01);
+      // The bars there are, at the sides, are even.
+      CHECK(std::abs(b.left - b.right) < 0.01 && std::abs(b.top - b.bottom) < 0.01);
+    }
+  }
+  // The touch screen alone: its side at each shape.
+  int side = 0;
+  CHECK((filling(Arrangement::BottomOnly, 1920, 1080, side), side == 42));  // 16:9: 341 1/3, rounded down.
+  CHECK((filling(Arrangement::BottomOnly, 1280, 800, side), side == 25));   // 16:10: 307.2, rounded down.
+  CHECK((filling(Arrangement::BottomOnly, 1024, 768, side), side == 0));    // 4:3: no widescreen.
+  CHECK((filling(Arrangement::BottomOnly, 3440, 1440, side), side == bd::nds::kWidestSide));
+  // The side column at 16:9 and 16:9's 2560 by 1440: the touch screen 4:3,
+  // the column narrower, no bars.
+  for (const auto& [width, height] : {std::pair{1920, 1080}, std::pair{2560, 1440}}) {
+    const LayoutOptions o = filling(Arrangement::SideColumn, width, height, side);
+    CHECK(side == 0 && no_bars(bars_of(lay_out(width, height, o), width, height)));
+  }
+}
+
+// The owner's display: 3440 by 1440 (about 2.39:1), the side column at the
+// left, filling the window. Automatic gives the touch screen the full
+// height and the width the column leaves it: 2672 of the 3440 pixels, 356
+// DS pixels at 7.5 times (50 at each side), stretched by the 0.27 DS pixel
+// it falls short.
+TEST(automatic_widescreen_fills_a_3440_by_1440_side_column) {
+  using namespace bd::gfx;
+  int side = 0;
+  const LayoutOptions o = filling(Arrangement::SideColumn, 3440, 1440, side);
+  CHECK(side == 50 && o.wide_width == 356);
+  const ScreenLayout layout = lay_out(3440, 1440, o);
+  CHECK(layout.scale == 7.5 && layout.bottom_wide);
+  CHECK(layout.bottom.y == 0 && layout.bottom.h == 1440 && layout.bottom.x + layout.bottom.w == 3440);
+  // The column takes the 2 window pixels the touch screen's whole DS
+  // pixels leave: 770 of them; the top screen stays 768 by 576, in its
+  // middle.
+  CHECK(std::abs(layout.bottom.x - 770) < 0.01 && std::abs(layout.panel.w - 770) < 0.01);
+  CHECK(same(layout.top, 1, 0, 768, 576) && layout.panel.y == 576 && layout.panel.h == 864);
+  // Touches still reach the DS's 256 columns in the touch screen's middle.
+  const double middle = layout.bottom.x + layout.bottom.w / 2;
+  const auto centre = touch_point(layout, middle, 720);
+  CHECK(centre.has_value() && centre->x == 128 && centre->y == 96);
+  // Whole numbers: 7 times, filling the width but for under 2 DS pixels
+  // (no stretching), the bars above and below those of the whole scale.
+  const LayoutOptions whole = filling(Arrangement::SideColumn, 3440, 1440, side, Scaling::WholeNumbers);
+  const ScreenLayout w = lay_out(3440, 1440, whole);
+  CHECK(side == 66 && w.scale == 7);
+  const Bars b = bars_of(w, 3440, 1440);
+  CHECK(b.left >= 0 && b.left < 7 && b.top == 48);
+}
+
+// Silver Dawn: filling the window, the side column takes the width that
+// a fixed widescreen leaves at the sides. 16:9 at 3440 by 1440: no bars.
+// 21:9 cannot: its touch screen alone (448 DS pixels at 7.5 times, 3360)
+// leaves the column 80 window pixels, less than its least (64 DS pixels,
+// 480), so the pair is scaled to the width with the column at its least,
+// with bars above and below (75 pixels, 120 with the column's share);
+// Automatic avoids them.
+TEST(side_column_takes_the_width_a_fixed_widescreen_leaves) {
+  using namespace bd::gfx;
+  LayoutOptions o;
+  o.arrangement = Arrangement::SideColumn;
+  o.scaling = Scaling::Fit;
+  o.wide_screen = 1;
+  o.wide_width = bd::nds::kWide16x9.ds_width();
+  const ScreenLayout sixteen = lay_out(3440, 1440, o);
+  Bars b = bars_of(sixteen, 3440, 1440);
+  CHECK(sixteen.scale == 7.5 && no_bars(b));
+  CHECK(std::abs(sixteen.bottom.w - 342 * 7.5) < 0.01 && std::abs(sixteen.panel.w - (3440 - 342 * 7.5)) < 0.01);
+  CHECK(std::abs(sixteen.top.w - 768) < 0.01 && std::abs(sixteen.top.x - (sixteen.panel.w - 768) / 2) < 0.01);
+  // Off: the column takes even more; the top screen keeps its size.
+  o.wide_screen = -1;
+  o.wide_width = 256;
+  b = bars_of(lay_out(3440, 1440, o), 3440, 1440);
+  CHECK(no_bars(b));
+  // 21:9: bars above and below, as before.
+  o.wide_screen = 1;
+  o.wide_width = bd::nds::kWide21x9.ds_width();
+  const ScreenLayout ultra = lay_out(3440, 1440, o);
+  b = bars_of(ultra, 3440, 1440);
+  CHECK(std::abs(b.left) < 0.01 && std::abs(b.right) < 0.01 && std::abs(b.top - 75) < 0.01 && std::abs(b.bottom - 75) < 0.01);
+  CHECK(std::abs(ultra.panel.w - 64 * ultra.scale) < 0.01 && std::abs(ultra.top.w - ultra.panel.w) < 0.01);
+  // A 16:9 window, the touch screen 4:3 (16:9 is too wide for it beside the
+  // column: Automatic makes it so): the column narrower than its share
+  // (1920 - 1440 = 480 of 1920 by 1080), the top screen as wide as it.
+  o.wide_screen = -1;
+  o.wide_width = 256;
+  const ScreenLayout narrow = lay_out(1920, 1080, o);
+  CHECK(no_bars(bars_of(narrow, 1920, 1080)) && narrow.scale == 5.625);
+  CHECK(std::abs(narrow.panel.w - 480) < 0.01 && std::abs(narrow.top.w - 480) < 0.01 && std::abs(narrow.top.h - 360) < 0.01);
+  // By whole numbers the column stays as it was.
+  o.wide_screen = 1;
+  o.wide_width = bd::nds::kWide16x9.ds_width();
+  o.scaling = Scaling::WholeNumbers;
+  const ScreenLayout whole = lay_out(3440, 1440, o);
+  CHECK(whole.scale == 7 && whole.panel.w == 256 * kSideColumnShare * 7);
+}
+
 // The rim light beside a 4:3 picture on a wide screen: strips each way
 // from the picture's edge to the screen's, the colour of the picture's edge
 // (no detail mirrored), fading from kRimNearLight to nothing; none where

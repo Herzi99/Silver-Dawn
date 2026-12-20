@@ -169,6 +169,12 @@ uint master_brightness() { return w[20] >> 16; }
 // side (nds::DisplayEngine::plain_beyond(), word 23 from bit 8: the left
 // side's a bit each from bit 8, the right's from bit 12).
 bool plain_here(uint n) { return ((w[23] >> (8u + n + (x < 0 ? 0u : 4u))) & 1u) != 0u; }
+// Silver Dawn: background `n`, a translucent sheet over the screen, goes on
+// with its edge pixel at this side (nds::DisplayEngine::kEdgeLeft, word 23
+// from bit 16: the left side's a bit each, the right's from bit 20).
+bool edge_here(uint n) {
+  return (x < 0 || x >= kWidth) && ((w[23] >> (16u + n + (x < 0 ? 0u : 4u))) & 1u) != 0u;
+}
 
 // --- The layers' pixels at this pixel.
 
@@ -588,8 +594,8 @@ uint side_backgrounds() {
   return found != 0u ? found : shown;
 }
 
-// Background `n` (not the 3D layer) at this pixel, as the mode draws it.
-void draw_layer(uint n) {
+// Background `n` at x, as the mode draws it.
+void draw_layer_here(uint n) {
   const uint mode = control() & 7u;
   if (mode == 6u) {
     if (n == 2u) draw_large(2u);
@@ -604,6 +610,22 @@ void draw_layer(uint n) {
   } else {
     draw_tiles(n);
   }
+}
+
+// Background `n` (not the 3D layer) at this pixel, as the mode draws it.
+// At a side where it goes on with its edge (edge_here()), its pixel at the
+// screen's edge (nds::DisplayEngine::draw_edge()).
+void draw_layer(uint n) {
+  if (edge_here(n) && !hud_moves_line(n)) {
+    const int keep = x, keep_hud = hud_x;
+    x = x < 0 ? 0 : kWidth - 1;
+    hud_x = x;
+    draw_layer_here(n);
+    x = keep;
+    hud_x = keep_hud;
+    return;
+  }
+  draw_layer_here(n);
 }
 
 // nds::DisplayEngine::fixed_at_sides(): a picture fixed to the screen, tiles
@@ -660,7 +682,7 @@ int side_base() {
 // it on the DS: neither it nor they go on there, and the backdrop shows;
 // else -1.
 int side_cover(int base) {
-  return base >= 0 && fixed_at_sides(uint(base)) && !plain_here(uint(base)) ? base : -1;
+  return base >= 0 && fixed_at_sides(uint(base)) && !plain_here(uint(base)) && !edge_here(uint(base)) ? base : -1;
 }
 
 // At a side, whether background `n` goes on there (as nds::DisplayEngine::
@@ -669,6 +691,7 @@ int side_cover(int base) {
 // line (where it moved it, draw_tiles() says).
 bool goes_on_at_side(uint n, int cover) {
   if (hud_moves_line(n)) return true;
+  if (edge_here(n)) return true;
   if (fixed_at_sides(n) && !plain_here(n)) return false;
   if (cover < 0) return true;
   const uint priority = background_control(n) & 3u, cover_priority = background_control(uint(cover)) & 3u;
@@ -719,24 +742,16 @@ void main() {
     shown3 = shown3 && goes_on_at_side(3u, cover);
   }
   if (mode == 6u) {
-    if (shown2) draw_large(2u);
+    if (shown2) draw_layer(2u);
   } else if (mode != 7u) {
-    if (shown3) {
-      if (mode == 0u) draw_tiles(3u);
-      else if (mode <= 2u) draw_matrix_tiles(3u);
-      else draw_extended(3u);
-    }
-    if (shown2) {
-      if (mode == 0u || mode == 1u || mode == 3u) draw_tiles(2u);
-      else if (mode == 2u || mode == 4u) draw_matrix_tiles(2u);
-      else draw_extended(2u);
-    }
-    if (shown1) draw_tiles(1u);
+    if (shown3) draw_layer(3u);
+    if (shown2) draw_layer(2u);
+    if (shown1) draw_layer(1u);
     if (shown0) {
       // The main engine's 3D layer: marked, for the graphics hardware's
       // scene (the processor's picture is not drawn here).
       if (!second_engine && (c & (1u << 3)) != 0u) mark = mark_3d();
-      else draw_tiles(0u);
+      else draw_layer(0u);
     }
   }
   if (!is_3d_below(mark)) blend();

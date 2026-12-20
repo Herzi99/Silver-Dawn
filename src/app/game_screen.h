@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <random>
 #include <SDL3/SDL.h>
 
 #include <array>
@@ -54,6 +55,8 @@
 #include "game/fought_enemies.h"
 #include "game/practice_battle.h"
 #include "game/menu_wheel.h"
+#include "game/quick_heal.h"
+#include "game/quick_heal_slot.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
 #include "game/stick_walk.h"
@@ -157,6 +160,7 @@ class GameScreen {
     double walk_speed = 1;      // Walking on the field this many times as fast (the same).
     game::EncounterRate::Rate encounter_rate = game::EncounterRate::Rate::Normal;  // Random battles (the same).
     bool enemy_hp = false;  // The enemies' HP bars in battle (the same).
+    bool quick_heal = true;  // R and the slot heal the party (game/quick_heal.h).
     bool more_memory = true;
     bool more_texture_memory = true;  // A fourth texture slot (game/texture_slot_extension.h).
     int polygon_room = 4;  // Times the DS's polygons in a 3D picture (nds::GeometryEngine::set_room).  // The game's heap given the extra memory (game/heap_extension.h).
@@ -210,6 +214,12 @@ class GameScreen {
   std::string heavy_settings() const;
   // The processor draws the 3D pictures from the next frame on.
   void give_up_hardware(const char* why);
+  // Silver Dawn, Automatic widescreen: the aspect that fills the window as
+  // it is now (gfx::fill_side).
+  nds::WideAspect fill_aspect() const;
+  // The settings changed since they were applied, or the window did where
+  // the widescreen follows it.
+  bool settings_stale() const;
   // Screen i's picture `source` (the console's or the graphics hardware's),
   // enlarged without smoothing to `factor` times the DS screen's size, made
   // again when the factor changes or the screens do; nothing if it cannot be.
@@ -285,6 +295,12 @@ class GameScreen {
   SDL_FRect djinn_plate_{};  // Where the side column's Djinn line is in the window.
   MenuPage menu_first_page_ = MenuPage::Main;  // The page the menu opens on, once.
   bool menu_page_alone_ = false;  // The menu was opened on its page: Back closes it.
+  bool menu_shot_ = false;        // --menu-page: the menu was opened for its pictures,
+  std::vector<std::string> menu_shots_;  // these pages',
+  std::size_t menu_shot_index_ = 0;      // this one shown now,
+  int menu_shot_frames_ = 0;             // and drawn so many times.
+  void start_menu_shot();
+  void write_menu_shot();
   // A picture of a Djinn of each element (Venus, Mercury, Mars, Jupiter),
   // from the game's Djinn guide in the ROM, and its shape in white (for a
   // Djinn still to find, drawn in one colour).
@@ -428,6 +444,9 @@ class GameScreen {
   bool wide_ = false;  // Widescreen, with the graphics hardware (Hardware3D::set_wide).
   nds::WideAspect aspect_ = nds::kNotWide;  // Its aspect (16:9 or 16:10); kNotWide when off.
   bool wide_hud_ = false;  // And its HUD at the wide screen's edges (nds::WideHud).
+  // Silver Dawn: Automatic widescreen, aspect_ as wide as the window lets
+  // the touch screen be (fill_aspect), with the graphics hardware.
+  bool wide_fills_ = false;
   // The title (nds/title_logo.h): the frame last looked at; the check; the
   // logo last put together from a scene (found_logo_, kept to tell when it
   // is the same) and the one shown, found in the top screen's scene, the first
@@ -525,6 +544,8 @@ class GameScreen {
   bool menu_open_ = false;
   MenuPage menu_page_ = MenuPage::Main;
   SettingsBook book_;
+  // The menu is drawn in the launcher's look (app/menu_widgets.h).
+  menu::Look menu_look_;
   GameEnd end_ = GameEnd::Running;
   // Start skips the story at the start of a new game, up to the title
   // (Settings, Quality of life).
@@ -536,6 +557,19 @@ class GameScreen {
   std::atomic<int> wheel_turns_{0};
   std::atomic<bool> wheel_pressed_{false};  // The middle button, for MenuWheel's close.
   float wheel_rest_ = 0;
+  // The quick heal (game/quick_heal.h): whether R was held in the last
+  // frame (emulation thread).
+  bool r_was_held_ = false;
+  bool slot_touched_ = false;  // A touch began on the slot (and is kept from the game).
+  game::QuickHealSlot heal_slot_;
+  // Where the slot is on the DS's touch screen (x0, y0, x1, y1, 16 bits
+  // each; 0 while not shown), for the mouse's hand over it (main thread).
+  std::atomic<std::uint64_t> slot_box_{0};
+  bool over_slot_ = false;
+  SDL_Cursor* hand_cursor_ = nullptr;
+  void quick_heal(game::GuestMemory& memory, bool field);
+  static constexpr std::uint32_t kQuickHealButton = 1u << 8;  // R, as a bit of the DS's button register.
+  std::minstd_rand heal_random_{std::random_device{}()};  // The heals' random part.
   game::EncounterRate encounter_rate_;
   // The enemies this save has fought (for the training ground's own battles).
   game::FoughtEnemies fought_;
@@ -547,6 +581,8 @@ class GameScreen {
   game::PracticeSetup practice_choice_;
   bool practice_choice_loaded_ = false;
   void draw_practice_page();
+  // The menu's first page.
+  void draw_main_menu(ImGuiWindowFlags flags);
   bool was_skipping_ = false;
   game::StickWalk stick_walk_;
   // The party behind the leader (game/party_follow.h; Settings, Quality of

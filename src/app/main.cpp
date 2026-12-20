@@ -109,6 +109,7 @@ constexpr const char* kUsage =
     "  --touch-screen-first  the touch screen above (or left of) the other\n"
     "  --fit                 fill the window instead of scaling by whole numbers\n"
     "  --fullscreen          start full screen\n"
+    "  --window-size WxH     open the window W by H pixels, not at the scale's size\n"
     "  --no-vsync            do not wait for the screen's refresh to show a picture\n"
     "  --screen-filter MODE  scaling the screens: smooth_pixel_art (the 2D's slopes\n"
     "                        and curves smooth, its straight edges sharp; the\n"
@@ -128,7 +129,8 @@ constexpr const char* kUsage =
     "                        resolution) or off (the default)\n"
     "  --widescreen [ASPECT] the 3D scene on the main screen wider, with the graphics\n"
     "                        hardware: 16:9 (a third wider; the default) or 16:10\n"
-    "                        (a fifth wider, as the Steam Deck's screen); off for none\n"
+    "                        (a fifth wider, as the Steam Deck's screen), 21:9, auto\n"
+    "                        (as wide as the window lets it be); off for none\n"
     "  --frame-rate RATE     the bottom screen's 3D drawn at 60, 90 or 120 pictures a\n"
     "                        second, blended between the game's (with the graphics\n"
     "                        hardware), or original (the default)\n"
@@ -189,6 +191,11 @@ constexpr const char* kUsage =
     "  --launcher-page PAGE  without a ROM, show this page of the launcher, past the\n"
     "                        setup (play, mods, settings, help, setup, debug); with\n"
     "                        --frames and --capture, the launcher's last frame\n"
+    "  --menu-page PAGES     with --frames and --capture, open the game's menu at the\n"
+    "                        last frame and write a picture of each page, FILE-N.bmp\n"
+    "                        (comma-separated: [de:|en:|it:|fr:|es:]PAGE[@WxH], PAGE\n"
+    "                        one of main, settings, settings-N for the Nth chapter,\n"
+    "                        djinn, treasure, practice)\n"
     "  --music-pack-url URL  the launcher's music pack from URL (a Google Drive link,\n"
     "                        https:// or file://), to try a pack before its link is in\n"
     "  --interpret-only      do not use the translated code (bright-dawn-game only)\n"
@@ -859,9 +866,10 @@ int run(CommandLine& cl, int argc, char** argv) {
   }
   int status = 0;
   {
-    const gfx::Point size = cl.have_source ? gfx::window_size(static_cast<int>(a.settings.number(ui::key::kScale)),
-                                                             ui::layout_options(a.settings))
-                                           : gfx::Point{gfx::kScreenWidth * 4, gfx::kScreenHeight * 4};
+    gfx::Point size = cl.have_source ? gfx::window_size(static_cast<int>(a.settings.number(ui::key::kScale)),
+                                                       ui::layout_options(a.settings))
+                                     : gfx::Point{gfx::kScreenWidth * 4, gfx::kScreenHeight * 4};
+    if (cl.options.window_width > 0) size = gfx::Point{cl.options.window_width, cl.options.window_height};
     if (!open_window(a, size, a.settings.choice(ui::key::kRenderer) == "vulkan")) {
       complain(nullptr, std::string("Cannot open a window: ") + SDL_GetError());
       SDL_Quit();
@@ -1021,7 +1029,7 @@ int main(int argc, char** argv) {
     } else if (arg == "--widescreen") {
       // An aspect after it is taken (it is never a ROM's path); else 16:9.
       const std::string next = has_value ? argv[i + 1] : "";
-      if (next == "16:9" || next == "16:10" || next == "21:9" || next == "off") {
+      if (next == "auto" || next == "16:9" || next == "16:10" || next == "21:9" || next == "off") {
         cl.overrides.emplace_back(ui::key::kWidescreen, next);
         ++i;
       } else {
@@ -1083,6 +1091,8 @@ int main(int argc, char** argv) {
       ++i;
     } else if (arg == "--launcher-page" && has_value) {
       options.launcher_page = argv[++i];
+    } else if (arg == "--menu-page" && has_value) {
+      options.menu_page = argv[++i];
     } else if (arg == "--music-pack-url" && has_value) {
       options.music_pack_url = argv[++i];
     } else if (arg == "--state-hash" && has_value) {
@@ -1119,6 +1129,12 @@ int main(int argc, char** argv) {
       cl.overrides.emplace_back(ui::key::kScaling, "fill");
     } else if (arg == "--fullscreen") {
       cl.overrides.emplace_back(ui::key::kFullscreen, "on");
+    } else if (arg == "--window-size" && has_value) {
+      int w = 0, h = 0;
+      if (std::sscanf(argv[++i], "%dx%d", &w, &h) == 2 && w > 0 && h > 0) {
+        cl.options.window_width = w;
+        cl.options.window_height = h;
+      }
     } else if (arg == "--no-vsync") {
       cl.overrides.emplace_back(ui::key::kVsync, "off");
     } else if (arg == "--no-settings") {

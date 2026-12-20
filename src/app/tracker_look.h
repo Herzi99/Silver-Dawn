@@ -13,7 +13,8 @@
 namespace bd::app::seal {
 
 // The board's colours.
-inline constexpr ImU32 kBoard = IM_COL32(0x13, 0x1c, 0x35, 255);    // The board.
+inline constexpr ImU32 kWood = IM_COL32(0x4a, 0x2f, 0x17, 255);     // The wood it lies on,
+inline constexpr ImU32 kBoard = IM_COL32(0x13, 0x1c, 0x35, 255);    // the board.
 inline constexpr ImU32 kPanel = IM_COL32(0x1b, 0x27, 0x48, 255);    // Panels on it.
 inline constexpr ImU32 kPanelEdge = IM_COL32(0x3a, 0x47, 0x72, 255);
 inline constexpr ImU32 kChosen = IM_COL32(0x2a, 0x3a, 0x66, 255);   // A chosen line.

@@ -2065,16 +2065,25 @@ void Launcher::draw_whats_new() {
                                        {ui::shown_version(before)}).c_str());
   else
     menu::small_text(look(), "What changed in this version.");
-  // The notes are written in English: the page says so in the player's language.
-  if (i18n::language() != i18n::Language::English)
-    menu::small_text(look(), "The changes are listed in English, as the release notes are written.");
+  // The notes written for players, in the player's language where there
+  // are some; what has none in it is in English, and the page says so.
+  const i18n::Language shown = i18n::language();
+  const char* code = shown == i18n::Language::German    ? "de"
+                     : shown == i18n::Language::Italian ? "it"
+                     : shown == i18n::Language::French  ? "fr"
+                     : shown == i18n::Language::Spanish ? "es"
+                                                        : "en";
+  const std::vector<std::string> languages = ui::notes_languages(
+      code, i18n::system_languages(), app_.settings.choice(ui::key::kProgramLanguage) == "auto");
+  if (shown != i18n::Language::English && plan.some_in_english(languages))
+    menu::small_text(look(), "Changes without a text in your language are listed in English.");
   const struct {
     ui::ChangeKind kind;
     const char* name;
   } groups[] = {{ui::ChangeKind::New, "New"}, {ui::ChangeKind::Better, "Better"}, {ui::ChangeKind::Fixed, "Fixed"}};
   const ImU32 mark = ImGui::GetColorU32(menu::colour::kPaperEdge);
   for (const auto& group : groups) {
-    const std::vector<ui::Change> changes = plan.changes(group.kind);
+    const std::vector<ui::Change> changes = plan.changes(group.kind, languages);
     if (changes.empty()) continue;
     ImGui::Dummy(ImVec2(0, em * 0.35f));
     menu::title(look(), group.name);

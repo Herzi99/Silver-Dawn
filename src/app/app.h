@@ -54,7 +54,18 @@ struct Options {
   // The launcher's page to show first, past the setup (play, mods,
   // settings, help, setup or debug): for looking at its pages, with
   // --frames and --capture.
-  std::string launcher_page;  // Also write a frame every so many, named FILE-frame.bmp.
+  std::string launcher_page;
+  // The window's size in pixels (--window-size), in place of the one the
+  // settings' scale gives: for trying a display's shape (3440 by 1440)
+  // with the offscreen video driver. 0 by 0: the scale's.
+  int window_width = 0, window_height = 0;
+  // The game's own menu (Escape) opened at the last of --frames on these
+  // pages in turn, comma-separated, each one's picture written to
+  // --capture (FILE-N.bmp for more than one) once it is drawn: each
+  // [de:|en:|it:|fr:|es:]PAGE[@WIDTHxHEIGHT], PAGE main, settings (settings-N for
+  // its Nth chapter, from 1), djinn, treasure or practice. For looking at
+  // its pages.
+  std::string menu_page;  // Also write a frame every so many, named FILE-frame.bmp.
   std::vector<input::ScriptedPress> script;
   std::vector<input::ScriptedTouch> touches;
   std::vector<input::ScriptedStick> sticks;

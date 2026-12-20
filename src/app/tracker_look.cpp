@@ -39,7 +39,12 @@ ImU32 mixed(ImU32 colour, ImU32 under, float alpha) {
 Look board(ImDrawList* draw, ImVec2 origin, ImVec2 size) {
   Look look{origin, size.x / 768};
   const ImVec2 end(origin.x + size.x, origin.y + size.y);
-  draw->AddRectFilled(origin, end, kBoard, look.s(8));
+  // Framed as the rest of the menu is: a board of dark wood in a gold
+  // frame (app/menu_widgets.h), the blue board on it.
+  draw->AddRectFilled(origin, end, kWood, look.s(18));
+  draw->AddRect(ImVec2(origin.x + look.s(1.5f), origin.y + look.s(1.5f)), ImVec2(end.x - look.s(1.5f), end.y - look.s(1.5f)), kGold,
+                look.s(18), 0, look.s(3));
+  draw->AddRectFilled(look.at(11, 11), look.at(757, 565), kBoard, look.s(12));
   // The gold frame 18 units in, and a thin darker line inside it, as an
   // inlay.
   draw->AddRect(look.at(19, 19), look.at(749, 557), kGold, look.s(12), 0, look.s(2));
