@@ -28,6 +28,11 @@ std::filesystem::path env_path(const char* name) {
 }  // namespace
 
 Result<std::filesystem::path> user_data_dir() {
+  if (Result<std::filesystem::path> exe = executable_path(); exe) {
+    std::error_code error;
+    const std::filesystem::path folder = exe.value().parent_path();
+    if (std::filesystem::is_regular_file(folder / "portable.txt", error)) return folder / "user data";
+  }
 #if defined(_WIN32)
   if (auto base = env_path("LOCALAPPDATA"); !base.empty()) return base / "SilverDawn";
   return Error{ErrorCode::Io, "LOCALAPPDATA is not set; cannot locate the user data directory"};
