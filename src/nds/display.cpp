@@ -144,9 +144,11 @@ void Display::line_begins(unsigned line) {
     const std::uint64_t swaps = geometry_.statistics().swaps;
     const bool capture = (capture_control_ & kCaptureOn) != 0;
     // Silver Dawn: what the HD text leaves out of the main engine's picture
-    // is drawn where a capture takes it (the menus keep the field under
-    // them so, its text and all).
-    main_.set_hiding(!capture);
+    // is drawn where a capture takes that picture (the menus keep the field
+    // under them so, its text and all): its first source, not the 3D alone
+    // (kCapture3DOnly), not the second source alone.
+    const unsigned capture_sources = (capture_control_ >> 29) & 3;
+    main_.set_hiding(!(capture && capture_sources != 1 && (capture_control_ & kCapture3DOnly) == 0));
     // A capture whose second source is main memory is not made at all
     // (capture_line()); any other is made by the graphics hardware too.
     const bool from_main_memory = ((capture_control_ >> 29) & 3) != 0 && (capture_control_ & kCaptureFromMainMemory) != 0;

@@ -1,6 +1,7 @@
 #include "app/hd_text.h"
 
 #include <algorithm>
+#include <bit>
 #include <cfloat>
 #include <cstdio>
 #include <cstdlib>
@@ -329,13 +330,15 @@ void HdText::frame(nds::Console& console, bool on) {
           return false;
         };
         std::vector<std::uint32_t> mask;
+        static const bool debug = std::getenv("SD_HDTEXT_LOG") != nullptr;
+        int why[6] = {};
         for (int layer = 0; layer < kSources; ++layer) {
           Source& source = sources[static_cast<std::size_t>(layer)];
           if (!source.on || source.read.texts.empty()) continue;
           // Translucent (alpha blending): the text so; brighter or darker
           // (a factor that cannot be read back): left alone.
           const bool first_target = (blend & (1u << layer)) != 0;
-          if (first_target && effect >= 2) continue;
+          if (first_target && effect >= 2) { why[0] += static_cast<int>(source.read.texts.size()); continue; }
           const int alpha = first_target && effect == 1 ? static_cast<int>(eva) : 16;
           const std::vector<std::uint16_t>& owner = source.read.text_pixels;
           std::vector<bool> shown(source.read.texts.size(), false);
@@ -343,7 +346,7 @@ void HdText::frame(nds::Console& console, bool on) {
             const gfx::ReadText& r = source.read.texts[t];
             const int cell = metrics_[static_cast<std::size_t>(r.font)].cell_height;
             const int top = r.run.top - kMargin;
-            if (top + cell <= 0 || top >= kHeight) continue;  // Off the screen.
+            if (top + cell <= 0 || top >= kHeight) { ++why[1]; continue; }  // Off the screen.
             // Its priority, and what lies over it: a layer above it that is
             // not read, or on a share of its pixels, sprites or backgrounds
             // above it.
@@ -358,7 +361,7 @@ void HdText::frame(nds::Console& console, bool on) {
               }
               priority = sprite >= 0 ? (console.bus().sprite_memory()[engine * 0x400 + sprite * 8 + 5] >> 2) & 3 : 0;
             }
-            if (unread_over(priority, layer)) continue;
+            if (unread_over(priority, layer)) { ++why[2]; continue; }
             int pixels = 0, covered = 0;
             for (int y = std::max(0, r.run.top - 1); y < std::min(kRows, r.run.top + cell + 2); ++y)
               for (int x = std::max(0, r.run.left - 2); x < std::min(kWidth, r.run.right + 2); ++x) {
@@ -377,7 +380,8 @@ void HdText::frame(nds::Console& console, bool on) {
                 }
                 covered += over;
               }
-            if (pixels == 0 || covered * 100 > kMostCovered * pixels) continue;
+            if (pixels == 0 || covered * 100 > kMostCovered * pixels) { ++why[3]; continue; }
+            ++why[4];
             shown[t] = true;
             Text text;
             text.text = r.run.text;
@@ -439,6 +443,18 @@ void HdText::frame(nds::Console& console, bool on) {
                        nds::DisplayEngine::kHiddenWords +
                    static_cast<std::size_t>(x) / 32] |= 1u << (x % 32);
             }
+        }
+        if (debug && frames_ % 20 == 0) {
+          int bits = 0;
+          for (std::uint32_t w : mask) bits += std::popcount(w);
+          std::string texts;
+          for (const Text& t : found.texts)
+            if (t.engine == engine) texts += " [" + std::to_string(t.layer) + ":" + utf8(t.text) + "]";
+          log::info("game", "HD text engine " + std::to_string(engine) + " frame " + std::to_string(frames_) +
+                                ": effect skips " + std::to_string(why[0]) + ", off " + std::to_string(why[1]) + ", under " +
+                                std::to_string(why[2]) + ", covered " + std::to_string(why[3]) + ", drawn " +
+                                std::to_string(why[4]) + ", hidden pixels " + std::to_string(bits) + ", hiding " +
+                                std::to_string(e.hiding()) + ", blend " + std::to_string(blend & 0xFFFF) + texts);
         }
         hidden[static_cast<std::size_t>(engine)] = std::move(mask);
       }
