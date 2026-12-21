@@ -20,11 +20,7 @@
 //     as the game does (asking first where its Psynergy asks): the cast
 //     (func_02154204) checks that character's PP (func_021545c0) and takes
 //     them from that character (func_021548a4), whoever leads; the field's
-//     L icon (func_02171b7c) is shown only if that character knows it;
-//   - the party that fights and casts: the first kActiveCount of the
-//     party's order (a word, 4), the others wait in reserve
-//     (func_02007ae4, func_02007b48); the game's menu shows only those, so
-//     the wheel lists only their Psynergy.
+//     L icon (func_02171b7c) is shown only if that character knows it.
 // A cast puts the Psynergy and its caster on L and presses L for
 // kPressFrames: L then keeps both, as if the player had put it there in the
 // game's menu.
@@ -56,11 +52,10 @@ class PsynergyWheel {
   static constexpr int kCasterShift = 16;
   static constexpr int kIconFileBase = 366;  // BO5P: eng_cure1.bin is file 1442, Cure's icon number 0x434.
   static constexpr std::uint32_t kMaxPp = 0x50;
-  static constexpr std::uint32_t kActiveCount = 0x02077568;
   static constexpr int kPressFrames = 4;
   static constexpr std::uint32_t kButtonL = 1u << 9;  // L, as a bit of the DS's button register.
 
-  // The field Psynergy the active party knows (no healing), each once, in the order
+  // The field Psynergy the party knows (no healing), each once, in the order
   // of the elements (Venus, Mars, Jupiter, Mercury, as the game's menus have
   // them) and then of the party; empty for another game.
   static std::vector<WheelPsynergy> read(const GuestMemory& memory);
