@@ -1533,13 +1533,19 @@ bool GameScreen::handle_events() {
             if (SDL_RenderCoordinatesFromWindow(app_.renderer, event.button.x, event.button.y, &rx, &ry))
               if (const auto p = gfx::touch_point(screens_, rx, ry, mouse_moves_)) point = game::MenuClick::Point{p->x, p->y};
             bool on_element = false;
+            std::optional<game::MenuClick::Point> aim;
             std::size_t elements = 0;
             if (button != 0 && point) {
               const std::lock_guard<std::mutex> lock(elements_mutex_);
-              on_element = game::MenuElements::on(elements_, point->x, point->y);
+              // On a screen of rows of text the whole touch screen is the
+              // game's (MenuWheel::confirms_beside()); elsewhere an element
+              // is touched at its centre.
+              const std::optional<game::MenuElements::Aim> on = game::MenuElements::aim(elements_, point->x, point->y);
+              on_element = !confirms_beside_.load() || on.has_value();
+              if (on && confirms_beside_.load()) aim = game::MenuClick::Point{on->x, on->y};
               elements = elements_.size();
             }
-            left_click_.press(button != 0, point, on_element);
+            left_click_.press(button != 0, point, on_element, aim);
             if (button != 0) {
               log::writef(log::Level::Debug, "input", "a left press at %d,%d of the touch screen, %s (%zu elements)",
                           point ? point->x : -1, point ? point->y : -1,
@@ -1836,9 +1842,13 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   // the field, its pages turned), and in a battle through its commands.
   {
     const int turns = wheel_turns_.exchange(0) + input::scripted_wheel(app_.options.wheel, frames_run_);
+    // The field's shortcuts shown: the player walks on the field, whatever
+    // scene the game's pointer names (game/quick_heal_slot.h).
+    const bool free = game::QuickHeal::known_game(memory) && heal_slot_.shortcuts_shown(ConsoleVideo(*console_));
     held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty(), wheel_pressed_.exchange(false),
-                             click_button_.exchange(0));
+                             click_button_.exchange(0), free);
     menu_shown_.store(menu_wheel_.menu_shown());
+    confirms_beside_.store(menu_wheel_.confirms_beside());
     if (const std::uint32_t table = game::MenuWheel::scene_table(memory); table != scene_table_) {
       scene_table_ = table;
       log::writef(log::Level::Debug, "game", "the game's scene now has the virtual table %08X", table);
@@ -1866,11 +1876,33 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
           box.x1 = std::max(box.x1, x);
           box.y1 = std::max(box.y1, y);
           if (!p.flat) box.corners.push_back({x, y});
+          // Texture coordinates are in sixteenths of a texel.
+          const int ts = v.s / 16, tt = v.t / 16;
+          if (k == 0) {
+            box.s0 = box.s1 = ts;
+            box.t0 = box.t1 = tt;
+          }
+          box.s0 = std::min(box.s0, ts);
+          box.t0 = std::min(box.t0, tt);
+          box.s1 = std::max(box.s1, ts);
+          box.t1 = std::max(box.t1, tt);
         }
         polygons.push_back(std::move(box));
       }
       // The models are elements in the menu, not in a battle (its scene).
-      elements = game::MenuElements::find(polygons, game::BattleEnemies::read(memory).empty());
+      // In a battle, while its target ring shows (and a little after: it
+      // blinks), the targets.
+      if (game::MenuElements::ring(polygons)) ring_frames_ = game::MenuElements::kRingFrames;
+      else if (ring_frames_ > 0) --ring_frames_;
+      elements = game::MenuElements::find(polygons, game::BattleEnemies::read(memory).empty() || ring_frames_ > 0);
+      // And the sprites (of the main engine, on the touch screen), if shown.
+      ConsoleVideo video(*console_);
+      if ((video.read32(game::QuickHealSlot::kDisplayControl) & (1u << 12)) != 0) {
+        std::vector<std::uint32_t> attributes(game::QuickHealSlot::kSpriteCount);
+        for (std::uint32_t i = 0; i < game::QuickHealSlot::kSpriteCount; ++i)
+          attributes[i] = video.read32(game::QuickHealSlot::kSprites + 8 * i);
+        for (game::MenuElements::Element& e : game::MenuElements::sprites(attributes)) elements.push_back(std::move(e));
+      }
     }
     {
       const std::lock_guard<std::mutex> lock(elements_mutex_);

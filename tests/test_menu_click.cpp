@@ -67,6 +67,107 @@ TEST(menu_elements_are_the_models_in_the_menu_not_in_a_battle) {
   CHECK(!MenuElements::on(MenuElements::find(p, false), 105, 45));
 }
 
+TEST(menu_elements_are_the_pieces_of_a_button_panel_in_the_menu) {
+  // "Mit L verknüpfen" on a member's Psynergy screen: nine pieces of the
+  // shared panel texture, from its button part (seen in the European game).
+  std::vector<MenuElements::Polygon> p = bar();
+  const auto piece = [](int x0, int y0, int x1, int y1, int s0, int t0, int s1, int t1) {
+    MenuElements::Polygon q = quad(x0, y0, x1, y1, 0x01c00280);
+    q.s0 = s0, q.t0 = t0, q.s1 = s1, q.t1 = t1;
+    return q;
+  };
+  p.push_back(piece(36, 40, 44, 48, 0, 24, 8, 32));
+  p.push_back(piece(44, 40, 212, 48, 8, 24, 8, 32));
+  p.push_back(piece(44, 48, 212, 56, 8, 32, 8, 32));
+  p.push_back(piece(44, 56, 212, 64, 8, 32, 8, 40));
+  // A label's piece (above the bar), another part of the same texture.
+  p.push_back(piece(94, 108, 162, 119, 24, 40, 56, 51));
+  const std::vector<MenuElements::Element> menu = MenuElements::find(p, true);
+  CHECK(MenuElements::on(menu, 40, 44));
+  CHECK(MenuElements::on(menu, 128, 52));
+  CHECK(MenuElements::on(menu, 200, 60));
+  CHECK(!MenuElements::on(menu, 128, 112));
+  // Not in a battle: its panels' texture is laid out otherwise.
+  CHECK(!MenuElements::on(MenuElements::find(p, false), 128, 52));
+}
+
+TEST(menu_elements_are_the_targets_while_a_battle_shows_its_ring) {
+  // A battle's target choice (seen in the European game): the ring around
+  // the target, 62 by 62, and the target's model.
+  std::vector<MenuElements::Polygon> p;
+  p.push_back(quad(57, 160, 89, 192, 0x01207250));  // The command's icon.
+  p.push_back({110, 80, 140, 130, 0x30000000u | 0x02435000, false, {{110, 80}, {140, 80}, {140, 130}, {110, 130}}});
+  CHECK(!MenuElements::ring(p));
+  CHECK(!MenuElements::on(MenuElements::find(p, false), 120, 100));  // The battle's scene.
+  p.push_back(quad(97, 75, 159, 137, 0x012f71d0));  // The ring.
+  CHECK(MenuElements::ring(p));
+  // 78 by 78 (the American release, around a Drohnenbiene).
+  p.back() = quad(89, 71, 167, 149, 0x012f71d0);
+  CHECK(MenuElements::ring(p));
+  const std::vector<MenuElements::Element> found = MenuElements::find(p, true);
+  CHECK(MenuElements::on(found, 120, 100));
+  CHECK(MenuElements::on(found, 70, 170));
+  CHECK(!MenuElements::on(found, 20, 20));
+  // An icon of 32 is no ring.
+  p.pop_back();
+  CHECK(!MenuElements::ring(p));
+}
+
+TEST(menu_elements_are_square_sprites) {
+  // A battle's sprites on the touch screen (seen in the European game): the
+  // B button, 32 by 32 at 230, 161 (256 colours); small ones of 8 by 8; a
+  // text of 32 by 16; a hidden one; a window.
+  const auto sprite = [](unsigned attr0, unsigned attr1) { return attr0 | attr1 << 16; };
+  const std::vector<std::uint32_t> oam = {
+      sprite(0x2000 | 161, 0x8000 | 230),          // B.
+      sprite(0x2000 | 8, 0x0000 | 15),             // 8 by 8.
+      sprite(0x4000 | 112, 0x8000 | 64),           // 32 by 16: text.
+      sprite(0x0200 | 50, 0x8000 | 50),            // Hidden.
+      sprite(0x0800 | 100, 0x8000 | 100),          // A window.
+      sprite(0x0000 | 40, 0x4000 | 500),           // 16 by 16 at -12: mostly off.
+  };
+  const std::vector<MenuElements::Element> found = MenuElements::sprites(oam);
+  REQUIRE(found.size() == 1);
+  CHECK(found[0].box == (MenuElements::Box{230, 161, 256, 192}));
+  CHECK(MenuElements::on(found, 244, 176));
+  CHECK(!MenuElements::on(found, 70, 120));
+}
+
+TEST(menu_elements_are_aimed_at_their_centre_also_from_beside) {
+  const std::vector<MenuElements::Element> found = MenuElements::find(bar(), true);
+  // On B, near its edge: its centre.
+  auto aim = MenuElements::aim(found, 233, 190);
+  REQUIRE(aim.has_value());
+  CHECK(aim->x == 244 && aim->y == 176);
+  // Just beside the second icon of the bar (38..70, 133..165), below it:
+  // that icon's centre.
+  aim = MenuElements::aim(found, 50, 167);
+  REQUIRE(aim.has_value());
+  CHECK(aim->x == 54 && aim->y == 149);
+  // Further away: none.
+  CHECK(!MenuElements::aim(found, 50, 175).has_value());
+  CHECK(!MenuElements::aim(found, 128, 60).has_value());
+  // A model: the point itself.
+  std::vector<MenuElements::Polygon> p = bar();
+  p.push_back({100, 40, 140, 80, 0x30000000u | 0x02432580, false, {{100, 40}, {140, 40}, {100, 80}}});
+  aim = MenuElements::aim(MenuElements::find(p, true), 105, 45);
+  REQUIRE(aim.has_value());
+  CHECK(aim->x == 105 && aim->y == 45);
+}
+
+TEST(menu_click_on_an_element_touches_its_centre_until_dragged) {
+  MenuClick click;
+  click.press(true, MenuClick::Point{234, 188}, true, MenuClick::Point{244, 176});
+  MenuClick::Given g = click.sample(true, MenuClick::Point{235, 188});
+  CHECK(g.touching && g.at.x == 244 && g.at.y == 176);
+  // Moved away: where the pointer is.
+  g = click.sample(true, MenuClick::Point{220, 150});
+  CHECK(g.touching && g.at.x == 220 && g.at.y == 150);
+  g = click.sample(true, MenuClick::Point{234, 188});
+  CHECK(g.touching && g.at.x == 234);
+  CHECK(!click.sample(false, MenuClick::Point{234, 188}).touching);
+}
+
 TEST(menu_click_on_an_element_is_the_stylus) {
   MenuClick click;
   click.press(true, MenuClick::Point{240, 170}, true);

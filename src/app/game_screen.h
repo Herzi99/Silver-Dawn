@@ -587,8 +587,10 @@ class GameScreen {
   // one), and what the left button is: the stylus, a click waiting to be
   // let go (A) or moved (a drag) (game/menu_click.h; main thread).
   std::atomic<bool> menu_shown_{false};
+  std::atomic<bool> confirms_beside_{false};  // MenuWheel::confirms_beside().
   std::atomic<std::uint32_t> click_button_{0};
   game::MenuClick left_click_;
+  int ring_frames_ = 0;  // A battle's target ring was seen this many frames ago, counted down (emulation thread).
   std::uint32_t scene_table_ = 0;  // The game's scene's, for the log (emulation thread).
   // The game's elements on the touch screen while the menu or a battle is
   // shown (emulation thread, for the main one), and the widescreen HUD's

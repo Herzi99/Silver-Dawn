@@ -346,3 +346,80 @@ TEST(menu_wheel_presses_a_click_once_after_the_turns) {
   show(m, MenuWheel::kEurope.page_tables[0]);
   CHECK(run(wheel, m, 0, 10) == 0);
 }
+
+TEST(menu_wheel_knows_where_a_click_beside_the_elements_confirms) {
+  // In both releases, each with its own tables.
+  for (const bool usa : {false, true}) {
+    const MenuWheel::Addresses& at = usa ? MenuWheel::kUsa : MenuWheel::kEurope;
+    Memory m;
+    m.words[bd::game::kGameCodeAddress] = usa ? bd::game::kUsaCode : bd::game::kEuropeCode;
+    const auto shown = [&](std::uint32_t table) {
+      m.words[at.scene_pointer] = kScene;
+      m.words[kScene] = table;
+    };
+    MenuWheel wheel;
+    // The bar: yes.
+    shown(at.page_tables[0]);
+    run(wheel, m, 0, 1);
+    CHECK(wheel.confirms_beside());
+    // A screen whose choices run along a row (a member's Psynergy, a
+    // question's yes and no): yes.
+    for (const std::uint32_t row : at.row_tables) {
+      shown(row);
+      run(wheel, m, 0, 1);
+      CHECK(wheel.menu_shown() && wheel.confirms_beside());
+    }
+    // A screen of rows of text (the save files, the encyclopedia): no,
+    // though the menu is shown.
+    shown(0x021FF958);
+    run(wheel, m, 0, 1);
+    CHECK(wheel.menu_shown() && !wheel.confirms_beside());
+    // A battle: yes. The field: no.
+    wheel.frame(m, 0, 0, false);
+    CHECK(wheel.confirms_beside());
+    shown(at.field_tables[0]);
+    run(wheel, m, 0, 1);
+    CHECK(!wheel.menu_shown() && !wheel.confirms_beside());
+  }
+}
+
+TEST(menu_wheel_takes_a_shop_and_a_question_from_the_field_as_the_menu) {
+  for (const bool usa : {false, true}) {
+    const MenuWheel::Addresses& at = usa ? MenuWheel::kUsa : MenuWheel::kEurope;
+    Memory m;
+    m.words[bd::game::kGameCodeAddress] = usa ? bd::game::kUsaCode : bd::game::kEuropeCode;
+    const auto shown = [&](std::uint32_t table) {
+      m.words[at.scene_pointer] = kScene;
+      m.words[kScene] = table;
+    };
+    MenuWheel wheel;
+    shown(at.field_tables[0]);
+    run(wheel, m, 0, 1);
+    // The keeper's talk (not one of these): not the menu.
+    shown(0x021FB928);
+    run(wheel, m, 0, 1);
+    CHECK(!wheel.menu_shown());
+    // A shop's screens: the menu, along a row; a click beside is A.
+    for (const std::uint32_t table : at.shop_tables) {
+      shown(table);
+      run(wheel, m, 0, 1);
+      CHECK(wheel.menu_shown() && wheel.confirms_beside());
+      CHECK(run(wheel, m, 1, 10) == MenuWheel::kRight);
+    }
+    CHECK(wheel.frame(m, 0, 0, true, false, MenuWheel::kA) == MenuWheel::kA);
+    run(wheel, m, 0, 10);
+    // Back on the field: no more.
+    shown(at.field_tables[1]);
+    run(wheel, m, 0, 1);
+    CHECK(!wheel.menu_shown());
+    // An inn's question straight from the field: the menu.
+    shown(at.row_tables.back());
+    run(wheel, m, 0, 1);
+    CHECK(wheel.menu_shown() && wheel.confirms_beside());
+    // The question's scene still named while the player walks again (the
+    // field's shortcuts shown): the field, clicks are touches.
+    for (unsigned f = 0; f < 3; ++f) wheel.frame(m, 0, 0, true, false, 0, true);
+    CHECK(!wheel.menu_shown());
+    CHECK(wheel.frame(m, 0, 0, true, false, MenuWheel::kA, true) == 0);
+  }
+}
