@@ -91,6 +91,9 @@ void PsynergyWheelView::open(ImVec2 centre) {
   centre_ = centre;
   turns_ = 0;
   chosen_ = 0;
+  picked_ = -1;
+  by_wheel_ = false;
+  last_mouse_ = centre;
 }
 
 void PsynergyWheelView::draw(SDL_Renderer* renderer, ImFont* font, const std::vector<game::WheelPsynergy>& list,
@@ -133,8 +136,30 @@ void PsynergyWheelView::draw(SDL_Renderer* renderer, ImFont* font, const std::ve
     return x;
   };
   if (element_ < 0 || element_ >= n) element_ = 0;
+  // The mouse wheel steps through all the Psynergy, element after element,
+  // until the mouse is moved again.
+  if (std::abs(mouse.x - last_mouse_.x) + std::abs(mouse.y - last_mouse_.y) > 4) {
+    by_wheel_ = false;
+    last_mouse_ = mouse;
+  }
   if (turns_ != 0) {
-    element_ = ((element_ + turns_) % n + n) % n;
+    std::vector<std::pair<int, int>> order;  // (element index, tile) of every Psynergy, in the wheel's order.
+    for (int k = 0; k < n; ++k) {
+      int i = 0;
+      for (const game::WheelPsynergy& p : list)
+        if (p.element == elements[static_cast<std::size_t>(k)]) order.emplace_back(k, i++);
+    }
+    int at = 0;
+    for (std::size_t j = 0; j < order.size(); ++j)
+      if (order[j] == std::make_pair(element_, std::max(0, picked_))) at = static_cast<int>(j);
+    if (by_wheel_ || picked_ >= 0) at += turns_;
+    else at = turns_ > 0 ? 0 : static_cast<int>(order.size()) - 1;
+    const int size = static_cast<int>(order.size());
+    at = ((at % size) + size) % size;
+    element_ = order[static_cast<std::size_t>(at)].first;
+    picked_ = order[static_cast<std::size_t>(at)].second;
+    by_wheel_ = true;
+    last_mouse_ = mouse;
     turns_ = 0;
   }
   // The direction picks the element, until the mouse is out at the tiles:
@@ -146,7 +171,7 @@ void PsynergyWheelView::draw(SDL_Renderer* renderer, ImFont* font, const std::ve
       if (std::abs(apart(angle, element_angle(k))) < std::abs(apart(angle, element_angle(best)))) best = k;
     return best;
   };
-  if (dist > dead && !out_at_tiles) element_ = by_direction();
+  if (dist > dead && !out_at_tiles && !by_wheel_) element_ = by_direction();
   const float step = tile * 1.25f / outer;
   std::vector<const game::WheelPsynergy*> spells;
   int count = 0, hover = -1;
@@ -163,6 +188,10 @@ void PsynergyWheelView::draw(SDL_Renderer* renderer, ImFont* font, const std::ve
     count = static_cast<int>(spells.size());
     base = element_angle(element_);
     hover = -1;
+    if (by_wheel_) {
+      hover = std::clamp(picked_, 0, count - 1);
+      break;
+    }
     if (out_at_tiles) {
       float best = 1e9f;
       for (int i = 0; i < count; ++i)
@@ -174,6 +203,7 @@ void PsynergyWheelView::draw(SDL_Renderer* renderer, ImFont* font, const std::ve
     if (!out_at_tiles || hover >= 0 || pass == 1 || by_direction() == element_) break;
     element_ = by_direction();
   }
+  if (!by_wheel_) picked_ = hover;
   const int shown = elements[static_cast<std::size_t>(element_)];
   // The gold bar, a little past the first and the last tile.
   {
