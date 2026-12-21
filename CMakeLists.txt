@@ -103,6 +103,7 @@ add_library(bd_core STATIC
   src/core/log.cpp
   src/core/pixel_kernels.cpp
   src/core/result.cpp
+  src/core/sha1.cpp
   src/core/sha256.cpp
   src/core/workers.cpp
 )
@@ -337,7 +338,7 @@ if(NOT EXISTS ${bd_whats_new})
 endif()
 add_library(bd_ui STATIC src/ui/build_progress.cpp src/ui/game_settings.cpp src/ui/problem_report.cpp
             src/ui/recommended_settings.cpp
-            src/ui/save_summary.cpp src/ui/party_view.cpp src/ui/update_check.cpp src/ui/music_download.cpp
+            src/ui/save_summary.cpp src/ui/party_view.cpp src/ui/update_check.cpp src/ui/mod_package.cpp src/ui/music_download.cpp
             src/ui/whats_new.cpp ${bd_whats_new})
 target_link_libraries(bd_ui PUBLIC bd_platform bd_gfx bd_input bd_assets)
 if(TARGET bd_whats_new_notes)
@@ -418,6 +419,8 @@ if(BD_BUILD_APP)
     src/app/frame_overlay.cpp
     src/app/controls_page.cpp
     src/app/update_check.cpp
+    src/app/mod_install.cpp
+    src/app/mod_update.cpp
     src/app/music_download.cpp
     src/app/self_update.cpp)
   target_include_directories(bd_app PUBLIC src)

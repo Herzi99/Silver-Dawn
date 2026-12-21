@@ -35,6 +35,8 @@
 #include "app/game_screen.h"
 #include "app/hang_watch.h"
 #include "app/launcher.h"
+#include "app/mod_install.h"
+#include "app/mod_update.h"
 #include "app/window_icon.h"
 #include "audio/music_replacer.h"
 #include "core/i18n.h"
@@ -199,6 +201,15 @@ constexpr const char* kUsage =
     "                        (comma-separated: [de:|en:|it:|fr:|es:]PAGE[@WxH], PAGE\n"
     "                        one of main, settings, settings-N for the Nth chapter,\n"
     "                        djinn, treasure, practice)\n"
+    "  --install-mod PACKAGE ROM  apply the patch of a Silver Dusk mod package (.sdmod,\n"
+    "                       a folder or a .sdmod.json) for ROM's release to ROM (the\n"
+    "                       unchanged one), checked by the package's SHA-1s; the mod's\n"
+    "                       ROM is written next to ROM. Then ends.\n"
+    "  --update-mods LIST ROM  ask the update sources of the mods in LIST (a mods.txt,\n"
+    "                       as the launcher keeps it) for newer versions, download each\n"
+    "                       one's patch and apply it to ROM (the unchanged one); LIST is\n"
+    "                       written with the new versions. Then ends.\n"
+    "  --mod-test-local-http  for tests: mods' sources may be http on this computer\n"
     "  --music-pack-url URL  the launcher's music pack from URL (a Google Drive link,\n"
     "                        https:// or file://), to try a pack before its link is in\n"
     "  --interpret-only      do not use the translated code (bright-dawn-game only)\n"
@@ -966,6 +977,112 @@ int run(CommandLine& cl, int argc, char** argv) {
   return status;
 }
 
+// A mod package installed without a window (--install-mod): the patch for
+// the ROM's release, checked and applied as the launcher does.
+int install_mod_cli(const char* package_path, const char* rom_path) {
+  app::ModPackage package;
+  std::string error;
+  if (!app::read_mod_package(app::from_utf8(package_path), package, error)) {
+    std::fprintf(stderr, "error: the mod package cannot be used: %s\n", error.c_str());
+    return 1;
+  }
+  const std::filesystem::path rom = app::from_utf8(rom_path);
+  const std::optional<std::string> sha1 = app::sha1_of_file(rom);
+  const std::string release = sha1 ? ui::release_of_clean_sha1(*sha1) : std::string();
+  if (release.empty()) {
+    std::fprintf(stderr, "error: %s is not an unchanged ROM of the game (Europe BO5P or USA BO5E)\n", rom_path);
+    return 1;
+  }
+  const ui::ModManifest& mod = package.manifest;
+  std::printf("%s %s, patches for: %s; the ROM is the %s release\n", mod.name.c_str(), mod.version.c_str(),
+              ui::releases_text(mod).c_str(), release.c_str());
+  const ui::ModPatch* patch = ui::patch_for_release(mod, release);
+  if (patch == nullptr) {
+    std::fprintf(stderr, "error: the mod has no patch for the %s release (it has %s)\n", release.c_str(),
+                 ui::releases_text(mod).c_str());
+    return 1;
+  }
+  const auto bytes = package.files.find(patch->file);
+  if (bytes == package.files.end()) {
+    std::fprintf(stderr, "error: the package lacks %s\n", patch->file.c_str());
+    return 1;
+  }
+  const std::filesystem::path out = app::mod_rom_path(rom, *patch);
+  if (!app::install_mod_patch(rom, *patch, bytes->second, out, error)) {
+    std::fprintf(stderr, "error: %s\n", error.c_str());
+    return 1;
+  }
+  std::printf("chose %s, wrote %s (SHA-1 %s)\n", patch->file.c_str(), app::utf8(out).c_str(), patch->target.c_str());
+  return 0;
+}
+
+// The installed mods' update check and update without a window
+// (--update-mods), as the launcher's Update does it.
+int update_mods_cli(const char* list_path, const char* rom_path, bool local) {
+  const std::filesystem::path list = app::from_utf8(list_path), rom = app::from_utf8(rom_path);
+  std::vector<ui::InstalledMod> mods = ui::read_installed_mods(list);
+  if (mods.empty()) {
+    std::fprintf(stderr, "error: no installed mods in %s\n", list_path);
+    return 1;
+  }
+  app::ModUpdateCheck check;
+  check.start(mods, local);
+  while (check.state() == app::ModUpdateCheck::State::Checking) {
+    check.poll();
+    SDL_Delay(20);
+  }
+  for (const std::string& problem : check.problems()) std::printf("problem: %s\n", problem.c_str());
+  std::printf("%zu asked, %zu with a newer version\n", check.asked(), check.found().size());
+  int failed = 0;
+  for (const ui::ModUpdateFound& found : check.found()) {
+    std::printf("update for %s: %s -> %s (%s release), from %s\n", found.installed.name.c_str(),
+                found.installed.version.c_str(), found.manifest.version.c_str(), found.installed.release.c_str(),
+                found.patch_url.c_str());
+    const ui::ModPatch* patch = ui::patch_for_release(found.manifest, found.installed.release);
+    app::ModDownload download;
+    const std::filesystem::path file =
+        list.parent_path() / "mods" / "download" / std::filesystem::path(std::u8string(patch->file.begin(), patch->file.end()));
+    if (!download.start(found.patch_url, file, local)) {
+      std::printf("  error: %s\n", download.error().c_str());
+      ++failed;
+      continue;
+    }
+    while (download.busy()) {
+      download.poll();
+      SDL_Delay(20);
+    }
+    if (download.state() != app::ModDownload::State::Done) {
+      std::printf("  error: %s\n", download.error().c_str());
+      ++failed;
+      continue;
+    }
+    std::vector<std::uint8_t> bytes;
+    {
+      std::ifstream in(file, std::ios::binary);
+      bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    std::string error;
+    const std::filesystem::path out = found.installed.rom.empty() ? app::mod_rom_path(rom, *patch) : found.installed.rom;
+    if (!app::install_mod_patch(rom, *patch, bytes, out, error)) {
+      std::printf("  error: %s\n", error.c_str());
+      ++failed;
+      continue;
+    }
+    std::error_code ec;
+    std::filesystem::remove(file, ec);
+    ui::InstalledMod updated = found.installed;
+    updated.version = found.manifest.version;
+    updated.rom = out;
+    mods = ui::with_installed_mod(mods, updated);
+    std::printf("  applied: %s is now %s (%s)\n", updated.name.c_str(), updated.version.c_str(), app::utf8(out).c_str());
+  }
+  if (!ui::write_installed_mods(list, mods)) {
+    std::fprintf(stderr, "error: %s could not be written\n", list_path);
+    return 1;
+  }
+  return failed == 0 ? 0 : 1;
+}
+
 // The game builder's first step: the ROM checked and its program code
 // written out, for the translator. Reports on the standard streams only.
 int extract_code(const char* rom_path, const char* folder) {
@@ -1009,6 +1126,22 @@ int main(int argc, char** argv) {
     } else if (arg == "--help" || arg == "-h") {
       std::printf("%s", kUsage);
       return 0;
+    } else if (arg == "--install-mod") {
+      if (i + 2 >= argc) {
+        std::fprintf(stderr, "error: --install-mod needs a mod package and a ROM\n");
+        return 1;
+      }
+      return install_mod_cli(argv[i + 1], argv[i + 2]);
+    } else if (arg == "--update-mods") {
+      if (i + 2 >= argc) {
+        std::fprintf(stderr, "error: --update-mods needs a list of mods and a ROM\n");
+        return 1;
+      }
+      bool local = false;
+      for (int k = 1; k < argc; ++k) local = local || std::string(argv[k]) == "--mod-test-local-http";
+      return update_mods_cli(argv[i + 1], argv[i + 2], local);
+    } else if (arg == "--mod-test-local-http") {
+      options.mod_test_local = true;
     } else if (arg == "--extract-code") {
       if (i + 2 >= argc) {
         std::fprintf(stderr, "error: --extract-code needs a ROM and a folder\n");

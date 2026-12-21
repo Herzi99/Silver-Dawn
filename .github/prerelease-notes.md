@@ -10,7 +10,7 @@ checks passed. No ROM and no game data are included.
 Silver Dawn is Bright Dawn with Silver Dusk, the mod builder for *Dark Dawn*,
 built in. Unpack and start **`silver-dawn`** (`silver-dawn.exe` on Windows);
 only this one: Silver Dusk's town builder next to it is started from inside.
-Drop your own ROM of *Golden Sun: Dark Dawn* (Europe, BO5P) on the window. The
+Drop your own ROM of *Golden Sun: Dark Dawn* (Europe, BO5P, or USA/Australia, BO5E) on the window. The
 first time (and after each update) the game is built from it: its code
 translated to C++ and compiled on your computer, which the program then runs
 natively. Nothing needs installing for that: the compiler (and on Windows,
@@ -21,6 +21,9 @@ needed while it runs. Then **Play**.
 - **Playing a mod:** drop its patch (`.xdelta`) on the window after your ROM.
   It is applied (no patching tool needed), the patched ROM written next to
   yours, built and played.
+  A mod package (`.sdmod`) has a patch for each release: the one for your ROM
+  (Europe or USA) is taken; mods with an update source are offered their
+  newer versions on the Mods page.
 - **Making a mod:** the **Mods** page opens your ROM in Silver Dusk's mod
   kit or its editors; the ROM it writes is taken over and played by itself.
 - **Updating:** the card under the pages in the launcher says when a newer

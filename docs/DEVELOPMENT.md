@@ -77,6 +77,66 @@ new name afterwards (a file `<tag>.<lang>.md`, such as
 shows them in the player's language, else in English, else the entries from
 the commits; versions skipped are merged.
 
+Every release must keep working for players of both releases of the game,
+Europe (BO5P) and USA/Australia (BO5E): the program is built from the
+player's own ROM, so a release has no ROM in it, but the launcher's paths
+(choosing the ROM, mods, mod packages and their updates, What's new in the
+player's language, English for an English game) are checked for both before
+a release is asked for.
+
+### Mod packages and their updates
+
+A mod package of Silver Dusk (`src/ui/mod_package.h`, `src/app/mod_install.h`)
+is a `.sdmod` (zip of `mod.json` and the patches), or a folder or zip with
+`<Mod>.sdmod.json` and the patches beside it. Its manifest names a patch for
+each release (`"release": "EU"`/`"US"`, `"game"`, `"file"`, the SHA-1 of the
+patch, of the clean ROM it applies to and of the patched ROM). Dropped on the
+window (or chosen as a patch is), the patch whose release is the chosen ROM's
+is applied to the player's unchanged ROM of that release (the chosen one or
+one of the games known, checked by its SHA-1; it is only read), the result
+checked against the manifest and written next to it as `<patch name>.nds`;
+a mod without a patch for that release is refused with a line that says
+which releases it has. The mod is remembered in `mods.txt` in the user data
+folder (id, version, release, update source, name, ROM): the release it was
+installed for is kept, and an update takes the same release's patch.
+
+With the program's own update check (Settings, Program, Check for updates),
+each installed mod with an update source is asked about: a GitHub source
+(`https://github.com/<owner>/<repo>` or `github:<owner>/<repo>`) through the
+API's newest release of the repository and its `.sdmod.json` asset, an
+`https://….sdmod.json` directly. Nothing but those answers is downloaded
+until the player clicks **Update** on the Mods page ("Update for <Mod>: x.y
+to x.z"): then the patch (the GitHub release's asset of its name, else the
+manifest's `url`, else beside the manifest) is downloaded over https only
+(curl `--proto =https`, also after redirects), checked by GitHub's SHA-256
+where it gives one and by the manifest's SHA-1, the mod's save copied to
+`saves/before-<id>-<version>/`, the patch applied to the clean ROM and the
+mod's ROM replaced in place (written whole first). The mod is then chosen
+again: its save goes on with it as for a mod built again in Silver Dusk.
+
+A story patch (`"kind": "story"` in its manifest, made with Silver Dawn Story
+Patch's Patch fertigstellen) goes on from the player's save of the original
+game of its release: the Mods page offers *Continue from my save of the
+original game*, which copies `saves/BO5P.sav` (or `BO5E-9bcb2552.sav`) to
+the patch's own save (its save of before copied aside first; the original's
+is never moved). Saves are kept one per program code, so which game a save
+belongs to is known by its name: a save of any other game (a mod of Silver
+Dusk's town builder) is refused, also in *Take over a save from...*, and the
+original's save is checked too (`ui::original_save_problem`): one with a
+flag set that only mods use (0x1000–0x13ff, 0x1c00–0x1dff) or standing in one
+of the areas own towns are built in is refused.
+
+The package holds Silver Dawn Story Patch in a folder of its own (`Silver
+Dawn Story Patch/`) when the Silver Dusk release the CI takes has the
+program (`SilverDawnStoryPatch.exe`, `silverdawn-storypatch`); without it
+the package is made without the folder, and the Mods page shows no button
+for it.
+
+Without a window: `silver-dawn --install-mod <package> <clean ROM>` and
+`silver-dawn --update-mods <mods.txt> <clean ROM>`; with
+`--mod-test-local-http` sources and downloads may also be `http://127.0.0.1`
+or `http://localhost` (for tests with a local server only).
+
 ## Using silver-dawn
 
 Start `silver-dawn` without anything else. The first time, and again after an

@@ -14,6 +14,7 @@
 #include "app/gui.h"
 #include "app/self_update.h"
 #include "app/update_check.h"
+#include "app/mod_update.h"
 #include "input/bindings.h"
 #include "platform/settings.h"
 #include "ui/problem_report.h"
@@ -55,6 +56,9 @@ struct Options {
   // settings, help, setup or debug): for looking at its pages, with
   // --frames and --capture.
   std::string launcher_page;
+  // For tests: mods' update sources and downloads may be http on this
+  // computer (127.0.0.1, localhost) as well as https.
+  bool mod_test_local = false;
   // The window's size in pixels (--window-size), in place of the one the
   // settings' scale gives: for trying a display's shape (3440 by 1440)
   // with the offscreen video driver. 0 by 0: the scale's.
@@ -103,6 +107,11 @@ struct App {
   // The newer version downloaded and put in place (app/self_update.h): kept
   // for the run, as the launcher is made again each time the game ends.
   SelfUpdate self_update;
+  // The installed mods' update check (asked with the program's own), and a
+  // mod's newer patch being downloaded after the player clicked Update
+  // (app/mod_update.h); kept for the run as those are.
+  ModUpdateCheck mod_update;
+  ModDownload mod_download;
   // What is new since the version of the last run (ui/whats_new.h): decided
   // once a start, as the settings are read. The launcher opens its page by
   // itself the first time it shows (`opened`), and lists it with the pages
