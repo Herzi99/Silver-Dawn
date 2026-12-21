@@ -24,7 +24,7 @@ constexpr RShortcut::TextChange kChanges[] = {
     {RShortcut::kBarText, u"Assegna la psinergia a \uF0172 o \uF0173.", u"     Assegna la psinergia a \uF0172."},
     {RShortcut::kHelpText, u"... assegnale a \uF0172 e \uF0173.", u"... assegnale a \uF0172."},
     // Spanish (.dat5 and .dat7).
-    {RShortcut::kBarText, u"Configura atajos para \uF0172 y \uF0173.", u"   Configura un atajo para \uF0172."},
+    {RShortcut::kBarText, u"Configura atajos para \uF0172 y \uF0173.", u"    Configura un atajo para \uF0172."},
     {RShortcut::kHelpText, u"puedes asignarlas a los botones \uF0172 y \uF0173.", u"puedes asignarlas al botón \uF0172."},
 };
 
