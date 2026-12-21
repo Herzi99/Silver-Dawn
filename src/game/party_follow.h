@@ -79,7 +79,14 @@
 //   again the same way (kShowPerson). Both are called before the next field
 //   frame as the game's own calls: showing a person may wait for its model
 //   (another thread runs meanwhile), which a call from the program cannot
-//   (the game stopped at kShowPerson, in Barai's pond).
+//   (the game stopped at kShowPerson, in Barai's pond). Nothing is asked of
+//   the game (made, shown, hidden, animated) but on the field, in front,
+//   for the same leader, and not from a battle's music on (set_battle), as
+//   the game takes the field down for the battle; what was asked is dropped
+//   then. A companion free again after a scene comes out only once the
+//   game's people have stayed the same for kSettleFrames (a scene may end
+//   in a battle: the game stopped in Ayuthay, before the generals of
+//   Kaocho, when the companions came out at the end of the scene).
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
 // means it is gone, and it is made again (within an area, after the game's
@@ -283,6 +290,9 @@ class PartyFollow : public runtime::Machine::CallHook {
   // without the companions, which are made again then (not taken for the
   // rest of the area, as a scene of the story takes them). Any thread.
   void battle_ended() { battle_ended_.store(true); }
+  // Whether a battle begins or is on (its music has begun): nothing is
+  // asked of the game meanwhile. Any thread.
+  void set_battle(bool battle) { battle_.store(battle); }
 
   void before(runtime::Machine& machine) override;
   void after(runtime::Machine& machine) override;
@@ -301,6 +311,8 @@ class PartyFollow : public runtime::Machine::CallHook {
     bool making = false;   // Asked for: the game makes it before its next field frame.
     int start = -1;        // An animation to start, before the next field frame.
     bool game_had = false; // The game had the character last frame (game_has).
+    bool after_scene = false;  // The game had it: out again once its people are settled.
+    std::uint32_t kind = 0;    // Its first word (the class) as made.
     const char* move = nullptr;  // The leader's move (kMoves) it did last frame, for the log.
   };
   bool present(runtime::Bus& bus, const Companion& c) const;
@@ -347,6 +359,7 @@ class PartyFollow : public runtime::Machine::CallHook {
   // are not taken for persons of the game's own.
   std::vector<std::uint32_t> left_;
   std::atomic<bool> battle_ended_{false};
+  std::atomic<bool> battle_{false};
   // Persons to show (true) or hide before the next field frame.
   std::vector<std::pair<std::uint32_t, bool>> shows_;
   std::deque<FieldPoint> trail_;  // Oldest first.

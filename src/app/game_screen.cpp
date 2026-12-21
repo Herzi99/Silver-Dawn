@@ -238,6 +238,8 @@ void GameScreen::watch_battle() {
     party_follow_.battle_ended();
     log::info("game", "back on the field after the battle");
   }
+  // Party following asks nothing of the game from the battle's music on.
+  party_follow_.set_battle(battle_coming_ || in_battle_);
   const unsigned boost = in_battle_ ? battle_speed_ : 1;
   if (boost != battle_boost_.load()) {
     battle_boost_.store(boost);
