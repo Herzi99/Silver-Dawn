@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace bd::game {
 
@@ -25,9 +26,22 @@ std::uint32_t MenuWheel::next_button(const GuestMemory& memory) {
   return std::find(kRowTables.begin(), kRowTables.end(), table) != kRowTables.end() ? kRight : kDown;
 }
 
-std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed, bool close) {
+std::uint32_t MenuWheel::clicks(bool on, bool menu, bool on_own, Mouse button) {
+  if (!on || !menu || on_own) return 0;
+  return button == Mouse::Left ? kA : kB;
+}
+
+std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed, bool close,
+                               std::uint32_t click) {
   began_ = 0;
+  began_click_ = false;
   if (close && allowed) closing_ = true;
+  if (click != 0) clicking_ = click;
+  const Shown now = allowed ? shown(memory) : Shown::Other;
+  // A click is a button in a battle, and in the menu once it has opened
+  // (while X opens it the field is still shown: a click is a touch there).
+  menu_shown_ = !allowed || now == Shown::Page || now == Shown::Turning ||
+                (now == Shown::Other && in_menu_ && opening_left_ == 0);
   if (!allowed) {
     closing_ = false;
     opening_left_ = 0;
@@ -53,6 +67,10 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
     gap_left_ = kGapFrames;
     return held | button;
   };
+  const auto click_press = [&] {
+    began_click_ = true;
+    return press(std::exchange(clicking_, 0));
+  };
   if (!allowed) {
     // A battle: the turns go through its commands, one press at a time.
     if (waiting_ > 0) {
@@ -63,9 +81,10 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
       ++waiting_;
       return press(kLeft);
     }
+    if (clicking_ != 0) return click_press();
     return held;
   }
-  switch (shown(memory)) {
+  switch (now) {
     case Shown::Page:
       opening_left_ = 0;
       in_menu_ = true;
@@ -83,13 +102,17 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
         ++waiting_;
         return press(kLeft);
       }
+      // A click: A opens the page, B closes the menu.
+      if (clicking_ != 0) return click_press();
       return held;
     case Shown::Turning:
-      // The bar is going to the next page: the turns (and a press) wait for it.
+      // The bar is going to the next page: the turns (and a press, and a
+      // click) wait for it.
       in_menu_ = true;
       return held;
     case Shown::Field:
       closing_ = false;  // Pressed on the field: nothing to close.
+      clicking_ = 0;
       in_menu_ = false;
       if (opening_left_ > 0) break;
       if (waiting_ != 0) {
@@ -116,6 +139,7 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
         waiting_ += down ? -1 : 1;
         return press(row ? (down ? kRight : kLeft) : (down ? kDown : kUp));
       }
+      if (clicking_ != 0) return click_press();
       return held;
   }
   // Opening the menu (the field is still shown at first), or somewhere the
@@ -123,6 +147,7 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
   if (opening_left_ > 0) --opening_left_;
   waiting_ = 0;
   closing_ = false;
+  clicking_ = 0;
   return held;
 }
 
