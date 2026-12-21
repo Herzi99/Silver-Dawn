@@ -615,6 +615,9 @@ class GameScreen {
   // HD text (app/hd_text.h): found on the emulation thread, drawn on the main one.
   HdText hd_text_;
   void draw_hd_text();
+  // In the menu's loop (run_menu): the HD text drawn in the menu's ImGui
+  // frame, not in one of its own.
+  bool hd_text_in_menu_ = false;
   game::EncounterRate encounter_rate_;
   // The enemies this save has fought (for the training ground's own battles).
   game::FoughtEnemies fought_;

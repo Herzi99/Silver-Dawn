@@ -3017,8 +3017,15 @@ bool GameScreen::run_menu() {
       if (event.type == SDL_EVENT_GAMEPAD_REMOVED) remove_gamepad(event.gdevice.which);
     }
     if (settings_stale()) apply_settings(false);
+    // One ImGui frame for each picture, the menu's: the window's events
+    // given to ImGui above are taken by the next frame begun, and a frame of
+    // the HD text's own begun in draw() took the clicks, so that the menu
+    // never saw one (only the pointer's place, which stays).
+    hd_text_in_menu_ = true;
     draw();
+    hd_text_in_menu_ = false;
     app_.gui.begin_frame();
+    if (app_.settings.toggle(key::kHdText)) hd_text_.draw(app_.renderer, screens_);
     draw_menu();
     app_.gui.end_frame();
     // --menu-page: each page's picture once the menu has settled (ImGui
@@ -3893,6 +3900,7 @@ void GameScreen::draw_psynergy_wheel() {
 void GameScreen::draw_hd_text() {
   if (!app_.settings.toggle(key::kHdText)) return;
   hd_text_.prepare();
+  if (hd_text_in_menu_) return;  // Drawn in the menu's frame (run_menu).
   app_.gui.begin_frame();
   hd_text_.draw(app_.renderer, screens_);
   app_.gui.end_frame();
