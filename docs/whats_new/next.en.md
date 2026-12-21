@@ -11,3 +11,4 @@
 ## Fixed
 
 - A click just left of the quick heal icon no longer stops the game.
+- In widescreen, the whole screen is darkened under a voice from off-screen, also at the right edge.

@@ -11,3 +11,4 @@
 ## Behoben
 
 - Ein Klick knapp links neben das Symbol der Schnellheilung lässt das Spiel nicht mehr abbrechen.
+- Im Breitbild wird bei einer Stimme aus dem Off der ganze Bildschirm abgedunkelt, auch am rechten Rand.

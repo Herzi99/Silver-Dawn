@@ -11,3 +11,4 @@
 ## Corregido
 
 - Un clic justo a la izquierda del icono de curación rápida ya no detiene el juego.
+- En pantalla panorámica, con una voz fuera de cámara se oscurece toda la pantalla, también el borde derecho.

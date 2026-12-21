@@ -11,3 +11,4 @@
 ## Corrigé
 
 - Un clic juste à gauche de l'icône de soin rapide n'arrête plus le jeu.
+- En écran large, tout l'écran est assombri sous une voix hors champ, bord droit compris.
