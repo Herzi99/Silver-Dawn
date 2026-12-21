@@ -102,9 +102,9 @@ bool out_of_view(const Vertex* v, std::size_t size) {
 }
 
 // A polygon without perspective, cut to the view, that reaches both sides of
-// the screen (x = -w and w): the corners on them moved on to the sides of the
-// wide picture (x = -P w and P w, P = times / over: 171/128 at 16:9, 77/64
-// at 16:10; nds::WideAspect::view_times), with their depth, colours
+// the screen (x = -w and w, or past them): the corners on them moved on to
+// the sides of the wide picture (x = -P w and P w, P = times / over: 171/128
+// at 16:9, 77/64 at 16:10; nds::WideAspect::view_times), with their depth, colours
 // and texture coordinates carried on as they change across the polygon (a
 // texture goes on, not stretched). A texture that does not repeat and has
 // detail across (half a texel a pixel or more) goes on only as far as it
@@ -117,10 +117,15 @@ void widen_across(Vertex* v, std::size_t size, u32 texture, i64 times, i64 over)
     const i64 tolerance = std::max<i64>(std::abs(static_cast<i64>(p.w)) / 512, 1);
     return std::abs(static_cast<i64>(p.x) - side * static_cast<i64>(p.w)) <= tolerance;
   };
+  // It reaches a side where a corner is on it, or past it (a flat shape is
+  // cut at the wide view, not the DS's: the sheet that darkens the room
+  // under a message reaches past the left edge, x -124 to 256, and its
+  // right side, on the edge, goes on to the wide picture's too).
   bool left = false, right = false;
   for (std::size_t i = 0; i < size; ++i) {
-    left = left || on_side(v[i], -1);
-    right = right || on_side(v[i], 1);
+    const i64 w = std::abs(static_cast<i64>(v[i].w));
+    left = left || on_side(v[i], -1) || v[i].x < -w;
+    right = right || on_side(v[i], 1) || v[i].x > w;
   }
   if (!left || !right) return;
   // How each part changes with x and y: from the three corners that span
