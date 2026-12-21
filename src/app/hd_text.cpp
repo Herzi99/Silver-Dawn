@@ -324,6 +324,7 @@ void HdText::frame(nds::Console& console, bool on) {
                               static_cast<int>(e.blend_brightness()), brightness, alpha);
         };
         const bool on_top = (engine == 0) == display.main_on_top();
+        if (scales_[on_top ? 0 : 1].load(std::memory_order_relaxed) < kLeastScale) continue;
         const nds::HudPlan* plan = engine == 0 && display.hud_plan().on ? &display.hud_plan() : nullptr;
         // The backgrounds shown that are not read (the 3D layer, a bitmap):
         // whether one is over a layer of priority `p` (number `layer`, 4 the
@@ -553,12 +554,17 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
     found = found_;
     metrics = metrics_;
   }
-  if (found.texts.empty() || font_ == nullptr || metrics.empty()) return;
   // The renderer's pixels to ImGui's (the window's).
   float ax = 0, ay = 0, bx = 1, by = 1;
   SDL_RenderCoordinatesToWindow(renderer, 0, 0, &ax, &ay);
   SDL_RenderCoordinatesToWindow(renderer, 1000, 1000, &bx, &by);
   const float k = (bx - ax) / 1000.0f;
+  for (int screen = 0; screen < 2; ++screen) {
+    const gfx::Rect& r = screen == 0 ? screens.top : screens.bottom;
+    scales_[static_cast<std::size_t>(screen)].store(r.h > 0 ? static_cast<float>(r.h / kHeight) * k : 0.0f,
+                                                    std::memory_order_relaxed);
+  }
+  if (found.texts.empty() || font_ == nullptr || metrics.empty()) return;
   ImDrawList* d = ImGui::GetBackgroundDrawList();
   const std::string utf8_sample = utf8(std::u32string(kSample));
   for (int screen = 0; screen < 2; ++screen) {

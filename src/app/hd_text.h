@@ -26,6 +26,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -64,6 +65,10 @@ class HdText {
   static constexpr int kMostCovered = 25;
   // At least so many frames apart, all is read again, changed or not.
   static constexpr int kRecheck = 60;
+  // A screen shown smaller than this (window pixels a DS pixel) keeps the
+  // DS's letters: so small, its pixel font reads better than letters drawn
+  // anew.
+  static constexpr float kLeastScale = 2.0f;
   // A size (window pixels) under which letters are drawn bolder.
   static constexpr float kSmallText = 15.0f;
 
@@ -147,6 +152,9 @@ class HdText {
   std::unordered_map<std::u32string, std::u32string> told_;
   std::uint32_t told_at_ = 0;
   ImFont* font_ = nullptr;  // M PLUS 1p, added to ImGui's atlas when first drawn.
+  // How large each screen (0 the top) was last shown, window pixels a DS
+  // pixel (draw(), for frame()).
+  std::array<std::atomic<float>, 2> scales_{};
 };
 
 }  // namespace bd::app

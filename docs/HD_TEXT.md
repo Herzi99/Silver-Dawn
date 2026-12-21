@@ -120,6 +120,9 @@ strokes, and the letters are drawn twice, half a pixel apart.
 
 ## What is not drawn anew
 
+- A screen shown at less than twice the DS's size (the top screen's small
+  picture, a small column): its pixel font reads better there than letters
+  drawn anew.
 - Single letters, and single digits without an outline: too little to
   tell from a mark (a digit with its outline, a count, is drawn anew).
 - The fonts' pictures ("KP", "PP" signs, the buttons' letters in icons).
