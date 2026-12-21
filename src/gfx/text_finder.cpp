@@ -178,7 +178,7 @@ std::vector<TextRun> TextFinder::find(const std::vector<std::uint8_t>& ink, int 
       }
       if (best.read * 100 >= kLeastShare * total)
         for (TextRun& r : best.runs)
-          if (r.text.size() >= 2) out.push_back(std::move(r));
+          if (r.text.size() >= 2 || (r.text.size() == 1 && r.text[0] >= U'0' && r.text[0] <= U'9')) out.push_back(std::move(r));
       y = end;
     }
     from = to;

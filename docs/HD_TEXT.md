@@ -59,7 +59,8 @@ column matches it are tried (`by_first_`). A gap of half a space more than
 the tracking is a space; one wider than a space and two pixels starts a new
 run (a menu's columns). What a font reads is taken out before the next one
 is tried. A run counts as text if half of it or more is letters or digits,
-at least two, and none of it a private-use picture.
+at least two (or a digit alone with an outline), and none of it a
+private-use picture.
 
 Around a run's letters, the colour most often next to them is its outline
 if it is on half or more of those pixels, above and left of the letters too
@@ -111,7 +112,8 @@ under the word they belong to, as wide as it is drawn.
 
 ## What is not drawn anew
 
-- Single characters (a Djinn count, "1"): too little to tell from a mark.
+- Single letters, and single digits without an outline: too little to
+  tell from a mark (a digit with its outline, a count, is drawn anew).
 - The fonts' pictures ("KP", "PP" signs, the buttons' letters in icons).
 - Text in bitmaps (a capture of the field with its panel, under a menu's
   page) and in 256-colour layers or turned sprites.

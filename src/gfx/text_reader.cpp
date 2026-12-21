@@ -73,7 +73,9 @@ ReadPicture TextReader::read(const std::vector<std::uint16_t>& picture, int widt
       const TextFinder& finder = *fonts_[f];
       std::vector<TextRun> runs = finder.find(ink, width, height);
       for (TextRun& run : runs) {
-        if (!is_text(run.text)) continue;
+        // A digit alone counts only with an outline (below).
+        const bool digit = run.text.size() == 1 && run.text[0] >= U'0' && run.text[0] <= U'9';
+        if (!digit && !is_text(run.text)) continue;
         // The run's rows, with a pixel more each way for its outline.
         const int y0 = std::max(0, run.top - 2), y1 = std::min(height, run.top + finder.cell_height() + 2);
         const int x0 = std::max(0, run.left - 2), x1 = std::min(width, run.right + 2);
@@ -159,6 +161,7 @@ ReadPicture TextReader::read(const std::vector<std::uint16_t>& picture, int widt
           text.outline = outline;
           text.around = around;
         }
+        if (digit && text.outline == 0) continue;
         const auto number = static_cast<std::uint16_t>(out.texts.size() + 1);
         for (int y = y0; y < y1; ++y)
           for (int x = x0 - 1; x <= x1; ++x)
