@@ -111,7 +111,7 @@ def picture(path: str):
     png = path[:-4] + ".png"
     Image.open(path).save(png)
     os.remove(path)
-    return list(image.getdata())
+    return list(image.tobytes())  # One byte a pixel (grey).
 
 
 def difference(a, b) -> float:
