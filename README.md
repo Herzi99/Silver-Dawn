@@ -125,6 +125,17 @@ the state of each, and what comes next.
 The same, as a page of its own: [the project map](https://claude.ai/artifact/Gt9rSTaUus5uaPnmhWNwN8).
 <!-- project-map:end -->
 
+## How this is made
+
+Silver Dawn and Silver Dusk are developed by Herzi99 with the help of an AI
+coding assistant (Claude by Anthropic), which writes much of the program code
+under his direction. Herzi99 decides what is built, tests everything in the
+game and is responsible for the project.
+
+The story of the story patch, its characters and its scenes are written and
+built by Herzi99 alone (and the helpers named in its credits). No AI wrote or
+writes any of the story.
+
 ## Credits and thanks
 
 Bright Dawn stands on the work of these projects and people. Thank you.
@@ -275,6 +286,17 @@ kommt. Was Silver Dawn darüber hinaus mitbringt, steht in der Tabelle oben.
 
 Dasselbe als eigene Seite (englisch): [die Projektkarte](https://claude.ai/artifact/Gt9rSTaUus5uaPnmhWNwN8).
 <!-- project-map-de:end -->
+
+### Wie das gemacht wird
+
+Silver Dawn und Silver Dusk entwickelt Herzi99 mit Hilfe eines KI-
+Programmierassistenten (Claude von Anthropic), der einen großen Teil des
+Programmcodes nach seinen Vorgaben schreibt. Herzi99 entscheidet, was gebaut
+wird, testet alles im Spiel und ist für das Projekt verantwortlich.
+
+Die Story des Story-Patches, ihre Figuren und ihre Szenen schreibt und baut
+Herzi99 allein (und die in ihren Credits genannten Helfer). Keine KI hat an der
+Story geschrieben oder schreibt daran.
 
 ### Danksagung
 

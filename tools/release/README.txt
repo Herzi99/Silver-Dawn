@@ -27,6 +27,9 @@ from your save of the original game (a copy), never from a mod's save.
 Problems: Help & Info, Report a problem. Attach the log; never the ROM,
 saves or other game files.
 
+Made by Herzi99 with an AI coding assistant (Claude by Anthropic) for much
+of the program code; the story and its scenes are written by people only.
+
 https://github.com/Herzi99/Silver-Dawn
 
 
@@ -57,3 +60,7 @@ Kopie), nie mit dem eines Mods.
 
 Probleme: Hilfe & Info, Problem melden. Das Protokoll anhängen, nie die ROM,
 Spielstände oder andere Spieldateien.
+
+Gemacht von Herzi99 mit einem KI-Programmierassistenten (Claude von
+Anthropic) für einen großen Teil des Programmcodes; die Story und ihre
+Szenen schreiben nur Menschen.
