@@ -63,6 +63,8 @@ class HdText {
   static constexpr int kMostCovered = 25;
   // At least so many frames apart, all is read again, changed or not.
   static constexpr int kRecheck = 60;
+  // A size (window pixels) under which letters are drawn bolder.
+  static constexpr float kSmallText = 15.0f;
 
   HdText();
   ~HdText();

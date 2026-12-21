@@ -617,8 +617,11 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
         x = before_end + static_cast<float>(t.left - before->right) * px;
       const float ascent = font_->GetFontBaked(size)->Ascent;
       const float y = static_cast<float>(r.y + (t.top + m.baseline) * s) * k + ay - ascent;
+      // The outline 0.8 of a DS pixel off, but no more than a stroke of the
+      // HD letters is thick: on a small screen it would cover them.
+      const bool tiny = size < kSmallText;
       if (t.outline != 0) {
-        const float o = px * 0.8f;
+        const float o = std::min(px * 0.8f, size * 0.09f);
         for (std::size_t n = 0; n < gfx::TextReader::kAround.size(); ++n)
           if ((t.around & (1u << n)) != 0)
             d->AddText(font_, size,
@@ -627,6 +630,9 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
                        t.outline, text.c_str());
       }
       d->AddText(font_, size, ImVec2(x, y), t.colour, text.c_str());
+      // Small letters drawn twice, half a pixel apart, to keep their ink as
+      // bright as the DS's.
+      if (tiny) d->AddText(font_, size, ImVec2(x + 0.5f, y), t.colour, text.c_str());
       at[i] = x;
       width[i] = w;
       size_of[i] = size;
