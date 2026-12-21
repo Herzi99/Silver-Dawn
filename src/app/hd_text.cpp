@@ -453,7 +453,12 @@ void HdText::frame(nds::Console& console, bool on) {
         if (debug && frames_ % 20 == 0) {
           int bits = 0;
           for (std::uint32_t w : mask) bits += std::popcount(w);
-          std::string texts;
+          std::string texts = ", layers";
+          for (int l = 0; l < kSources; ++l)
+            texts += " " + std::to_string(sources[static_cast<std::size_t>(l)].on) + "/" +
+                     std::to_string(sources[static_cast<std::size_t>(l)].read.texts.size()) + "/" +
+                     std::to_string(sources[static_cast<std::size_t>(l)].picture.size());
+          texts += ", control " + std::to_string(control);
           for (const Text& t : found.texts)
             if (t.engine == engine) {
               char c[32];
