@@ -3,6 +3,7 @@
 
 ## Novedades
 
+- Silver Dawn ahora funciona también con la versión americana del juego (ROM de EE. UU.), con todo lo que hace la europea: curación rápida, rueda de Psinergia, tu grupo detrás de ti, seguimientos, campo de entrenamiento y columna lateral.
 - Un nuevo lanzador al estilo de Dark Dawn. Las actualizaciones llegan con un clic: las partidas se copian antes y los mods siguen funcionando.
 - Campo de entrenamiento en el taller de Patcher: el guarda prepara tus propios combates, con los enemigos, su fuerza y tu grupo a tu gusto.
 - Seguimiento de Djinn y cofres: cada Djinn por elemento con dónde encontrarlo, cada cofre por lugar en el orden de la historia.
@@ -20,5 +21,7 @@
 
 ## Corregido
 
+- El seguimiento de cofres nombra bien cada lugar con la ROM de EE. UU.
+- Al aire libre, el menú de Psinergia ya no muestra una casilla vacía para R.
 - La pantalla de título ya no va a trompicones y el sonido ya no chisporrotea.
 - El sonido sigue limpio tras Alt+Intro y el menú Esc.

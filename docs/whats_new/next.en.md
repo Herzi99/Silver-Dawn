@@ -3,6 +3,7 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 
 ## New
 
+- Silver Dawn now runs with the American release of the game (US ROM) too, with every feature of the European one: quick heal, Psynergy wheel, your party behind you, trackers, training grounds and the side column.
 - A new launcher in a Dark Dawn style. Updates come with one click on Update now: saves are backed up first, mods keep working.
 - Training grounds in Patcher's Place: the keeper sets up your own battles, with the enemies, their strength and your party as you like.
 - Djinn and chest tracker: every Djinn by element with where to find it, every chest by place in story order.
@@ -20,5 +21,7 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 
 ## Fixed
 
+- The chest tracker names every place right with the US ROM.
+- Outside, the Psynergy menu no longer shows an empty box for R.
 - The title screen no longer stutters and the sound no longer crackles.
 - The sound stays clean after Alt+Enter and the Escape menu.
