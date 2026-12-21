@@ -76,6 +76,12 @@ class MenuElements {
   // the status screen and the Djinn, which are touched and dragged; and the
   // pieces of a button panel (kButtonParts).
   static std::vector<Element> find(const std::vector<Polygon>& polygons, bool models);
+  // The elements among the sprites of the engine on the touch screen (its
+  // 128 entries' first two attribute halves, attr0 | attr1 << 16): square
+  // ones of 16 or 32 pixels, shown, not a window's. In a battle the B
+  // button is one (32 by 32, at the bottom right); the text is in sprites
+  // of 32 by 16 and 64 by 32, which are not.
+  static std::vector<Element> sprites(const std::vector<std::uint32_t>& attributes);
   static bool on(const std::vector<Element>& elements, int x, int y);
 };
 

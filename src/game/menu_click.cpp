@@ -37,6 +37,29 @@ std::vector<MenuElements::Element> MenuElements::find(const std::vector<Polygon>
   return found;
 }
 
+std::vector<MenuElements::Element> MenuElements::sprites(const std::vector<std::uint32_t>& attributes) {
+  std::vector<Element> found;
+  for (const std::uint32_t a : attributes) {
+    const unsigned attr0 = a & 0xFFFF, attr1 = a >> 16;
+    const bool affine = (attr0 & 0x100) != 0;
+    if (!affine && (attr0 & 0x200) != 0) continue;  // Hidden.
+    const unsigned mode = (attr0 >> 10) & 3;
+    if (mode == 2) continue;  // A window, not drawn.
+    // Square sprites only: shape 0, size 1 (16) or 2 (32).
+    const unsigned shape = attr0 >> 14, size = attr1 >> 14;
+    if (shape != 0 || (size != 1 && size != 2)) continue;
+    int w = size == 1 ? 16 : 32;
+    if (affine && (attr0 & 0x200) != 0) w *= 2;  // Drawn in twice the room.
+    int y = static_cast<int>(attr0 & 0xFF), x = static_cast<int>(attr1 & 0x1FF);
+    if (y >= kScreenHeight) y -= 256;
+    if (x >= kScreenWidth) x -= 512;
+    const Box box{std::max(x, 0), std::max(y, 0), std::min(x + w, kScreenWidth), std::min(y + w, kScreenHeight)};
+    if (box.x1 - box.x0 < kLeast / 2 || box.y1 - box.y0 < kLeast / 2) continue;
+    found.push_back({box, {}});
+  }
+  return found;
+}
+
 bool MenuElements::on(const std::vector<Element>& elements, int x, int y) {
   return std::any_of(elements.begin(), elements.end(), [&](const Element& e) {
     const Box& b = e.box;

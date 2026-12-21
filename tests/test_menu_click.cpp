@@ -91,6 +91,26 @@ TEST(menu_elements_are_the_pieces_of_a_button_panel_in_the_menu) {
   CHECK(!MenuElements::on(MenuElements::find(p, false), 128, 52));
 }
 
+TEST(menu_elements_are_square_sprites) {
+  // A battle's sprites on the touch screen (seen in the European game): the
+  // B button, 32 by 32 at 230, 161 (256 colours); small ones of 8 by 8; a
+  // text of 32 by 16; a hidden one; a window.
+  const auto sprite = [](unsigned attr0, unsigned attr1) { return attr0 | attr1 << 16; };
+  const std::vector<std::uint32_t> oam = {
+      sprite(0x2000 | 161, 0x8000 | 230),          // B.
+      sprite(0x2000 | 8, 0x0000 | 15),             // 8 by 8.
+      sprite(0x4000 | 112, 0x8000 | 64),           // 32 by 16: text.
+      sprite(0x0200 | 50, 0x8000 | 50),            // Hidden.
+      sprite(0x0800 | 100, 0x8000 | 100),          // A window.
+      sprite(0x0000 | 40, 0x4000 | 500),           // 16 by 16 at -12: mostly off.
+  };
+  const std::vector<MenuElements::Element> found = MenuElements::sprites(oam);
+  REQUIRE(found.size() == 1);
+  CHECK(found[0].box == (MenuElements::Box{230, 161, 256, 192}));
+  CHECK(MenuElements::on(found, 244, 176));
+  CHECK(!MenuElements::on(found, 70, 120));
+}
+
 TEST(menu_click_on_an_element_is_the_stylus) {
   MenuClick click;
   click.press(true, MenuClick::Point{240, 170}, true);

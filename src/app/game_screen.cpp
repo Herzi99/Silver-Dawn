@@ -1848,6 +1848,14 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
       }
       // The models are elements in the menu, not in a battle (its scene).
       elements = game::MenuElements::find(polygons, game::BattleEnemies::read(memory).empty());
+      // And the sprites (of the main engine, on the touch screen), if shown.
+      ConsoleVideo video(*console_);
+      if ((video.read32(game::QuickHealSlot::kDisplayControl) & (1u << 12)) != 0) {
+        std::vector<std::uint32_t> attributes(game::QuickHealSlot::kSpriteCount);
+        for (std::uint32_t i = 0; i < game::QuickHealSlot::kSpriteCount; ++i)
+          attributes[i] = video.read32(game::QuickHealSlot::kSprites + 8 * i);
+        for (game::MenuElements::Element& e : game::MenuElements::sprites(attributes)) elements.push_back(std::move(e));
+      }
     }
     {
       const std::lock_guard<std::mutex> lock(elements_mutex_);
