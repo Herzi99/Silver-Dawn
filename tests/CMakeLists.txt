@@ -58,6 +58,7 @@ add_executable(bd_tests
   test_menu_wheel.cpp
   test_psynergy_wheel.cpp
   test_quick_heal.cpp
+  test_release.cpp
   test_quick_heal_slot.cpp
   test_r_shortcut.cpp
   test_stick_walk.cpp

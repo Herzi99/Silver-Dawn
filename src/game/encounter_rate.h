@@ -2,8 +2,8 @@
 // often, twice as often or never (Settings, Quality of life).
 //
 // How the game rolls them: while the player walks where battles are, the
-// field's code finds the encounter table of the place (one of kTables rows of
-// kRowSize bytes at kTables in main memory, in the field's overlay: the rate,
+// field's code finds the encounter table of the place (one of kRows rows of
+// kRowSize bytes at tables() in main memory, in the field's overlay: the rate,
 // 16-bit, then the area, 16-bit, eight enemy groups, 16-bit, and their eight
 // weights, 8-bit). A rate of 0 is no battles there. Otherwise the rate, made
 // larger by up to 5 for each level the area is above the party, times the
@@ -15,25 +15,29 @@
 // frame the rates are written as the setting wants them, from the rates the
 // game loaded (a rate that is not the one written was loaded afresh). Back
 // to normal, the game's own are written back. Only where the tables are as
-// the game has them (kSignature) and the release is the European one; else
-// nothing is written.
+// the game has them (kSignature) and the release is the European or the
+// American one; else nothing is written.
 //
-// The addresses are those of the European release (game code BO5P, ROM
-// version 0).
+// The tables are at kTablesEurope in the European release (game code BO5P,
+// ROM version 0) and at kTablesUsa in the American (BO5E): overlay 0 is
+// loaded 0xC0 bytes lower there, and its code before them is 0xE0 bytes
+// shorter.
 #pragma once
 
 #include <array>
 #include <cstdint>
 
 #include "game/opening_skip.h"
+#include "game/release.h"
 
 namespace bd::game {
 
 class EncounterRate {
  public:
-  static constexpr std::uint32_t kGameCodeAddress = 0x027FFE0C, kGameCode = 0x50354F42;  // "BO5P".
-  static constexpr std::uint32_t kVersionWord = 0x027FFE1C;  // The version is its third byte.
-  static constexpr std::uint32_t kTables = 0x021C44E0;
+  static constexpr std::uint32_t kTablesEurope = 0x021C44E0, kTablesUsa = 0x021C4340;
+  static constexpr std::uint32_t tables(Release release) {
+    return release == Release::Europe ? kTablesEurope : release == Release::Usa ? kTablesUsa : 0;
+  }
   static constexpr std::uint32_t kRowSize = 28;
   static constexpr std::size_t kRows = 146;
 
@@ -58,7 +62,8 @@ class EncounterRate {
   bool all_own() const { return !written_any_; }
 
  private:
-  static bool tables_found(const GuestMemory& memory);
+  // Where the tables are, or 0 where they are not as the game has them.
+  static std::uint32_t tables_found(const GuestMemory& memory);
 
   std::array<std::uint16_t, kRows> own_{};      // The game's, as last loaded.
   std::array<std::uint16_t, kRows> written_{};  // What was written, where written_set_.

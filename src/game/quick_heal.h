@@ -3,9 +3,10 @@
 // spell were cast in turn from the game's menu: it costs the caster exactly
 // the spell's PP, and heals as much as the game's own formula gives.
 //
-// Golden Sun: Dark Dawn (Europe, BO5P, version 0) keeps, in the main
-// program (always in memory):
-//   kAbilities  the table of abilities, kAbilitySize bytes each, by number
+// Golden Sun: Dark Dawn (Europe, BO5P, and USA, BO5E, version 0: the
+// addresses of each in game/release.h) keeps, in the main program (always
+// in memory):
+//   abilities   the table of abilities, kAbilitySize bytes each, by number
 //               (func_0200407c: the number's low 12 bits times 12 plus the
 //               table): +0x00 the kind of target (2: the party), +0x01
 //               flags (0x40 usable on the field, 0x80 in battle; the low
@@ -18,7 +19,7 @@
 //               Ply, Wish, Boon and Fresh Breeze and their stronger kinds
 //               (numbers 198 to 212); the items that heal are in the same
 //               table, but cost no PP.
-//   kGameState  the game's state (ui/party_view.h): the eight characters,
+//   state       the game's state (ui/party_view.h): the eight characters,
 //               kCharacterSize bytes each from +0x28: +0x4E the most HP,
 //               +0x52 the HP, +0x54 the PP (16 bits each); +0x62 the
 //               elemental power of each element (16 bits, every four
@@ -56,6 +57,7 @@
 #include <vector>
 
 #include "game/opening_skip.h"
+#include "game/release.h"
 
 namespace bd::game {
 
@@ -84,38 +86,42 @@ struct HealCast {
 
 class QuickHeal {
  public:
-  static constexpr std::uint32_t kGameCodeAddress = 0x027FFE0C, kGameCode = 0x50354F42;  // "BO5P".
-  static constexpr std::uint32_t kVersionWord = 0x027FFE1C;
-
-  static constexpr std::uint32_t kAbilities = 0x02062E14, kAbilitySize = 12, kAbilityMask = 0xFFF;
+  static constexpr std::uint32_t kAbilitySize = 12, kAbilityMask = 0xFFF;
   static constexpr std::uint32_t kTargetParty = 2, kOnField = 0x40, kRestoresHp = 1, kRangeAll = 0xFF;
   static constexpr std::uint32_t kCures = 2, kRevives = 0x0C;  // What it does (low bits), and the effect.
 
-  static constexpr std::uint32_t kGameState = 0x0207B204;
-  static constexpr std::uint32_t kCharacters = kGameState + 0x28, kCharacterSize = 0x15C;
+  static constexpr std::uint32_t kCharactersOffset = 0x28, kCharacterSize = 0x15C;
   static constexpr std::uint32_t kMaxHp = 0x4E, kHp = 0x52, kPp = 0x54, kPower = 0x62, kKnown = 0x72;
   static constexpr int kKnownCount = 32;
-  static constexpr std::uint32_t kPartyOrder = kGameState + 0x2BEE;
   static constexpr int kMostCasts = 64;  // A plan ends here whatever is left (never reached).
 
-  // The Psynergy shortcuts L and R (kShortcutR: 16 bits, the ability's
-  // number in the low 12 and 0x1000 when one is set; 0 for none), and R as
+  // The Psynergy shortcuts L and R (R at GameAddresses::shortcut_r(): 16
+  // bits, the ability's number in the low 12 and 0x1000 when one is set; 0
+  // for none), and R as
   // the quick heal sets it while it is on, so that the game draws Cure's
   // icon in R's slot (QuickHealSlot keeps it). The player's own R is put
   // back while the menu's pages are shown (where R is chosen, and the game
   // saved) and when the quick heal is switched off. While R is Cure, R and
   // touches on the game's R element are kept from the game: it cannot cast
   // Cure from a shortcut (it jumps to where there is no code).
-  static constexpr std::uint32_t kShortcutR = 0x0207DE68;
   static constexpr std::uint16_t kCureShortcut = 0x10C6;
-  // The game's function that plays a sound (func_0202e610: number, volume,
-  // 0, 0), and the sound the menu plays as Cure heals (overlay 326, at
-  // 0x021F9E20: Psynergy that restores HP).
-  static constexpr std::uint32_t kPlaySound = 0x0202E610;
+  // The game's function that plays a sound (func_0202e610 in the European
+  // release, func_0202e550 in the American: number, volume, 0, 0), and the
+  // sound the menu plays as Cure heals (overlay 326, at 0x021F9E20 in the
+  // European release: Psynergy that restores HP).
+  static constexpr std::uint32_t kPlaySoundEurope = 0x0202E610, kPlaySoundUsa = 0x0202E550;
   static constexpr std::uint32_t kHealSound = 0x4006803F, kHealVolume = 0x3C;
 
-  // Whether the game is the one these addresses are for.
+  // Whether the game is one these addresses are for (game/release.h).
   static bool known_game(const GuestMemory& memory);
+  // The game's function that plays a sound in `release`, or 0.
+  static constexpr std::uint32_t play_sound(Release release) {
+    return release == Release::Europe ? kPlaySoundEurope : release == Release::Usa ? kPlaySoundUsa : 0;
+  }
+  // Character `who`'s record in the game's state.
+  static std::uint32_t character(const GameAddresses& game, int who) {
+    return game.state + kCharactersOffset + static_cast<std::uint32_t>(who) * kCharacterSize;
+  }
 
   // Ability `id` if it is a healing Psynergy usable on the field (restores
   // HP, costs PP, has a power), or one that revives (Revive).

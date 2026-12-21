@@ -2,8 +2,8 @@
 // Dawn, as in the earlier games. Silver Dawn only: the DS has neither the
 // time nor the memory for it, so a mod asks for it and the program does it.
 //
-// How it is done. The field's per-frame function (kHookAddress, slot 4 of
-// the field's virtual table kFieldControlTable) moves every character; the
+// How it is done. The field's per-frame function (Addresses::hook, slot 4 of
+// the field's virtual table, field_tables) moves every character; the
 // program runs right after it returns (Machine::CallHook), before the frame
 // is drawn. There:
 // - the companions are the front row of the party order (kPartyOrder, the
@@ -11,7 +11,7 @@
 //   follow again once revived), up to `count` of them, closed up (one out
 //   already moves up into the place of one downed);
 // - a companion that is not there is made the way the game puts people into
-//   an area (kMakePerson), but not into its party slot, since the game takes
+//   an area (Addresses::make_person), but not into its party slot, since the game takes
 //   the character in a party slot for the player, nor into a townspeople
 //   slot (8 to 31, kPeople): the game numbers its people by those slots.
 //   Its people routine (kPeopleRoutine: the area's people, and those a
@@ -76,10 +76,10 @@
 //   on a leg of the trail up or down a wall (steep) that is none of kMoves.
 // - hidden, a companion is hidden as the game hides a person in a scene of
 //   the story (kHidePerson): neither it nor its shadow is drawn; it is shown
-//   again the same way (kShowPerson). Both are called before the next field
+//   again the same way (Addresses::show_person). Both are called before the next field
 //   frame as the game's own calls: showing a person may wait for its model
 //   (another thread runs meanwhile), which a call from the program cannot
-//   (the game stopped at kShowPerson, in Barai's pond).
+//   (the game stopped at show_person, in Barai's pond).
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
 // means it is gone, and it is made again (within an area, after the game's
@@ -87,8 +87,8 @@
 // (and while switched off) they are hidden, and come out at the leader's
 // place when it goes ashore.
 //
-// The addresses are those of the European release (BO5P, version 0); with
-// any other, nothing is done.
+// The addresses of the European release (BO5P, version 0) and of the
+// American (BO5E) are in kEurope and kUsa; with any other, nothing is done.
 #pragma once
 
 #include <array>
@@ -99,6 +99,7 @@
 #include <string>
 #include <vector>
 
+#include "game/release.h"
 #include "runtime/machine.h"
 
 namespace bd::game {
@@ -178,50 +179,69 @@ class RideWatch {
 
 class PartyFollow : public runtime::Machine::CallHook {
  public:
-  static constexpr std::uint32_t kHookAddress = 0x02149D2D;  // Thumb.
-  static constexpr std::uint32_t kHookCode = 0x1C05B5F8;       // Its first two instructions.
+  // Where the game keeps what is used here, in one release. The field's
+  // function that is hooked (Thumb), the scene pointer and the field's
+  // virtual tables (after the game's own menu has been open, the field's
+  // control object has another virtual table, seen on the world map: for
+  // hundreds of frames, walking as usual: both are the field), the game's
+  // state (game/release.h) with the flags and the party's order in it, the
+  // tables of the actors in the area by slot, the game's functions, and the
+  // game's heap.
+  struct Addresses {
+    std::uint32_t hook;
+    std::uint32_t scene_pointer;
+    std::array<std::uint32_t, 2> field_tables;
+    std::uint32_t state, flags, party_order;
+    std::uint32_t characters;  // Party slots 0 to 7.
+    std::uint32_t people;      // Indexed by slot, 8 to 31.
+    std::uint32_t others;      // Indexed by slot, 32 to 39.
+    std::uint32_t make_person;     // (scene, character) -> actor
+    std::uint32_t place;           // (scene, slot, actor, name): deletes the person in the slot before.
+    std::uint32_t people_routine;  // (scene, rows, 0): puts the people of a table of rows into the area (Thumb).
+    std::uint32_t set_position;    // (actor + 0x5c, x, y, z)
+    std::uint32_t set_facing;      // (actor + 0x5c, facing)
+    std::uint32_t set_motion_flags;  // (actor + 0x5c, flags)
+    std::uint32_t set_home;        // (actor, x, y, z)
+    std::uint32_t set_behaviour;   // (actor, kind)
+    std::uint32_t play_animation;  // (actor + 0x164, index, 1, 1)
+    // Show or hide a person, model and shadow (actor), as a scene of the
+    // story does: they set kShownOffset.
+    std::uint32_t show_person, hide_person;
+    std::uint32_t heap_pointer;
+    constexpr bool is_field_table(std::uint32_t table) const {
+      return table == field_tables[0] || table == field_tables[1];
+    }
+  };
+  // The American release's code is the European's, a little lower: the
+  // functions of the ARM9 program and of overlay 0 by 0xC0 or 0xCC bytes,
+  // the data after overlay 0's code by 0x1A0 (found by matching the code).
+  static constexpr Addresses kEurope{
+      0x02149D2D, kEuropeGame.scene_pointer, kEuropeGame.field_tables,
+      kEuropeGame.state, kEuropeGame.flags(), kEuropeGame.party_order(),
+      kEuropeGame.characters, 0x021ED6F8, 0x021ED604,
+      0x0214658C, 0x021468FC, 0x0214C5C9, 0x021114E8, 0x021117DC, 0x02111844, 0x0211D7D8, 0x0211D6A0, 0x0210F600,
+      0x02116AD8, 0x02116B04, kEuropeGame.heap_pointer,
+  };
+  static constexpr Addresses kUsa{
+      0x02149C61, kUsaGame.scene_pointer, kUsaGame.field_tables,
+      kUsaGame.state, kUsaGame.flags(), kUsaGame.party_order(),
+      kUsaGame.characters, 0x021ED558, 0x021ED464,
+      0x021464C0, 0x02146830, 0x0214C4FD, 0x02111428, 0x0211171C, 0x02111784, 0x0211D70C, 0x0211D5D4, 0x0210F540,
+      0x02116A0C, 0x02116A38, kUsaGame.heap_pointer,
+  };
+  static constexpr const Addresses* addresses(Release release) { return for_release(release, kEurope, kUsa); }
+  static constexpr std::uint32_t kHookCode = 0x1C05B5F8;  // The hooked function's first two instructions.
 
-  static constexpr std::uint32_t kGameCodeAddress = 0x027FFE0C, kGameCode = 0x50354F42;  // "BO5P".
-  static constexpr std::uint32_t kVersionWord = 0x027FFE1C;
-
-  static constexpr std::uint32_t kScenePointer = 0x020792FC, kFieldControlTable = 0x021DCFAC;
-  // After the game's own menu has been open, the field's control object has
-  // another virtual table (seen on the world map: for hundreds of frames,
-  // walking as usual): both are the field.
-  static constexpr std::uint32_t kFieldControlTableAfterMenu = 0x021E0E3C;
-  static constexpr bool is_field_table(std::uint32_t table) {
-    return table == kFieldControlTable || table == kFieldControlTableAfterMenu;
-  }
-  static constexpr std::uint32_t kState = 0x0207B204, kModeOffset = 0x2C42, kCharacterOffset = 0x2BEC;
+  static constexpr std::uint32_t kModeOffset = 0x2C42, kCharacterOffset = 0x2BEC;
   static constexpr std::uint32_t kOtherMode = 4;  // On the ship.
-  static constexpr std::uint32_t kPartyOrder = 0x0207DDF2;
-  // The characters' records in kState (0x15C bytes each), with the HP now
-  // (16 bits), as ui/party_view.h reads them.
+  // The characters' records in the state (0x15C bytes each), with the HP
+  // now (16 bits), as ui/party_view.h reads them.
   static constexpr std::uint32_t kCharacterRecords = 0x28, kCharacterRecordSize = 0x15C, kHpOffset = 0x52;
-  static constexpr std::uint32_t kFlags = 0x0207BD0C, kSixthCharacterFlag = 47, kSixthCharacter = 5;
-  static constexpr std::uint32_t kCharacters = 0x021ED664;  // Party slots 0 to 7.
-  static constexpr std::uint32_t kPeople = 0x021ED6F8;      // Indexed by slot, 8 to 31.
+  static constexpr std::uint32_t kSixthCharacterFlag = 47, kSixthCharacter = 5;
   static constexpr std::uint32_t kFirstPeopleSlot = 8, kLastPeopleSlot = 31;
-  static constexpr std::uint32_t kOthers = 0x021ED604;      // Indexed by slot, 32 to 39.
   static constexpr std::uint32_t kFirstOtherSlot = 32, kLastOtherSlot = 39;
   // Field frames the slots stay the same before a companion is made.
   static constexpr int kSettleFrames = 20;
-
-  // The game's functions.
-  static constexpr std::uint32_t kMakePerson = 0x0214658C;    // (scene, character) -> actor
-  // (scene, slot, actor, name): deletes the person in the slot before.
-  static constexpr std::uint32_t kPlace = 0x021468FC;
-  // (scene, rows, 0): puts the people of a table of rows into the area (Thumb).
-  static constexpr std::uint32_t kPeopleRoutine = 0x0214C5C9;
-  static constexpr std::uint32_t kSetPosition = 0x021114E8;   // (actor + 0x5c, x, y, z)
-  static constexpr std::uint32_t kSetFacing = 0x021117DC;     // (actor + 0x5c, facing)
-  static constexpr std::uint32_t kSetMotionFlags = 0x02111844;  // (actor + 0x5c, flags)
-  static constexpr std::uint32_t kSetHome = 0x0211D7D8;       // (actor, x, y, z)
-  static constexpr std::uint32_t kSetBehaviour = 0x0211D6A0;  // (actor, kind)
-  static constexpr std::uint32_t kPlayAnimation = 0x0210F600;  // (actor + 0x164, index, 1, 1)
-  // Shows or hides a person, model and shadow (actor), as a scene of the
-  // story does: they set kShownOffset.
-  static constexpr std::uint32_t kShowPerson = 0x02116AD8, kHidePerson = 0x02116B04;
 
   // In an actor.
   static constexpr std::uint32_t kPositionOffset = 0x5C, kFacingOffset = 0x110;
@@ -229,14 +249,14 @@ class PartyFollow : public runtime::Machine::CallHook {
   // Drawn while set: the game sets it each frame, from kShownOffset and
   // more (0 for a frame or two in a new area); only read here.
   static constexpr std::uint32_t kDrawnOffset = 0x220;
-  // Set while the person is shown (kShowPerson, kHidePerson): not drawn at
+  // Set while the person is shown (show_person, hide_person): not drawn at
   // all, nor its shadow, while 0.
   static constexpr std::uint32_t kShownOffset = 0x15E;
   static constexpr std::uint32_t kPassOffset = 0x2F;    // Set: not in the way, not talked to.
-  static constexpr std::uint32_t kCharacterNumberOffset = 0x158;  // As made by kMakePerson.
-  // The game's heap that kMakePerson takes people from (it makes none with
+  static constexpr std::uint32_t kCharacterNumberOffset = 0x158;  // As made by make_person.
+  // The game's heap that make_person takes people from (it makes none with
   // less than 0x22000 bytes free): its free blocks are a list (0x0203B308).
-  static constexpr std::uint32_t kHeapPointer = 0x02079278, kFreeListOffset = 0x24;
+  static constexpr std::uint32_t kFreeListOffset = 0x24;
   static constexpr std::uint32_t kBlockSizeOffset = 0x4, kBlockNextOffset = 0xC;
   static constexpr std::uint32_t kAnimationsOffset = 0x1E8, kAnimationCountOffset = 0x1F8;
   // While not 0, the game picks the animation itself each frame from how the
@@ -309,9 +329,9 @@ class PartyFollow : public runtime::Machine::CallHook {
   // Whether `actor` is a companion's, or one left in this area.
   bool ours(std::uint32_t actor) const;
   // Where a slot's person is (party, townspeople or others' slots).
-  static std::uint32_t slot_address(std::uint32_t slot);
+  std::uint32_t slot_address(std::uint32_t slot) const;
   // The slots, as companion_slot takes them.
-  static std::array<std::uint32_t, kLastOtherSlot + 1> slots(runtime::Bus& bus);
+  std::array<std::uint32_t, kLastOtherSlot + 1> slots(runtime::Bus& bus) const;
   // Draws it or not, from the next field frame.
   void show(runtime::Bus& bus, Companion& c, bool shown);
 
@@ -321,7 +341,7 @@ class PartyFollow : public runtime::Machine::CallHook {
   std::uint32_t field_scene(runtime::Bus& bus) const;
   // Whether the field is the scene itself (the scene pointer's), not only
   // still there under another one (a menu, a message, the file select).
-  static bool field_in_front(runtime::Bus& bus);
+  bool field_in_front(runtime::Bus& bus) const;
   // Why on_field is false, for the log.
   const char* off_field_reason(runtime::Bus& bus) const;
   // Logs what the companions do when it changes (following, or why not).
@@ -339,6 +359,7 @@ class PartyFollow : public runtime::Machine::CallHook {
   // The name of the animation `actor` plays now ("" when there is none).
   static std::string playing(runtime::Bus& bus, std::uint32_t actor);
 
+  const Addresses* at_ = nullptr;  // The release's, as the last field frame found it (nothing for another).
   std::atomic<int> count_{0};
   std::array<Companion, kMostCompanions> companions_{};
   // By character: downed (HP 0) as last seen, for the log.

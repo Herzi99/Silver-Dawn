@@ -1,7 +1,7 @@
 // The Djinn the party has found in Golden Sun: Dark Dawn, for the in-game
 // menu's Djinn tracker.
 //
-// The game keeps one bit for each of its kBits Djinn in kFound, in its state
+// The game keeps one bit for each of its kBits Djinn in its state
 // in main memory (the save's own copy), so Djinn found before Silver Dawn
 // was used, or in a patched game, are there too. Bit i is the Djinn named by
 // the game's kernel text kFirstName + i, and the bits go by element: Venus
@@ -11,8 +11,8 @@
 // none at the start, Matthew's Flint (bit 0), Tyrell's Forge (bit 53); a save
 // of the end has all.
 //
-// The addresses are those of the European release (game code BO5P, ROM
-// version 0); for another, nothing is read.
+// They are at GameAddresses::djinn() (game/release.h), in the European and
+// the American release; for another, nothing is read.
 #pragma once
 
 #include <array>
@@ -22,21 +22,19 @@
 #include <optional>
 
 #include "game/opening_skip.h"
+#include "game/release.h"
 
 namespace bd::game {
 
 class DjinnCount {
  public:
-  static constexpr std::uint32_t kGameCodeAddress = 0x027FFE0C, kGameCode = 0x50354F42;  // "BO5P".
-  static constexpr std::uint32_t kVersionWord = 0x027FFE1C;
-  static constexpr std::uint32_t kFound = 0x0207BF9C;
   static constexpr int kBits = 83;
   static constexpr int kPerElement = 18;
   static constexpr int kInGame = 4 * kPerElement;
   static constexpr int kFirstName = 1242;   // In the kernel text: the names.
   static constexpr int kFirstAbout = 2381;  // And the Djinn guide's words.
-  // The first character's name, set once a game is loaded or begun.
-  static constexpr std::uint32_t kFirstNameAddress = 0x0207B22C;
+  // The first character's name (GameAddresses::first_name()) is set once a
+  // game is loaded or begun.
 
   enum class Element { Venus, Mercury, Mars, Jupiter };
   static constexpr std::array<Element, 4> kElements{Element::Venus, Element::Mercury, Element::Mars, Element::Jupiter};

@@ -7,8 +7,8 @@
 // who of the party fights in which order. When the player is ready, the
 // keeper sets kFightFlag and starts a battle with group kGroup.
 //
-// The battle itself is the game's own. When its code (overlay 340, at
-// kOverlay) is in memory, this writes the chosen enemies into group kGroup
+// The battle itself is the game's own. When its code (overlay 340) is in
+// memory, this writes the chosen enemies into group kGroup
 // and into each chosen enemy's row of the enemy table: level and stats
 // times the strength, and a part of the experience (kExperiencePercent
 // times the strength). Coins and the item are given only for the first win
@@ -20,8 +20,9 @@
 // highest strength it was beaten at and whether its reward was given, and
 // for each choice of enemies and strength the quickest win (in frames).
 //
-// The addresses are those of the European release (game code BO5P, ROM
-// version 0); for another, nothing is done.
+// The addresses of the European release (game code BO5P, ROM version 0)
+// and of the American (BO5E) are in kEurope and kUsa; for another, nothing
+// is done.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +35,7 @@
 
 #include "game/battle_enemies.h"
 #include "game/opening_skip.h"
+#include "game/release.h"
 
 namespace bd::game {
 
@@ -49,17 +51,21 @@ struct PracticeSetup {
 
 class PracticeBattle {
  public:
-  static constexpr std::uint32_t kGameCodeAddress = 0x027FFE0C, kGameCode = 0x50354F42;  // "BO5P".
-  static constexpr std::uint32_t kVersionWord = 0x027FFE1C;
+  // The story flags and the party's order (eight character numbers, 0xFF
+  // for none), in the game's state (game/release.h), and where the battle
+  // code's overlay is loaded, with its tables at the same offsets in both.
+  struct Addresses {
+    std::uint32_t flags, party_order, overlay;
+    constexpr std::uint32_t groups() const { return overlay + kGroupsOffset; }
+    constexpr std::uint32_t enemies() const { return overlay + kEnemiesOffset; }
+  };
+  static constexpr std::uint32_t kGroupsOffset = 0x386C, kEnemiesOffset = 0x67AC;
+  static constexpr Addresses kEurope{kEuropeGame.flags(), kEuropeGame.party_order(), 0x02170BA0};
+  static constexpr Addresses kUsa{kUsaGame.flags(), kUsaGame.party_order(), 0x02170AC0};
 
-  static constexpr std::uint32_t kFlags = 0x0207BD0C;
   static constexpr std::uint32_t kSetupFlag = 0x1DF0, kFightFlag = 0x1DF1;
-  static constexpr std::uint32_t kPartyOrder = 0x0207DDF2;  // Eight character numbers, 0xFF for none.
-
-  // The battle code's overlay and its tables in it.
-  static constexpr std::uint32_t kOverlay = 0x02170BA0;
-  static constexpr std::uint32_t kGroups = kOverlay + 0x386C, kGroupSize = 24, kGroup = 502;
-  static constexpr std::uint32_t kEnemies = kOverlay + 0x67AC, kEnemySize = 88;
+  static constexpr std::uint32_t kGroupSize = 24, kGroup = 502;
+  static constexpr std::uint32_t kEnemySize = 88;
   static constexpr std::uint32_t kFirstEnemy = 11, kEnemyCount = 220;
   static constexpr std::uint32_t kNoEnemy = 11;  // A group's empty slot.
   static constexpr std::uint32_t kFallbackEnemy = 12;  // Of the game's first group.
@@ -105,8 +111,8 @@ class PracticeBattle {
     std::uint32_t address;
     std::vector<std::uint32_t> words;
   };
-  static bool flag(const GuestMemory& memory, std::uint32_t n);
-  static void set_flag(GuestMemory& memory, std::uint32_t n, bool on);
+  bool flag(const GuestMemory& memory, std::uint32_t n) const;
+  void set_flag(GuestMemory& memory, std::uint32_t n, bool on) const;
   bool overlay_ready(const GuestMemory& memory, const PracticeSetup& setup) const;
   void save(GuestMemory& memory, std::uint32_t address, std::uint32_t words);
   void restore(GuestMemory& memory);
@@ -127,6 +133,7 @@ class PracticeBattle {
   bool asking_ = false, asked_ = false;
   std::string note_;
 
+  const Addresses* at_ = &kEurope;  // The release's, as the last frame() found it.
   State state_ = State::Idle;
   int waited_ = 0;
   std::vector<Saved> saved_;

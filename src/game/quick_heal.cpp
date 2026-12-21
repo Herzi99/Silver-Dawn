@@ -21,21 +21,18 @@ std::uint8_t read8(const GuestMemory& memory, std::uint32_t address) {
   return static_cast<std::uint8_t>(memory.read32(address & ~3u) >> ((address & 3) * 8));
 }
 
-std::uint32_t character(int who) { return QuickHeal::kCharacters + static_cast<std::uint32_t>(who) * QuickHeal::kCharacterSize; }
-
 // HP missing of one alive (none for one who is down).
 int missing(const HealMember& m) { return m.hp > 0 ? std::max(0, m.max_hp - m.hp) : 0; }
 
 }  // namespace
 
-bool QuickHeal::known_game(const GuestMemory& memory) {
-  return memory.read32(kGameCodeAddress) == kGameCode && (memory.read32(kVersionWord) & 0xFF) == 0;
-}
+bool QuickHeal::known_game(const GuestMemory& memory) { return game_addresses(memory) != nullptr; }
 
 std::optional<HealSpell> QuickHeal::heal_spell(const GuestMemory& memory, std::uint16_t id) {
   const std::uint32_t n = id & kAbilityMask;
-  if (n == 0) return std::nullopt;
-  const std::uint32_t at = kAbilities + n * kAbilitySize;
+  const GameAddresses* game = game_addresses(memory);
+  if (n == 0 || game == nullptr) return std::nullopt;
+  const std::uint32_t at = game->abilities + n * kAbilitySize;
   const std::uint8_t target = read8(memory, at), flags = read8(memory, at + 1), element = read8(memory, at + 2),
                      effect = read8(memory, at + 3), range = read8(memory, at + 8), pp = read8(memory, at + 9);
   const std::uint16_t power = read16(memory, at + 10);
@@ -55,14 +52,15 @@ std::optional<HealSpell> QuickHeal::heal_spell(const GuestMemory& memory, std::u
 
 std::vector<HealMember> QuickHeal::read_party(const GuestMemory& memory) {
   std::vector<HealMember> party;
-  if (!known_game(memory)) return party;
+  const GameAddresses* game = game_addresses(memory);
+  if (game == nullptr) return party;
   bool seen[8] = {};
   for (std::uint32_t i = 0; i < 8; ++i) {
-    const std::uint8_t who = read8(memory, kPartyOrder + i);
+    const std::uint8_t who = read8(memory, game->party_order() + i);
     if (who == 0xFF) break;
     if (who >= 8 || seen[who]) return {};
     seen[who] = true;
-    const std::uint32_t c = character(who);
+    const std::uint32_t c = character(*game, who);
     HealMember m;
     m.who = who;
     m.max_hp = read16(memory, c + kMaxHp);
@@ -202,9 +200,10 @@ std::vector<HealCast> QuickHeal::plan(std::vector<HealMember>& party, const std:
 std::vector<HealCast> QuickHeal::heal(GuestMemory& memory, const std::function<int()>& roll) {
   std::vector<HealMember> party = read_party(memory);
   std::vector<HealCast> casts = plan(party, roll);
-  if (casts.empty()) return casts;
+  const GameAddresses* game = game_addresses(memory);
+  if (casts.empty() || game == nullptr) return casts;
   for (const HealMember& m : party) {
-    const std::uint32_t c = character(m.who);
+    const std::uint32_t c = character(*game, m.who);
     write16(memory, c + kHp, static_cast<std::uint16_t>(m.hp));
     write16(memory, c + kPp, static_cast<std::uint16_t>(m.pp));
   }
@@ -213,8 +212,9 @@ std::vector<HealCast> QuickHeal::heal(GuestMemory& memory, const std::function<i
 
 std::string QuickHeal::name(const GuestMemory& memory, int who) {
   std::string out;
-  if (who < 0 || who >= 8) return out;
-  const std::uint32_t c = character(who);
+  const GameAddresses* game = game_addresses(memory);
+  if (who < 0 || who >= 8 || game == nullptr) return out;
+  const std::uint32_t c = character(*game, who);
   for (std::uint32_t i = 0; i < 20; ++i) {
     const std::uint32_t u = read16(memory, c + 2 * i);
     if (u == 0) break;

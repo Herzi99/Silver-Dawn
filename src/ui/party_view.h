@@ -1,7 +1,8 @@
 // What the side panel shows of the party (Silver Dawn): each member's name,
 // level, HP and PP, read from the game's memory as it runs.
 //
-// Dark Dawn (Europe, BO5P) keeps its game state at 0x0207B204. In it:
+// Dark Dawn keeps its game state at 0x0207B204 (Europe, BO5P) or 0x0207B144
+// (USA, BO5E: game/release.h). In it:
 //   +0x0028  the eight playable characters, 0x15C bytes each:
 //              +0x00  the name, up to 20 characters of UTF-16, ended by 0
 //              +0x28  the level (8 bits)
@@ -28,6 +29,10 @@ struct PartyMember {
 };
 
 inline constexpr std::uint32_t kMainRamStart = 0x02000000;
+
+// Where the game's state is in the main RAM (`ram` from kMainRamStart), by
+// the release in the cartridge header's copy at its end; 0 for another.
+std::uint32_t game_state(std::span<const std::uint8_t> ram);
 
 // The party in its order, from the main RAM (`ram` from kMainRamStart);
 // empty when the game has none yet (the title, a new game's start) or what

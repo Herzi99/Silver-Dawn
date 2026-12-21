@@ -33,10 +33,10 @@ constexpr std::int32_t kX = 0x10000, kZ = -0x8000;
 // and the character 0 at (kX, kZ).
 Memory field() {
   Memory m;
-  m.words[StickWalk::kGameCodeAddress] = StickWalk::kGameCode;
-  m.words[StickWalk::kScenePointer] = kControl;
-  m.words[kControl] = StickWalk::kFieldControlTable;
-  m.words[StickWalk::kCharacters] = kCharacter;
+  m.words[bd::game::kGameCodeAddress] = bd::game::kEuropeCode;
+  m.words[bd::game::kEuropeGame.scene_pointer] = kControl;
+  m.words[kControl] = bd::game::kEuropeGame.field_tables[0];
+  m.words[bd::game::kEuropeGame.characters] = kCharacter;
   m.words[kCharacter + StickWalk::kPositionOffset] = static_cast<std::uint32_t>(kX);
   m.words[kCharacter + StickWalk::kPositionOffset + 8] = static_cast<std::uint32_t>(kZ);
   return m;
@@ -230,10 +230,10 @@ TEST(stick_is_the_d_pad_off_the_field_and_in_other_releases) {
   CHECK(battle.read32(kControl + StickWalk::kWalkFramesOffset) == 0u && pace(battle) == 0);
   // Another release, another revision, or the setting off.
   Memory other = field();
-  other.words[StickWalk::kGameCodeAddress] = 0x45354f42;  // "BO5E".
+  other.words[bd::game::kGameCodeAddress] = 0x4A354F42;  // "BO5J".
   CHECK(StickWalk().frame(other, stick(100, 0)) == kRight && pace(other) == 0);
   Memory revision = field();
-  revision.words[StickWalk::kVersionWord] = 1u << 16;
+  revision.words[bd::game::kVersionWord] = 1u << 16;
   CHECK(StickWalk().frame(revision, stick(100, 0)) == kRight && pace(revision) == 0);
   Memory off = field();
   StickWalk::Input input = stick(100, 0);
@@ -241,10 +241,10 @@ TEST(stick_is_the_d_pad_off_the_field_and_in_other_releases) {
   CHECK(StickWalk().frame(off, input) == kRight && pace(off) == 0);
   // Another control of the character (mode 4), or no character.
   Memory mode = field();
-  mode.words[(StickWalk::kState + StickWalk::kModeOffset) & ~3u] = StickWalk::kOtherMode << 16;
+  mode.words[(bd::game::kEuropeGame.state + StickWalk::kModeOffset) & ~3u] = StickWalk::kOtherMode << 16;
   CHECK(StickWalk().frame(mode, stick(100, 0)) == kRight && pace(mode) == 0);
   Memory nobody = field();
-  nobody.words[StickWalk::kCharacters] = 0;
+  nobody.words[bd::game::kEuropeGame.characters] = 0;
   CHECK(StickWalk().frame(nobody, stick(100, 0)) == kRight && pace(nobody) == 0);
 }
 
@@ -256,7 +256,7 @@ TEST(stick_is_the_d_pad_on_a_ladder) {
   control_runs(m);
   walk.frame(m, stick(0, -100));
   CHECK(walk.mode() == StickWalk::Mode::Walking && walk_frames(m) == StickWalk::kWalkFrames);
-  const std::uint32_t mode = (StickWalk::kState + StickWalk::kModeOffset) & ~3u;
+  const std::uint32_t mode = (bd::game::kEuropeGame.state + StickWalk::kModeOffset) & ~3u;
   m.words[mode] = StickWalk::kClimbMode << 16;
   control_runs(m);
   const std::int32_t climb_pace = pace(m);
@@ -282,7 +282,7 @@ TEST(stick_near_up_or_down_is_pure_up_or_down_on_a_ladder) {
   CHECK(bd::game::up_or_down(bd::game::stick_push(1000, -1000), 45) == 0);  // In the dead zone.
   Memory m = field();
   StickWalk walk;
-  const std::uint32_t mode = (StickWalk::kState + StickWalk::kModeOffset) & ~3u;
+  const std::uint32_t mode = (bd::game::kEuropeGame.state + StickWalk::kModeOffset) & ~3u;
   m.words[mode] = StickWalk::kClimbMode << 16;
   // 38 degrees right of up: the d-pad would be Up and Right.
   CHECK(bd::input::directions_from_stick(55 * 32767 / 100, -70 * 32767 / 100) == (kUp | kRight));
@@ -357,8 +357,8 @@ TEST(stick_walk_ends_only_in_the_object_it_was_written_to) {
   StickWalk walk;
   walk.frame(m, stick(100, 0));
   // A new field: another control object, whose own walk is kept.
-  m.words[StickWalk::kScenePointer] = kControl + 0x2000;
-  m.words[kControl + 0x2000] = StickWalk::kFieldControlTable;
+  m.words[bd::game::kEuropeGame.scene_pointer] = kControl + 0x2000;
+  m.words[kControl + 0x2000] = bd::game::kEuropeGame.field_tables[0];
   m.words[kControl + 0x2000 + StickWalk::kWalkFramesOffset] = 7;
   walk.frame(m, stick(0, 0));
   CHECK(m.read32(kControl + 0x2000 + StickWalk::kWalkFramesOffset) == 7u);

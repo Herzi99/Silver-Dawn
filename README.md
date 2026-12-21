@@ -67,7 +67,9 @@ code that the game builder translates and compiles. What it makes from your
 ROM stays in your per-user data directory. 
 
 Recognised releases, by cartridge game code: `BO5E` (USA), `BO5P` (Europe),
-`BO5J` (Japan).
+`BO5J` (Japan). Silver Dawn's own features (quick heal, Psynergy wheel,
+party walking behind, trackers and the others) work with the European and
+the American release.
 
 *Golden Sun* is a trademark of Nintendo. Bright Dawn is a fan project, not
 affiliated with or endorsed by Nintendo or Camelot Software Planning.
@@ -214,7 +216,9 @@ des Launchers und der Code des Spiels, den der Spiel-Builder übersetzt und
 kompiliert. Was aus deiner ROM entsteht, bleibt in deinem Benutzerdatenordner.
 
 Erkannte Fassungen, nach Spielcode des Moduls: `BO5E` (USA), `BO5P`
-(Europa), `BO5J` (Japan).
+(Europa), `BO5J` (Japan). Die eigenen Funktionen von Silver Dawn
+(Schnellheilung, Psynergy-Rad, Gruppe läuft mit, Tracker und die anderen)
+laufen mit der europäischen und der amerikanischen Fassung.
 
 *Golden Sun* ist eine Marke von Nintendo. Silver Dawn und Bright Dawn sind
 Fanprojekte, nicht verbunden mit Nintendo oder Camelot Software Planning und

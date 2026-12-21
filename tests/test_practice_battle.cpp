@@ -20,18 +20,18 @@ class Memory : public bd::game::GuestMemory {
 };
 
 void flag(Memory& m, std::uint32_t n, bool on) {
-  std::uint32_t& w = m.words[PracticeBattle::kFlags + 4 * (n / 32)];
+  std::uint32_t& w = m.words[PracticeBattle::kEurope.flags + 4 * (n / 32)];
   w = on ? w | (1u << (n % 32)) : w & ~(1u << (n % 32));
 }
 
 void battle_code(Memory& m) {
   for (std::uint32_t i = 0; i < PracticeBattle::kEnemyCount; ++i) {
-    const std::uint32_t row = PracticeBattle::kEnemies + i * PracticeBattle::kEnemySize;
+    const std::uint32_t row = PracticeBattle::kEurope.enemies() + i * PracticeBattle::kEnemySize;
     m.words[row] = PracticeBattle::kFirstEnemy + i;
     m.words[row + 4] = 10 | (100u << 16);  // Level 10, 100 HP.
     m.words[row + 0x54] = 50;              // Experience.
   }
-  m.words[PracticeBattle::kGroups + 4] = PracticeBattle::kNoEnemy;
+  m.words[PracticeBattle::kEurope.groups() + 4] = PracticeBattle::kNoEnemy;
 }
 
 }  // namespace
@@ -52,15 +52,15 @@ TEST(practice_battle_checks_the_setup) {
 
 TEST(practice_battle_fills_the_group_and_puts_it_back) {
   Memory m;
-  m.words[PracticeBattle::kGameCodeAddress] = PracticeBattle::kGameCode;
-  m.words[PracticeBattle::kPartyOrder & ~3u] = 0x01000000;  // Party order bytes start at ...F2.
+  m.words[bd::game::kGameCodeAddress] = bd::game::kEuropeCode;
+  m.words[PracticeBattle::kEurope.party_order & ~3u] = 0x01000000;  // Party order bytes start at ...F2.
   PracticeBattle p;
   p.set({{{34, 2}}, 200, {}});
   flag(m, PracticeBattle::kFightFlag, true);
   p.frame(m, true, {});  // Waits for the battle code.
   battle_code(m);
-  const std::uint32_t row = PracticeBattle::kEnemies + (34 - PracticeBattle::kFirstEnemy) * PracticeBattle::kEnemySize;
-  const std::uint32_t group = PracticeBattle::kGroups + PracticeBattle::kGroup * PracticeBattle::kGroupSize;
+  const std::uint32_t row = PracticeBattle::kEurope.enemies() + (34 - PracticeBattle::kFirstEnemy) * PracticeBattle::kEnemySize;
+  const std::uint32_t group = PracticeBattle::kEurope.groups() + PracticeBattle::kGroup * PracticeBattle::kGroupSize;
   const std::uint32_t before = m.words[row + 4];
   p.frame(m, false, {});
   CHECK(m.words[group + 4] == (34u | (2u << 16) | (2u << 24)));
@@ -68,7 +68,7 @@ TEST(practice_battle_fills_the_group_and_puts_it_back) {
   CHECK((m.words[row + 4] & 0xFF) == 20);
   CHECK((m.words[row + 4] >> 16) == 200);
   CHECK(m.words[row + 0x54] == 25);  // A quarter, times 200%.
-  CHECK(((m.words[PracticeBattle::kFlags + 4 * (PracticeBattle::kFightFlag / 32)] >> (PracticeBattle::kFightFlag % 32)) & 1) == 0);
+  CHECK(((m.words[PracticeBattle::kEurope.flags + 4 * (PracticeBattle::kFightFlag / 32)] >> (PracticeBattle::kFightFlag % 32)) & 1) == 0);
   bd::game::BattleEnemy down;
   down.id = 34;
   p.frame(m, false, {});      // The battle.
@@ -84,7 +84,7 @@ TEST(practice_battle_keeps_its_records) {
   const std::filesystem::path file = dir.path() / "x.uebung.txt";
   {
     Memory m;
-    m.words[PracticeBattle::kGameCodeAddress] = PracticeBattle::kGameCode;
+    m.words[bd::game::kGameCodeAddress] = bd::game::kEuropeCode;
     PracticeBattle p;
     p.set_file(file);
     p.set({{{34, 1}}, 250, {}});

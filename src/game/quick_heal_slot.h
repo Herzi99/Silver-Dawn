@@ -23,7 +23,7 @@
 // right edge is where the tab's was, the icon in its interior; and the
 // Psynergy's icon sprite is hidden. The icon is the game's own for Cure:
 // while the quick heal is on, R is Cure for the game on the field
-// (game::QuickHeal::kShortcutR), so the game draws Cure's icon there, which
+// (game::GameAddresses::shortcut_r()), so the game draws Cure's icon there, which
 // is kept as it was drawn (and from one start to the next, by the program).
 // Until then, Silver Dawn's own picture is shown (in colours of the sprite
 // palette's free entries, kFirstColour on: free while they are 0 or what

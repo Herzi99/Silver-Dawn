@@ -13,10 +13,6 @@ std::uint8_t read8(const GuestMemory& memory, std::uint32_t address) {
   return static_cast<std::uint8_t>(memory.read32(address & ~3u) >> ((address & 3) * 8));
 }
 
-std::uint32_t character(int who) {
-  return QuickHeal::kCharacters + static_cast<std::uint32_t>(who) * QuickHeal::kCharacterSize;
-}
-
 // The wheel's order of the elements: Venus, Mars, Jupiter, Mercury, none.
 int element_rank(int element) {
   static constexpr std::array<int, 5> kRank{0, 3, 1, 2, 4};
@@ -27,21 +23,22 @@ int element_rank(int element) {
 
 std::vector<WheelPsynergy> PsynergyWheel::read(const GuestMemory& memory) {
   std::vector<WheelPsynergy> out;
-  if (!QuickHeal::known_game(memory)) return out;
+  const GameAddresses* game = game_addresses(memory);
+  if (game == nullptr) return out;
   bool seen[8] = {};
   for (std::uint32_t i = 0; i < 8; ++i) {
-    const std::uint8_t who = read8(memory, QuickHeal::kPartyOrder + i);
+    const std::uint8_t who = read8(memory, game->party_order() + i);
     if (who == 0xFF) break;
     if (who >= 8 || seen[who]) return {};
     seen[who] = true;
-    const std::uint32_t c = character(who);
+    const std::uint32_t c = QuickHeal::character(*game, who);
     const int hp = read16(memory, c + QuickHeal::kHp), pp = read16(memory, c + QuickHeal::kPp),
               max_pp = read16(memory, c + kMaxPp);
     if (pp > 9999 || max_pp > 9999) return {};
     for (int k = 0; k < QuickHeal::kKnownCount; ++k) {
       const std::uint16_t id = read16(memory, c + QuickHeal::kKnown + 2u * k) & QuickHeal::kAbilityMask;
       if (id == 0) continue;
-      const std::uint32_t at = QuickHeal::kAbilities + id * QuickHeal::kAbilitySize;
+      const std::uint32_t at = game->abilities + id * QuickHeal::kAbilitySize;
       if (read8(memory, at + 6) == 0) continue;  // Nothing it does on the field (or healing only).
       const int cost = read8(memory, at + 9);
       const bool can = hp > 0 && pp >= cost;
@@ -77,7 +74,8 @@ std::vector<WheelPsynergy> PsynergyWheel::read(const GuestMemory& memory) {
 
 std::uint32_t PsynergyWheel::frame(GuestMemory& memory, std::uint32_t held, std::uint16_t cast) {
   const std::uint32_t l = kButtonL;
-  if (cast != 0 && press_ == 0 && QuickHeal::known_game(memory)) {
+  const GameAddresses* game = game_addresses(memory);
+  if (cast != 0 && press_ == 0 && game != nullptr) {
     // L let go first for a frame where it is held, so that the game sees a
     // new press.
     // Its caster with it: the game takes the PP from the one L names, not
@@ -87,8 +85,8 @@ std::uint32_t PsynergyWheel::frame(GuestMemory& memory, std::uint32_t held, std:
     int caster = -1;
     for (const WheelPsynergy& p : read(memory))
       if (p.id == id) caster = p.caster;
-    if (caster >= 0) memory.write32(kShortcutL, shortcut | static_cast<std::uint32_t>(caster) << kCasterShift);
-    else write16(memory, kShortcutL, static_cast<std::uint16_t>(shortcut));
+    if (caster >= 0) memory.write32(game->shortcut_l(), shortcut | static_cast<std::uint32_t>(caster) << kCasterShift);
+    else write16(memory, game->shortcut_l(), static_cast<std::uint16_t>(shortcut));
     press_ = kPressFrames + 1;
   }
   if (press_ > 0) {

@@ -14,17 +14,19 @@ std::uint16_t EncounterRate::scaled(std::uint16_t rate, Rate setting) {
   return rate;
 }
 
-bool EncounterRate::tables_found(const GuestMemory& memory) {
-  if (memory.read32(kGameCodeAddress) != kGameCode || ((memory.read32(kVersionWord) >> 16) & 0xFF) != 0) return false;
+std::uint32_t EncounterRate::tables_found(const GuestMemory& memory) {
+  const std::uint32_t at = tables(release_of(memory));
+  if (at == 0) return 0;
   for (const Signature& s : kSignature) {
-    const std::uint32_t row = kTables + s.row * kRowSize;
-    if ((memory.read32(row) >> 16) != s.area || memory.read32(row + 4) != s.groups) return false;
+    const std::uint32_t row = at + s.row * kRowSize;
+    if ((memory.read32(row) >> 16) != s.area || memory.read32(row + 4) != s.groups) return 0;
   }
-  return true;
+  return at;
 }
 
 void EncounterRate::frame(GuestMemory& memory, Rate setting) {
-  if (!tables_found(memory)) {
+  const std::uint32_t tables_at = tables_found(memory);
+  if (tables_at == 0) {
     // Not loaded (or not the game's): loaded again, they are the game's own.
     written_set_.fill(false);
     written_any_ = false;
@@ -32,7 +34,7 @@ void EncounterRate::frame(GuestMemory& memory, Rate setting) {
   }
   if (setting == Rate::Normal && !written_any_) return;
   for (std::size_t i = 0; i < kRows; ++i) {
-    const std::uint32_t at = kTables + static_cast<std::uint32_t>(i) * kRowSize;
+    const std::uint32_t at = tables_at + static_cast<std::uint32_t>(i) * kRowSize;
     const std::uint32_t word = memory.read32(at);
     const auto rate = static_cast<std::uint16_t>(word & 0xFFFF);
     // A rate that is not the one written: the game's own, loaded afresh.

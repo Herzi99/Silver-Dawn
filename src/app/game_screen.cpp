@@ -96,7 +96,7 @@ void GameScreen::FieldHook::before(runtime::Machine& machine) {
   // The quick heal's sound, played by the game's own code on the field.
   if (screen.heal_sound_wanted_) {
     screen.heal_sound_wanted_ = false;
-    if (!machine.call_guest_first(game::QuickHeal::kPlaySound,
+    if (!machine.call_guest_first(game::QuickHeal::play_sound(screen.hooked_release_),
                                   {game::QuickHeal::kHealSound, game::QuickHeal::kHealVolume, 0, 0}, nullptr))
       log::debug("game", "quick heal: its sound could not be played");
   }
@@ -104,8 +104,15 @@ void GameScreen::FieldHook::before(runtime::Machine& machine) {
 
 void GameScreen::FieldHook::after(runtime::Machine& machine) { screen.party_follow_.after(machine); }
 
+void GameScreen::connect_field_hook(game::Release release) {
+  const game::PartyFollow::Addresses* at = game::PartyFollow::addresses(release);
+  console_->machine().set_call_hook(at != nullptr ? at->hook : 0, at != nullptr ? &field_hook_ : nullptr);
+}
+
 void GameScreen::connect_party_follow() {
-  console_->machine().set_call_hook(game::PartyFollow::kHookAddress, &field_hook_);
+  hooked_release_ = game::release_of(console_->bus().main_read(game::kGameCodeAddress, 4),
+                                     console_->bus().main_read(game::kVersionWord, 4));
+  connect_field_hook(hooked_release_);
   // The quick heal's slot drawn again as each picture begins: the game
   // writes its sprites in the vertical blank, after apply_input.
   console_->on_first_line = [this] {
@@ -221,9 +228,12 @@ void GameScreen::watch_battle() {
       if (sen && music_->begun(p) != battle_begun_[p]) battle_began = true;
       battle_begun_[p] = music_->begun(p);
     }
-  const std::uint32_t scene = console_->bus().main_read(game::PartyFollow::kScenePointer, 4);
+  const game::GameAddresses* game_at =
+      game::game_addresses(game::release_of(console_->bus().main_read(game::kGameCodeAddress, 4),
+                                            console_->bus().main_read(game::kVersionWord, 4)));
+  const std::uint32_t scene = game_at != nullptr ? console_->bus().main_read(game_at->scene_pointer, 4) : 0;
   const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
-                     game::PartyFollow::is_field_table(console_->bus().main_read(scene, 4));
+                     game_at->is_field_table(console_->bus().main_read(scene, 4));
   // Begun: its music started (not one still named from before), and the
   // field is gone; the music starts while the field is still shown.
   if (battle_began) battle_coming_ = true;
@@ -1679,6 +1689,14 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
 
   ConsoleMemory memory(*console_);
+  // The addresses of the release that runs (game/release.h), or nothing.
+  const game::GameAddresses* const game_at = game::game_addresses(memory);
+  if (const game::Release release = game::release_of(memory); release != hooked_release_) {
+    // The field's function the party's companions and the quick heal's
+    // sound are run from is the release's own.
+    hooked_release_ = release;
+    connect_field_hook(release);
+  }
   game::StickWalk::Input walk;
   walk.held = held;
   walk.stick_x = stick_x;
@@ -1744,19 +1762,20 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     // player's own R back everywhere else (the menu, where it is chosen and
     // the game saved: a saved Cure on R would be cast by R, which the game
     // cannot do) and when the quick heal is off.
-    if (game::QuickHeal::known_game(memory)) {
-      const std::uint16_t r = game::read16(memory, game::QuickHeal::kShortcutR);
+    if (game_at != nullptr) {
+      const std::uint32_t shortcut_r = game_at->shortcut_r();
+      const std::uint16_t r = game::read16(memory, shortcut_r);
       if (config.quick_heal && field) {
         if (r != game::QuickHeal::kCureShortcut) {
           player_r_ = r;
           have_player_r_ = true;
-          game::write16(memory, game::QuickHeal::kShortcutR, game::QuickHeal::kCureShortcut);
+          game::write16(memory, shortcut_r, game::QuickHeal::kCureShortcut);
           cure_frames_ = 0;
         } else if (cure_frames_ < 1000) {
           ++cure_frames_;
         }
       } else if (have_player_r_ && r == game::QuickHeal::kCureShortcut) {
-        game::write16(memory, game::QuickHeal::kShortcutR, player_r_);
+        game::write16(memory, shortcut_r, player_r_);
         have_player_r_ = false;
         cure_frames_ = 0;
       }
@@ -1765,10 +1784,10 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     // menu's bar shows (before any of its screens shows the shortcuts), on
     // the screen of a member's Psynergy R's tab and box are left out of the
     // picture, and R puts nothing on R there (while they are left out).
-    if (game::QuickHeal::known_game(memory)) {
+    if (game_at != nullptr) {
       const game::MenuWheel::Shown shown = game::MenuWheel::shown(memory);
-      if (shown == game::MenuWheel::Shown::Page && game::read16(memory, game::QuickHeal::kShortcutR) != 0) {
-        game::write16(memory, game::QuickHeal::kShortcutR, 0);
+      if (shown == game::MenuWheel::Shown::Page && game::read16(memory, game_at->shortcut_r()) != 0) {
+        game::write16(memory, game_at->shortcut_r(), 0);
         player_r_ = 0;
       }
       const bool menu = shown != game::MenuWheel::Shown::Field && game::BattleEnemies::read(memory).empty();
@@ -1789,7 +1808,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     // it) ever reaches the game: it cannot cast Cure from a shortcut, and
     // would go wrong. A touch there is the quick heal while the slot shows.
     const bool r_is_cure =
-        game::QuickHeal::known_game(memory) && game::read16(memory, game::QuickHeal::kShortcutR) == game::QuickHeal::kCureShortcut;
+        game_at != nullptr && game::read16(memory, game_at->shortcut_r()) == game::QuickHeal::kCureShortcut;
     int element[4] = {};
     const bool guarded = r_is_cure && heal_slot_.element(video, element[0], element[1], element[2], element[3]);
     bool wanted = false;
@@ -1837,9 +1856,9 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   hd_text_on_ = config.hd_text;  // Read as the next picture begins (connect_party_follow).
   encounter_rate_.frame(memory, config.encounter_rate);
   {
-    const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
+    const std::uint32_t scene = game_at != nullptr ? memory.read32(game_at->scene_pointer) : 0;
     const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
-                       game::PartyFollow::is_field_table(memory.read32(scene));
+                       game_at->is_field_table(memory.read32(scene));
     if (field) field_seen_.store(true);
     practice_.frame(memory, field, game::BattleEnemies::read(memory));
     if (practice_.take_asking()) practice_wanted_.store(true);
@@ -1869,9 +1888,9 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     console_->geometry().set_room(config.polygon_room);
   // Only in the field: not during the title, the loading of a save or the
   // opening, whose memory the game lays out in its own ways.
-  const std::uint32_t scene_now = memory.read32(game::PartyFollow::kScenePointer);
+  const std::uint32_t scene_now = game_at != nullptr ? memory.read32(game_at->scene_pointer) : 0;
   const bool in_field = scene_now >= 0x02000000u && scene_now < 0x02400000u &&
-                        game::PartyFollow::is_field_table(memory.read32(scene_now));
+                        game_at->is_field_table(memory.read32(scene_now));
   if (config.more_memory && in_field && frames_run_ % 120 == 0) {
     console_->bus().enable_extra_ram();
     const game::HeapExtension::Result r = game::HeapExtension::extend(memory);

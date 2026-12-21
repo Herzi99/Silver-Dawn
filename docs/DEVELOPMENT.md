@@ -132,8 +132,8 @@ such a stick stops, as the d-pad does, and slides along it only when pushed
 more than 30° to the side. The d-pad, keys and the
 stylus win over it; B with it runs. Its limits: the slowest pace is the
 game's walk; another button held (A, for example) stops the walk while it is held,
-as in the game; the European release (BO5P, version 0) only, with
-others the stick is the d-pad. `--stick X,Y@F[-L]` pushes it in a scripted
+as in the game; the European and the American release (BO5P and BO5E,
+version 0) only, with others the stick is the d-pad. `--stick X,Y@F[-L]` pushes it in a scripted
 run (percent, -100 to 100).
 
 *Party walks behind* (Settings, Game; 3 by default, Off, 1, 2 or
@@ -147,7 +147,18 @@ then sets its place on the leader's trail, its facing and its animation
 (STAND, WALK, RUN) every frame. A companion the game puts into a scene
 itself is not drawn twice. On the world map too (there is room for their
 textures); on the ship they are hidden, and come out at the leader's place
-ashore. The European release only.
+ashore. The European and the American release only.
+
+The game's addresses that Silver Dawn's own features use (the quick heal,
+the Psynergy wheel, the party walking behind, the stick walk, the trackers,
+the enemies' HP, the encounter rate, the practice battle, the menu wheel,
+more memory and texture room) are kept for each release in tables:
+`src/game/release.h` for the game's state and the field, which several
+features share, and a feature's own (`kEurope`, `kUsa`) for the rest. The
+American release's were found by matching the code around each European
+address in both programs (the same instructions, a little lower in
+memory). For the Japanese release (BO5J) none are known: there these
+features stay off.
 
 Escape, or a controller's guide button, pauses the game and opens its menu:
 continue, the settings, report a problem, back to the launcher, quit. F11 or Alt+Enter switches

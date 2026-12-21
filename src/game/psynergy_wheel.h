@@ -2,8 +2,9 @@
 // held, shows the party's field Psynergy around the mouse, by element; let
 // go over one, it is cast.
 //
-// Golden Sun: Dark Dawn (Europe, BO5P, version 0), as seen in memory:
-//   - an ability's row (game::QuickHeal::kAbilities): +0x02 the element (0
+// Golden Sun: Dark Dawn (Europe, BO5P, and USA, BO5E, version 0: the
+// addresses in game/release.h), as seen in memory:
+//   - an ability's row (game::GameAddresses::abilities): +0x02 the element (0
 //     Venus, 1 Mercury, 2 Mars, 3 Jupiter, 4 none), +0x04 the number of its
 //     icon (16 bits: its file is that number plus kIconFileBase, the
 //     picture data/icon/energy_icon/<name>.bin: 24 by 24 bytes, LZ40
@@ -13,8 +14,8 @@
 //     and those usable from the menu (flag 0x40: the healing ones); the
 //     wheel shows the first kind only, so no healing (that is the quick
 //     heal's);
-//   - the field's Psynergy shortcuts, L at kShortcutL and R four bytes on
-//     (game::QuickHeal::kShortcutR): 32 bits each, the ability's number and
+//   - the field's Psynergy shortcuts, L at GameAddresses::shortcut_l() and
+//     R four bytes on (shortcut_r()): 32 bits each, the ability's number and
 //     0x1000 in the low half, in the high half the number of the character
 //     who casts it (kCasterShift). L pressed on the field casts what L holds,
 //     as the game does (asking first where its Psynergy asks): the cast
@@ -47,10 +48,9 @@ struct WheelPsynergy {
 
 class PsynergyWheel {
  public:
-  static constexpr std::uint32_t kShortcutL = 0x0207DE64;
   static constexpr std::uint16_t kShortcutSet = 0x1000;
   static constexpr int kCasterShift = 16;
-  static constexpr int kIconFileBase = 366;  // BO5P: eng_cure1.bin is file 1442, Cure's icon number 0x434.
+  static constexpr int kIconFileBase = 366;  // BO5P and BO5E: eng_cure1.bin is file 1442, Cure's icon number 0x434.
   static constexpr std::uint32_t kMaxPp = 0x50;
   static constexpr int kPressFrames = 4;
   static constexpr std::uint32_t kButtonL = 1u << 9;  // L, as a bit of the DS's button register.

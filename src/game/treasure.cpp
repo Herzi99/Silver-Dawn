@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <map>
 
-#include "game/djinn_count.h"
 
 namespace bd::game {
 
@@ -35,26 +34,32 @@ std::vector<Chest> Treasure::find(const rom::Rom& rom) {
       by_flag.emplace(chest.flag, chest);  // The first row of a flag wins.
     }
   }
-  // The places, in the European release: its area table (in the ARM9
-  // program) gives each area's code overlay and map; the field's table of
-  // map files (in overlay 0) the map's folder.
+  // The places: the area table (in the ARM9 program) gives each area's code
+  // overlay and map; the field's table of map files (in overlay 0) the
+  // map's folder. Where they are in the European release and in the
+  // American (whose ARM9 program is 0xC0 bytes shorter before the table,
+  // its overlay 0 0xE0 bytes before its own); the numbers of the map files
+  // in each are the release's own.
   std::map<std::uint32_t, int> place_of_overlay;
-  if (rom.header().game_code == "BO5P") {
-    constexpr std::size_t kAreaTable = 433656, kAreas = 464, kMapFolders = 842636, kMaps = 445;
+  const Release release = release_of(rom.header().game_code, rom.header().rom_version);
+  if (release != Release::Other) {
+    const std::size_t area_table = release == Release::Europe ? 433656 : 433464;
+    const std::size_t map_folders = release == Release::Europe ? 842636 : 842412;
+    constexpr std::size_t kAreas = 464, kMaps = 445;
     constexpr std::uint32_t kFirstMapFile = 366;
     auto arm9 = rom.arm9_decompressed();
     const rom::Overlay* field = nullptr;
     for (const rom::Overlay& o : rom.arm9_overlays())
       if (o.id == 0) field = &o;
     auto ov0 = field != nullptr ? rom.load_overlay(*field) : Result<rom::OverlayImage>(Error{ErrorCode::NotFound, ""});
-    if (arm9 && ov0 && arm9.value().size() >= kAreaTable + 12 * kAreas && ov0.value().data.size() >= kMapFolders + 4 * kMaps) {
+    if (arm9 && ov0 && arm9.value().size() >= area_table + 12 * kAreas && ov0.value().data.size() >= map_folders + 4 * kMaps) {
       const ByteSpan a9(arm9.value().data(), arm9.value().size());
       const ByteSpan o0(ov0.value().data.data(), ov0.value().data.size());
       for (std::size_t a = 0; a < kAreas; ++a) {
-        const std::uint32_t overlay = u32(a9, kAreaTable + 12 * a);
-        const std::uint16_t map = u16(a9, kAreaTable + 12 * a + 6);
+        const std::uint32_t overlay = u32(a9, area_table + 12 * a);
+        const std::uint16_t map = u16(a9, area_table + 12 * a + 6);
         if (map >= kMaps || place_of_overlay.contains(overlay)) continue;
-        const std::int32_t v = static_cast<std::int32_t>(u32(o0, kMapFolders + 4 * map));
+        const std::int32_t v = static_cast<std::int32_t>(u32(o0, map_folders + 4 * map));
         if (v <= 0) continue;
         const std::string* path = rom.fs().path_of(static_cast<std::uint16_t>(static_cast<std::uint32_t>(v) + kFirstMapFile));
         if (path == nullptr) continue;
@@ -102,13 +107,11 @@ int Treasure::place_of_folder(std::string_view folder) {
 }
 
 std::optional<Treasure::Opened> Treasure::read(const GuestMemory& memory) {
-  if (memory.read32(DjinnCount::kGameCodeAddress) != DjinnCount::kGameCode ||
-      ((memory.read32(DjinnCount::kVersionWord) >> 16) & 0xFF) != 0)
-    return std::nullopt;
-  if ((memory.read32(DjinnCount::kFirstNameAddress) & 0xFFFF) == 0) return std::nullopt;
+  const GameAddresses* game = game_addresses(memory);
+  if (game == nullptr || (memory.read32(game->first_name()) & 0xFFFF) == 0) return std::nullopt;
   Opened opened;
   for (int word = 0; word < kCount / 32; ++word) {
-    const std::uint32_t bits = memory.read32(kFlags + 4u * static_cast<std::uint32_t>(kFirstFlag / 32 + word));
+    const std::uint32_t bits = memory.read32(game->flags() + 4u * static_cast<std::uint32_t>(kFirstFlag / 32 + word));
     for (int b = 0; b < 32; ++b)
       if ((bits >> b) & 1u) opened.set(static_cast<std::size_t>(word * 32 + b));
   }

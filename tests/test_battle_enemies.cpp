@@ -21,14 +21,14 @@ class Memory : public bd::game::GuestMemory {
     w = (address & 2) != 0 ? (w & 0xFFFF) | (static_cast<std::uint32_t>(v) << 16) : (w & 0xFFFF0000u) | v;
   }
   void record(int slot, const std::u16string& name, int level, int hp, int most) {
-    const std::uint32_t at = BattleEnemies::kFirstRecord + static_cast<std::uint32_t>(slot) * BattleEnemies::kRecordSize;
+    const std::uint32_t at = BattleEnemies::kFirstRecordEurope + static_cast<std::uint32_t>(slot) * BattleEnemies::kRecordSize;
     for (std::size_t i = 0; i < name.size(); ++i) put16(at + 2 * static_cast<std::uint32_t>(i), name[i]);
     put16(at + BattleEnemies::kLevel, static_cast<std::uint16_t>(level));
     put16(at + BattleEnemies::kMostHp, static_cast<std::uint16_t>(most));
     put16(at + BattleEnemies::kHp, static_cast<std::uint16_t>(hp));
   }
   void id(int slot, std::uint32_t number) {
-    words[BattleEnemies::kFirstRecord + static_cast<std::uint32_t>(slot) * BattleEnemies::kRecordSize + BattleEnemies::kId] = number;
+    words[BattleEnemies::kFirstRecordEurope + static_cast<std::uint32_t>(slot) * BattleEnemies::kRecordSize + BattleEnemies::kId] = number;
   }
   std::unordered_map<std::uint32_t, std::uint32_t> words;
 };
@@ -37,7 +37,7 @@ class Memory : public bd::game::GuestMemory {
 
 TEST(battle_enemies_reads_the_records_in_use) {
   Memory m;
-  m.words[BattleEnemies::kGameCodeAddress] = BattleEnemies::kGameCode;
+  m.words[bd::game::kGameCodeAddress] = bd::game::kEuropeCode;
   m.record(2, u"Ratte", 4, 0, 35);
   m.record(3, u"Drohne", 5, 26, 46);
   m.record(5, u"K\u00e4fer", 7, 12, 30);
@@ -50,19 +50,19 @@ TEST(battle_enemies_reads_the_records_in_use) {
 
 TEST(battle_enemies_leaves_out_what_is_no_enemy) {
   Memory m;
-  m.words[BattleEnemies::kGameCodeAddress] = BattleEnemies::kGameCode;
+  m.words[bd::game::kGameCodeAddress] = bd::game::kEuropeCode;
   m.record(0, u"Hoch", 4, 50, 35);     // More HP than its most.
   m.record(1, u"Null", 0, 1, 1);       // No level.
   m.record(2, u"\u0001x", 3, 1, 1);    // A control code in the name.
   CHECK(BattleEnemies::read(m).empty());
-  m.words[BattleEnemies::kGameCodeAddress] = 0x45354F42;  // "BO5E": not read.
+  m.words[bd::game::kGameCodeAddress] = 0x4A354F42;  // "BO5J": not read.
   m.record(3, u"Ratte", 4, 10, 35);
   CHECK(BattleEnemies::read(m).empty());
 }
 
 TEST(battle_enemies_reads_the_enemy_number) {
   Memory m;
-  m.words[BattleEnemies::kGameCodeAddress] = BattleEnemies::kGameCode;
+  m.words[bd::game::kGameCodeAddress] = bd::game::kEuropeCode;
   m.record(2, u"Ratte 1", 4, 35, 35);
   m.id(2, 34);
   const auto enemies = BattleEnemies::read(m);

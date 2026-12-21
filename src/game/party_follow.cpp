@@ -47,8 +47,13 @@ void write8(runtime::Bus& bus, std::uint32_t address, std::uint32_t value) {
   bus.write32(word, (bus.read32(word) & ~(0xFFu << shift)) | ((value & 0xFF) << shift));
 }
 
-bool flag_set(runtime::Bus& bus, std::uint32_t flag) {
-  return ((read8(bus, PartyFollow::kFlags + (flag >> 3)) >> (flag & 7)) & 1) != 0;
+bool flag_set(runtime::Bus& bus, const PartyFollow::Addresses& at, std::uint32_t flag) {
+  return ((read8(bus, at.flags + (flag >> 3)) >> (flag & 7)) & 1) != 0;
+}
+
+// The release that runs, from the header's copy in main memory.
+const PartyFollow::Addresses* addresses_on(runtime::Bus& bus) {
+  return PartyFollow::addresses(release_of(bus.read32(kGameCodeAddress), bus.read32(kVersionWord)));
 }
 
 FieldPoint place_of(runtime::Bus& bus, std::uint32_t actor) {
@@ -62,8 +67,8 @@ double distance(const FieldPoint& a, const FieldPoint& b) {
 }
 
 // The game's heap's free bytes, and its largest free block, for the log.
-std::pair<std::uint32_t, std::uint32_t> heap_free(runtime::Bus& bus) {
-  const std::uint32_t heap = bus.read32(PartyFollow::kHeapPointer);
+std::pair<std::uint32_t, std::uint32_t> heap_free(runtime::Bus& bus, const PartyFollow::Addresses& at) {
+  const std::uint32_t heap = bus.read32(at.heap_pointer);
   if (!in_main_memory(heap)) return {0, 0};
   std::uint32_t total = 0, largest = 0;
   std::uint32_t block = bus.read32(heap + PartyFollow::kFreeListOffset);
@@ -164,50 +169,49 @@ bool steep(const FieldPoint& a, const FieldPoint& b) {
 }
 
 std::uint32_t PartyFollow::field_scene(runtime::Bus& bus) const {
-  const std::uint32_t scene = bus.read32(kScenePointer);
-  if (in_main_memory(scene) && is_field_table(bus.read32(scene))) {
+  const std::uint32_t scene = bus.read32(at_->scene_pointer);
+  if (in_main_memory(scene) && at_->is_field_table(bus.read32(scene))) {
     field_ = scene;
     return scene;
   }
   // After a menu (the game's, or a message: searching a barrel), the scene
   // pointer still points to it, while the field goes on: the field's own,
   // as long as it is there.
-  if (in_main_memory(field_) && is_field_table(bus.read32(field_))) return field_;
+  if (in_main_memory(field_) && at_->is_field_table(bus.read32(field_))) return field_;
   field_ = 0;
   return 0;
 }
 
-bool PartyFollow::field_in_front(runtime::Bus& bus) {
-  const std::uint32_t scene = bus.read32(kScenePointer);
-  return in_main_memory(scene) && is_field_table(bus.read32(scene));
+bool PartyFollow::field_in_front(runtime::Bus& bus) const {
+  const std::uint32_t scene = bus.read32(at_->scene_pointer);
+  return in_main_memory(scene) && at_->is_field_table(bus.read32(scene));
 }
 
 bool PartyFollow::on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_t& leader) const {
-  if (bus.read32(kGameCodeAddress) != kGameCode || ((bus.read32(kVersionWord) >> 16) & 0xFF) != 0) return false;
+  if (at_ == nullptr) return false;
   // The hooked address holds the field's function only while the field's
   // overlay is in memory.
-  if (bus.read32(kHookAddress & ~1u) != kHookCode) return false;
+  if (bus.read32(at_->hook & ~1u) != kHookCode) return false;
   scene = field_scene(bus);
   if (scene == 0) return false;
   const std::uint32_t number =
-      flag_set(bus, kSixthCharacterFlag) ? kSixthCharacter : read16(bus, kState + kCharacterOffset);
+      flag_set(bus, *at_, kSixthCharacterFlag) ? kSixthCharacter : read16(bus, at_->state + kCharacterOffset);
   if (number >= 8) return false;
-  leader = bus.read32(kCharacters + 4 * number);
+  leader = bus.read32(at_->characters + 4 * number);
   return in_main_memory(leader);
 }
 
 const char* PartyFollow::off_field_reason(runtime::Bus& bus) const {
-  if (bus.read32(kGameCodeAddress) != kGameCode || ((bus.read32(kVersionWord) >> 16) & 0xFF) != 0)
-    return "not the European game";
-  if (bus.read32(kHookAddress & ~1u) != kHookCode) return "the field's code is not in memory";
-  const std::uint32_t scene = bus.read32(kScenePointer);
+  if (at_ == nullptr) return "not the European or the American game";
+  if (bus.read32(at_->hook & ~1u) != kHookCode) return "the field's code is not in memory";
+  const std::uint32_t scene = bus.read32(at_->scene_pointer);
   if (field_scene(bus) == 0) {
     static std::string text;
     text = "another scene than the field (" + hex(scene) + ", " + hex(in_main_memory(scene) ? bus.read32(scene) : 0) + ")";
     return text.c_str();
   }
   const std::uint32_t number =
-      flag_set(bus, kSixthCharacterFlag) ? kSixthCharacter : read16(bus, kState + kCharacterOffset);
+      flag_set(bus, *at_, kSixthCharacterFlag) ? kSixthCharacter : read16(bus, at_->state + kCharacterOffset);
   if (number >= 8) return "no leader";
   return "the leader has no person";
 }
@@ -220,6 +224,8 @@ void PartyFollow::note(const std::string& doing) {
 
 void PartyFollow::before(runtime::Machine& machine) {
   runtime::Bus& bus = machine.bus();
+  at_ = addresses_on(bus);
+  if (at_ == nullptr) return;
   // A field frame that does not come back to its caller leaves the
   // companions standing: logged, to find out when.
   if (++without_after_ == 120) log::info("party", "120 field frames begun without coming back to their caller");
@@ -236,7 +242,7 @@ void PartyFollow::before(runtime::Machine& machine) {
       it = shows_.erase(it);
       continue;
     }
-    if (!machine.call_guest_first(shown ? kShowPerson : kHidePerson, {actor}, nullptr)) break;
+    if (!machine.call_guest_first(shown ? at_->show_person : at_->hide_person, {actor}, nullptr)) break;
     it = shows_.erase(it);
   }
   // The animations chosen in after, started as the game's own calls.
@@ -246,7 +252,7 @@ void PartyFollow::before(runtime::Machine& machine) {
     c.start = -1;
     if (c.making || !present(bus, c)) continue;
     const std::uint32_t player = c.actor + kAnimationPlayerOffset;
-    if (!machine.call_guest_first(kPlayAnimation, {player, static_cast<std::uint32_t>(start), 1, 1}, nullptr))
+    if (!machine.call_guest_first(at_->play_animation, {player, static_cast<std::uint32_t>(start), 1, 1}, nullptr))
       c.animation = -1;  // Chosen again in after.
   }
   // A companion asked for in after: the game makes its person before this
@@ -261,7 +267,7 @@ void PartyFollow::before(runtime::Machine& machine) {
     return;
   }
   const std::uint32_t area = area_;
-  if (!machine.call_guest_first(kMakePerson, {scene, companions_[k].character},
+  if (!machine.call_guest_first(at_->make_person, {scene, companions_[k].character},
                                 [this, k, area](runtime::Machine& m, std::uint32_t actor) { made(m, k, area, actor); }))
     companions_[k].making = false;
 }
@@ -273,7 +279,7 @@ bool PartyFollow::make(runtime::Machine& machine, std::uint32_t leader, std::uin
   if (slot == 0) return false;
   std::uint32_t scene = 0, lead_actor = 0;
   if (!on_field(bus, scene, lead_actor) || lead_actor != leader) return false;
-  machine.call_guest(kPlace, {scene, slot, actor, 0xFFFFFFFFu});
+  machine.call_guest(at_->place, {scene, slot, actor, 0xFFFFFFFFu});
   // Where the leader is, facing its way: behind it there may be no ground
   // (a door in a wall, the edge of a cliff). It comes out of the leader
   // once the leader walks, along its way.
@@ -281,16 +287,16 @@ bool PartyFollow::make(runtime::Machine& machine, std::uint32_t leader, std::uin
   const FieldPoint at = place_of(bus, leader);
   const std::uint16_t facing = static_cast<std::uint16_t>(read16(bus, leader + kFacingOffset));
   const auto u = [](std::int32_t v) { return static_cast<std::uint32_t>(v); };
-  machine.call_guest(kSetPosition, {actor + kPositionOffset, u(at.x), u(at.y), u(at.z)});
-  machine.call_guest(kSetFacing, {actor + kPositionOffset, facing});
+  machine.call_guest(at_->set_position, {actor + kPositionOffset, u(at.x), u(at.y), u(at.z)});
+  machine.call_guest(at_->set_facing, {actor + kPositionOffset, facing});
   bus.write32(actor + kFacingOffset, facing | (static_cast<std::uint32_t>(facing) << 16));
-  machine.call_guest(kSetMotionFlags, {actor + kPositionOffset, 4});
-  machine.call_guest(kSetHome, {actor, u(at.x), u(at.y), u(at.z)});
+  machine.call_guest(at_->set_motion_flags, {actor + kPositionOffset, 4});
+  machine.call_guest(at_->set_home, {actor, u(at.x), u(at.y), u(at.z)});
   write8(bus, actor + 0x33, 1);
   write8(bus, actor + 0x34, 1);
   // Not in the way: the leader walks through, and nothing to talk to.
   write8(bus, actor + kPassOffset, 1);
-  machine.call_guest(kSetBehaviour, {actor, 0});
+  machine.call_guest(at_->set_behaviour, {actor, 0});
   companion.slot = slot;
   companion.actor = actor;
   companion.place = at;
@@ -336,7 +342,7 @@ void PartyFollow::made(runtime::Machine& machine, std::size_t k, std::uint32_t a
     c = Companion{};
     return;
   }
-  const auto [free_bytes, largest] = heap_free(bus);
+  const auto [free_bytes, largest] = heap_free(bus, *at_);
   log::info("party", "companion " + std::to_string(c.character) + " made in slot " + std::to_string(c.slot) +
                          "; the game's heap has " + std::to_string(free_bytes / 1024) + " KB free, the largest block " +
                          std::to_string(largest / 1024) + " KB");
@@ -452,11 +458,11 @@ bool PartyFollow::play(runtime::Machine& machine, Companion& companion, const ch
   return false;
 }
 
-std::uint32_t PartyFollow::slot_address(std::uint32_t slot) {
-  return (slot < kFirstPeopleSlot ? kCharacters : slot < kFirstOtherSlot ? kPeople : kOthers) + 4 * slot;
+std::uint32_t PartyFollow::slot_address(std::uint32_t slot) const {
+  return (slot < kFirstPeopleSlot ? at_->characters : slot < kFirstOtherSlot ? at_->people : at_->others) + 4 * slot;
 }
 
-std::array<std::uint32_t, PartyFollow::kLastOtherSlot + 1> PartyFollow::slots(runtime::Bus& bus) {
+std::array<std::uint32_t, PartyFollow::kLastOtherSlot + 1> PartyFollow::slots(runtime::Bus& bus) const {
   std::array<std::uint32_t, kLastOtherSlot + 1> all{};
   for (std::uint32_t s = 0; s <= kLastOtherSlot; ++s) all[s] = bus.read32(slot_address(s));
   return all;
@@ -480,12 +486,12 @@ bool PartyFollow::present(runtime::Bus& bus, const Companion& c) const {
 }
 
 bool PartyFollow::game_has(runtime::Bus& bus, const Companion& c) const {
-  if (bus.read32(kCharacters + 4 * c.character) != 0) return true;
+  if (bus.read32(at_->characters + 4 * c.character) != 0) return true;
   // A person of the same kind as the companion (its first word, the class),
   // with the same character, that is not one of the companions.
   const std::uint32_t kind = bus.read32(c.actor);
   for (std::uint32_t s = kFirstPeopleSlot; s <= kLastPeopleSlot; ++s) {
-    const std::uint32_t other = bus.read32(kPeople + 4 * s);
+    const std::uint32_t other = bus.read32(at_->people + 4 * s);
     if (!in_main_memory(other) || bus.read32(other) != kind) continue;
     if (std::any_of(companions_.begin(), companions_.end(),
                     [other](const Companion& k) { return k.actor == other; }))
@@ -514,6 +520,7 @@ void PartyFollow::show(runtime::Bus& bus, Companion& c, bool shown) {
 void PartyFollow::after(runtime::Machine& machine) {
   const int count = count_.load();
   runtime::Bus& bus = machine.bus();
+  at_ = addresses_on(bus);
   std::uint32_t scene = 0, leader = 0;
   if (without_after_ >= 120) log::info("party", "a field frame came back to its caller again");
   without_after_ = 0;
@@ -557,8 +564,8 @@ void PartyFollow::after(runtime::Machine& machine) {
   if (leader != leader_) {
     // Another area: the companions went with the old one.
     log::info("party", "another leader's person: " + hex(leader) + ", character " +
-                           std::to_string(flag_set(bus, kSixthCharacterFlag) ? kSixthCharacter
-                                                                             : read16(bus, kState + kCharacterOffset)));
+                           std::to_string(flag_set(bus, *at_, kSixthCharacterFlag) ? kSixthCharacter
+                                                                             : read16(bus, at_->state + kCharacterOffset)));
     for (Companion& c : companions_) c = Companion{};
     left_.clear();
     trail_.clear();
@@ -583,7 +590,7 @@ void PartyFollow::after(runtime::Machine& machine) {
   // then they come out where the leader is, at the top or the bottom, or
   // where it got off.
   const std::string animation = playing(bus, leader);
-  const bool climbing = climb_animation(animation) || read16(bus, kState + kModeOffset) == kClimbMode;
+  const bool climbing = climb_animation(animation) || read16(bus, at_->state + kModeOffset) == kClimbMode;
   const bool was_riding = ride_.riding();
   const bool ride = ride_.update(distance(last_leader_, lead), std::abs(static_cast<double>(lead.y) - last_leader_.y),
                                  walk_animation(animation) || trail_move(animation) != nullptr,
@@ -593,7 +600,7 @@ void PartyFollow::after(runtime::Machine& machine) {
   // Not drawn itself (gone into something the game draws in its place): nor
   // are they.
   const bool unseen = read8(bus, leader + kDrawnOffset) == 0 || read8(bus, leader + kShownOffset) == 0;
-  if (count <= 0 || read16(bus, kState + kModeOffset) == kOtherMode || climbing || ride || unseen) {
+  if (count <= 0 || read16(bus, at_->state + kModeOffset) == kOtherMode || climbing || ride || unseen) {
     std::string why = "on the ship";
     if (count <= 0) why = "switched off";
     else if (climbing) why = "hidden while the leader climbs";
@@ -619,12 +626,12 @@ void PartyFollow::after(runtime::Machine& machine) {
   // Who walks behind: the front row without the leader, and without those
   // downed (HP 0) until they are revived.
   const std::uint32_t leader_character =
-      flag_set(bus, kSixthCharacterFlag) ? kSixthCharacter : read16(bus, kState + kCharacterOffset);
+      flag_set(bus, *at_, kSixthCharacterFlag) ? kSixthCharacter : read16(bus, at_->state + kCharacterOffset);
   std::array<std::uint8_t, 4> order{};
   std::array<bool, 8> down{};
-  for (std::uint32_t i = 0; i < 4; ++i) order[i] = static_cast<std::uint8_t>(read8(bus, kPartyOrder + i));
+  for (std::uint32_t i = 0; i < 4; ++i) order[i] = static_cast<std::uint8_t>(read8(bus, at_->party_order + i));
   for (std::uint32_t c = 0; c < 8; ++c)
-    down[c] = read16(bus, kState + kCharacterRecords + kCharacterRecordSize * c + kHpOffset) == 0;
+    down[c] = read16(bus, at_->state + kCharacterRecords + kCharacterRecordSize * c + kHpOffset) == 0;
   const std::array<std::uint32_t, kMostCompanions> wanted = following(order, leader_character, count, down);
   for (const std::uint8_t character : order) {
     if (character >= 8 || character == leader_character) continue;
