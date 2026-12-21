@@ -223,6 +223,22 @@ void PartyFollow::before(runtime::Machine& machine) {
   // A field frame that does not come back to its caller leaves the
   // companions standing: logged, to find out when.
   if (++without_after_ == 120) log::info("party", "120 field frames begun without coming back to their caller");
+  // The companions shown or hidden in after, as the game's own calls:
+  // showing a person may have to wait for its model (another thread runs
+  // meanwhile), which a call from the program cannot.
+  for (auto it = shows_.begin(); it != shows_.end();) {
+    const std::uint32_t actor = it->first;
+    const bool shown = it->second;
+    bool in_slot = false;
+    for (std::uint32_t s = kFirstPeopleSlot; s <= kLastOtherSlot && !in_slot; ++s)
+      in_slot = bus.read32(slot_address(s)) == actor;
+    if (!in_slot || !ours(actor) || (read8(bus, actor + kShownOffset) != 0) == shown) {
+      it = shows_.erase(it);
+      continue;
+    }
+    if (!machine.call_guest_first(shown ? kShowPerson : kHidePerson, {actor}, nullptr)) break;
+    it = shows_.erase(it);
+  }
   // The animations chosen in after, started as the game's own calls.
   for (Companion& c : companions_) {
     if (c.start < 0) continue;
@@ -309,7 +325,7 @@ void PartyFollow::made(runtime::Machine& machine, std::size_t k, std::uint32_t a
     Companion unwanted;
     unwanted.character = c.character;
     if (make(machine, leader_, actor, unwanted, static_cast<int>(k))) {
-      show(machine, unwanted, false);
+      show(bus, unwanted, false);
       left_.push_back(actor);
     }
     log::info("party", "a companion made but no longer wanted: placed hidden");
@@ -481,12 +497,18 @@ bool PartyFollow::game_has(runtime::Bus& bus, const Companion& c) const {
   return false;
 }
 
-void PartyFollow::show(runtime::Machine& machine, Companion& c, bool shown) {
+void PartyFollow::show(runtime::Bus& bus, Companion& c, bool shown) {
   // As the game itself shows and hides a person (a scene's), whenever it is
-  // not as wanted: the game may have shown it again meanwhile.
-  if ((read8(machine.bus(), c.actor + kShownOffset) != 0) != shown)
-    machine.call_guest(shown ? kShowPerson : kHidePerson, {c.actor});
+  // not as wanted: the game may have shown it again meanwhile. Before the
+  // next field frame, as the game's own call (in before).
   c.hidden = !shown;
+  auto it = std::find_if(shows_.begin(), shows_.end(), [&c](const auto& s) { return s.first == c.actor; });
+  if ((read8(bus, c.actor + kShownOffset) != 0) == shown) {
+    if (it != shows_.end()) shows_.erase(it);
+    return;
+  }
+  if (it != shows_.end()) it->second = shown;
+  else shows_.emplace_back(c.actor, shown);
 }
 
 void PartyFollow::after(runtime::Machine& machine) {
@@ -525,7 +547,7 @@ void PartyFollow::after(runtime::Machine& machine) {
     // hidden and left, not left standing.
     for (Companion& c : companions_) {
       if (present(bus, c)) {
-        show(machine, c, false);
+        show(bus, c, false);
         left_.push_back(c.actor);
       }
       c = Companion{};
@@ -581,7 +603,7 @@ void PartyFollow::after(runtime::Machine& machine) {
     note(why);
     for (Companion& c : companions_) {
       if (!present(bus, c)) continue;
-      show(machine, c, false);
+      show(bus, c, false);
       c.resting = true;
     }
     trail_.clear();
@@ -657,7 +679,7 @@ void PartyFollow::after(runtime::Machine& machine) {
       // Another character now (or none), or gone: one still there is no
       // longer drawn, and goes with the area.
       if (there) {
-        show(machine, c, false);
+        show(bus, c, false);
         left_.push_back(c.actor);
       }
       c = Companion{};
@@ -693,7 +715,7 @@ void PartyFollow::after(runtime::Machine& machine) {
                              (game_has_it ? ": the game has the character itself; it stands" : ": free again"));
     }
     if (game_has_it) {
-      show(machine, c, false);
+      show(bus, c, false);
       continue;
     }
     std::size_t leg = 0;
@@ -743,7 +765,7 @@ void PartyFollow::after(runtime::Machine& machine) {
       shown = false;
     before = want;
     c.move = on_move && trail_length(want, c.place) > kStillStep ? on_move : nullptr;
-    show(machine, c, shown);
+    show(bus, c, shown);
     bus.write32(c.actor + kFacingOffset, c.facing | (static_cast<std::uint32_t>(c.facing) << 16));
     // Where it is, as the place now and before: the game moves a person from
     // the one toward the other, and is to move this one not at all.
