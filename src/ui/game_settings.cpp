@@ -49,7 +49,7 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(number(key::kScale, "Picture", "Window size",
                         "Sets the window's size, in times the DS's size.", 1, 8, 2));
   defs.push_back(toggle(key::kFullscreen, "Picture", "Full screen",
-                        "Shows the game on the whole screen; F11 switches it.", false));
+                        "Shows the game on the whole screen; F11 switches it.", true));
   defs.push_back(choice(key::kArrangement, "Picture", "The two screens",
                         "Sets where the DS's two screens are placed.",
                         {{"main_screen", "Large touch screen, top screen small"},
