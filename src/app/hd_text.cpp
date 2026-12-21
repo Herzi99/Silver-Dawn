@@ -468,7 +468,10 @@ void HdText::frame(nds::Console& console, bool on) {
           for (int l = 0; l < kSources; ++l)
             texts += " " + std::to_string(sources[static_cast<std::size_t>(l)].on) + "/" +
                      std::to_string(sources[static_cast<std::size_t>(l)].read.texts.size()) + "/" +
-                     std::to_string(sources[static_cast<std::size_t>(l)].picture.size());
+                     std::to_string(std::count_if(sources[static_cast<std::size_t>(l)].picture.begin(),
+                                                  sources[static_cast<std::size_t>(l)].picture.end(),
+                                                  [](std::uint16_t v) { return v != 0; })) +
+                     (l < 4 ? "/" + std::to_string(e.background_control(static_cast<unsigned>(l))) : std::string());
           texts += ", control " + std::to_string(control);
           for (const Text& t : found.texts)
             if (t.engine == engine) {
