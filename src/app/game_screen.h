@@ -554,6 +554,12 @@ class GameScreen {
   std::vector<std::uint64_t> menu_at_;
   std::size_t menu_at_next_ = 0;
   int scripted_menu_pictures_ = 0;
+  // For tests (SD_MENU_CLICK=X,Y): a click of the left button at this point
+  // of the window, sent as the window's own events while the menu opened by
+  // SD_MENU_AT shows.
+  bool menu_click_ = false;
+  float menu_click_x_ = 0, menu_click_y_ = 0;
+  void send_menu_click();
   bool slow_told_ = false;
   bool captured_ = false;
   bool menu_open_ = false;

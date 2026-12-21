@@ -600,6 +600,9 @@ void GameScreen::apply_settings(bool first) {
         at = *end == ',' ? end + 1 : end;
       }
   if (first)
+    if (const char* e = std::getenv("SD_MENU_CLICK"))  // For tests: a click in that menu, at X,Y.
+      menu_click_ = std::sscanf(e, "%f,%f", &menu_click_x_, &menu_click_y_) == 2;
+  if (first)
     if (const char* e = std::getenv("SD_CAMERA"))  // For tests: tilt,turn,back.
       std::sscanf(e, "%lf,%lf,%lf", &camera_.tilt, &camera_.turn, &camera_.back);
   if (hardware != scenes_recorded_) {
@@ -2982,9 +2985,11 @@ bool GameScreen::run_menu() {
   }
   while (menu_open_) {
     if (scripted_menu_pictures_ > 0 && --scripted_menu_pictures_ == 0) {
+      log::info("game", "the menu closes by itself, for a test");
       menu_open_ = false;
       break;
     }
+    send_menu_click();
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
       // The mouse wheel scrolls what is under it, as anywhere else.
@@ -3038,6 +3043,33 @@ bool GameScreen::run_menu() {
   second_started_ = SDL_GetTicksNS();
   frames_this_second_ = pictures_this_second_ = 0;
   return true;
+}
+
+// For tests (SD_MENU_CLICK): the pointer moved to the point, pressed and let
+// go a few pictures apart, as the window's events, which the menu's loop takes
+// as a player's.
+void GameScreen::send_menu_click() {
+  if (!menu_click_ || scripted_menu_pictures_ <= 0) return;
+  SDL_Event event{};
+  const SDL_WindowID window = SDL_GetWindowID(app_.window);
+  if (scripted_menu_pictures_ == 7) {
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    event.motion.windowID = window;
+    event.motion.x = menu_click_x_;
+    event.motion.y = menu_click_y_;
+  } else if (scripted_menu_pictures_ == 5 || scripted_menu_pictures_ == 3) {
+    event.type = scripted_menu_pictures_ == 5 ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+    event.button.windowID = window;
+    event.button.button = SDL_BUTTON_LEFT;
+    event.button.down = scripted_menu_pictures_ == 5;
+    event.button.clicks = 1;
+    event.button.x = menu_click_x_;
+    event.button.y = menu_click_y_;
+    log::info("game", std::string("the left button ") + (event.button.down ? "pressed" : "let go") + " in the menu, for a test");
+  } else {
+    return;
+  }
+  SDL_PushEvent(&event);
 }
 
 void GameScreen::draw_menu() {
