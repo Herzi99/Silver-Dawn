@@ -120,11 +120,13 @@ std::string patch_download_url(const ModPatch& patch, const std::string& manifes
 // A mod installed here: which, which version, for which release, and the
 // ROM it made (next to the player's clean ROM). Kept in mods.txt in the user
 // data folder, a line each, fields separated by tabs: id, version, release,
-// update source, name, ROM path. Read from there, so that the update check
-// needs no ROM read.
+// update source, name, ROM path, and the kind ("story" for a story patch;
+// empty, and left out by lists of before, for any other mod). Read from
+// there, so that the update check needs no ROM read.
 struct InstalledMod {
   std::string id, version, release, update, name;
   std::filesystem::path rom;
+  std::string kind;
 };
 std::filesystem::path installed_mods_file(const std::filesystem::path& user_data);
 std::vector<InstalledMod> read_installed_mods(const std::filesystem::path& file);
@@ -147,5 +149,23 @@ struct ModUpdateFound {
 std::optional<ModUpdateFound> mod_update_from(const InstalledMod& installed, const ModManifest& manifest,
                                               const std::string& manifest_url, const Release* release,
                                               std::string* why = nullptr);
+
+// A story patch (kind "story") goes on from the player's save of the
+// original game: a copy of it becomes the patch's own save. Whether `save`
+// (a save file of the game, its blocks as the game writes them) can be that
+// save: empty when it can, else why not. Refused are a file with no saved
+// game, and saves that show a mod of Silver Dusk was played with them: a
+// story flag set that only Silver Dusk's mods use (0x1000-0x13ff and
+// 0x1c00-0x1dff, which the game never sets), or the party standing in one
+// of the areas Silver Dusk builds its own towns in (448-463, but 458, the
+// battles' area). Which game a save belongs to the launcher knows by its
+// name (one save a program code: BO5P.sav is the European game's).
+std::string original_save_problem(const std::vector<std::uint8_t>& save);
+// The story flags of the newest saved game in a save file, and its area;
+// false if it holds none.
+bool newest_save_flags(const std::vector<std::uint8_t>& save, std::vector<std::uint8_t>& flags, int& area);
+inline constexpr std::size_t kSaveBlock = 0x4000;
+inline constexpr std::size_t kSaveFlagsAt = 0x20 + 0xB08;  // 8192 flags, a bit each (in memory EU 0x0207BD0C).
+inline constexpr std::size_t kSaveAreaAt = 0x2C20;
 
 }  // namespace bd::ui

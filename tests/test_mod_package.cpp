@@ -2,6 +2,8 @@
 // player's release, versions compared, update sources and the list of
 // installed mods, and a package read from a zip and installed on a small
 // made-up "ROM" (no game data).
+#include <algorithm>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 
@@ -208,7 +210,7 @@ TEST(mod_package_finds_an_update_on_a_github_release) {
        "digest": "sha256:ABCDEF"}]})");
   REQUIRE(release.has_value());
   REQUIRE(bd::ui::manifest_asset(*release) != nullptr);
-  const InstalledMod us{"probe-mod", "1.2.0", "US", "https://github.com/Owner/probe-mod", "Probe Mod", "/roms/Probe_Mod_US.nds"};
+  const InstalledMod us{"probe-mod", "1.2.0", "US", "https://github.com/Owner/probe-mod", "Probe Mod", "/roms/Probe_Mod_US.nds", ""};
   std::string why;
   const auto found = bd::ui::mod_update_from(us, *newer, bd::ui::manifest_asset(*release)->url, &*release, &why);
   REQUIRE(found.has_value());
@@ -233,9 +235,9 @@ TEST(mod_package_finds_an_update_on_a_github_release) {
 
 TEST(mod_package_keeps_the_installed_mods_and_their_release) {
   std::vector<InstalledMod> mods;
-  mods = bd::ui::with_installed_mod(mods, {"a", "1.0.0", "EU", "github:o/a", "A\tmod", "/r/A_EU.nds"});
-  mods = bd::ui::with_installed_mod(mods, {"b", "0.1.0-beta.1", "US", "", "B", "/r/B_US.nds"});
-  mods = bd::ui::with_installed_mod(mods, {"a", "1.1.0", "EU", "github:o/a", "A", "/r/A_EU.nds"});
+  mods = bd::ui::with_installed_mod(mods, {"a", "1.0.0", "EU", "github:o/a", "A\tmod", "/r/A_EU.nds", ""});
+  mods = bd::ui::with_installed_mod(mods, {"b", "0.1.0-beta.1", "US", "", "B", "/r/B_US.nds", ""});
+  mods = bd::ui::with_installed_mod(mods, {"a", "1.1.0", "EU", "github:o/a", "A", "/r/A_EU.nds", ""});
   REQUIRE(mods.size() == 2);
   CHECK(mods[0].id == "a" && mods[0].version == "1.1.0");
   const std::vector<InstalledMod> back = bd::ui::parse_installed_mods(bd::ui::installed_mods_text(mods) + "broken line\n");
@@ -297,4 +299,50 @@ TEST(sha1_gives_the_standards_digests) {
   CHECK(bd::sha1_hex(bd::ByteSpan(reinterpret_cast<const std::uint8_t*>(abc.data()), abc.size())) ==
         "a9993e364706816aba3e25717850c26c9cd0d89d");
   CHECK(bd::sha1_hex(bd::ByteSpan()) == "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+}
+
+namespace {
+
+// A save file as the game writes it, made up: two copies of one saved game,
+// with `flags` set and the party in `area`.
+std::vector<std::uint8_t> made_save(std::initializer_list<std::uint32_t> flags, int area) {
+  std::vector<std::uint8_t> save(16 * bd::ui::kSaveBlock, 0xff);
+  for (std::size_t block : {std::size_t{0}, std::size_t{1}}) {
+    std::uint8_t* b = save.data() + block * bd::ui::kSaveBlock;
+    std::fill(b, b + bd::ui::kSaveBlock, 0);
+    std::memcpy(b, "TLMCDDSG", 8);
+    b[0x14] = 5;
+    for (std::uint32_t n : flags) b[bd::ui::kSaveFlagsAt + n / 8] |= static_cast<std::uint8_t>(1u << (n % 8));
+    b[bd::ui::kSaveAreaAt] = static_cast<std::uint8_t>(area & 0xff);
+    b[bd::ui::kSaveAreaAt + 1] = static_cast<std::uint8_t>(area >> 8);
+  }
+  return save;
+}
+
+}  // namespace
+
+TEST(mod_package_takes_only_a_save_of_the_original_game_for_a_story_patch) {
+  // The game's own flags (up to 0xfff), the party in Tinker's shop: fine.
+  CHECK(bd::ui::original_save_problem(made_save({0x10, 0x711, 0xffe}, 23)).empty());
+  CHECK(bd::ui::original_save_problem(made_save({}, 458)).empty());  // The battles' area.
+  // A flag only Silver Dusk's mods set, or a mod's own town: refused.
+  CHECK(!bd::ui::original_save_problem(made_save({0x1000}, 23)).empty());
+  CHECK(!bd::ui::original_save_problem(made_save({0x1df9}, 23)).empty());
+  CHECK(bd::ui::original_save_problem(made_save({0x1400, 0x1e00}, 23)).empty());  // The game's own, as saves show.
+  CHECK(!bd::ui::original_save_problem(made_save({}, 463)).empty());
+  CHECK(!bd::ui::original_save_problem(std::vector<std::uint8_t>(16 * bd::ui::kSaveBlock, 0xff)).empty());
+  CHECK(!bd::ui::original_save_problem({}).empty());
+}
+
+TEST(mod_package_keeps_a_story_patchs_kind) {
+  std::vector<InstalledMod> mods = {{"s", "1.0.0", "US", "", "Story", "/r/S_US.nds", "story"},
+                                    {"t", "1.0.0", "EU", "", "Town", "/r/T_EU.nds", ""}};
+  const std::vector<InstalledMod> back = bd::ui::parse_installed_mods(bd::ui::installed_mods_text(mods));
+  REQUIRE(back.size() == 2);
+  CHECK(back[0].kind == "story" && back[1].kind.empty());
+  std::string json = manifest_json();
+  json.replace(json.find("\"author\""), 8, "\"kind\": \"story\", \"author\"");
+  const auto m = parse_mod_manifest(json);
+  REQUIRE(m.has_value());
+  CHECK(m->kind == "story");
 }

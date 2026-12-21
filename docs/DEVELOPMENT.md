@@ -114,6 +114,24 @@ where it gives one and by the manifest's SHA-1, the mod's save copied to
 mod's ROM replaced in place (written whole first). The mod is then chosen
 again: its save goes on with it as for a mod built again in Silver Dusk.
 
+A story patch (`"kind": "story"` in its manifest, made with Silver Dawn Story
+Patch's Patch fertigstellen) goes on from the player's save of the original
+game of its release: the Mods page offers *Continue from my save of the
+original game*, which copies `saves/BO5P.sav` (or `BO5E-9bcb2552.sav`) to
+the patch's own save (its save of before copied aside first; the original's
+is never moved). Saves are kept one per program code, so which game a save
+belongs to is known by its name: a save of any other game (a mod of Silver
+Dusk's town builder) is refused, also in *Take over a save from...*, and the
+original's save is checked too (`ui::original_save_problem`): one with a
+flag set that only mods use (0x1000–0x13ff, 0x1c00–0x1dff) or standing in one
+of the areas own towns are built in is refused.
+
+The package holds Silver Dawn Story Patch in a folder of its own (`Silver
+Dawn Story Patch/`) when the Silver Dusk release the CI takes has the
+program (`SilverDawnStoryPatch.exe`, `silverdawn-storypatch`); without it
+the package is made without the folder, and the Mods page shows no button
+for it.
+
 Without a window: `silver-dawn --install-mod <package> <clean ROM>` and
 `silver-dawn --update-mods <mods.txt> <clean ROM>`; with
 `--mod-test-local-http` sources and downloads may also be `http://127.0.0.1`

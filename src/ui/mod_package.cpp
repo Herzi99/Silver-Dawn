@@ -1,6 +1,7 @@
 #include "ui/mod_package.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cctype>
 #include <fstream>
 #include <memory>
@@ -495,7 +496,12 @@ std::vector<InstalledMod> parse_installed_mods(std::string_view text) {
       if (tab == std::string_view::npos) break;
       from = tab + 1;
     }
-    if (fields.size() != 6 || fields[0].empty() || !parse_mod_version(fields[1]) ||
+    if (fields.size() == 7) {
+      if (fields[6] != "story" && !fields[6].empty()) continue;
+    } else if (fields.size() != 6) {
+      continue;
+    }
+    if (fields[0].empty() || !parse_mod_version(fields[1]) ||
         (fields[2] != "EU" && fields[2] != "US") || fields[5].empty())
       continue;
     InstalledMod mod;
@@ -505,6 +511,7 @@ std::vector<InstalledMod> parse_installed_mods(std::string_view text) {
     mod.update = fields[3];
     mod.name = fields[4];
     mod.rom = std::filesystem::path(std::u8string(fields[5].begin(), fields[5].end()));
+    if (fields.size() == 7) mod.kind = fields[6];
     mods.push_back(std::move(mod));
   }
   return mods;
@@ -521,7 +528,8 @@ std::string installed_mods_text(const std::vector<InstalledMod>& mods) {
   for (const InstalledMod& m : mods) {
     const std::u8string rom = m.rom.u8string();
     text += clean(m.id) + '\t' + clean(m.version) + '\t' + clean(m.release) + '\t' + clean(m.update) + '\t' +
-            clean(m.name) + '\t' + clean(std::string(rom.begin(), rom.end())) + '\n';
+            clean(m.name) + '\t' + clean(std::string(rom.begin(), rom.end())) +
+            (m.kind.empty() ? std::string() : '\t' + clean(m.kind)) + '\n';
   }
   return text;
 }
@@ -577,6 +585,43 @@ std::optional<ModUpdateFound> mod_update_from(const InstalledMod& installed, con
   if (!allowed_url(found.patch_url, manifest_url.starts_with("http://")))
     return no("version " + manifest.version + "'s patch is not on https");
   return found;
+}
+
+bool newest_save_flags(const std::vector<std::uint8_t>& save, std::vector<std::uint8_t>& flags, int& area) {
+  const auto u32 = [&](std::size_t o) {
+    return save[o] | (save[o + 1] << 8) | (save[o + 2] << 16) | (static_cast<std::uint32_t>(save[o + 3]) << 24);
+  };
+  std::size_t best = std::string::npos;
+  std::uint32_t newest = 0;
+  for (std::size_t o = 0; o + kSaveBlock <= save.size(); o += kSaveBlock) {
+    if (std::string_view(reinterpret_cast<const char*>(save.data() + o), 8) != "TLMCDDSG") continue;
+    const std::uint32_t n = u32(o + 0x14);
+    if (best == std::string::npos || n > newest) {
+      best = o;
+      newest = n;
+    }
+  }
+  if (best == std::string::npos) return false;
+  flags.assign(save.begin() + static_cast<std::ptrdiff_t>(best + kSaveFlagsAt),
+               save.begin() + static_cast<std::ptrdiff_t>(best + kSaveFlagsAt + 1024));
+  area = save[best + kSaveAreaAt] | (save[best + kSaveAreaAt + 1] << 8);
+  return true;
+}
+
+std::string original_save_problem(const std::vector<std::uint8_t>& save) {
+  std::vector<std::uint8_t> flags;
+  int area = 0;
+  if (!newest_save_flags(save, flags, area)) return "it holds no saved game";
+  for (std::uint32_t n = 0; n < 8192; ++n) {
+    const bool own = (n >= 0x1000 && n < 0x1400) || (n >= 0x1C00 && n < 0x1E00);
+    if (own && ((flags[n / 8] >> (n % 8)) & 1u) != 0) {
+      char text[96];
+      std::snprintf(text, sizeof text, "it was played with a mod (story flag %#x, which only mods set)", n);
+      return text;
+    }
+  }
+  if (area >= 448 && area <= 463 && area != 458) return "it was saved in a mod's own town";
+  return {};
 }
 
 }  // namespace bd::ui

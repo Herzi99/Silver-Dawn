@@ -64,6 +64,13 @@ Launcher::Launcher(App& app) : app_(app) {
       }
     }
     log::info("launcher", "Silver Dusk's mod kit: " + (town_builder_ ? utf8(*town_builder_) : std::string("not next to the program")));
+    // The story builder: in its own folder of the package (a package made
+    // before it was part of Silver Dusk's release has none).
+    for (const char* name : {"SilverDawnStoryPatch.exe", "silverdawn-storypatch"}) {
+      const std::filesystem::path candidate = program_.parent_path() / "Silver Dawn Story Patch" / name;
+      if (!story_patch_ && std::filesystem::is_regular_file(candidate, ec)) story_patch_ = candidate;
+    }
+    log::info("launcher", "Silver Dawn Story Patch: " + (story_patch_ ? utf8(*story_patch_) : std::string("not in the package")));
   }
   check_town_rom();  // The remembered ROM, now that the town builder is known.
   check_built_game();
@@ -358,7 +365,8 @@ void Launcher::install_package(const std::filesystem::path& path) {
   constexpr const char* kInstalled = "The mod {0} {1} is installed for your ROM ({2}): {3}.";
   patch_result_ = i18n::trf(kInstalled, {mod.name, mod.version, release, utf8(out.filename())});
   log::info("launcher", i18n::fill(kInstalled, {mod.name, mod.version, release, utf8(out.filename())}));
-  installed_mod(ui::InstalledMod{mod.id, mod.version, release, mod.update, mod.name, out});
+  installed_mod(ui::InstalledMod{mod.id, mod.version, release, mod.update, mod.name, out, mod.kind});
+  if (mod.kind == "story") page_ = Page::Mods;  // Where it offers to go on from the original's save.
 }
 
 void Launcher::installed_mod(const ui::InstalledMod& mod) {
@@ -442,6 +450,7 @@ void Launcher::poll_mod_update() {
   mod.version = found.manifest.version;
   mod.name = found.manifest.name;
   if (!found.manifest.update.empty()) mod.update = found.manifest.update;
+  mod.kind = found.manifest.kind;
   app_.mod_update.forget(mod.id, mod.release);
   constexpr const char* kUpdated = "{0} is updated to {1}; its save goes on with it, a copy of it is kept.";
   mod_update_failed_ = false;
@@ -1767,17 +1776,23 @@ bool Launcher::can_build() const {
   return rom_check_.ok && builder_ && (python_.found || python_download()) && !library_.empty() && !program_.empty();
 }
 
-void Launcher::start_town_builder(bool editors) {
-  if (!town_builder_ || !rom_check_.ok || (town_process_ && town_process_->running())) return;
+void Launcher::start_town_builder(bool editors, bool story) {
+  const std::optional<std::filesystem::path> program = story ? story_patch_ : town_builder_;
+  if (!program || !rom_check_.ok || (town_process_ && town_process_->running())) return;
+  // A story patch is made from the unchanged ROM of the player's release
+  // (it is played on from the original's save): that one, where it is known.
+  std::filesystem::path rom = rom_;
+  if (story)
+    if (const std::optional<std::filesystem::path> clean = clean_rom_of(ui::release_of_game(game_code_))) rom = *clean;
   town_process_ = std::make_unique<ChildProcess>();
   std::string error;
   town_started_ = std::filesystem::file_time_type::clock::now();
   town_rom_.reset();
-  town_source_ = rom_;
-  town_source_code_ = code_id_;
+  town_source_ = rom;
+  town_source_code_ = rom == rom_ ? code_id_ : (game_code_ == "BO5E" ? kAmericanReleaseCode : kReleaseCode);
   // The town builder saves the ROM it writes as a browser download, or next
   // to the ROM it opened.
-  town_folders_ = {rom_.parent_path(), town_builder_->parent_path()};
+  town_folders_ = {rom.parent_path(), program->parent_path()};
   if (const char* downloads = SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS); downloads != nullptr)
     town_folders_.push_back(from_utf8(downloads));
   // In the program's language (Silver Dusk knows German and English). For
@@ -1785,16 +1800,25 @@ void Launcher::start_town_builder(bool editors) {
   // opens the ROM all the same (one that is locked takes a first argument
   // with "--" for a tool of its own). The editors are asked for as Silver
   // Dusk takes them: --editor --lang <de|en> <rom>.
-  const char* lang = i18n::language() == i18n::Language::German ? "de" : "en";
+  // The Story Patch knows the program's five languages.
+  const i18n::Language language = i18n::language();
+  const char* lang = language == i18n::Language::German ? "de" : "en";
+  if (story)
+    lang = language == i18n::Language::German    ? "de"
+           : language == i18n::Language::Italian ? "it"
+           : language == i18n::Language::French  ? "fr"
+           : language == i18n::Language::Spanish ? "es"
+                                                 : "en";
   const std::vector<std::string> args =
-      editors ? std::vector<std::string>{utf8(*town_builder_), "--editor", "--lang", lang, utf8(rom_)}
-              : std::vector<std::string>{utf8(*town_builder_), utf8(rom_), "--lang", lang};
+      editors ? std::vector<std::string>{utf8(*program), "--editor", "--lang", lang, utf8(rom)}
+              : std::vector<std::string>{utf8(*program), utf8(rom), "--lang", lang};
   if (!town_process_->start(args, false, error)) {
     town_process_.reset();
     log::warning("launcher", "Silver Dusk could not be started: " + error);
     return;
   }
-  log::info("launcher", std::string("Silver Dusk started with ") + utf8(rom_) + (editors ? ", its editors" : ", its mod kit") +
+  log::info("launcher", std::string(story ? "Silver Dawn Story Patch" : "Silver Dusk") + " started with " + utf8(rom) +
+                            (editors ? ", its editors" : story ? "" : ", its mod kit") +
                             " (--lang " + lang + ")");
 }
 
@@ -1931,6 +1955,11 @@ void Launcher::draw_mods() {
     }
     if (button("Open the editors")) start_town_builder(true);
     explain("Open this ROM straight in Silver Dusk's editors. The ROM they write is taken here as the mod kit's is.");
+    if (story_patch_) {
+      if (button("Open the Story Patch")) start_town_builder(false, true);
+      explain("Open Silver Dawn Story Patch, the story builder, with your unchanged ROM: scenes, people and items for "
+              "Dark Dawn's places, played on from your save of the original game.");
+    }
     ImGui::EndDisabled();
     if (town_rom_)
       menu::result(look(), true, i18n::trf("The mod kit wrote {0}: it is the chosen game now.", {utf8(town_rom_->filename())}));
@@ -1971,8 +2000,26 @@ void Launcher::draw_installed_mods() {
       explain("Downloads the mod's new version, applies it to your unchanged ROM and sets it up. Your save of the mod "
               "goes on with it; a copy of it is kept first.");
     }
+    if (mod.kind == "story") {
+      std::error_code ec;
+      const std::filesystem::path own = mod_save_path(mod);
+      const bool has_own = !own.empty() && std::filesystem::is_regular_file(own, ec);
+      const bool original = std::filesystem::is_regular_file(original_save_path(mod.release), ec);
+      ImGui::BeginDisabled(!original || own.empty() || building() || rebuilding());
+      if (button(has_own ? "Start again from my save of the original game" : "Continue from my save of the original game"))
+        continue_from_original(mod);
+      ImGui::EndDisabled();
+      explain(has_own ? "A story patch: its save becomes a copy of your save of the original game again; its own save is "
+                        "copied aside first."
+                      : "A story patch: it goes on from a copy of your save of the original game (never of a mod's). The "
+                        "original keeps its own.");
+      if (!original) menu::small_text(look(), "No save of the original game yet: play the original first.");
+    }
     ImGui::PopID();
   }
+  if (!save_result_.empty() && page_ == Page::Mods && installed_mods_.size() > 0 &&
+      std::any_of(installed_mods_.begin(), installed_mods_.end(), [](const ui::InstalledMod& m) { return m.kind == "story"; }))
+    menu::result(look(), !save_failed_, save_result_);
   if (!mod_update_result_.empty()) menu::result(look(), !mod_update_failed_, mod_update_result_);
   const bool sources = std::any_of(installed_mods_.begin(), installed_mods_.end(),
                                    [](const ui::InstalledMod& m) { return !m.update.empty(); });
@@ -1990,6 +2037,72 @@ void Launcher::draw_installed_mods() {
   if (button("Check the mods for updates")) app_.mod_update.start(installed_mods_, app_.options.mod_test_local);
   explain("Ask the sources of the installed mods whether a newer version is out. Nothing is downloaded until you "
           "click Update.");
+}
+
+const ui::InstalledMod* Launcher::story_patch_of(const std::filesystem::path& rom) const {
+  for (const ui::InstalledMod& mod : installed_mods_)
+    if (mod.kind == "story" && mod.rom == rom) return &mod;
+  return nullptr;
+}
+
+std::filesystem::path Launcher::original_save_path(const std::string& release) const {
+  if (app_.user_data.empty()) return {};
+  return app_.user_data / "saves" /
+         (release == "US" ? save_file_name("BO5E", kAmericanReleaseCode) : save_file_name("BO5P", kReleaseCode));
+}
+
+std::filesystem::path Launcher::mod_save_path(const ui::InstalledMod& mod) const {
+  if (app_.user_data.empty()) return {};
+  for (const KnownGame& game : games_)
+    if (game.rom == mod.rom) return app_.user_data / "saves" / save_file_name(game.game_code, game.code_id);
+  return {};
+}
+
+void Launcher::continue_from_original(const ui::InstalledMod& mod) {
+  const std::filesystem::path from = original_save_path(mod.release), to = mod_save_path(mod);
+  const auto refuse = [&](const char* text, std::initializer_list<std::string_view> arguments) {
+    save_failed_ = true;
+    save_result_ = i18n::trf(text, arguments);
+    log::warning("launcher", i18n::fill(text, arguments));
+  };
+  std::vector<std::uint8_t> bytes;
+  {
+    std::ifstream in(from, std::ios::binary);
+    if (in) bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  }
+  if (to.empty() || bytes.empty()) {
+    refuse("There is no save of the original game ({0}) to go on from yet: play the original first.", {mod.release});
+    return;
+  }
+  if (const std::string problem = ui::original_save_problem(bytes); !problem.empty()) {
+    refuse("The save of the original game cannot be taken for the story patch {0}: {1}. A story patch goes on only "
+           "from a save of the unchanged game.",
+           {mod.name, problem});
+    return;
+  }
+  std::error_code ec;
+  if (std::filesystem::exists(to, ec)) {
+    std::string error;
+    const std::size_t copied = back_up_mod_save(app_.user_data, utf8(to.filename()), mod.id, mod.version, error);
+    log::info("launcher", std::to_string(copied) + " save files of " + mod.name + " copied aside" + (error.empty() ? "" : ": " + error));
+    if (!error.empty()) {
+      refuse("The save of {0} could not be copied aside: {1}.", {mod.name, error});
+      return;
+    }
+  }
+  std::filesystem::create_directories(to.parent_path(), ec);
+  if (!std::filesystem::copy_file(from, to, std::filesystem::copy_options::overwrite_existing, ec) || ec) {
+    refuse("The save of {0} could not be copied aside: {1}.", {mod.name, ec.message()});
+    return;
+  }
+  // The keeper's copy of the patch's save of before is no longer its.
+  std::filesystem::remove(to.string() + ".backup", ec);
+  constexpr const char* kTaken = "The story patch {0} goes on from your save of the original game; the original keeps its own.";
+  save_failed_ = false;
+  save_result_ = i18n::trf(kTaken, {mod.name});
+  log::info("launcher", i18n::fill(kTaken, {mod.name}) + " (" + utf8(from) + " to " + utf8(to) + ")");
+  games_read_ = false;
+  if (mod.rom == rom_) read_save(game_code_);
 }
 
 void Launcher::draw_known_games() {
@@ -2069,6 +2182,23 @@ void Launcher::draw_known_games() {
           if (!ImGui::Selectable((game_name(*other) + ": " + save_line(*other)).c_str())) continue;
           std::string error;
           const std::string from = game_name(*other);
+          // A story patch goes on only from the original game's save.
+          if (const ui::InstalledMod* story = story_patch_of(game.rom)) {
+            const bool original = (other->code_id == kReleaseCode && other->game_code == "BO5P") ||
+                                  (other->code_id == kAmericanReleaseCode && other->game_code == "BO5E");
+            if (!original) {
+              save_failed_ = true;
+              save_result_ = i18n::trf("The story patch {0} cannot go on from the save of {1}: that is a mod with places, "
+                                       "missions and story flags of its own, which would collide with the patch's. Only a "
+                                       "save of the original game can be taken.",
+                                       {story->name, from});
+              log::warning("launcher", "save not taken over: " + from + " is a mod, " + story->name + " a story patch");
+              games_read_ = false;
+              continue;
+            }
+            continue_from_original(*story);
+            continue;
+          }
           if (take_over_save_file(save_of(*other), save_of(game), error)) {
             save_failed_ = false;
             save_result_ = i18n::trf("The save of {0} is taken over; that game keeps its own as it was.", {from});

@@ -97,6 +97,26 @@ jobs:
           { curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$sd_tag/LICENSE"; echo;
             curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$sd_tag/NOTICE.md"; } \
             > "$pkg/licenses/SilverDusk.txt"
+          # Silver Dawn Story Patch, the story builder: Silver Dusk built as a
+          # program of its own (its -X main.appVariant=storypatch), in the
+          # same release archive from the release that has it on, in a folder
+          # of its own; its licence is Silver Dusk's. A Silver Dusk release
+          # without it gives a package without it (the launcher then shows no
+          # button for it).
+          sp_dir="$pkg/Silver Dawn Story Patch"
+          for sp in SilverDawnStoryPatch.exe silverdawn-storypatch; do
+            if [ "$RUNNER_OS" = Windows ] && [ -f "$pkg/Silver Dusk/$sp" ]; then
+              mkdir -p "$sp_dir" && mv "$pkg/Silver Dusk/$sp" "$sp_dir/$sp"
+            elif [ "$RUNNER_OS" != Windows ] && tar -tzf silverdusk.tar.gz "$sp" > /dev/null 2>&1; then
+              mkdir -p "$sp_dir" && tar -xzf silverdusk.tar.gz -C "$sp_dir" "$sp"
+            fi
+            if [ -f "$sp_dir/$sp" ]; then
+              sd_files="$sd_files"$'\n'"Silver Dawn Story Patch/$sp"
+              printf '\nSilver Dawn Story Patch (the folder "Silver Dawn Story Patch") is Silver Dusk built as a program of its own, under the licence above.\n' \
+                >> "$pkg/licenses/SilverDusk.txt"
+            fi
+          done
+          [ -d "$sp_dir" ] || echo "Silver Dusk $sd_tag has no Silver Dawn Story Patch: the package is made without it."
           # Only what a player needs: the program, its licences, the README,
           # Silver Dusk, and the builder.
           exe=""; if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
