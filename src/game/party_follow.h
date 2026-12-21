@@ -76,7 +76,10 @@
 //   on a leg of the trail up or down a wall (steep) that is none of kMoves.
 // - hidden, a companion is hidden as the game hides a person in a scene of
 //   the story (kHidePerson): neither it nor its shadow is drawn; it is shown
-//   again the same way (kShowPerson).
+//   again the same way (kShowPerson). Both are called before the next field
+//   frame as the game's own calls: showing a person may wait for its model
+//   (another thread runs meanwhile), which a call from the program cannot
+//   (the game stopped at kShowPerson, in Barai's pond).
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
 // means it is gone, and it is made again (within an area, after the game's
@@ -309,8 +312,8 @@ class PartyFollow : public runtime::Machine::CallHook {
   static std::uint32_t slot_address(std::uint32_t slot);
   // The slots, as companion_slot takes them.
   static std::array<std::uint32_t, kLastOtherSlot + 1> slots(runtime::Bus& bus);
-  // Draws it or not.
-  static void show(runtime::Machine& machine, Companion& c, bool shown);
+  // Draws it or not, from the next field frame.
+  void show(runtime::Bus& bus, Companion& c, bool shown);
 
   bool on_field(runtime::Bus& bus, std::uint32_t& scene, std::uint32_t& leader) const;
   // The field's control (the scene the people are in), or 0 when the field
@@ -344,6 +347,8 @@ class PartyFollow : public runtime::Machine::CallHook {
   // are not taken for persons of the game's own.
   std::vector<std::uint32_t> left_;
   std::atomic<bool> battle_ended_{false};
+  // Persons to show (true) or hide before the next field frame.
+  std::vector<std::pair<std::uint32_t, bool>> shows_;
   std::deque<FieldPoint> trail_;  // Oldest first.
   // For each point of trail_, the leader's move (kMoves) as it got there, or
   // nullptr (walking).
