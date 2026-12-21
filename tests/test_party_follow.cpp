@@ -211,24 +211,36 @@ TEST(the_downed_are_left_out_and_the_row_closes_up) {
   CHECK(wanted[0] == 0 && wanted[1] == 1 && wanted[2] == 6);
 }
 
-TEST(a_companion_goes_right_after_the_games_people_and_leaves_room_for_a_scenes) {
+TEST(a_companion_goes_into_the_last_of_the_others_slots_not_among_the_townspeople) {
   using bd::game::PartyFollow;
-  std::array<std::uint32_t, PartyFollow::kLastPeopleSlot + 1> slots{};
-  // No people: the first townspeople slot (the party slots do not count).
+  std::array<std::uint32_t, PartyFollow::kLastOtherSlot + 1> slots{};
+  std::array<bool, PartyFollow::kLastOtherSlot + 1> companions{};
+  // The area's people in 8 to 15 and the game's own at 32: the last of the
+  // others' slots, so that the townspeople slots stay the game's (a scene
+  // names its people by them).
   slots[0] = 0x02200000;
-  CHECK(bd::game::companion_slot(slots) == PartyFollow::kFirstPeopleSlot);
-  // The area's people in 8 to 15: the slot after them, where the game would
-  // put its next person, not at the end (31), where the game's people
-  // routine would have none left for a scene's people.
   for (std::uint32_t s = 8; s <= 15; ++s) slots[s] = 0x02300000 + s;
-  CHECK(bd::game::companion_slot(slots) == 16);
-  // After the last one taken, even with a free slot before it.
-  slots[12] = 0;
-  slots[20] = 0x02310000;
-  CHECK(bd::game::companion_slot(slots) == 21);
-  // Up to the room for a scene's people, and no further.
-  slots[31 - PartyFollow::kSceneRoom - 1] = 0x02320000;
-  CHECK(bd::game::companion_slot(slots) == 31 - PartyFollow::kSceneRoom);
-  slots[31 - PartyFollow::kSceneRoom] = 0x02330000;
-  CHECK(bd::game::companion_slot(slots) == 0);
+  slots[32] = 0x02310000;
+  CHECK(bd::game::companion_slot(slots, companions) == PartyFollow::kLastOtherSlot);
+  // The next companions below the first.
+  slots[39] = 0x02320000;
+  companions[39] = true;
+  CHECK(bd::game::companion_slot(slots, companions) == 38);
+  slots[38] = 0x02330000;
+  companions[38] = true;
+  CHECK(bd::game::companion_slot(slots, companions) == 37);
+  // Only above those the game has there: none once the game has the last.
+  std::array<std::uint32_t, PartyFollow::kLastOtherSlot + 1> full{};
+  std::array<bool, PartyFollow::kLastOtherSlot + 1> none{};
+  full[39] = 0x02340000;
+  CHECK(bd::game::companion_slot(full, none) == 0);
+  full[39] = 0;
+  full[37] = 0x02340000;
+  CHECK(bd::game::companion_slot(full, none) == 39);
+  full[39] = 0x02350000;
+  none[39] = true;
+  CHECK(bd::game::companion_slot(full, none) == 38);
+  full[38] = 0x02360000;
+  none[38] = true;
+  CHECK(bd::game::companion_slot(full, none) == 0);
 }

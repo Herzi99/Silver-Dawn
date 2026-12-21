@@ -133,12 +133,14 @@ std::array<std::uint32_t, PartyFollow::kMostCompanions> following(const std::arr
   return wanted;
 }
 
-std::uint32_t companion_slot(const std::array<std::uint32_t, PartyFollow::kLastPeopleSlot + 1>& slots) {
-  std::uint32_t last = PartyFollow::kFirstPeopleSlot - 1;
-  for (std::uint32_t s = PartyFollow::kFirstPeopleSlot; s <= PartyFollow::kLastPeopleSlot; ++s)
-    if (slots[s] != 0) last = s;
-  const std::uint32_t slot = last + 1;
-  return slot + PartyFollow::kSceneRoom <= PartyFollow::kLastPeopleSlot ? slot : 0;
+std::uint32_t companion_slot(const std::array<std::uint32_t, PartyFollow::kLastOtherSlot + 1>& slots,
+                             const std::array<bool, PartyFollow::kLastOtherSlot + 1>& companions) {
+  // The last free one, above the last one the game has.
+  for (std::uint32_t s = PartyFollow::kLastOtherSlot; s >= PartyFollow::kFirstOtherSlot; --s) {
+    if (slots[s] == 0) return s;
+    if (!companions[s]) return 0;
+  }
+  return 0;
 }
 
 bool walk_animation(const std::string& name) {
@@ -251,15 +253,11 @@ void PartyFollow::before(runtime::Machine& machine) {
 bool PartyFollow::make(runtime::Machine& machine, std::uint32_t leader, std::uint32_t actor, Companion& companion,
                        int place) {
   runtime::Bus& bus = machine.bus();
-  std::array<std::uint32_t, kLastPeopleSlot + 1> slots{};
-  for (std::uint32_t s = kFirstPeopleSlot; s <= kLastPeopleSlot; ++s) slots[s] = bus.read32(kPeople + 4 * s);
-  const std::uint32_t slot = companion_slot(slots);
+  const std::uint32_t slot = free_slot(bus);
   if (slot == 0) return false;
   std::uint32_t scene = 0, lead_actor = 0;
   if (!on_field(bus, scene, lead_actor) || lead_actor != leader) return false;
   machine.call_guest(kPlace, {scene, slot, actor, 0xFFFFFFFFu});
-  // No name for scripts: kPlace keeps the one of the person the slot had.
-  write16(bus, kPeopleIds + 2 * slot, kNoId);
   // Where the leader is, facing its way: behind it there may be no ground
   // (a door in a wall, the edge of a cliff). It comes out of the leader
   // once the leader walks, along its way.
@@ -438,14 +436,31 @@ bool PartyFollow::play(runtime::Machine& machine, Companion& companion, const ch
   return false;
 }
 
-bool PartyFollow::room(runtime::Bus& bus) const {
-  std::array<std::uint32_t, kLastPeopleSlot + 1> slots{};
-  for (std::uint32_t s = kFirstPeopleSlot; s <= kLastPeopleSlot; ++s) slots[s] = bus.read32(kPeople + 4 * s);
-  return companion_slot(slots) != 0;
+std::uint32_t PartyFollow::slot_address(std::uint32_t slot) {
+  return (slot < kFirstPeopleSlot ? kCharacters : slot < kFirstOtherSlot ? kPeople : kOthers) + 4 * slot;
+}
+
+std::array<std::uint32_t, PartyFollow::kLastOtherSlot + 1> PartyFollow::slots(runtime::Bus& bus) {
+  std::array<std::uint32_t, kLastOtherSlot + 1> all{};
+  for (std::uint32_t s = 0; s <= kLastOtherSlot; ++s) all[s] = bus.read32(slot_address(s));
+  return all;
+}
+
+bool PartyFollow::ours(std::uint32_t actor) const {
+  return actor != 0 && (std::any_of(companions_.begin(), companions_.end(),
+                                    [actor](const Companion& c) { return c.actor == actor; }) ||
+                        std::find(left_.begin(), left_.end(), actor) != left_.end());
+}
+
+std::uint32_t PartyFollow::free_slot(runtime::Bus& bus) const {
+  const std::array<std::uint32_t, kLastOtherSlot + 1> all = slots(bus);
+  std::array<bool, kLastOtherSlot + 1> companions{};
+  for (std::uint32_t s = 0; s <= kLastOtherSlot; ++s) companions[s] = ours(all[s]);
+  return companion_slot(all, companions);
 }
 
 bool PartyFollow::present(runtime::Bus& bus, const Companion& c) const {
-  return c.actor != 0 && bus.read32(kPeople + 4 * c.slot) == c.actor;
+  return c.actor != 0 && bus.read32(slot_address(c.slot)) == c.actor;
 }
 
 bool PartyFollow::game_has(runtime::Bus& bus, const Companion& c) const {
@@ -490,14 +505,9 @@ void PartyFollow::after(runtime::Machine& machine) {
   // still putting them in (two a frame), and a companion made meanwhile
   // could take the slot one of them is to have.
   {
-    std::array<std::uint32_t, kLastPeopleSlot + 1> people{};
-    for (std::uint32_t s = 0; s <= kLastPeopleSlot; ++s) {
-      const std::uint32_t a = bus.read32((s < kFirstPeopleSlot ? kCharacters : kPeople) + 4 * s);
-      const bool ours = std::any_of(companions_.begin(), companions_.end(),
-                                    [a](const Companion& c) { return c.actor != 0 && c.actor == a; }) ||
-                        std::find(left_.begin(), left_.end(), a) != left_.end();
-      people[s] = ours ? 0 : a;
-    }
+    std::array<std::uint32_t, kLastOtherSlot + 1> people = slots(bus);
+    for (std::uint32_t& a : people)
+      if (ours(a)) a = 0;
     if (people != people_) {
       people_ = people;
       settled_ = 0;
@@ -660,7 +670,7 @@ void PartyFollow::after(runtime::Machine& machine) {
       // there, behind the loading screen); once the game's people are in,
       // and while there is room for it (companion_slot).
       if (ask_ < 0 && !machine.guest_first_waiting() && in_front && settled_ >= kSettleFrames &&
-          room(bus)) {
+          free_slot(bus) != 0) {
         c.making = true;
         ask_ = static_cast<int>(k);
       } else {
