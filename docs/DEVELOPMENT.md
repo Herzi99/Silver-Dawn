@@ -1045,14 +1045,34 @@ picture is the DS's, pixel for pixel (`bd_gpu_tests` compares them).
   out of the wide frame (`out_of_view`).
 - *Pictures across the screen not drawn out at the sides*
   (`widen_across`, `GeometryEngine::add_wide_polygon`): a flat polygon from
-  one edge of the screen to the other is made longer in the wide frame, its
-  texture going on. A texture that does not repeat and has detail across
+  one edge of the screen to the other (within a DS pixel of it: the flash
+  of colour when a summon strikes is drawn from 0 to 255) is made longer in
+  the wide frame, its texture going on. A texture that does not repeat and has detail across
   (half a texel a pixel or more) goes on only to its own edge: a picture as
   large as the screen (the story's parchment) stays as on the DS, and its
   edge texels are not drawn out into streaks. One stretched further (a
   band's shading) goes on. A see-through textured one (a glow or sparkle
   over a picture, as in the story) stays as on the DS: alone on the dark
-  sides it showed as coloured blotches.
+  sides it showed as coloured blotches. But one the game made past both of
+  the DS's sides, over a scene with perspective that goes on at the sides
+  (`GeometryEngine::widen_layers`: the frame's see-through pieces of one
+  texture, palette and polygon number, together past the left and the
+  right edge) goes on to the wide view: its corners on the DS's sides are
+  moved there, each with its texture coordinates and colour. The tinted
+  lens of Reveal (Suche in German) is a fan of such pieces from the
+  screen's middle out to a ring a little past its corners, the same tint
+  near the ring; it stopped at the DS's edges, and the game's own ring
+  ends inside the wide picture.
+- *A frame around the screen* (`WideHud::plan_2d`, with *Widescreen HUD:
+  Wide*): a background with a pixel all along the screen's four edges and
+  none in its middle (the mirror's frame that a field Psynergy, the game's
+  ability 220, Offenbarung in German, shows over the field, background 2
+  through its matrix) has its left and right parts moved to the sides; its
+  top and bottom bars go on between as the bar's column next to each part
+  (`HudPlan::add_repeat`: a straight moulding, the same down each column),
+  and the field shows through the middle and the sides. The HUD's moves
+  work on backgrounds through a matrix too (`DisplayEngine::matrix_step`,
+  `through_matrix` in `engine2d.frag`).
 - *Texels of flat polygons where the DS takes them* (`scene.frag`,
   `HardwareScene::kFlat`): the DS takes a pixel's texel at the pixel's top
   left corner; the graphics hardware above 1x at points inside it. For a

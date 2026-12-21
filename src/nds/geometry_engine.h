@@ -479,6 +479,18 @@ class GeometryEngine {
   // Adds `polygon`, of `count` corners (in the order they run around it, not
   // yet cut), to the wide frame, cut to its view.
   void add_wide_polygon(const Polygon& polygon, const Vertex* corners, std::size_t count);
+  // A see-through flat polygon of the wide frame, cut at the DS's view, and
+  // a version with its corners on the DS's sides moved on to the wide
+  // view's (added to the wide frame's vertices, used by widen_layers() in
+  // its place or not at all).
+  struct WideLayerPiece {
+    std::size_t polygon = 0;  // Its cut version in the wide frame.
+    std::uint16_t first = 0;
+    std::uint8_t size = 0;
+    std::uint64_t key = 0;    // Its texture, palette and polygon number.
+    bool left = false, right = false;  // It goes on past the DS's left side, right side.
+  };
+  void widen_layers();
   void forget_loose_vertices();
   // Places the vertices of the list that has ended on the screen.
   void place_vertices();
@@ -534,6 +546,8 @@ class GeometryEngine {
   bool wide_ = false;  // aspect_.wide()
   bool wide_hud_ = false;
   Frame wide_building_, wide_finished_;  // See set_wide().
+  std::vector<WideLayerPiece> wide_layer_pieces_;  // Of wide_building_.
+  bool scene_at_sides_ = false;  // wide_building_ has polygons with perspective past the DS's sides.
   LeftOut left_out_;
   std::size_t left_out_last_ = 0;
   // Leaves out of `frame` what left_out_ says; how many.

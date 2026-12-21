@@ -200,18 +200,22 @@ uint hud_areas;
 int hud_x;  // x as the widescreen HUD takes it (side_base(): the screen's edge).
 
 // nds::HudPlan::source_x().
+// Where an area moved to, then where one repeats a column (the top bit of
+// its third word; dx the column), then where one moved away from.
 int hud_source(uint layer, int at) {
   if (!hud_on) return at;
-  for (uint pass = 0u; pass < 2u; ++pass) {
+  for (uint pass = 0u; pass < 3u; ++pass) {
     for (uint i = 0u; i < hud_areas; ++i) {
       const uint w0 = lines[kHudAt + 33 + 3 * int(i)], w1 = lines[kHudAt + 34 + 3 * int(i)];
       const uint w2 = lines[kHudAt + 35 + 3 * int(i)];
       const int dx = int(w2 << 16) >> 16;
-      if ((((w2 >> 16) & 0xFFu) & (1u << layer)) == 0u || line < (int(w1 << 16) >> 16) || line >= (int(w1) >> 16))
+      if ((((w2 >> 16) & 0xFFu) & (1u << layer)) == 0u || line < (int(w1 << 16) >> 16) || line >= (int(w1) >> 16) ||
+          ((w2 >> 31) != 0u) != (pass == 1u))
         continue;
       const int x0 = int(w0 << 16) >> 16, x1 = int(w0) >> 16;
       if (pass == 0u && at >= x0 + dx && at < x1 + dx) return at - dx;
-      if (pass == 1u && at >= x0 && at < x1) return kEmpty;
+      if (pass == 1u && at >= x0 && at < x1) return dx;
+      if (pass == 2u && at >= x0 && at < x1) return kEmpty;
     }
   }
   return at;
@@ -226,7 +230,7 @@ bool hud_covers(uint layer, int at) {
     if ((((w2 >> 16) & 0xFFu) & (1u << layer)) == 0u || line < (int(w1 << 16) >> 16) || line >= (int(w1) >> 16))
       continue;
     const int x0 = int(w0 << 16) >> 16, x1 = int(w0) >> 16;
-    if ((at >= x0 && at < x1) || (at >= x0 + dx && at < x1 + dx)) return true;
+    if ((at >= x0 && at < x1) || ((w2 >> 31) == 0u && at >= x0 + dx && at < x1 + dx)) return true;
   }
   return false;
 }
@@ -478,10 +482,19 @@ void draw_tiles(uint background) {
   place(background, colour);
 }
 
-// Where this pixel is on matrix background `background`.
-ivec2 through_matrix(uint background) {
+// Where this pixel is on matrix background `background`: at the column the
+// widescreen HUD takes it from (hud_source(), as draw_tiles()); false where
+// it moved one away.
+bool through_matrix(uint background, out ivec2 p) {
   const uint n = background - 2u;
-  return ivec2((line_x(n) + pa(n) * x) >> 8, (line_y(n) + pc(n) * x) >> 8);
+  int hx = x;
+  if (hud_on) {
+    const int q = hud_source(background, hud_x);
+    if (q == kEmpty) return false;
+    hx = q != hud_x ? q : x;
+  }
+  p = ivec2((line_x(n) + pa(n) * hx) >> 8, (line_y(n) + pc(n) * hx) >> 8);
+  return true;
 }
 
 void draw_matrix_tiles(uint background) {
@@ -490,7 +503,8 @@ void draw_matrix_tiles(uint background) {
   const uint map = vram + ((bg_control << 3) & 0x0F800u) + ((control() >> 11) & 0x70000u);
   const uint pixels = vram + ((bg_control << 12) & 0x3C000u) + ((control() >> 8) & 0x70000u);
   const int size = 128 << ((bg_control >> 14) & 3u);
-  ivec2 p = through_matrix(background);
+  ivec2 p;
+  if (!through_matrix(background, p)) return;
   if ((bg_control & (1u << 13)) != 0u) {
     p &= ivec2(size - 1);
   } else if (p.x < 0 || p.x >= size || p.y < 0 || p.y >= size) {
@@ -505,7 +519,8 @@ void draw_extended(uint background) {
   const uint bg_control = background_control(background);
   const uint vram = second_engine ? 0x06200000u : 0x06000000u;
   const bool repeated = (bg_control & (1u << 13)) != 0u;
-  ivec2 p = through_matrix(background);
+  ivec2 p;
+  if (!through_matrix(background, p)) return;
   if ((bg_control & (1u << 7)) != 0u) {
     const ivec2 kBitmapSizes[4] = ivec2[4](ivec2(128, 128), ivec2(256, 256), ivec2(512, 256), ivec2(512, 512));
     const uint data = vram + ((bg_control << 6) & 0x7C000u);
@@ -543,7 +558,8 @@ void draw_large(uint background) {
   const uint bg_control = background_control(background);
   const uint vram = second_engine ? 0x06200000u : 0x06000000u;
   const ivec2 size = ((bg_control >> 14) & 3u) != 0u ? ivec2(1024, 512) : ivec2(512, 1024);
-  ivec2 p = through_matrix(background);
+  ivec2 p;
+  if (!through_matrix(background, p)) return;
   if ((bg_control & (1u << 13)) != 0u) p &= size - 1;
   else if (p.x < 0 || p.x >= size.x || p.y < 0 || p.y >= size.y) return;
   if (second_engine) p.y &= size.y / 4 - 1;
