@@ -611,11 +611,14 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
       float x = window_x(t.left + t.dx);
       // A number ends where it ended (the game sets numbers to the right).
       if (t.digits) x = window_x(t.right + t.dx) - w;
-      // Runs on one line that follow each other closely (a highlighted word
-      // within its sentence) are set one after the other, the DS gap
+      // Runs on one line that follow each other closely in another colour (a
+      // highlighted word within its sentence) are set one after the other, the DS gap
       // between them kept: else the HD font, a little narrower or wider
       // than the DS one, would leave a hole before the word or run into it.
+      // Of one colour they are apart by more than a space (a menu's columns:
+      // the finder keeps a sentence's words in one run), and stay where they are.
       if (before != nullptr && !t.digits && before->engine == t.engine && before->layer == t.layer &&
+          before->colour != t.colour &&
           std::abs(t.top - before->top) <= 2 && t.left >= before->right && t.left - before->right <= m.space + 6)
         x = before_end + static_cast<float>(t.left - before->right) * px;
       const float ascent = font_->GetFontBaked(size)->Ascent;

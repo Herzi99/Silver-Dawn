@@ -29,8 +29,11 @@ Seen layers (German ROM, test save):
 - A menu's page under a list: the field behind it is a display capture in a
   bitmap background (blurred), with the party panel in it as pixels: not
   read.
-- Battles: main background 1 (names, HP/PP, messages); the Djinn counts are
-  single digits.
+- Battles: main background 1 holds the names, HP/PP and messages, but the
+  main engine does not show it as such: frames alternate between drawing
+  the 3D scene (background 1 empty then) and showing a bank of video memory
+  directly (display mode 2), a capture the text reaches the screen through.
+  The Djinn counts are single digits.
 - Field: the map's place names on the second engine's background 0.
 
 The fonts' private-use characters (U+F300 on) are pictures, such as the
@@ -94,11 +97,12 @@ its text.
 ## Drawing it again
 
 A text is drawn anew only where it shows as the game has it: the engine's
-picture shown as such with no window on, no layer over it that is not read
-(the 3D layer, a bitmap), sprites or backgrounds over at most a quarter of
-its pixels, and no brighter/darker effect on its layer (alpha blending is
-taken as the text's alpha). The master brightness (fades) is applied to its
-colours.
+picture shown as such (display mode 1), no window made by sprites, all of
+it inside the windows where its layer shows, no layer over it that is not
+read (the 3D layer, a bitmap), and sprites or backgrounds over at most a
+quarter of its pixels. Alpha blending on its layer is taken as the text's
+alpha; a brighter or darker effect and the master brightness (fades) are
+applied to its colours.
 
 Each run is drawn where its first letter began on the DS, a number where
 it ended (the game sets numbers to the right), on its font's baseline, in
@@ -108,9 +112,11 @@ HUD moves it. Each font has one size, the one that sets a sample of
 ordinary text as wide as that font does (a size of each run's own would
 wobble as a message is written letter by letter); a run that would come out
 more than an eighth wider than on the DS is made smaller to fit (a menu's
-columns). Runs on one line that follow each other closely (a highlighted
-word in its sentence) are set one after the other. Underlines are drawn
-under the word they belong to, as wide as it is drawn.
+columns). Runs of another colour on one line that follow each other
+closely (a highlighted word in its sentence) are set one after the other.
+Underlines are drawn under the word they belong to, as wide as it is
+drawn. On a small screen the outline is no thicker than the HD letters'
+strokes, and the letters are drawn twice, half a pixel apart.
 
 ## What is not drawn anew
 
@@ -119,14 +125,29 @@ under the word they belong to, as wide as it is drawn.
 - The fonts' pictures ("KP", "PP" signs, the buttons' letters in icons).
 - Text in bitmaps (a capture of the field with its panel, under a menu's
   page) and in 256-colour layers or turned sprites.
-- Text whose layer has a brighter/darker effect, or on an engine with a
-  window on.
+- The battles' main screen: its text reaches the screen through a capture
+  shown as a bank of video memory (above), not through a layer that could
+  have just its text left out. The picture is left as the DS has it there
+  (the touch screen's text of a battle, the Djinn and the map, is drawn
+  anew).
+- Text outside the windows where its layer shows, and on an engine whose
+  sprites make a window.
 - Text at the widescreen's sides that the game does not place on the
   screen.
 
+## Looking into it
+
+With the environment variable `SD_HDTEXT_LOG` set, the log has a line for
+each engine every 20 frames: how many texts were drawn and why others were
+not, the pixels left out, each layer's state, and the texts with their
+colours.
+
 ## Still to find out
 
-- Shops (lists, prices, descriptions) and the status pages: which of their
-  text is in sprites and whether all of it reads.
+- Shops (lists, prices, descriptions): which of their text is in sprites
+  and whether all of it reads (not reached in the tests).
+- The battles' text: drawn anew it would need the capture shown in display
+  mode 2 made without the text's pixels, or the text found in the bank it
+  shows.
 - The cost with many changing numbers (a battle's HP counting down): a
   layer is read anew each frame it changes, a few milliseconds.
