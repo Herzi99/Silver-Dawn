@@ -80,7 +80,15 @@ std::uint32_t PsynergyWheel::frame(GuestMemory& memory, std::uint32_t held, std:
   if (cast != 0 && press_ == 0 && QuickHeal::known_game(memory)) {
     // L let go first for a frame where it is held, so that the game sees a
     // new press.
-    write16(memory, kShortcutL, static_cast<std::uint16_t>(kShortcutSet | (cast & QuickHeal::kAbilityMask)));
+    // Its caster with it: the game takes the PP from the one L names, not
+    // from the leader.
+    const std::uint16_t id = cast & QuickHeal::kAbilityMask;
+    const std::uint32_t shortcut = kShortcutSet | id;
+    int caster = -1;
+    for (const WheelPsynergy& p : read(memory))
+      if (p.id == id) caster = p.caster;
+    if (caster >= 0) memory.write32(kShortcutL, shortcut | static_cast<std::uint32_t>(caster) << kCasterShift);
+    else write16(memory, kShortcutL, static_cast<std::uint16_t>(shortcut));
     press_ = kPressFrames + 1;
   }
   if (press_ > 0) {

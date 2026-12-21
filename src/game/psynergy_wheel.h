@@ -14,11 +14,16 @@
 //     wheel shows the first kind only, so no healing (that is the quick
 //     heal's);
 //   - the field's Psynergy shortcuts, L at kShortcutL and R four bytes on
-//     (game::QuickHeal::kShortcutR): 16 bits each, the ability's number and
-//     0x1000; L pressed on the field casts what L holds, as the game does
-//     (asking first where its Psynergy asks).
-// A cast puts the Psynergy on L and presses L for kPressFrames: L then
-// keeps it, as if the player had put it there in the game's menu.
+//     (game::QuickHeal::kShortcutR): 32 bits each, the ability's number and
+//     0x1000 in the low half, in the high half the number of the character
+//     who casts it (kCasterShift). L pressed on the field casts what L holds,
+//     as the game does (asking first where its Psynergy asks): the cast
+//     (func_02154204) checks that character's PP (func_021545c0) and takes
+//     them from that character (func_021548a4), whoever leads; the field's
+//     L icon (func_02171b7c) is shown only if that character knows it.
+// A cast puts the Psynergy and its caster on L and presses L for
+// kPressFrames: L then keeps both, as if the player had put it there in the
+// game's menu.
 #pragma once
 
 #include <cstdint>
@@ -44,6 +49,7 @@ class PsynergyWheel {
  public:
   static constexpr std::uint32_t kShortcutL = 0x0207DE64;
   static constexpr std::uint16_t kShortcutSet = 0x1000;
+  static constexpr int kCasterShift = 16;
   static constexpr int kIconFileBase = 366;  // BO5P: eng_cure1.bin is file 1442, Cure's icon number 0x434.
   static constexpr std::uint32_t kMaxPp = 0x50;
   static constexpr int kPressFrames = 4;
@@ -55,7 +61,8 @@ class PsynergyWheel {
   static std::vector<WheelPsynergy> read(const GuestMemory& memory);
 
   // Once a frame on the emulation thread: with `cast` (an ability's number,
-  // 0 for none) puts it on L and presses L; returns the buttons to hold.
+  // 0 for none) puts it on L, with the caster read() picks for it, and
+  // presses L; returns the buttons to hold.
   std::uint32_t frame(GuestMemory& memory, std::uint32_t held, std::uint16_t cast);
   bool casting() const { return press_ > 0; }
 
