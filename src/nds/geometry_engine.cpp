@@ -113,8 +113,11 @@ bool out_of_view(const Vertex* v, std::size_t size) {
 // its edge pixels are not drawn out). One stretched further across (a
 // band's shading) goes on, as its edge's texels are the band's.
 void widen_across(Vertex* v, std::size_t size, u32 texture, i64 times, i64 over) {
+  // On a side: within a DS pixel of it (w / 128) and a little, as the flash
+  // of colour over all the screen when a summon strikes is 255 pixels wide,
+  // from 0.
   const auto on_side = [&](const Vertex& p, int side) {
-    const i64 tolerance = std::max<i64>(std::abs(static_cast<i64>(p.w)) / 512, 1);
+    const i64 tolerance = std::max<i64>(std::abs(static_cast<i64>(p.w)) / 100, 1);
     return std::abs(static_cast<i64>(p.x) - side * static_cast<i64>(p.w)) <= tolerance;
   };
   // It reaches a side where a corner is on it, or past it (a flat shape is
