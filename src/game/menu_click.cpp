@@ -7,19 +7,24 @@
 
 namespace bd::game {
 
+bool MenuElements::ring(const std::vector<Polygon>& polygons) {
+  const auto textured = [](std::uint32_t texture) { return ((texture >> 26) & 7) != 0; };
+  std::unordered_map<std::uint32_t, int> uses;
+  for (const Polygon& p : polygons)
+    if (p.flat && textured(p.texture)) ++uses[p.texture];
+  return std::any_of(polygons.begin(), polygons.end(), [&](const Polygon& p) {
+    const int w = p.x1 - p.x0, h = p.y1 - p.y0;
+    return p.flat && textured(p.texture) && uses[p.texture] == 1 && w >= kLeastRing && w <= kMostRing &&
+           h >= kLeastRing && h <= kMostRing && std::abs(w - h) <= 6;
+  });
+}
+
 std::vector<MenuElements::Element> MenuElements::find(const std::vector<Polygon>& polygons, bool models) {
   // Texture format: bits 26 to 28 of the parameter word; 0 is none.
   const auto textured = [](std::uint32_t texture) { return ((texture >> 26) & 7) != 0; };
   std::unordered_map<std::uint32_t, int> uses;
   for (const Polygon& p : polygons)
     if (p.flat && textured(p.texture)) ++uses[p.texture];
-  // A battle's target ring: the targets are elements.
-  if (!models)
-    models = std::any_of(polygons.begin(), polygons.end(), [&](const Polygon& p) {
-      const int w = p.x1 - p.x0, h = p.y1 - p.y0;
-      return p.flat && textured(p.texture) && uses[p.texture] == 1 && w >= kLeastRing && w <= kMostRing &&
-             h >= kLeastRing && h <= kMostRing && std::abs(w - h) <= 6;
-    });
   std::vector<Element> found;
   for (const Polygon& p : polygons) {
     if (!p.flat) {

@@ -81,8 +81,12 @@ class MenuElements {
   // wide and high, as large as the target (62 seen around a Ratte, 78 around
   // a Drohnenbiene; the icons are 32). Then what is shown in 3D is the targets (the
   // battle's ground is not drawn), and a touch on one chooses it, as on a
-  // DS: find() takes the models as elements then, also with `models` false.
+  // DS: ring() tells it, and the caller has find() take the models then. The
+  // ring blinks (it is not drawn in every other few frames): the caller keeps
+  // it for kRingFrames after it was last seen.
   static constexpr int kLeastRing = 40, kMostRing = 160;
+  static constexpr int kRingFrames = 30;
+  static bool ring(const std::vector<Polygon>& polygons);
   // The elements among the sprites of the engine on the touch screen (its
   // 128 entries' first two attribute halves, attr0 | attr1 << 16): square
   // ones of 16 or 32 pixels, shown, not a window's. In a battle the B

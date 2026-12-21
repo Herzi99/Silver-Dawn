@@ -97,12 +97,20 @@ TEST(menu_elements_are_the_targets_while_a_battle_shows_its_ring) {
   std::vector<MenuElements::Polygon> p;
   p.push_back(quad(57, 160, 89, 192, 0x01207250));  // The command's icon.
   p.push_back({110, 80, 140, 130, 0x30000000u | 0x02435000, false, {{110, 80}, {140, 80}, {140, 130}, {110, 130}}});
-  CHECK(!MenuElements::on(MenuElements::find(p, false), 120, 100));  // No ring: the battle's scene.
+  CHECK(!MenuElements::ring(p));
+  CHECK(!MenuElements::on(MenuElements::find(p, false), 120, 100));  // The battle's scene.
   p.push_back(quad(97, 75, 159, 137, 0x012f71d0));  // The ring.
-  const std::vector<MenuElements::Element> found = MenuElements::find(p, false);
+  CHECK(MenuElements::ring(p));
+  // 78 by 78 (the American release, around a Drohnenbiene).
+  p.back() = quad(89, 71, 167, 149, 0x012f71d0);
+  CHECK(MenuElements::ring(p));
+  const std::vector<MenuElements::Element> found = MenuElements::find(p, true);
   CHECK(MenuElements::on(found, 120, 100));
   CHECK(MenuElements::on(found, 70, 170));
   CHECK(!MenuElements::on(found, 20, 20));
+  // An icon of 32 is no ring.
+  p.pop_back();
+  CHECK(!MenuElements::ring(p));
 }
 
 TEST(menu_elements_are_square_sprites) {

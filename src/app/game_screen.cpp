@@ -1890,7 +1890,11 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
         polygons.push_back(std::move(box));
       }
       // The models are elements in the menu, not in a battle (its scene).
-      elements = game::MenuElements::find(polygons, game::BattleEnemies::read(memory).empty());
+      // In a battle, while its target ring shows (and a little after: it
+      // blinks), the targets.
+      if (game::MenuElements::ring(polygons)) ring_frames_ = game::MenuElements::kRingFrames;
+      else if (ring_frames_ > 0) --ring_frames_;
+      elements = game::MenuElements::find(polygons, game::BattleEnemies::read(memory).empty() || ring_frames_ > 0);
       // And the sprites (of the main engine, on the touch screen), if shown.
       ConsoleVideo video(*console_);
       if ((video.read32(game::QuickHealSlot::kDisplayControl) & (1u << 12)) != 0) {
