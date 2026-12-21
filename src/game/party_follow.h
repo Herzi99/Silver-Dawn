@@ -11,9 +11,25 @@
 //   follow again once revived), up to `count` of them, closed up (one out
 //   already moves up into the place of one downed);
 // - a companion that is not there is made the way the game puts people into
-//   an area (kMakePerson), but into a free townspeople slot (8 to 31,
-//   kPeople; kPlace) rather than its party slot, since the game takes the
-//   character in a party slot for the player; it is put behind the leader,
+//   an area (kMakePerson), but into a townspeople slot (8 to 31, kPeople;
+//   kPlace) rather than its party slot, since the game takes the character
+//   in a party slot for the player. The slot is the one right after the
+//   last one taken (companion_slot), as the game itself goes on: its people
+//   routine (kPeopleRoutine, the area's people and those a scene of the
+//   story brings in, with script command 0x3B) puts its people one after
+//   another from the slot after the last one taken, and stops once that is
+//   past slot 31. A companion in a slot at the end (31) would leave a
+//   scene's people none: only the first of them would be made (the party
+//   members the scene walks out of the leader, and the others, stayed away,
+//   and a companion stood where it walked in place of the one the scene
+//   wanted), and that one would go into slot 32, among the field's objects,
+//   in place of the object there. So a companion leaves kSceneRoom slots
+//   free after it, and none is made while the game is still putting its
+//   people in (the slots have not stayed the same for kSettleFrames: the
+//   routine makes two a frame); one the game put its own person over (it
+//   deletes the one there) is made again once its people are in. Its name
+//   for scripts (kPeopleIds) is none, so that no script takes it for a
+//   person of the game's that had the slot before. It is put behind the leader,
 //   standing, facing the leader's way; while the game has the character
 //   itself (a scene of the story puts it into its party slot), the companion
 //   is not drawn; it is made only while the field is the scene itself (the
@@ -60,10 +76,8 @@
 //   again the same way (kShowPerson).
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
-// means it is gone, and it is made again in the next area. (Within an area,
-// the game takes a companion's slot only for a person of a scene of the
-// story; it is not made again there, since the scene may put more people
-// into the free slots, and would find a companion there.) On the world map too; on the ship
+// means it is gone, and it is made again (within an area, after the game's
+// people are in, in the slot after them). On the world map too; on the ship
 // (and while switched off) they are hidden, and come out at the leader's
 // place when it goes ashore.
 //
@@ -182,10 +196,20 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::uint32_t kCharacters = 0x021ED664;  // Party slots 0 to 7.
   static constexpr std::uint32_t kPeople = 0x021ED6F8;      // Indexed by slot, 8 to 31.
   static constexpr std::uint32_t kFirstPeopleSlot = 8, kLastPeopleSlot = 31;
+  // The people's names for scripts (16 bits each, indexed by slot like
+  // kPeople; 0xffff for none): a script's person 0x64 and up is found here.
+  static constexpr std::uint32_t kPeopleIds = 0x021ED694, kNoId = 0xFFFF;
+  // Slots left free after the companions, for the people a scene brings in.
+  static constexpr std::uint32_t kSceneRoom = 6;
+  // Field frames the slots stay the same before a companion is made.
+  static constexpr int kSettleFrames = 20;
 
   // The game's functions.
   static constexpr std::uint32_t kMakePerson = 0x0214658C;    // (scene, character) -> actor
-  static constexpr std::uint32_t kPlace = 0x021468FC;         // (scene, slot, actor, kind)
+  // (scene, slot, actor, name): deletes the person in the slot before.
+  static constexpr std::uint32_t kPlace = 0x021468FC;
+  // (scene, rows, 0): puts the people of a table of rows into the area (Thumb).
+  static constexpr std::uint32_t kPeopleRoutine = 0x0214C5C9;
   static constexpr std::uint32_t kSetPosition = 0x021114E8;   // (actor + 0x5c, x, y, z)
   static constexpr std::uint32_t kSetFacing = 0x021117DC;     // (actor + 0x5c, facing)
   static constexpr std::uint32_t kSetMotionFlags = 0x02111844;  // (actor + 0x5c, flags)
@@ -277,6 +301,8 @@ class PartyFollow : public runtime::Machine::CallHook {
     const char* move = nullptr;  // The leader's move (kMoves) it did last frame, for the log.
   };
   bool present(runtime::Bus& bus, const Companion& c) const;
+  // Whether there is a slot for a companion (companion_slot).
+  bool room(runtime::Bus& bus) const;
   // Draws it or not.
   static void show(runtime::Machine& machine, Companion& c, bool shown);
 
@@ -306,8 +332,6 @@ class PartyFollow : public runtime::Machine::CallHook {
 
   std::atomic<int> count_{0};
   std::array<Companion, kMostCompanions> companions_{};
-  // By character: the game took the companion's slot in this area.
-  std::array<bool, 8> taken_{};
   // By character: downed (HP 0) as last seen, for the log.
   std::array<bool, 8> downed_{};
   // Companions hidden and left behind in this area (no longer wanted): they
@@ -327,8 +351,16 @@ class PartyFollow : public runtime::Machine::CallHook {
   std::string doing_;             // What note last logged.
   mutable std::uint32_t field_ = 0;  // The field's control, as last seen at the scene pointer.
   int without_after_ = 0;         // Field frames begun (before) without coming back (after).
+  std::array<std::uint32_t, kLastPeopleSlot + 1> people_{};  // The game's people as last seen, by slot.
+  int settled_ = 0;               // Field frames they have stayed the same, up to kSettleFrames.
   FieldPoint last_leader_;
 };
+
+// The slot for a companion, of the party and townspeople slots `slots` (0
+// for none; the townspeople's from PartyFollow::kFirstPeopleSlot): the one
+// after the last one taken, if PartyFollow::kSceneRoom are left free after
+// it; 0 when there is no room.
+std::uint32_t companion_slot(const std::array<std::uint32_t, PartyFollow::kLastPeopleSlot + 1>& slots);
 
 // Who walks behind the leader (character `leader`): the first `count` (up to
 // PartyFollow::kMostCompanions) of the front row `order` (0xff ends it)
