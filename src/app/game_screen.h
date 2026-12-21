@@ -239,8 +239,10 @@ class GameScreen {
   // The screen the main engine shows (0 the top, 1 the touch screen): the
   // one that is wide with widescreen on.
   int main_screen() const;
-  // Once a frame of the game, as it is drawn: whether the title is shown
-  // (nds::TitleCheck), its logo, and whether both screens are wide.
+  // Once for each frame of the game, whether it is shown or not (a frame
+  // run but left unshown, or a packet passed over for a newer one, still
+  // counts): whether the title is shown (nds::TitleCheck) and its logo.
+  // Again for the same frame, nothing.
   void update_title();
   // The title's logo over the touch screen (Settings, Display: Title logo
   // on the touch screen), where nds::place_title_logo() puts it.
@@ -406,6 +408,14 @@ class GameScreen {
   EmulationConfig config_;
   platform::FrameClock emulation_clock_;  // The emulation thread's pace.
   std::uint64_t emulation_drops_ = 0;
+  // Pipelined: the nanoseconds the emulation thread worked (from its wake
+  // to the packet handed over) and waited for room in the pipe (the main
+  // thread behind), summed; read each second by count_rates() for the log,
+  // so that a slow game tells which thread holds it back.
+  std::atomic<std::uint64_t> emulation_busy_ns_{0};
+  std::atomic<std::uint64_t> emulation_full_ns_{0};
+  std::uint64_t emulation_woke_ns_ = 0;  // The emulation thread's own.
+  std::uint64_t busy_seen_ns_ = 0, full_seen_ns_ = 0;
   bool late_ = false;  // Off: the frame last run finished after the next was due.
   std::uint64_t late_drops_seen_ = 0;
   nds::Console* console_;  // Null once detached.

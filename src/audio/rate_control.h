@@ -17,7 +17,7 @@
 //   sound stretched: played as fast as it comes (measured over kWindow
 //   seconds), lowered slowly (kLowering a second) and never below kFloor.
 //   Below that a queue run empty is a short silence, rather than sound
-//   pitched down so far that it is heard as warped. Once sound comes at the
+//   stretched so far that it is heard as warped. Once sound comes at the
 //   rate again (kBackFrom, over kRecent seconds), the speed is back near 1
 //   within a few tenths of a second.
 // - A stall (a gap between frames longer than kStall: a window made full
@@ -58,6 +58,11 @@ class RateControl {
   double frame(std::size_t queued, std::size_t added, double seconds);
 
   double speed() const { return speed_; }
+  // Of speed(), the part that is the stretch (1 while not stretched),
+  // moving as smoothly: played by making the sound longer, not lower
+  // (time_stretch.h), while speed() / stretched() is the pitch, never more
+  // than kFine and kCatch from 1.
+  double stretched() const { return stretched_; }
   // The rate sound comes at, of 48,000 (1 while unknown).
   double supply() const { return supply_; }
   // Whether the sound is stretched now, as the game runs slow.
@@ -66,7 +71,7 @@ class RateControl {
   std::size_t stalls() const { return stalls_; }
   // Back to the start, as after a pause.
   void reset() {
-    supply_ = speed_ = stretch_ = 1;
+    supply_ = speed_ = stretch_ = stretched_ = 1;
     slow_for_ = 0;
     frames_.clear();
     window_added_ = window_seconds_ = 0;
@@ -76,6 +81,7 @@ class RateControl {
   std::size_t target_;
   double supply_ = 1, speed_ = 1;
   double stretch_ = 1;   // The speed sound is stretched to (1: not).
+  double stretched_ = 1;  // stretch_, smoothed as speed_ is.
   double slow_for_ = 0;  // Seconds the game has run slow, in a row.
   std::size_t stalls_ = 0;
   // The frames of the last kWindow seconds (what each brought, its
