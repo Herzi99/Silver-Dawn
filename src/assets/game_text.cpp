@@ -45,6 +45,32 @@ std::vector<int> numbers_of(nds::UserSettings::Language language) {
 
 }  // namespace
 
+namespace {
+
+// The texts of msg_<name>.dat<n>, or an error where the ROM has none: a
+// language the release does not have is a file of one empty text.
+Result<std::vector<std::string>> read_texts(const rom::Rom& rom, std::string_view name, int n,
+                                            const std::vector<std::string>* places) {
+  const std::string path = "data/msg/msg_" + std::string(name) + ".dat" + std::to_string(n);
+  const rom::NamedFile* named = rom.fs().find(path);
+  if (named == nullptr) return Error{ErrorCode::NotFound, path};
+  auto file = rom.file(named->file_id);
+  if (!file) return file.error();
+  auto texts = parse_game_text(file.value(), places);
+  if (texts && texts.value().size() <= 1) return Error{ErrorCode::NotFound, path + " is empty"};
+  return texts;
+}
+
+// Whether the game shows its texts in the language of file number `n`: the
+// release has its kernel text (names of characters, Djinn, items) in it.
+// The American release has English (1) and Spanish (5) only, and shows
+// English for any other language the console is set to, but some files
+// (msg_field) it has in every number, the others' translations left in:
+// those are not what the game shows.
+bool shows_language(const rom::Rom& rom, int n) { return static_cast<bool>(read_texts(rom, "kernel", n, nullptr)); }
+
+}  // namespace
+
 Result<std::vector<std::string>> parse_game_text(ByteSpan file, const std::vector<std::string>* places) {
   std::vector<std::uint8_t> unpacked;
   ByteSpan d = file;
@@ -90,17 +116,18 @@ Result<std::vector<std::string>> read_game_text(const rom::Rom& rom, std::string
   std::vector<std::string> places;
   if (fill_places)
     if (auto field = read_game_text(rom, "field", language)) places = std::move(field.value());
-  std::vector<int> numbers = numbers_of(language);
+  // The language's numbers the release shows, then English's it shows; and
+  // the same unchecked last (a game without kernel texts in those numbers).
+  std::vector<int> numbers;
+  for (const int n : numbers_of(language))
+    if (shows_language(rom, n)) numbers.push_back(n);
+  for (const int n : numbers_of(nds::UserSettings::Language::English))
+    if (shows_language(rom, n)) numbers.push_back(n);
+  for (const int n : numbers_of(language)) numbers.push_back(n);
   for (const int n : numbers_of(nds::UserSettings::Language::English)) numbers.push_back(n);
   for (const int n : numbers) {
-    const std::string path = "data/msg/msg_" + std::string(name) + ".dat" + std::to_string(n);
-    const rom::NamedFile* named = rom.fs().find(path);
-    if (named == nullptr) continue;
-    auto file = rom.file(named->file_id);
-    if (!file) continue;
-    auto texts = parse_game_text(file.value(), fill_places ? &places : nullptr);
-    // A language the release does not have is a file of one empty text.
-    if (texts && texts.value().size() > 1) return texts;
+    auto texts = read_texts(rom, name, n, fill_places ? &places : nullptr);
+    if (texts) return texts;
   }
   return Error{ErrorCode::NotFound, "the ROM has no text msg_" + std::string(name)};
 }
