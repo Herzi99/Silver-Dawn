@@ -12,3 +12,4 @@
 
 - Ein Klick knapp links neben das Symbol der Schnellheilung lässt das Spiel nicht mehr abbrechen.
 - Im Breitbild wird bei einer Stimme aus dem Off der ganze Bildschirm abgedunkelt, auch am rechten Rand.
+- Das Spiel bricht nicht mehr gelegentlich ab, wenn deine Gruppe wieder hinter dir auftaucht, etwa im Teich von Barai.

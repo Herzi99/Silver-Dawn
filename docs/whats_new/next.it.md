@@ -12,3 +12,4 @@
 
 - Un clic appena a sinistra dell'icona della cura rapida non interrompe più il gioco.
 - In widescreen, sotto una voce fuori campo si scurisce tutto lo schermo, anche il bordo destro.
+- Il gioco non si interrompe più ogni tanto quando il tuo gruppo ricompare dietro di te, per esempio nello stagno di Barai.

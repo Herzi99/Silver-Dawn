@@ -12,3 +12,4 @@
 
 - Un clic justo a la izquierda del icono de curación rápida ya no detiene el juego.
 - En pantalla panorámica, con una voz fuera de cámara se oscurece toda la pantalla, también el borde derecho.
+- El juego ya no se detiene de vez en cuando cuando tu grupo vuelve a aparecer detrás de ti, por ejemplo en el estanque de Barai.
