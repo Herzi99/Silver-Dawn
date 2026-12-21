@@ -1,7 +1,7 @@
 <h1 align="center">Silver Dawn</h1>
 
 <p align="center"><i>Golden Sun: Dark Dawn</i> as a native PC game, with its mod builder built in.<br>
-A fork of <a href="https://github.com/BoneyKK/Bright-Dawn">Bright Dawn</a>, with
+Its own project, built on <a href="https://github.com/BoneyKK/Bright-Dawn">Bright Dawn</a> by BoneyKK, with
 <a href="https://github.com/Herzi99/SilverDusk">Silver Dusk</a> inside.</p>
 
 <p align="center"><i>Die deutsche Übersetzung steht <a href="#deutsch">weiter unten</a>.</i></p>
@@ -45,7 +45,7 @@ and new ways to see the game on a wide screen. It runs on Windows and Linux.
 | **Texture packs** | Pictures of a texture's size | Also pictures 2, 4 or 8 times its size, drawn in its place |
 | **Beside Bright Dawn** | | Its own folder for settings, saves and logs (`SilverDawn`), so both can be installed at once |
 
-Everything else is Bright Dawn's, and Silver Dawn follows it.
+Silver Dawn began as a fork of Bright Dawn and is now developed as a project of its own: it no longer follows Bright Dawn's changes. Its core, the translator, the console model and much more, is Bright Dawn's work by BoneyKK, kept under its licence (see [Credits and thanks](#credits-and-thanks) and [Licence](#licence)).
 
 ## ROM and asset disclaimer
 
@@ -114,7 +114,9 @@ The same, as a page of its own: [the project map](https://claude.ai/artifact/Gt9
 
 ## Credits and thanks
 
-Bright Dawn stands on the work of these projects and people. Thank you.
+Silver Dawn is built on **[Bright Dawn](https://github.com/BoneyKK/Bright-Dawn) by BoneyKK**: the translator, the game builder, the console model, the launcher's first form and most of what makes the game run come from it. Thank you.
+
+Bright Dawn, and with it Silver Dawn, stands on the work of these projects and people. Thank you.
 
 | Who | What Bright Dawn takes from it | Licence |
 | --- | --- | --- |
@@ -139,7 +141,7 @@ The packages carry the licences of the code built into them, in `licenses/`.
 
 ## Licence
 
-Bright Dawn is under the GPL-3.0; see [LICENSE](LICENSE). `third_party/skyemu`
+Silver Dawn, like Bright Dawn, is under the GPL-3.0; see [LICENSE](LICENSE). Bright Dawn's copyright and licence notices stay with the parts that come from it. `third_party/skyemu`
 and `third_party/imgui` are under the MIT licence, each with its licence
 alongside; `third_party/stb` is under the MIT licence or in the public
 domain. libogg and libvorbis, which the build downloads, are under the
@@ -190,7 +192,7 @@ Es läuft unter Windows und Linux.
 | **Texturpakete** | Bilder in Texturgröße | Auch Bilder in doppelter, vierfacher oder achtfacher Größe |
 | **Neben Bright Dawn** | | Eigener Ordner für Einstellungen, Spielstände und Logs (`SilverDawn`), beide lassen sich gleichzeitig installieren |
 
-Alles andere ist Bright Dawn, und Silver Dawn folgt ihm.
+Silver Dawn begann als Fork von Bright Dawn und wird jetzt als eigenes Projekt weiterentwickelt: Es folgt den Änderungen von Bright Dawn nicht mehr. Sein Kern, der Übersetzer, das Konsolenmodell und vieles mehr, ist die Arbeit von BoneyKK an Bright Dawn und steht weiter unter dessen Lizenz (siehe [Danksagung](#danksagung) und [Lizenz](#lizenz)).
 
 ### ROM- und Datenhinweis
 
@@ -262,6 +264,8 @@ Dasselbe als eigene Seite (englisch): [die Projektkarte](https://claude.ai/artif
 <!-- project-map-de:end -->
 
 ### Danksagung
+
+Silver Dawn baut auf **[Bright Dawn](https://github.com/BoneyKK/Bright-Dawn) von BoneyKK** auf: Der Übersetzer, der Spiel-Builder, das Konsolenmodell, die erste Form des Launchers und das meiste, was das Spiel laufen lässt, stammen von dort. Danke.
 
 Bright Dawn und damit Silver Dawn stehen auf der Arbeit dieser Projekte und
 Menschen. Danke.
