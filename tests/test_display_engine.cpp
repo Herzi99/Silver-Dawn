@@ -1383,6 +1383,57 @@ TEST(engine_draws_a_moved_hud_text_area) {
   CHECK(f.at(0, 168) == kRed && f.at(1, 168) == kGreen && f.at(45, 168) == kRed);
 }
 
+// A frame around the screen in background 2 through a matrix (mode 5,
+// tiles with map entries of 16 bits, 256 square, not turned): found by the
+// widescreen HUD (has_pixels() through the matrix) and drawn with its left
+// part at the left side, the top bar going on as its column next to that
+// part, and nothing where the part was.
+TEST(engine_draws_a_frame_through_a_matrix_moved_to_the_sides) {
+  Fixture f;
+  f.control(5 | show(2) | kPicture);
+  f.reg(DisplayEngine::kMatrix, 4, 0x00000100);
+  f.reg(DisplayEngine::kMatrix + 4, 4, 0x01000000);
+  f.background(2, 1u << 14 | 2u << 8 | 2u << 2);  // 256 square, map in block 2, tiles in block 2.
+  // Tile 1 all red (the parts), tile 2 all green (the bars).
+  for (unsigned i = 0; i < 64; ++i) {
+    f.write(2 * 0x4000 + 64 + i, 1, 1);
+    f.write(2 * 0x4000 + 128 + i, 1, 2);
+  }
+  f.colour(1, kRed15);
+  f.colour(2, kGreen15);
+  // Rows of tiles 0 and 23 the bars; columns 0 to 3 and 28 to 31 the parts
+  // (red over the bars there).
+  for (unsigned row = 0; row < 24; ++row)
+    for (unsigned column = 0; column < 32; ++column) {
+      const bool part = column < 4 || column >= 28, bar = row == 0 || row == 23;
+      if (part || bar) f.write(2 * 0x800 + (row * 32 + column) * 2, 2, part ? 1 : 2);
+    }
+  // As the frame begins (as Display plans it, before its first line).
+  f.engine.start_frame();
+  bd::nds::WideHud hud;
+  constexpr int kShift = 43, kSide = DisplayEngine::kSideColumns;
+  hud.set_shift(kShift);
+  bd::nds::WideHud::Screen2D screen;
+  screen.layers = 1u << 2;
+  screen.has_pixels = [&f](unsigned layer, int x0, int y0, int x1, int y1) {
+    return f.engine.has_pixels(layer, x0, y0, x1, y1);
+  };
+  const bd::nds::HudPlan& plan = hud.plan_2d(screen);
+  REQUIRE(plan.on && plan.area_count == 6);
+  const auto left = [&f](int x, int line) {
+    return f.engine.side_mixed()[static_cast<std::size_t>(line * 2 * kSide + kSide + x)] & 0x3FFFF;
+  };
+  f.engine.set_sides(true);
+  f.engine.set_hud(&plan);
+  f.draw(100);
+  // Line 100: the part at the left side, the backdrop where it was.
+  CHECK(left(-kShift, 100) == kRed && left(-kShift + 31, 100) == kRed && left(-kShift + 32, 100) == kGrey);
+  CHECK(f.at(0, 100) == kGrey && f.at(31, 100) == kGrey && f.at(128, 100) == kGrey);
+  // Line 4: the bar goes on from the part to the DS's column 32.
+  CHECK(left(-kShift + 31, 4) == kRed && left(-kShift + 32, 4) == kGreen && f.at(0, 4) == kGreen && f.at(31, 4) == kGreen);
+  CHECK(f.at(128, 4) == kGreen);
+}
+
 // An empty plan draws as no plan, pixel for pixel (the setting "Centred").
 TEST(engine_with_an_empty_hud_plan_draws_as_without_one) {
   Fixture f;
