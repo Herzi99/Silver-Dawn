@@ -164,6 +164,25 @@ void HdText::frame(nds::Console& console, bool on) {
         std::vector<std::uint8_t> ink(indexes.size());
         for (int c : colours) {
           for (std::size_t i = 0; i < ink.size(); ++i) ink[i] = indexes[i] == c;
+          // Underlines: a long row of ink with none just above or below it
+          // (a letter's stroke has its neighbours); out before the search.
+          std::vector<Found::Line> lines;
+          for (int y = 0; y < kHeight; ++y)
+            for (int x = 0; x < kWidth;) {
+              int end = x;
+              while (end < kWidth && ink[static_cast<std::size_t>(y * kWidth + end)] != 0) ++end;
+              if (end - x >= kLeastUnderline) {
+                int touching = 0;
+                for (int k = x; k < end; ++k)
+                  touching += (y > 0 && ink[static_cast<std::size_t>((y - 1) * kWidth + k)] != 0) +
+                              (y + 1 < kHeight && ink[static_cast<std::size_t>((y + 1) * kWidth + k)] != 0);
+                if (touching * 4 < end - x) {
+                  for (int k = x; k < end; ++k) ink[static_cast<std::size_t>(y * kWidth + k)] = 0;
+                  lines.push_back(Found::Line{x, end, y, 0});
+                }
+              }
+              x = end + 1;
+            }
           std::vector<gfx::TextRun> runs = finder_->find(ink, kWidth, kHeight);
           // Text has letters: runs of lines or dots alone (a bar, a frame)
           // are not taken.
@@ -180,6 +199,10 @@ void HdText::frame(nds::Console& console, bool on) {
           for (gfx::TextRun& r : runs) {
             best.runs.push_back(std::move(r));
             best.colours.push_back(colour);
+          }
+          for (Found::Line& l : lines) {
+            l.colour = colour;
+            best.underlines.push_back(l);
           }
         }
         // A layer of text only: besides the text's colours, at most their
@@ -290,6 +313,7 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
   if (r.w <= 0 || r.h <= 0) return;
   const double s = r.h / kHeight;
   const double x0 = r.x + (wide ? (r.w - kWidth * s) / 2 : 0);
+  const auto x0_ds = [&](int x) { return x0 + x * s; };
   // The renderer's pixels to ImGui's (the window's).
   float ax = 0, ay = 0, bx = 1, by = 1;
   SDL_RenderCoordinatesToWindow(renderer, 0, 0, &ax, &ay);
@@ -307,6 +331,12 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
     const float x = static_cast<float>(x0 + run.left * s) * k + ax;
     const float y = static_cast<float>(r.y + (run.top + baseline) * s) * k + ay - ascent;
     d->AddText(font_, size, ImVec2(x, y), i < found.colours.size() ? found.colours[i] : IM_COL32_BLACK, text.c_str());
+  }
+  // The underlines, as wide as on the DS, a DS pixel high.
+  for (const Found::Line& l : found.underlines) {
+    const float from = static_cast<float>(x0_ds(l.left)) * k + ax, to = static_cast<float>(x0_ds(l.right)) * k + ax;
+    const float top = static_cast<float>(r.y + l.y * s) * k + ay;
+    d->AddRectFilled(ImVec2(from, top), ImVec2(to, top + static_cast<float>(s) * k), l.colour);
   }
 }
 

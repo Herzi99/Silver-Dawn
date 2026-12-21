@@ -45,6 +45,7 @@ class HdText {
   // the most used first, so many.
   static constexpr int kLeastInk = 12;
   static constexpr std::size_t kMostColours = 6;
+  static constexpr int kLeastUnderline = 10;
 
   HdText();
   ~HdText();
@@ -65,6 +66,14 @@ class HdText {
   struct Found {
     std::vector<gfx::TextRun> runs;
     std::vector<ImU32> colours;  // Each run's: the colour it was drawn in.
+    // Underlines (a highlighted word's, for the encyclopedia): a row of a
+    // colour's pixels kLeastUnderline long or more, taken out before the
+    // letters are looked for and drawn again with them.
+    struct Line {
+      int left = 0, right = 0, y = 0;
+      ImU32 colour = IM_COL32_BLACK;
+    };
+    std::vector<Line> underlines;
     bool on_top = true;  // On the top screen (else the touch screen).
   };
   bool read_layer(nds::Console& console, std::vector<std::uint8_t>& indexes, std::array<std::uint16_t, 256>& palette);
