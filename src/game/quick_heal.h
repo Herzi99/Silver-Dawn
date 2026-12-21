@@ -103,7 +103,9 @@ class QuickHeal {
   // the quick heal sets it while it is on, so that the game draws Cure's
   // icon in R's slot (QuickHealSlot keeps it). The player's own R is put
   // back while the menu's pages are shown (where R is chosen, and the game
-  // saved) and when the quick heal is switched off.
+  // saved) and when the quick heal is switched off. While R is Cure, R and
+  // touches on the game's R element are kept from the game: it cannot cast
+  // Cure from a shortcut (it jumps to where there is no code).
   static constexpr std::uint32_t kShortcutR = 0x0207DE68;
   static constexpr std::uint16_t kCureShortcut = 0x10C6;
   // The game's function that plays a sound (func_0202e610: number, volume,

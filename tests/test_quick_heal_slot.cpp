@@ -129,6 +129,15 @@ TEST(quick_heal_slot_changes_the_sprites_and_puts_them_back) {
   CHECK(slot.showing());
   CHECK(slot.x0() == 219 + 12);
   CHECK(slot.x1() == 219 + 37);
+  // The game's whole R element, where the game takes a touch as R (also
+  // left of the square as moved): from its sprite, as far as it is on the
+  // screen.
+  int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+  REQUIRE(slot.element(m, x0, y0, x1, y1));
+  CHECK(x0 == 219);
+  CHECK(y0 == 0);
+  CHECK(x1 == 256);
+  CHECK(y1 == 24);
   Picture now{};
   QuickHealSlot::read_picture(m, tiles, now);
   Picture made{};
