@@ -592,7 +592,7 @@ class GameScreen {
   // shown (emulation thread, for the main one), and the widescreen HUD's
   // moves the mouse was last placed through (main thread).
   std::mutex elements_mutex_;
-  std::vector<game::MenuElements::Box> elements_;
+  std::vector<game::MenuElements::Element> elements_;
   std::vector<gfx::TouchMove> mouse_moves_;
   // For tests (SD_CLICKS, as send_scripted_clicks() reads it): the mouse
   // moved, pressed and let go by a script, as the window's events; while one

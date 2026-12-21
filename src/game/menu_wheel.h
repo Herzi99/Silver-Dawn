@@ -60,11 +60,12 @@ class MenuWheel {
   // scene's virtual table tells them (seen pressing A, Right and Down
   // through the menu): Psynergy's "whose Psynergy" row and a member's
   // Psynergy; Items' "whose items" row, a member's items and what to do with
-  // one (and the scenes going from one to the next). A turn there is Right
-  // or Left; in any other screen opened from the bar (the Djinn's rows, one
-  // for each member, the save files, ...) Down or Up.
-  static constexpr std::array<std::uint32_t, 7> kRowTables{0x021E0448, 0x021FBF34, 0x021E0614, 0x021DFB78,
-                                                           0x021E0CC0, 0x021FBE54, 0x021DF808};
+  // one (and the scenes going from one to the next); a question's yes and
+  // no (seen saving over a file: "Diese Datei überschreiben?"). A turn there
+  // is Right or Left; in any other screen opened from the bar (the Djinn's
+  // rows, one for each member, the save files, ...) Down or Up.
+  static constexpr std::array<std::uint32_t, 8> kRowTables{0x021E0448, 0x021FBF34, 0x021E0614, 0x021DFB78,
+                                                           0x021E0CC0, 0x021FBE54, 0x021DF808, 0x021E03D0};
 
   static constexpr std::uint32_t kPressFrames = 4, kGapFrames = 4;
   // After X, the menu takes this long at most to show its first page; turns

@@ -12,7 +12,7 @@ namespace {
 
 // A flat polygon with a texture (256 colours, at `address`).
 MenuElements::Polygon quad(int x0, int y0, int x1, int y1, std::uint32_t address) {
-  return {x0, y0, x1, y1, 0x30000000u | address, true};
+  return {x0, y0, x1, y1, 0x30000000u | address, true, {}};
 }
 
 // The menu's bar as the European game draws it (seen in its 3D scene): the
@@ -29,8 +29,7 @@ std::vector<MenuElements::Polygon> bar() {
   p.push_back(quad(94, 130, 118, 145, kShared));      // An element's size, but shared.
   p.push_back(quad(3, 114, 19, 130, kShared));        // The coin.
   p.push_back(quad(8, 168, 224, 180, kShared));       // The message box.
-  p.push_back({0, 32, 20, 48, 0x20000000u, true});     // No texture.
-  p.push_back({100, 40, 130, 70, 0x30000000u | 0x0123, false});  // Not flat: the field's.
+  p.push_back({0, 32, 20, 48, 0x20000000u, true, {}});  // No texture.
   p.push_back(quad(252, 40, 292, 72, 0x01330d80));    // Mostly off the screen.
   return p;
 }
@@ -38,19 +37,34 @@ std::vector<MenuElements::Polygon> bar() {
 }  // namespace
 
 TEST(menu_elements_are_the_icons_and_the_b_button) {
-  const std::vector<MenuElements::Box> found = MenuElements::find(bar());
+  const std::vector<MenuElements::Element> found = MenuElements::find(bar(), true);
   REQUIRE(found.size() == 7);
-  CHECK(found[0] == (MenuElements::Box{232, 160, 256, 192}));
-  CHECK(found[1] == (MenuElements::Box{38, 133, 70, 165}));
+  CHECK(found[0].box == (MenuElements::Box{232, 160, 256, 192}));
+  CHECK(found[1].box == (MenuElements::Box{38, 133, 70, 165}));
   CHECK(MenuElements::on(found, 240, 170));  // B.
   CHECK(MenuElements::on(found, 120, 150));  // An icon of the bar.
   CHECK(!MenuElements::on(found, 72, 150));  // Between two icons.
   CHECK(!MenuElements::on(found, 100, 175)); // The message box.
   CHECK(!MenuElements::on(found, 10, 120));  // The coin.
   CHECK(!MenuElements::on(found, 10, 40));   // No texture.
-  CHECK(!MenuElements::on(found, 110, 50));  // The field behind.
   CHECK(!MenuElements::on(found, 254, 50));  // Off the screen.
   CHECK(!MenuElements::on(found, 0, 0));
+}
+
+TEST(menu_elements_are_the_models_in_the_menu_not_in_a_battle) {
+  // A triangle of a figure on the status screen (not flat), and a flat
+  // panel piece.
+  std::vector<MenuElements::Polygon> p = bar();
+  p.push_back({100, 40, 140, 80, 0x30000000u | 0x02432580, false, {{100, 40}, {140, 40}, {100, 80}}});
+  const std::vector<MenuElements::Element> menu = MenuElements::find(p, true);
+  CHECK(MenuElements::on(menu, 105, 45));
+  CHECK(MenuElements::on(menu, 119, 59));
+  CHECK(!MenuElements::on(menu, 135, 75));  // In its box, not in it.
+  // The corners the other way round.
+  p.back().corners = {{100, 40}, {100, 80}, {140, 40}};
+  CHECK(MenuElements::on(MenuElements::find(p, true), 105, 45));
+  // In a battle the models are its scene: not elements.
+  CHECK(!MenuElements::on(MenuElements::find(p, false), 105, 45));
 }
 
 TEST(menu_click_on_an_element_is_the_stylus) {

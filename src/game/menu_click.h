@@ -15,7 +15,11 @@
 // texture, and the text is 2D. These were seen in the 3D scenes of the
 // European game (BO5P): the menu's bar (its icons 32 by 32, the B button 24
 // by 32), the screens opened from it (faces 32 by 32, the lists' icons),
-// and a battle's commands (32 by 32). Nothing here depends on the game's
+// and a battle's commands (32 by 32), the yes and no of a question (32 by
+// 32). The party's figures on the status screen, and the menu's other
+// models, are elements too (in the menu, not in a battle, where the
+// battle's scene is 3D): a press on one is the stylus at once, so that a
+// drag of it begins where the game expects it. Nothing here depends on the game's
 // addresses: it reads the 3D hardware's picture, the same in every release.
 #pragma once
 
@@ -27,14 +31,23 @@ namespace bd::game {
 
 class MenuElements {
  public:
+  struct Point {
+    int x = 0, y = 0;
+  };
   struct Polygon {
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // Its box on the screen, in pixels (x1, y1 past it).
     std::uint32_t texture = 0;          // The texture parameter word.
     bool flat = false;                  // Drawn without perspective (menus and HUD).
+    // Its corners on the screen, in order around it (a model's polygons).
+    std::vector<Point> corners;
   };
   struct Box {
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     bool operator==(const Box&) const = default;
+  };
+  struct Element {
+    Box box;
+    std::vector<Point> corners;  // None: all of the box.
   };
   // An element is kLeast to kMost pixels wide and high (the icons are 32,
   // the B button 24 by 32; a panel's corner pieces are smaller, its middle
@@ -43,9 +56,12 @@ class MenuElements {
   static constexpr int kScreenWidth = 256, kScreenHeight = 192;
 
   // The elements among a frame's polygons: flat, textured, of a texture no
-  // other flat polygon has, of an element's size, on the screen.
-  static std::vector<Box> find(const std::vector<Polygon>& polygons);
-  static bool on(const std::vector<Box>& elements, int x, int y);
+  // other flat polygon has, of an element's size, on the screen. With
+  // `models` (the menu, not a battle, where the battle's scene is in 3D),
+  // each polygon not flat too: the menu's models, the party's figures on
+  // the status screen and the Djinn, which are touched and dragged.
+  static std::vector<Element> find(const std::vector<Polygon>& polygons, bool models);
+  static bool on(const std::vector<Element>& elements, int x, int y);
 };
 
 class MenuClick {

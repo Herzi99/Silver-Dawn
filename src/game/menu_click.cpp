@@ -6,27 +6,45 @@
 
 namespace bd::game {
 
-std::vector<MenuElements::Box> MenuElements::find(const std::vector<Polygon>& polygons) {
+std::vector<MenuElements::Element> MenuElements::find(const std::vector<Polygon>& polygons, bool models) {
   // Texture format: bits 26 to 28 of the parameter word; 0 is none.
   const auto textured = [](std::uint32_t texture) { return ((texture >> 26) & 7) != 0; };
   std::unordered_map<std::uint32_t, int> uses;
   for (const Polygon& p : polygons)
     if (p.flat && textured(p.texture)) ++uses[p.texture];
-  std::vector<Box> found;
+  std::vector<Element> found;
   for (const Polygon& p : polygons) {
-    if (!p.flat || !textured(p.texture) || uses[p.texture] != 1) continue;
+    if (!p.flat) {
+      if (models && p.corners.size() >= 3) found.push_back({{p.x0, p.y0, p.x1, p.y1}, p.corners});
+      continue;
+    }
+    if (!textured(p.texture) || uses[p.texture] != 1) continue;
     const int w = p.x1 - p.x0, h = p.y1 - p.y0;
     if (w < kLeast || h < kLeast || w > kMost || h > kMost) continue;
     const Box box{std::max(p.x0, 0), std::max(p.y0, 0), std::min(p.x1, kScreenWidth), std::min(p.y1, kScreenHeight)};
     if (box.x1 - box.x0 < kLeast / 2 || box.y1 - box.y0 < kLeast / 2) continue;  // Mostly off the screen.
-    found.push_back(box);
+    found.push_back({box, {}});
   }
   return found;
 }
 
-bool MenuElements::on(const std::vector<Box>& elements, int x, int y) {
-  return std::any_of(elements.begin(), elements.end(),
-                     [&](const Box& b) { return x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1; });
+bool MenuElements::on(const std::vector<Element>& elements, int x, int y) {
+  return std::any_of(elements.begin(), elements.end(), [&](const Element& e) {
+    const Box& b = e.box;
+    if (x < b.x0 || x >= b.x1 || y < b.y0 || y >= b.y1) return false;
+    if (e.corners.empty()) return true;
+    // Inside a convex polygon: on the same side of each of its edges, which
+    // ever way round they run.
+    bool left = false, right = false;
+    for (std::size_t i = 0; i < e.corners.size(); ++i) {
+      const Point& a = e.corners[i];
+      const Point& c = e.corners[(i + 1) % e.corners.size()];
+      const long long cross = static_cast<long long>(c.x - a.x) * (y - a.y) - static_cast<long long>(c.y - a.y) * (x - a.x);
+      if (cross > 0) left = true;
+      if (cross < 0) right = true;
+    }
+    return !(left && right);
+  });
 }
 
 void MenuClick::press(bool confirms, std::optional<Point> at, bool on_element) {

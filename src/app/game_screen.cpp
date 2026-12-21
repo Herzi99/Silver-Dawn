@@ -1809,25 +1809,32 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     }
     // The game's elements on the touch screen (game/menu_click.h), while the
     // menu or a battle is shown and the 3D picture is on the touch screen.
-    std::vector<game::MenuElements::Box> elements;
+    std::vector<game::MenuElements::Element> elements;
     if (menu_wheel_.menu_shown() && !console_->display().main_on_top()) {
       const nds::GeometryEngine::Frame& frame = console_->geometry().finished();
       std::vector<game::MenuElements::Polygon> polygons;
       polygons.reserve(frame.polygons.size());
       for (const nds::GeometryEngine::Polygon& p : frame.polygons) {
-        if (!p.flat || p.beyond || p.size == 0) continue;
+        if (p.beyond || p.size < 3) continue;
         game::MenuElements::Polygon box{std::numeric_limits<int>::max(), std::numeric_limits<int>::max(),
-                                        std::numeric_limits<int>::min(), std::numeric_limits<int>::min(), p.texture, true};
+                                        std::numeric_limits<int>::min(), std::numeric_limits<int>::min(), p.texture,
+                                        p.flat, {}};
+        // Around the polygon: a strip's four corners are stored 0, 1, 3, 2.
+        const bool strip = p.strip_order && p.size == 4;
         for (unsigned k = 0; k < p.size; ++k) {
-          const nds::GeometryEngine::Vertex& v = frame.vertices[p.first + k];
-          box.x0 = std::min(box.x0, static_cast<int>(v.x));
-          box.y0 = std::min(box.y0, static_cast<int>(v.y));
-          box.x1 = std::max(box.x1, static_cast<int>(v.x));
-          box.y1 = std::max(box.y1, static_cast<int>(v.y));
+          const unsigned corner = strip && k >= 2 ? 5 - k : k;
+          const nds::GeometryEngine::Vertex& v = frame.vertices[p.first + corner];
+          const int x = static_cast<int>(v.x), y = static_cast<int>(v.y);
+          box.x0 = std::min(box.x0, x);
+          box.y0 = std::min(box.y0, y);
+          box.x1 = std::max(box.x1, x);
+          box.y1 = std::max(box.y1, y);
+          if (!p.flat) box.corners.push_back({x, y});
         }
-        polygons.push_back(box);
+        polygons.push_back(std::move(box));
       }
-      elements = game::MenuElements::find(polygons);
+      // The models are elements in the menu, not in a battle (its scene).
+      elements = game::MenuElements::find(polygons, game::BattleEnemies::read(memory).empty());
     }
     {
       const std::lock_guard<std::mutex> lock(elements_mutex_);
