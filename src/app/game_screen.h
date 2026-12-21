@@ -585,6 +585,7 @@ class GameScreen {
   // one), and what the left button is: the stylus, a click waiting to be
   // let go (A) or moved (a drag) (game/menu_click.h; main thread).
   std::atomic<bool> menu_shown_{false};
+  std::atomic<bool> confirms_beside_{false};  // MenuWheel::confirms_beside().
   std::atomic<std::uint32_t> click_button_{0};
   game::MenuClick left_click_;
   std::uint32_t scene_table_ = 0;  // The game's scene's, for the log (emulation thread).

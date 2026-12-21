@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <unordered_map>
 
 namespace bd::game {
@@ -18,7 +19,15 @@ std::vector<MenuElements::Element> MenuElements::find(const std::vector<Polygon>
       if (models && p.corners.size() >= 3) found.push_back({{p.x0, p.y0, p.x1, p.y1}, p.corners});
       continue;
     }
-    if (!textured(p.texture) || uses[p.texture] != 1) continue;
+    if (!textured(p.texture)) continue;
+    if (uses[p.texture] != 1) {
+      // A piece of a button panel, in the menu.
+      const bool button = models && std::any_of(std::begin(kButtonParts), std::end(kButtonParts), [&](const Part& part) {
+        return p.s0 >= part.s0 && p.t0 >= part.t0 && p.s1 <= part.s1 && p.t1 <= part.t1;
+      });
+      if (button) found.push_back({{p.x0, p.y0, p.x1, p.y1}, {}});
+      continue;
+    }
     const int w = p.x1 - p.x0, h = p.y1 - p.y0;
     if (w < kLeast || h < kLeast || w > kMost || h > kMost) continue;
     const Box box{std::max(p.x0, 0), std::max(p.y0, 0), std::min(p.x1, kScreenWidth), std::min(p.y1, kScreenHeight)};

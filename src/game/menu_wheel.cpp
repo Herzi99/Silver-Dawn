@@ -48,6 +48,7 @@ std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, in
   // (while X opens it the field is still shown: a click is a touch there).
   menu_shown_ = !allowed || now == Shown::Page || now == Shown::Turning ||
                 (now == Shown::Other && in_menu_ && opening_left_ == 0);
+  confirms_beside_ = menu_shown_ && (now != Shown::Other || !allowed || next_button(memory) == kRight);
   if (!allowed) {
     closing_ = false;
     opening_left_ = 0;

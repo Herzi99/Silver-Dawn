@@ -67,6 +67,30 @@ TEST(menu_elements_are_the_models_in_the_menu_not_in_a_battle) {
   CHECK(!MenuElements::on(MenuElements::find(p, false), 105, 45));
 }
 
+TEST(menu_elements_are_the_pieces_of_a_button_panel_in_the_menu) {
+  // "Mit L verknüpfen" on a member's Psynergy screen: nine pieces of the
+  // shared panel texture, from its button part (seen in the European game).
+  std::vector<MenuElements::Polygon> p = bar();
+  const auto piece = [](int x0, int y0, int x1, int y1, int s0, int t0, int s1, int t1) {
+    MenuElements::Polygon q = quad(x0, y0, x1, y1, 0x01c00280);
+    q.s0 = s0, q.t0 = t0, q.s1 = s1, q.t1 = t1;
+    return q;
+  };
+  p.push_back(piece(36, 40, 44, 48, 0, 24, 8, 32));
+  p.push_back(piece(44, 40, 212, 48, 8, 24, 8, 32));
+  p.push_back(piece(44, 48, 212, 56, 8, 32, 8, 32));
+  p.push_back(piece(44, 56, 212, 64, 8, 32, 8, 40));
+  // A label's piece (above the bar), another part of the same texture.
+  p.push_back(piece(94, 108, 162, 119, 24, 40, 56, 51));
+  const std::vector<MenuElements::Element> menu = MenuElements::find(p, true);
+  CHECK(MenuElements::on(menu, 40, 44));
+  CHECK(MenuElements::on(menu, 128, 52));
+  CHECK(MenuElements::on(menu, 200, 60));
+  CHECK(!MenuElements::on(menu, 128, 112));
+  // Not in a battle: its panels' texture is laid out otherwise.
+  CHECK(!MenuElements::on(MenuElements::find(p, false), 128, 52));
+}
+
 TEST(menu_click_on_an_element_is_the_stylus) {
   MenuClick click;
   click.press(true, MenuClick::Point{240, 170}, true);

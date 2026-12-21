@@ -100,6 +100,14 @@ class MenuWheel {
   // opened from it, once it has opened) or in a battle: there a click is a
   // button (clicks()), not a touch.
   bool menu_shown() const { return menu_shown_; }
+  // Whether, there, a click beside the game's elements is A (the menu's bar,
+  // the screens whose choices run along a row: kRowTables, a question's yes
+  // and no; and battles). The other screens opened from the bar (the Djinn's
+  // rows, the status screen, the save files, the encyclopedia, the Djinn
+  // lexicon, the atlas, the settings) show their choices as rows of text
+  // drawn in 2D, which the game takes touches on: there a click on the touch
+  // screen is always a touch, and A only beside it (game/menu_click.h).
+  bool confirms_beside() const { return confirms_beside_; }
 
   enum class Mouse { Left, Right };
   // What a click of a mouse button stands for: kA (left) or kB (right) when
@@ -128,6 +136,7 @@ class MenuWheel {
   bool in_battle_ = false;  // The last frame() was in a battle.
   bool in_menu_ = false;    // The menu's bar was shown since the field last was.
   bool menu_shown_ = false;
+  bool confirms_beside_ = false;
   std::uint32_t clicking_ = 0;  // A click's button, waiting to be pressed.
   bool began_click_ = false;
   std::uint32_t pressing_ = 0, began_ = 0;  // The button being pressed, or let go.

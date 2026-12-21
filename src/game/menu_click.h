@@ -4,7 +4,9 @@
 // face, an entry of a list, a battle command, the B button at the bottom
 // right, ...) it is the stylus, as a touch there is on a DS: the game
 // selects, opens or goes back as it does for a touch. Elsewhere it is A,
-// which confirms what the mouse wheel chose. A press that moves before it is
+// which confirms what the mouse wheel chose; on the screens of rows of text
+// (MenuWheel::confirms_beside()) the whole touch screen is the game's, and A
+// is a click beside it. A press that moves before it is
 // let go is always the stylus: a drag, as the game takes one (the party's
 // order on the status screen, Djinn from one member to another, ...).
 //
@@ -40,6 +42,7 @@ class MenuElements {
     bool flat = false;                  // Drawn without perspective (menus and HUD).
     // Its corners on the screen, in order around it (a model's polygons).
     std::vector<Point> corners;
+    int s0 = 0, t0 = 0, s1 = 0, t1 = 0;  // The part of its texture it shows, in texels.
   };
   struct Box {
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
@@ -54,12 +57,24 @@ class MenuElements {
   // pieces longer).
   static constexpr int kLeast = 12, kMost = 48;
   static constexpr int kScreenWidth = 256, kScreenHeight = 192;
+  // The menu's buttons that are panels: made, as the other panels are, of
+  // pieces of the one texture the menu's panels share, but of their own part
+  // of it (s0, t0 up to s1, t1, in texels): the brown panel with a gold edge
+  // of "Mit L verknüpfen" (a member's Psynergy: L's shortcut). The labels
+  // (above the bar), the message box, the coins' panel and the bar's rail
+  // are other parts of it. Its pictures, not its words: the same in every
+  // language.
+  struct Part {
+    int s0, t0, s1, t1;
+  };
+  static constexpr Part kButtonParts[] = {{0, 24, 16, 40}};
 
   // The elements among a frame's polygons: flat, textured, of a texture no
   // other flat polygon has, of an element's size, on the screen. With
   // `models` (the menu, not a battle, where the battle's scene is in 3D),
   // each polygon not flat too: the menu's models, the party's figures on
-  // the status screen and the Djinn, which are touched and dragged.
+  // the status screen and the Djinn, which are touched and dragged; and the
+  // pieces of a button panel (kButtonParts).
   static std::vector<Element> find(const std::vector<Polygon>& polygons, bool models);
   static bool on(const std::vector<Element>& elements, int x, int y);
 };

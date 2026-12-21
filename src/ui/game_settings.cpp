@@ -260,10 +260,12 @@ std::vector<SettingDef> game_setting_definitions() {
                         true));
   defs.back().note = "the right mouse button, held";
   defs.push_back(toggle(key::kMenuClicks, "Game", "Clicks confirm in menus",
-                        "In the game's menu and in battles, a click of the left mouse button beside the game's icons and"
-                        " buttons confirms what is chosen (as A); a click on one is a touch there, and a drag is the "
-                        "stylus's. The right button goes back (as B). Choose with the mouse wheel. On the field, on the "
-                        "world map and in the name entry the left button stays the stylus.",
+                        "In the game's menu and in battles, a click of the left mouse button on one of the game's icons "
+                        "or buttons is a touch there, and a drag is the stylus's; a click beside them confirms what is "
+                        "chosen (as A). On screens of text rows (the save files, the encyclopedia) the whole touch "
+                        "screen is touched, and a click beside it confirms. The right button goes back (as B). Choose "
+                        "with the mouse wheel. On the field, on the world map and in the name entry the left button "
+                        "stays the stylus.",
                         true));
   defs.back().note = "left: A, right: B";
   defs.push_back(choice(key::kEncounterRate, "Game", "Random battles",

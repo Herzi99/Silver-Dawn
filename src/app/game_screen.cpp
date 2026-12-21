@@ -1511,7 +1511,9 @@ bool GameScreen::handle_events() {
             std::size_t elements = 0;
             if (button != 0 && point) {
               const std::lock_guard<std::mutex> lock(elements_mutex_);
-              on_element = game::MenuElements::on(elements_, point->x, point->y);
+              // On a screen of rows of text the whole touch screen is the
+              // game's (MenuWheel::confirms_beside()).
+              on_element = !confirms_beside_.load() || game::MenuElements::on(elements_, point->x, point->y);
               elements = elements_.size();
             }
             left_click_.press(button != 0, point, on_element);
@@ -1803,6 +1805,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty(), wheel_pressed_.exchange(false),
                              click_button_.exchange(0));
     menu_shown_.store(menu_wheel_.menu_shown());
+    confirms_beside_.store(menu_wheel_.confirms_beside());
     if (const std::uint32_t table = game::MenuWheel::scene_table(memory); table != scene_table_) {
       scene_table_ = table;
       log::writef(log::Level::Debug, "game", "the game's scene now has the virtual table %08X", table);
@@ -1830,6 +1833,16 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
           box.x1 = std::max(box.x1, x);
           box.y1 = std::max(box.y1, y);
           if (!p.flat) box.corners.push_back({x, y});
+          // Texture coordinates are in sixteenths of a texel.
+          const int ts = v.s / 16, tt = v.t / 16;
+          if (k == 0) {
+            box.s0 = box.s1 = ts;
+            box.t0 = box.t1 = tt;
+          }
+          box.s0 = std::min(box.s0, ts);
+          box.t0 = std::min(box.t0, tt);
+          box.s1 = std::max(box.s1, ts);
+          box.t1 = std::max(box.t1, tt);
         }
         polygons.push_back(std::move(box));
       }

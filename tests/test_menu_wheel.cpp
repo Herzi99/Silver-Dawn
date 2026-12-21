@@ -345,3 +345,30 @@ TEST(menu_wheel_presses_a_click_once_after_the_turns) {
   show(m, MenuWheel::kPageTables[0]);
   CHECK(run(wheel, m, 0, 10) == 0);
 }
+
+TEST(menu_wheel_knows_where_a_click_beside_the_elements_confirms) {
+  Memory m;
+  MenuWheel wheel;
+  // The bar: yes.
+  show(m, MenuWheel::kPageTables[0]);
+  run(wheel, m, 0, 1);
+  CHECK(wheel.confirms_beside());
+  // A screen whose choices run along a row (a member's Psynergy, a question's
+  // yes and no): yes.
+  for (const std::uint32_t row : MenuWheel::kRowTables) {
+    show(m, row);
+    run(wheel, m, 0, 1);
+    CHECK(wheel.menu_shown() && wheel.confirms_beside());
+  }
+  // A screen of rows of text (the save files, the encyclopedia): no, though
+  // the menu is shown.
+  show(m, 0x021FF958);
+  run(wheel, m, 0, 1);
+  CHECK(wheel.menu_shown() && !wheel.confirms_beside());
+  // A battle: yes. The field: no.
+  wheel.frame(m, 0, 0, false);
+  CHECK(wheel.confirms_beside());
+  show(m, MenuWheel::kFieldTables[0]);
+  run(wheel, m, 0, 1);
+  CHECK(!wheel.menu_shown() && !wheel.confirms_beside());
+}
