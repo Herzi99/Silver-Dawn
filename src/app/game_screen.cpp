@@ -1835,6 +1835,14 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     held = psynergy_wheel_.frame(memory, held, ready ? cast : 0);
   }
   hd_text_on_ = config.hd_text;  // Read as the next picture begins (connect_party_follow).
+  if (const char* e = std::getenv("SD_SETL")) {
+    static int n = 0;
+    if (++n == 1140) {
+      const unsigned long v = std::strtoul(e, nullptr, 16);
+      game::write16(memory, 0x0207DE64, static_cast<std::uint16_t>(v & 0xffff));
+      game::write16(memory, 0x0207DE66, static_cast<std::uint16_t>(v >> 16));
+    }
+  }
   encounter_rate_.frame(memory, config.encounter_rate);
   {
     const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
