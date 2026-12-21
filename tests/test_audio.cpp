@@ -20,6 +20,7 @@
 #include "audio/music_replacer.h"
 #include "audio/music_voice.h"
 #include "audio/resampler.h"
+#include "audio/time_stretch.h"
 #include "audio/vorbis_file.h"
 #include "temp_dir.h"
 #include "test.h"
@@ -453,11 +454,88 @@ TEST(rate_control_stretches_the_sound_only_when_the_game_stays_slow) {
   CHECK(std::abs(rate.supply() - 47.8 / 59.8261) < 0.02);
   CHECK(p.slowest >= RateControl::kFloor * (1 - RateControl::kFine) * (1 - RateControl::kCatch) - 1e-9);
   CHECK(p.speed < RateControl::kFloor + 0.02);
+  // The stretch is the most of that speed: what is left for the pitch is
+  // within 1.5 % of 1.
+  CHECK(rate.stretched() < RateControl::kFloor + 0.01);
+  CHECK(std::abs(p.speed / rate.stretched() - 1) <= RateControl::kFine + RateControl::kCatch + 1e-9);
   // At the console's speed again: near 1 within 0.3 s, not stretched.
   p = play_for(rate, device, 59.8261, 0.3);
   CHECK(!rate.stretching() && p.speed >= 0.98);
   p = play_for(rate, device, 59.8261, 5);
   CHECK(p.slowest >= 0.98 && p.fastest <= 1.01);
+}
+
+namespace {
+
+// A tone of `hz` at 48,000 a second, both channels, from frame `from`.
+std::vector<float> tone(double hz, std::size_t from, std::size_t frames) {
+  std::vector<float> out(frames * 2);
+  const double pi = std::acos(-1.0);
+  for (std::size_t i = 0; i < frames; ++i)
+    out[i * 2] = out[i * 2 + 1] = static_cast<float>(0.5 * std::sin(2 * pi * hz * static_cast<double>(from + i) / 48000));
+  return out;
+}
+
+// Times the left channel goes from below 0 to 0 or above.
+int rises(const std::vector<float>& s, std::size_t from, std::size_t to) {
+  int n = 0;
+  for (std::size_t i = from + 1; i < to; ++i) n += s[(i - 1) * 2] < 0 && s[i * 2] >= 0 ? 1 : 0;
+  return n;
+}
+
+}  // namespace
+
+TEST(time_stretch_makes_the_sound_longer_at_its_own_pitch) {
+  using bd::audio::TimeStretch;
+  const std::size_t per_frame = 802;  // A console frame's sound at 48,000.
+  // At 1: handed on as it came, sample for sample.
+  TimeStretch same;
+  std::vector<float> out;
+  const std::vector<float> in = tone(440, 0, per_frame);
+  same.process(in.data(), per_frame, 1.0, out);
+  CHECK(out == in && !same.stretching());
+
+  // At 0.8 for four seconds of the game's sound, from sound handed on at 1
+  // before it, and then at 1 again: 1 / 0.8 as long while stretched, the
+  // tone still 440 a second, and no step in the wave where the stretch
+  // begins, between its pieces or where it ends.
+  TimeStretch s;
+  out.clear();
+  std::size_t fed = 0;
+  const auto feed = [&](double ratio, std::size_t frames) {
+    for (std::size_t n = 0; n < frames; ++n) {
+      const std::vector<float> f = tone(440, fed, per_frame);
+      s.process(f.data(), per_frame, ratio, out);
+      fed += per_frame;
+    }
+  };
+  feed(1.0, 30);
+  const std::size_t before = out.size() / 2;
+  CHECK(before == fed);
+  feed(0.8, 240);
+  CHECK(s.stretching());
+  const std::size_t during = out.size() / 2 - before;
+  const double wanted = 240.0 * per_frame / 0.8;
+  CHECK(std::abs(static_cast<double>(during + s.held()) - wanted) < TimeStretch::kWindow * 2);
+  // About 440 rises a second of what is played (48,000 frames).
+  const int r = rises(out, before + 48000, before + 96000);
+  CHECK(r >= 437 && r <= 443);
+  feed(1.0, 30);
+  CHECK(!s.stretching() && s.held() == 0);
+  // Everything fed is given out, and nothing more than the stretch made.
+  const double extra = static_cast<double>(out.size() / 2) - static_cast<double>(fed);
+  CHECK(std::abs(extra - (wanted - 240.0 * per_frame)) < TimeStretch::kWindow * 2);
+  // A step from one sample to the next of at most what the tone itself
+  // makes (0.5 * 2 pi * 440 / 48000, about 0.029), with room for where
+  // pieces meet.
+  float steepest = 0;
+  for (std::size_t i = 1; i < out.size() / 2; ++i) steepest = std::max(steepest, std::abs(out[i * 2] - out[(i - 1) * 2]));
+  CHECK(steepest < 0.06f);
+  // After a reset nothing is held, and the sound is handed on as it comes.
+  s.reset();
+  out.clear();
+  s.process(in.data(), per_frame, 1.0, out);
+  CHECK(out == in);
 }
 
 TEST(music_voice_seeks_within_its_loop) {

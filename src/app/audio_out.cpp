@@ -1,5 +1,6 @@
 #include "app/audio_out.h"
 
+#include <algorithm>
 #include <string>
 
 #include "core/log.h"
@@ -51,6 +52,7 @@ void AudioOut::set(bool on, int volume) {
   playing_ = false;
   if (!on_) SDL_ClearAudioStream(stream_);
   rate_.reset();
+  stretch_.reset();
   last_ns_ = 0;
 }
 
@@ -60,6 +62,7 @@ void AudioOut::restart() {
   SDL_ClearAudioStream(stream_);
   playing_ = false;
   rate_.reset();
+  stretch_.reset();
   last_ns_ = 0;
 }
 
@@ -71,6 +74,7 @@ void AudioOut::play(const std::vector<float>& samples) {
     SDL_ClearAudioStream(stream_);
     queued = 0;
     rate_.reset();
+    stretch_.reset();
   }
   const std::size_t added = samples.size() / 2;
   const std::uint64_t now = SDL_GetTicksNS();
@@ -82,9 +86,16 @@ void AudioOut::play(const std::vector<float>& samples) {
     SDL_PauseAudioStreamDevice(stream_);
     playing_ = false;
   }
-  SDL_SetAudioStreamFrequencyRatio(stream_, static_cast<float>(rate_.frame(queued, added, seconds)));
-  SDL_PutAudioStreamData(stream_, samples.data(), static_cast<int>(samples.size() * sizeof(float)));
-  if (!playing_ && queued + added >= Mixer::kTargetQueued) {
+  // The speed as two parts: the stretch, made by a longer sound at its own
+  // pitch; the rest (at most 1.5 % from 1, not heard) by the rate it plays.
+  const double speed = rate_.frame(queued, added, seconds);
+  const double stretch = std::clamp(rate_.stretched(), audio::TimeStretch::kLeast, 1.0);
+  SDL_SetAudioStreamFrequencyRatio(stream_, static_cast<float>(speed / stretch));
+  stretched_.clear();
+  stretch_.process(samples.data(), added, stretch, stretched_);
+  if (!stretched_.empty())
+    SDL_PutAudioStreamData(stream_, stretched_.data(), static_cast<int>(stretched_.size() * sizeof(float)));
+  if (!playing_ && queued + stretched_.size() / 2 >= Mixer::kTargetQueued) {
     SDL_ResumeAudioStreamDevice(stream_);
     playing_ = true;
   }
@@ -94,7 +105,8 @@ void AudioOut::play(const std::vector<float>& samples) {
     ++stretch_notes_;
     if (told_stretching_)
       log::writef(log::Level::Info, "sound",
-                  "the game runs slower than the console: its sound is played at %.0f %% of its speed, stretched",
+                  "the game runs slower than the console: its sound is played at %.0f %% of its speed, made "
+                  "longer at its own pitch",
                   rate_.supply() * 100);
     else
       log::info("sound", "the sound is played at its speed again");
