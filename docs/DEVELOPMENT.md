@@ -1678,6 +1678,49 @@ printf '#!/bin/sh\nexec python3 tools/ci/check_no_game_data.py $(git diff --cach
 chmod +x .git/hooks/pre-commit
 ```
 
+## Both releases
+
+Every feature, fix and build step works with the European release (game
+code BO5P) and the American one (BO5E, "USA, Australia"), version 0 of
+each. Their programs are the same code at slightly other addresses (the
+American ARM9 program 0xC0 bytes shorter, overlay 0 0xC0 to 0x1A0), so a
+feature never writes a game address into its code: it puts each in
+`src/game/release.h` (the game's state and the field, which several features
+share) or in its own `kEurope` and `kUsa` tables, the American one found by
+matching the code around the European address in both programs (never
+guessed). The language the game shows differs too: the American release
+has its texts in English and Spanish only, and shows English for a console
+set to another language (`assets/game_text.h`).
+
+Two checks keep it so:
+
+- In CI, without a ROM, `tools/ci/check_both_releases.py` refuses a table
+  of one release only (or of other lengths, or with an address 0), an
+  American address that is not the European one moved by one of the known
+  amounts, a game address written into a feature outside such a table, and
+  a line that asks for the European release alone (unless it says why with
+  a `both-releases:` comment, or is listed in the script). No release is made
+  while it fails.
+- Before every release, on both ROMs, the headless check
+  `tools/check_both_releases.sh` (`tools/release_smoke.py`). It runs the
+  program without a window from the same save in each release and prints a
+  table of PASS and FAIL: the title, the save, the field with the party
+  following, the quick heal, the Psynergy wheel, the game's menu opened and
+  closed, the R shortcut's texts, the sound, and with `--battle-save` a
+  battle. **It must pass on both releases before a release is made.**
+
+```sh
+tools/check_both_releases.sh --binary build/silver-dawn \
+    --eu ~/roms/BO5P.nds --us ~/roms/BO5E.nds --save ~/saves/patchers-place.sav \
+    --battle-save ~/saves/world-map.sav --out release-check
+```
+
+The save is one on the field in Patcher's Place with a member hurt and one
+who knows a healing Psynergy (one save serves both releases); the game
+libraries are taken from the user data folder's `game/` (the launcher builds
+them, the American one in `game/9bcb2552/`). `release-check/` holds the
+pictures, logs and sound of the run: never commit it.
+
 ## Code map (graphify)
 
 [graphify](https://github.com/Graphify-Labs/graphify) maps the repository's

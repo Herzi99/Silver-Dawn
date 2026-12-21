@@ -626,6 +626,7 @@ class GameScreen {
   std::atomic<std::uint16_t> wheel_cast_{0};
   std::mutex wheel_mutex_;
   std::vector<game::WheelPsynergy> wheel_list_;
+  std::size_t wheel_logged_ = static_cast<std::size_t>(-1);  // The list's size last logged.
   std::array<std::string, 8> wheel_members_;
   void draw_psynergy_wheel();
   // HD text (app/hd_text.h): found on the emulation thread, drawn on the main one.

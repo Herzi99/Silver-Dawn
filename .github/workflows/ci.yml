@@ -220,6 +220,10 @@ jobs:
       # Spanish (tools/check_translations.py).
       - name: Check the translations
         run: python3 tools/check_translations.py
+      # Every feature works with the European and the American release:
+      # each address in a table of both (tools/ci/check_both_releases.py).
+      - name: Check every feature has both releases
+        run: python3 tools/ci/check_both_releases.py
       # Players bring their own ROM: nothing taken or made from it may be in
       # the repository, whatever its name (tools/ci/check_no_game_data.py).
       - name: Check the repository holds no game data

@@ -1888,6 +1888,15 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
       for (const game::WheelPsynergy& p : list)
         if (p.caster >= 0 && p.caster < 8 && members[static_cast<std::size_t>(p.caster)].empty())
           members[static_cast<std::size_t>(p.caster)] = game::QuickHeal::name(memory, p.caster);
+      // In the log as it changes: what the wheel offers (the release's
+      // check, tools/check_both_releases.sh, looks for it).
+      if (list.size() != wheel_logged_) {
+        wheel_logged_ = list.size();
+        int casters = 0;
+        for (const std::string& m : members) casters += m.empty() ? 0 : 1;
+        log::info("game", "the Psynergy wheel offers " + std::to_string(list.size()) + " Psynergy of " +
+                              std::to_string(casters) + " members");
+      }
       const std::lock_guard<std::mutex> lock(wheel_mutex_);
       wheel_list_ = std::move(list);
       wheel_members_ = std::move(members);
