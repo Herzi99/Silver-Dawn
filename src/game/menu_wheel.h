@@ -68,14 +68,15 @@ class MenuWheel {
     // Djinn's rows, one for each member, the save files, ...) Down or Up.
     std::array<std::uint32_t, 8> row_tables;
     // The screens of a shop, opened by talking to its keeper on the field
-    // (seen buying at Tüftlers Laden): its bar (buy, sell, ...), the list of
-    // what it has, the scene between them, whom it is for, how many (a
-    // slider: Right more, Left fewer), and the keeper's greeting. Their
+    // (seen buying and selling at Tüftlers Laden): its bar (buy, sell, ...),
+    // the list of what it has, the scene between them, whom it is for, how
+    // many (a slider: Right more, Left fewer), the keeper's greeting; whose
+    // item is sold, that member's items and the scene between them. Their
     // choices run along a row. These, and a question's yes and no (the last
     // of row_tables: also an inn's "Wollt ihr hier übernachten?"), are the
     // game's menu too when they come from the field: there the wheel and the
     // clicks work as in the menu.
-    std::array<std::uint32_t, 6> shop_tables;
+    std::array<std::uint32_t, 9> shop_tables;
   };
   // The European release's (BO5P, ROM version 0), as seen; the American's
   // (BO5E) are the same tables, 0x1A0 bytes lower (overlay 0 is loaded 0xC0
@@ -87,7 +88,8 @@ class MenuWheel {
       {0x021DF858, 0x021DF790, 0x021DFB50, 0x021DFB28, 0x021DF920, 0x021DF8F8, 0x021DF8D0, 0x021DF880, 0x021DF8A8},
       0x021DF714,
       {0x021E0448, 0x021FBF34, 0x021E0614, 0x021DFB78, 0x021E0CC0, 0x021FBE54, 0x021DF808, 0x021E03D0},
-      {0x021DFA38, 0x021E0AF4, 0x021DF9C0, 0x021E04A4, 0x021E0874, 0x021FB980},
+      {0x021DFA38, 0x021E0AF4, 0x021DF9C0, 0x021E04A4, 0x021E0874, 0x021FB980, 0x021E0670, 0x021E0C08,
+       0x021DF970},
   };
   static constexpr Addresses kUsa{
       kUsaGame.scene_pointer,
@@ -95,7 +97,8 @@ class MenuWheel {
       {0x021DF6B8, 0x021DF5F0, 0x021DF9B0, 0x021DF988, 0x021DF780, 0x021DF758, 0x021DF730, 0x021DF6E0, 0x021DF708},
       0x021DF574,
       {0x021E02A8, 0x021FBD94, 0x021E0474, 0x021DF9D8, 0x021E0B20, 0x021FBCB4, 0x021DF668, 0x021E0230},
-      {0x021DF898, 0x021E0954, 0x021DF820, 0x021E0304, 0x021E06D4, 0x021FB7E0},
+      {0x021DF898, 0x021E0954, 0x021DF820, 0x021E0304, 0x021E06D4, 0x021FB7E0, 0x021E04D0, 0x021E0A68,
+       0x021DF7D0},
   };
 
   static constexpr std::uint32_t kPressFrames = 4, kGapFrames = 4;
