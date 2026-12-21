@@ -787,6 +787,35 @@ TEST(polygons_a_flat_shape_past_one_edge_and_on_the_other_reaches_both_wide_side
   CHECK(ds_most == 256);
 }
 
+TEST(polygons_a_flat_shape_one_pixel_short_of_the_right_edge_reaches_both_wide_sides) {
+  // The flash of colour when a summon strikes: a flat quad without a
+  // texture, opaque, from x 0 to 255 (one DS pixel short of the right
+  // edge). In the wide frame it covers the wide picture, both sides.
+  Fixture f;
+  f.g.set_wide(bd::nds::kWide16x9);
+  f.send(GeometryEngine::kViewport, {kWholeScreen});
+  const int short_of = W - W / 128;
+  f.begin(GeometryEngine::kQuads, kBoth | 31u << 16);
+  f.v(-W, W);
+  f.v(short_of, W);
+  f.v(short_of, -W);
+  f.v(-W, -W);
+  f.swap();
+  const GeometryEngine::Frame& wide = f.g.wide_finished();
+  REQUIRE(wide.polygons.size() == 1);
+  int least = 1000, most = -1000;
+  for (unsigned i = 0; i < wide.polygons[0].size; ++i) {
+    least = std::min(least, wide.vertices[wide.polygons[0].first + i].x);
+    most = std::max(most, wide.vertices[wide.polygons[0].first + i].x);
+  }
+  CHECK(least <= -42 && most >= 298);
+  // The DS's own frame as the game made it.
+  int ds_most = -1000;
+  for (unsigned i = 0; i < f.g.finished().polygons[0].size; ++i)
+    ds_most = std::max(ds_most, f.g.finished().vertices[f.g.finished().polygons[0].first + i].x);
+  CHECK(ds_most == 255);
+}
+
 TEST(polygons_a_flat_shape_out_of_the_ds_view_stays_out_of_the_wide_frame) {
   // A shape the game put past the screen's left edge (a menu's dark box,
   // its right side on the edge) is out of sight on the DS, and stays so in

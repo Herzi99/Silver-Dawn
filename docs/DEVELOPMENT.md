@@ -1033,8 +1033,9 @@ picture is the DS's, pixel for pixel (`bd_gpu_tests` compares them).
   out of the wide frame (`out_of_view`).
 - *Pictures across the screen not drawn out at the sides*
   (`widen_across`, `GeometryEngine::add_wide_polygon`): a flat polygon from
-  one edge of the screen to the other is made longer in the wide frame, its
-  texture going on. A texture that does not repeat and has detail across
+  one edge of the screen to the other (within a DS pixel of it: the flash
+  of colour when a summon strikes is drawn from 0 to 255) is made longer in
+  the wide frame, its texture going on. A texture that does not repeat and has detail across
   (half a texel a pixel or more) goes on only to its own edge: a picture as
   large as the screen (the story's parchment) stays as on the DS, and its
   edge texels are not drawn out into streaks. One stretched further (a
