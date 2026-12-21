@@ -608,9 +608,9 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
       float size = sizes[static_cast<std::size_t>(t.font)];
       float w = font_->CalcTextSizeA(size, FLT_MAX, 0, text.c_str()).x;
       // No wider than on the DS by more than a little: the columns of a
-      // menu stay apart.
+      // menu stay apart (not a character or two: a "1" is a pixel wide).
       const float ds_width = static_cast<float>(t.right - t.left) * px;
-      if (w > ds_width * 1.12f + px && w > 0) {
+      if (t.text.size() > 2 && w > ds_width * 1.12f + px && w > 0) {
         size *= (ds_width * 1.12f + px) / w;
         w = font_->CalcTextSizeA(size, FLT_MAX, 0, text.c_str()).x;
       }
