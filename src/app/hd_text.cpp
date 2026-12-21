@@ -586,7 +586,7 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
       const float base = static_cast<float>(metrics[f].cell_height * s) * k;
       const float measured = font_->CalcTextSizeA(base, FLT_MAX, 0, utf8_sample.c_str()).x;
       sizes[f] = measured > 0 && metrics[f].sample > 0
-                     ? std::clamp(base * static_cast<float>(metrics[f].sample * s) * k / measured, base * 0.8f, base * 1.25f)
+                     ? std::clamp(base * static_cast<float>(metrics[f].sample * s) * k / measured, base * 0.8f, base * 1.5f)
                      : base;
     }
     std::vector<std::size_t> order;
