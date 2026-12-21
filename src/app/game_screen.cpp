@@ -1767,17 +1767,29 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     slot_cure_ = cure_frames_ >= 2;
     heal_slot_.frame(video, slot_on_, slot_usable_, slot_cure_);
     keep_cure_icon(video);
+    // While R is Cure for the game, neither R nor a touch on the game's R
+    // element (all of it, also where its square was before the slot moved
+    // it) ever reaches the game: it cannot cast Cure from a shortcut, and
+    // would go wrong. A touch there is the quick heal while the slot shows.
+    const bool r_is_cure =
+        game::QuickHeal::known_game(memory) && game::read16(memory, game::QuickHeal::kShortcutR) == game::QuickHeal::kCureShortcut;
+    int element[4] = {};
+    const bool guarded = r_is_cure && heal_slot_.element(video, element[0], element[1], element[2], element[3]);
     bool wanted = false;
     const bool r = (held & kQuickHealButton) != 0;
     if (config.quick_heal && (field || heal_slot_.showing())) {
       if (r && !r_was_held_) wanted = true;
       held &= ~kQuickHealButton;
     }
+    if (r_is_cure) held &= ~kQuickHealButton;
     r_was_held_ = r;
-    const bool on_slot = touching && heal_slot_.showing() && at.x >= heal_slot_.x0() && at.x < heal_slot_.x1() &&
-                         at.y >= heal_slot_.y0() && at.y < heal_slot_.y1();
+    const bool on_element =
+        touching && guarded && at.x >= element[0] && at.x < element[2] && at.y >= element[1] && at.y < element[3];
+    const bool on_slot = touching && heal_slot_.showing() &&
+                         (on_element || (at.x >= heal_slot_.x0() && at.x < heal_slot_.x1() && at.y >= heal_slot_.y0() &&
+                                         at.y < heal_slot_.y1()));
     if (on_slot && !slot_touched_) wanted = true;
-    slot_touched_ = touching && (slot_touched_ || on_slot);
+    slot_touched_ = touching && (slot_touched_ || on_slot || on_element);
     if (slot_touched_) touching = false;
     slot_box_.store(heal_slot_.showing() ? static_cast<std::uint64_t>(heal_slot_.x0()) |
                                                static_cast<std::uint64_t>(heal_slot_.y0()) << 16 |

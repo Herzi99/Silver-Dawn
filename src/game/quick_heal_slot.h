@@ -107,6 +107,14 @@ class QuickHealSlot {
     Found found;
     return find(video, found);
   }
+  // Where the game's R element is on the touch screen now (its frame
+  // sprite, kFrameWidth by kFrameHeight, as far as it is on the screen):
+  // x0 up to x1, y0 up to y1; false while it is not shown. A touch there
+  // is the game's R shortcut for the game (it takes touches where its own
+  // square was too, left of the square as moved here), so that while R is
+  // Cure for it none may reach it: the game cannot cast Cure from a
+  // shortcut, and goes wrong (it jumps to where there is no code).
+  bool element(const GuestMemory& video, int& x0, int& y0, int& x1, int& y1) const;
   int x0() const { return box_[0]; }
   int y0() const { return box_[1]; }
   int x1() const { return box_[2]; }
