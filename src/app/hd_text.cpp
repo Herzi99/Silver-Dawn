@@ -381,7 +381,13 @@ void HdText::frame(nds::Console& console, bool on) {
             shown[t] = true;
             Text text;
             text.text = r.run.text;
-            if (has_alike(text.text)) tell_alike(console, text.text, anywhere && r.font == 0);
+            if (has_alike(text.text)) {
+              // A bubble's run (a message) is looked for in all of memory, once
+              // a frame at most; a menu's near the last only.
+              const bool everywhere = anywhere && r.font == 0;
+              if (everywhere && told_.find(text.text) == told_.end()) anywhere = false;
+              tell_alike(console, text.text, everywhere, r.font != 0);
+            }
             text.left = r.run.left;
             text.right = r.run.right;
             text.top = top;
@@ -449,7 +455,7 @@ void HdText::frame(nds::Console& console, bool on) {
   }
 }
 
-void HdText::tell_alike(nds::Console& console, std::u32string& text, bool anywhere) {
+void HdText::tell_alike(nds::Console& console, std::u32string& text, bool anywhere, bool once) {
   constexpr std::uint32_t kFrom = 0x02000000, kTo = 0x02400000, kNear = 0x2000;
   if (const auto t = told_.find(text); t != told_.end()) {
     text = t->second;
@@ -482,7 +488,7 @@ void HdText::tell_alike(nds::Console& console, std::u32string& text, bool anywhe
   if (found_at == 0) {
     // Not there (or not looked for everywhere): as read, kept so once
     // looked for everywhere.
-    if (anywhere) told_.emplace(want, want);
+    if (anywhere || once) told_.emplace(want, want);
     return;
   }
   std::u32string read;

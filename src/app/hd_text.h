@@ -118,9 +118,10 @@ class HdText {
   void read_sprites(nds::Console& console, int engine, Source& source);
   // Letters the font draws alike (I and l) told apart by the message
   // itself: the run looked for in main memory, where the game keeps its
-  // texts (UTF-16); near where the last was found, or (`anywhere`, once a
-  // frame at most) all of it. What was read so is kept by the run.
-  void tell_alike(nds::Console& console, std::u32string& text, bool anywhere);
+  // texts (UTF-16); near where the last was found, and (`anywhere`) all of
+  // it. What was read so is kept by the run; and, looked for everywhere or
+  // `once`, what was not found, as it was read.
+  void tell_alike(nds::Console& console, std::u32string& text, bool anywhere, bool once);
 
   std::mutex mutex_;  // found_, fonts.
   std::vector<std::unique_ptr<gfx::TextFinder>> finders_;
