@@ -4,9 +4,9 @@
 // party has field Psynergy of, and on the outer ring, along a gold bar as in
 // the battle menu, the chosen element's Psynergy as framed tiles with the
 // game's own icons and their PP; a name plate under it says which one and
-// who casts it. The direction of the mouse picks the element (and the
-// wheel steps through them), further out the Psynergy; let go over one, it
-// is cast. Those that cannot be cast now (too few PP, everyone who knows it
+// who casts it. The direction of the mouse picks the element, further out
+// the Psynergy; the mouse wheel steps through all of them, one after
+// another (until the mouse moves again); let go, and the one chosen is cast. Those that cannot be cast now (too few PP, everyone who knows it
 // down) stay in their place, grey.
 #pragma once
 
@@ -63,6 +63,9 @@ class PsynergyWheelView {
   ImVec2 centre_{};
   int element_ = -1;  // The element shown, as an index into the ones the party has.
   int turns_ = 0;
+  int picked_ = -1;        // The Psynergy chosen in the element shown (a tile), -1 for none.
+  bool by_wheel_ = false;  // Chosen by the mouse wheel: kept until the mouse moves.
+  ImVec2 last_mouse_{};
   std::uint16_t chosen_ = 0;
 };
 

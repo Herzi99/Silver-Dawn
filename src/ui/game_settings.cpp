@@ -251,7 +251,7 @@ std::vector<SettingDef> game_setting_definitions() {
   defs.push_back(toggle(key::kPsynergyWheel, "Game", "Psynergy wheel",
                         "On the field, hold the right mouse button: the party's Psynergy for the field (not the "
                         "healing ones) are shown around the mouse, by element. Point at an element, then further out "
-                        "at a Psynergy, and let go to cast it; the mouse wheel steps through the elements. Grey ones "
+                        "at a Psynergy, and let go to cast it; the mouse wheel steps through them one by one. Grey ones "
                         "cannot be cast now. What is cast is put on L.",
                         true));
   defs.back().note = "the right mouse button, held";
