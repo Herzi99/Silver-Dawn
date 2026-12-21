@@ -91,6 +91,20 @@ TEST(menu_elements_are_the_pieces_of_a_button_panel_in_the_menu) {
   CHECK(!MenuElements::on(MenuElements::find(p, false), 128, 52));
 }
 
+TEST(menu_elements_are_the_targets_while_a_battle_shows_its_ring) {
+  // A battle's target choice (seen in the European game): the ring around
+  // the target, 62 by 62, and the target's model.
+  std::vector<MenuElements::Polygon> p;
+  p.push_back(quad(57, 160, 89, 192, 0x01207250));  // The command's icon.
+  p.push_back({110, 80, 140, 130, 0x30000000u | 0x02435000, false, {{110, 80}, {140, 80}, {140, 130}, {110, 130}}});
+  CHECK(!MenuElements::on(MenuElements::find(p, false), 120, 100));  // No ring: the battle's scene.
+  p.push_back(quad(97, 75, 159, 137, 0x012f71d0));  // The ring.
+  const std::vector<MenuElements::Element> found = MenuElements::find(p, false);
+  CHECK(MenuElements::on(found, 120, 100));
+  CHECK(MenuElements::on(found, 70, 170));
+  CHECK(!MenuElements::on(found, 20, 20));
+}
+
 TEST(menu_elements_are_square_sprites) {
   // A battle's sprites on the touch screen (seen in the European game): the
   // B button, 32 by 32 at 230, 161 (256 colours); small ones of 8 by 8; a

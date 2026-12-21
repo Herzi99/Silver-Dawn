@@ -76,6 +76,12 @@ class MenuElements {
   // the status screen and the Djinn, which are touched and dragged; and the
   // pieces of a button panel (kButtonParts).
   static std::vector<Element> find(const std::vector<Polygon>& polygons, bool models);
+  // In a battle, while a target is chosen, the game draws a ring around it:
+  // one flat polygon of a texture of its own, kLeastRing to kMostRing pixels
+  // wide and high (62 seen). Then what is shown in 3D is the targets (the
+  // battle's ground is not drawn), and a touch on one chooses it, as on a
+  // DS: find() takes the models as elements then, also with `models` false.
+  static constexpr int kLeastRing = 50, kMostRing = 80;
   // The elements among the sprites of the engine on the touch screen (its
   // 128 entries' first two attribute halves, attr0 | attr1 << 16): square
   // ones of 16 or 32 pixels, shown, not a window's. In a battle the B
