@@ -4,7 +4,7 @@
 ## Novità
 
 - La versione americana (ROM US) ora ha tutte le funzioni di quella europea: cura rapida, ruota della Psinergia, il gruppo dietro di te, tracker, campo d'addestramento, PV dei nemici, colonna laterale e tutte le impostazioni. Chi ha una ROM US la riceve con Aggiorna ora, come tutti.
-- Mod per entrambe le versioni: un pacchetto mod porta la patch per la tua ROM (EU o US), e anche le mod US girano con il gioco compilato.
+- Mod per entrambe le versioni: le mod per la ROM US ora girano con il gioco compilato, veloci come quelle europee.
 - Aggiornamenti delle mod: la pagina Mod mostra quando una mod installata ha una versione più recente, e un clic la installa. Il salvataggio della mod viene copiato prima.
 - Clic nei menu: nel menu del gioco e in battaglia un clic sinistro conferma (A) e un clic destro torna indietro (B). I personaggi nella schermata di stato si possono trascinare. Attivo di base (Impostazioni, Gioco).
 - Testo HD: fumetti, menu, negozi e battaglie mostrano un testo nitido alla dimensione della finestra. Attivo di base (Impostazioni, Immagine).

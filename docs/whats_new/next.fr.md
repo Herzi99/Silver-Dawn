@@ -4,7 +4,7 @@
 ## Nouveautés
 
 - La version américaine (ROM US) a maintenant toutes les fonctions de la version européenne : soin rapide, roue de Psynergie, ton équipe derrière toi, suivis, terrain d'entraînement, PV des ennemis, colonne latérale et tous les réglages. Les joueurs US l'obtiennent avec Mettre à jour, comme tout le monde.
-- Mods pour les deux versions : un paquet de mod apporte le patch pour ta ROM (EU ou US), et les mods US tournent aussi avec le jeu construit.
+- Mods pour les deux versions : les mods pour la ROM US tournent maintenant avec le jeu construit, aussi vite que les mods européens.
 - Mises à jour des mods : la page Mods indique quand un mod installé a une version plus récente, et un clic l'installe. La sauvegarde du mod est copiée avant.
 - Clics dans les menus : dans le menu du jeu et en combat, un clic gauche confirme (A) et un clic droit revient (B). Les personnages de l'écran de statut peuvent être glissés. Activé par défaut (Paramètres, Jeu).
 - Texte HD : bulles, menus, boutiques et combats affichent un texte net à la taille de ta fenêtre. Activé par défaut (Paramètres, Image).

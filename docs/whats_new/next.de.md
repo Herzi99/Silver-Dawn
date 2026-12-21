@@ -4,7 +4,7 @@ nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unte
 ## Neu
 
 - Die amerikanische Fassung (US-ROM) kann jetzt alles, was die europäische kann: Schnellheilung, Psynergie-Rad, Gruppe hinter dir, Tracker, Übungsgelände, Gegner-KP, Seitenleiste und alle Einstellungen. Wer eine US-ROM hat, bekommt das wie alle mit Jetzt aktualisieren.
-- Mods für beide Fassungen: Ein Mod-Paket bringt den Patch für deine ROM (EU oder US), und auch US-Mods laufen mit dem gebauten Spiel.
+- Mods für beide Fassungen: Mods für die US-ROM laufen jetzt mit dem gebauten Spiel, genauso schnell wie europäische.
 - Mod-Updates: Die Seite Mods zeigt, wenn es für eine installierte Mod eine neuere Version gibt, und ein Klick holt sie. Der Spielstand der Mod wird vorher gesichert.
 - Klicks in Menüs: Im Menü des Spiels und in Kämpfen bestätigt ein Linksklick (A), ein Rechtsklick geht zurück (B). Die Figuren im Status-Bildschirm lassen sich ziehen. Standardmäßig an (Einstellungen, Spiel).
 - HD-Schrift: Sprechblasen, Menüs, Läden und Kämpfe zeigen scharfen Text in der Größe deines Fensters. Standardmäßig an (Einstellungen, Bild).
