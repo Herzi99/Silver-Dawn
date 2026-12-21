@@ -5,16 +5,21 @@
 // height, not 0 where the text's ink colour is.
 //
 // The picture is read in blocks of columns apart by kBlockGap cells' width
-// of no ink or more. In each, each band of rows with ink is a line of text: the font's cell is tried
-// at every height that covers the band, and at each, from the left, at each
-// column where ink begins the glyph whose pixels are all ink and whose cell
-// has no other ink in its columns (of those, the one with the most ink;
-// glyphs that look the same are told apart by case, as the letter before).
-// The height where the most ink is read wins. The game sets each letter
-// kTracking pixels past the one before's advance; a gap of half a space's
-// advance more than that is a space; a gap wider than a space and kRunSlack pixels
-// (more than the game leaves between words: the columns of a menu) starts a
-// new run.
+// of no ink or more. In each, each band of rows with ink is a line of text
+// (with a dot or an accent a row or two of no ink above it: an i's, an í's,
+// where no letter of the line is taller); the font's cell is tried at every height that
+// covers the band, and at each, from the left, at each column where ink
+// begins the glyph whose pixels are all ink and whose cell has no other ink
+// in its columns (of those, the one with the most ink, then the one with no
+// other ink in its columns; glyphs that look the
+// same are told apart by the gap before them, by case, as the letter before,
+// and a soft hyphen is
+// taken for the dash it looks like). The height where the most ink is read
+// wins. The game draws each glyph its bearing (left) past the pen, and sets
+// the next kTracking pixels past the one before's advance; a gap of half a
+// space's advance more than that is a space; a gap wider than a space and
+// kRunSlack pixels (more than the game leaves between words: the columns of
+// a menu) starts a new run.
 #pragma once
 
 #include <cstdint>
@@ -45,6 +50,10 @@ class TextFinder {
   static constexpr int kTracking = 1;
   static constexpr int kRunSlack = 2;
   static constexpr int kBlockGap = 2;  // Cells' width.
+  // Rows of the dots and accents over letters (of several heights: í, ó),
+  // and rows of no ink between them and the letters.
+  static constexpr int kMostAbove = 3;
+  static constexpr int kMostBetween = 2;
   // A line read counts when this much of its ink is in letters found.
   static constexpr int kLeastShare = 85;  // In hundredths.
 
@@ -55,6 +64,14 @@ class TextFinder {
   // have ink (as find() found it in a picture of the same size).
   void mark(const TextRun& run, std::vector<std::uint8_t>& picture, int width, int height, std::uint8_t value) const;
 
+  // How wide each of the font's dashes is (a glyph of one row of ink: -,
+  // –, —, _), in pixels.
+  const std::vector<int>& dashes() const { return dashes_; }
+
+  // The characters the font draws alike (of the same pixels: I and l, the
+  // quotes, x and ×), a group each; find() reads one of each group.
+  const std::vector<std::u32string>& alike() const { return alike_; }
+
   int cell_width() const { return cell_width_; }
   int cell_height() const { return cell_height_; }
 
@@ -62,6 +79,7 @@ class TextFinder {
   struct Shape {
     char32_t code = 0;
     int first = 0, last = 0;  // Its columns with ink (in the cell).
+    int left = 0;  // Its bearing: the game draws its cell so far past the pen.
     int advance = 0;
     int ink = 0;  // How many of its pixels are ink.
     std::vector<std::uint8_t> pixels;  // cell_width by cell_height, 0 or 1.
@@ -75,7 +93,12 @@ class TextFinder {
   // from `from` up to `to` read.
   Line read_line(const std::vector<std::uint32_t>& columns, int from, int to, int top) const;
 
+  static constexpr char32_t kSoftHyphen = 0xAD;
+
   int cell_width_ = 0, cell_height_ = 0, space_ = 4;
+  std::vector<int> dashes_;
+  std::vector<std::u32string> alike_;
+  std::vector<std::vector<std::uint16_t>> twins_;  // Of each shape, the others drawn alike.
   std::vector<Shape> shapes_;
   // The shapes by their first column of ink: where ink begins in a picture
   // only a glyph whose first column is that one (or that less a pixel, the

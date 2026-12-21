@@ -55,15 +55,28 @@ registers, the writes to the video memory pages the layer reads
 `gfx::TextReader` takes each colour of a picture with 12 pixels or more
 (at most 12 colours, the most used first; not a colour most of whose pixels
 are inside a patch of it, a fill), takes out its underlines (a row of 10 or
-more with no ink just above or below), and tries the fonts, the largest
-first. `gfx::TextFinder` reads in blocks of columns apart by two cells or
+more with no ink just above or below, but not one as wide as a font's dash:
+an em dash is such a row), and has every font read it. The fonts draw most
+letters alike: `kiaro1212.dat` reads most of a line of `kiaro1010.dat`, all
+but the letters it draws otherwise (the Djinn menu's question "Trotzdem
+geben?" read as "T otz lem eben", the r, d, g and ? left as the DS's
+pixels). So where the runs of two fonts share pixels, the one that reads the
+larger share of the ink in its place is taken (then the one that reads
+more, then the larger font); what is taken is out, and the rest is read
+again (up to three times), for a line found only alone.
+`gfx::TextFinder` reads in blocks of columns apart by two cells or
 more (a number beside a column of names need not be at the same height);
-in each, each band of rows with ink is a line: the cell is tried at every
+in each, each band of rows with ink is a line (with a dot or an accent a
+row or two of no ink above it, as an i's or an í's in a line with no taller
+letter: "einen" was read "e nen", "maní" "man"): the cell is tried at every
 height, and at each column where ink begins only the glyphs whose first
-column matches it are tried (`by_first_`). A gap of half a space more than
+column matches it are tried (`by_first_`); of those that fit, the one with
+the most ink, then the one with no other ink in its columns (an apostrophe,
+not a diaeresis that takes in the next t's crossbar: "don't" was read
+"don¨."). The game draws each glyph its bearing past the pen and the next
+one a pixel past its advance: a gap of half a space more than
 the tracking is a space; one wider than a space and two pixels starts a new
-run (a menu's columns). What a font reads is taken out before the next one
-is tried. A run counts as text if half of it or more is letters or digits,
+run (a menu's columns). A run counts as text if half of it or more is letters or digits,
 at least two (or a digit alone with an outline), and none of it a
 private-use picture.
 
@@ -75,8 +88,13 @@ are drawn on) the run is left alone: nothing would show where its letters
 were. The pixels of the letters, their outline and their underline are the
 text's.
 
-Glyphs that look the same (`I` and `l`, the quotes) are told apart by the
-letter before, and by looking the run up in main memory, where the game
+Glyphs that look the same (`TextFinder::alike()`, from the fonts: `I` and
+`l`, the quotes, `x` and `×`, `>` and `›`, the en dash and the soft hyphen)
+are told apart by the gap before them where their bearings differ (the one
+set as the game sets letters), the one before changed where only another of
+its group is set so before this one (a closing quote of a long advance, not
+an apostrophe), a soft hyphen taken for the dash, by the case of the letter
+before, and by looking the run up in main memory, where the game
 keeps its texts (UTF-16): near where the last was found, and for a bubble's
 run, once a frame at most, all of it.
 

@@ -7,10 +7,15 @@
 //
 // A picture is given as palette indexes, width by height (0 where the layer
 // has no pixel). Each colour with ink enough (and not a fill) is looked at
-// alone, the most
-// used first: its underlines taken out (a row of kLeastUnderline or more
-// with no ink just above or below), then each font tried in turn (the
-// largest first), what a font reads taken out before the next is tried.
+// alone, the most used first: its underlines taken out (a row of
+// kLeastUnderline or more with no ink just above or below, not as wide as a
+// dash of a font: an em dash is such a row), then read by every font. The
+// fonts have many letters alike, and a larger one can read most of a line
+// of a smaller one, all but the letters it draws otherwise (kiaro1212 reads
+// "Trotzdem geben?" of kiaro1010 as "T otz lem eben"): where the runs of two
+// fonts share pixels, the one that reads the larger share of the ink in its
+// place wins (then the one that reads more, then the larger font). What is
+// taken is out, and the rest read again, up to kRounds times.
 // What is read counts as text only if it has letters (kLeastLetters, at
 // least half of it, not all of them strokes as I, l, i, 1) and no character the HD font cannot draw (the game's
 // own pictures in its fonts, as its "HP" sign), or is a digit alone with an
@@ -81,6 +86,16 @@ class TextReader {
   static bool is_text(const std::u32string& text);
 
  private:
+  // A run a font found: which font, where among those found, its glyphs'
+  // pixels, and the pixels of ink in its cells' rows across it.
+  struct Candidate {
+    std::size_t font = 0, order = 0;
+    TextRun run;
+    std::vector<std::size_t> pixels;
+    int ink = 0;
+  };
+  static constexpr int kRounds = 3;
+
   std::vector<const TextFinder*> fonts_;
 };
 

@@ -125,7 +125,8 @@ class HdText {
 
   void read_background(nds::Console& console, int engine, unsigned n, Source& source);
   void read_sprites(nds::Console& console, int engine, Source& source);
-  // Letters the font draws alike (I and l) told apart by the message
+  // Letters a font draws alike (I and l, x and ×: TextFinder::alike())
+  // told apart by the message
   // itself: the run looked for in main memory, where the game keeps its
   // texts (UTF-16); near where the last was found, and (`anywhere`) all of
   // it. What was read so is kept by the run; and, looked for everywhere or
@@ -149,6 +150,7 @@ class HdText {
   std::array<std::array<Source, kSources>, 2> sources_{};
   std::array<std::vector<std::uint32_t>, 2> hidden_;  // What each engine leaves out.
   std::uint64_t frames_ = 0;
+  std::vector<std::u32string> alike_;  // The fonts' groups of characters drawn alike.
   std::unordered_map<std::u32string, std::u32string> told_;
   std::uint32_t told_at_ = 0;
   ImFont* font_ = nullptr;  // M PLUS 1p, added to ImGui's atlas when first drawn.
