@@ -1,9 +1,13 @@
 -->
 
+## Novità
+
+- Ruota della Psinergia: tieni premuto il tasto destro del mouse sul campo, punta una Psinergia e rilascia per lanciarla. La rotella le scorre tutte.
+
 ## Miglioramenti
 
-- Silver Dawn ora parte a schermo intero, con la colonna laterale: lo schermo superiore e il menu a sinistra, il touch screen grande a destra. Tutti lo ricevono una volta; F11 e le impostazioni lo cambiano.
+- La schermata del titolo non sfarfalla più sui computer più lenti, e quando il gioco rallenta il suono viene allungato senza diventare più grave.
 
 ## Corretti
 
-- I personaggi della storia, come Bojo nella fucina alchemica, ricompaiono nelle scene anche quando il tuo gruppo ti segue.
+- Un clic appena a sinistra dell'icona della cura rapida non interrompe più il gioco.

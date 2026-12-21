@@ -1,9 +1,13 @@
 -->
 
+## Nouveautés
+
+- Roue de Psynergie : maintiens le bouton droit de la souris sur le terrain, vise une Psynergie et relâche pour la lancer. La molette les parcourt toutes.
+
 ## Améliorations
 
-- Silver Dawn démarre maintenant en plein écran, avec la colonne latérale : l'écran du haut et le menu à gauche, l'écran tactile en grand à droite. Tout le monde l'obtient une fois ; F11 et les réglages le changent.
+- L'écran titre ne scintille plus sur les ordinateurs plus lents, et quand le jeu ralentit, le son est étiré sans devenir plus grave.
 
 ## Corrigé
 
-- Les personnages de l'histoire, comme Bojo dans la forge alchimique, apparaissent de nouveau dans les scènes quand ton équipe te suit.
+- Un clic juste à gauche de l'icône de soin rapide n'arrête plus le jeu.

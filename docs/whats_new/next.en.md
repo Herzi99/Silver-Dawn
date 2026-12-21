@@ -1,9 +1,13 @@
 -->
 
+## New
+
+- Psynergy wheel: hold the right mouse button on the field, point at a Psynergy and let go to cast it. The mouse wheel steps through them all.
+
 ## Better
 
-- Silver Dawn now starts in full screen, with the side column: the top screen and the menu at the left, the touch screen large at the right. Everybody gets this once; F11 and the settings change it.
+- The title screen no longer flickers on slower computers, and when the game runs slow, the sound is stretched at its own pitch instead of playing lower.
 
 ## Fixed
 
-- Story characters such as Bojo in the Alchemy Forge show up in scenes again while your party walks behind you.
+- A click just left of the quick heal icon no longer stops the game.

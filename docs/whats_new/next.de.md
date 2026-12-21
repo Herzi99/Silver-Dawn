@@ -1,9 +1,13 @@
 -->
 
+## Neu
+
+- Psynergie-Rad: Rechte Maustaste auf dem Feld halten, auf eine Psynergie zeigen und loslassen, um sie zu wirken. Das Mausrad geht sie der Reihe nach durch.
+
 ## Besser
 
-- Silver Dawn startet jetzt im Vollbild, mit der Seitenspalte: links der obere Bildschirm und das Menü, rechts groß der Touchscreen. Alle bekommen das einmal; F11 und die Einstellungen ändern es.
+- Der Titelbildschirm flackert auf langsameren Rechnern nicht mehr, und läuft das Spiel zu langsam, wird der Ton gedehnt, ohne tiefer zu werden.
 
 ## Behoben
 
-- Story-Figuren wie Bojo in der Alchemieschmiede erscheinen in Szenen wieder, auch wenn deine Gruppe hinter dir herläuft.
+- Ein Klick knapp links neben das Symbol der Schnellheilung lässt das Spiel nicht mehr abbrechen.
