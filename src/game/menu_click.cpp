@@ -79,8 +79,32 @@ bool MenuElements::on(const std::vector<Element>& elements, int x, int y) {
   });
 }
 
-void MenuClick::press(bool confirms, std::optional<Point> at, bool on_element) {
+std::optional<MenuElements::Aim> MenuElements::aim(const std::vector<Element>& elements, int x, int y) {
+  // On one: a model's polygon at the point, an icon's or button's centre.
+  for (const Element& e : elements)
+    if (on({e}, x, y)) {
+      if (!e.corners.empty()) return Aim{x, y};
+      return Aim{(e.box.x0 + e.box.x1) / 2, (e.box.y0 + e.box.y1) / 2};
+    }
+  // Near one (icons and buttons): the nearest.
+  std::optional<Aim> best;
+  int best_distance = kMargin + 1;
+  for (const Element& e : elements) {
+    if (!e.corners.empty()) continue;
+    const int dx = x < e.box.x0 ? e.box.x0 - x : x >= e.box.x1 ? x - e.box.x1 + 1 : 0;
+    const int dy = y < e.box.y0 ? e.box.y0 - y : y >= e.box.y1 ? y - e.box.y1 + 1 : 0;
+    const int distance = std::max(dx, dy);
+    if (distance < best_distance) {
+      best_distance = distance;
+      best = Aim{(e.box.x0 + e.box.x1) / 2, (e.box.y0 + e.box.y1) / 2};
+    }
+  }
+  return best;
+}
+
+void MenuClick::press(bool confirms, std::optional<Point> at, bool on_element, std::optional<Point> aim) {
   start_ = at;
+  aim_ = on_element ? aim : std::nullopt;
   state_ = confirms && !on_element ? State::Waiting : State::Stylus;
 }
 
@@ -89,7 +113,15 @@ MenuClick::Given MenuClick::sample(bool held, std::optional<Point> at) {
   switch (state_) {
     case State::Stylus:
       given.touching = held && at.has_value();
-      if (given.touching) given.at = *at;
+      if (given.touching) {
+        given.at = *at;
+        // At the element's centre, until the pointer moves away (a drag).
+        if (aim_ && start_ && std::max(std::abs(at->x - start_->x), std::abs(at->y - start_->y)) <= kDragDistance)
+          given.at = *aim_;
+        else
+          aim_.reset();
+      }
+      if (!held) aim_.reset();
       return given;
     case State::Waiting:
       if (!held) {

@@ -111,6 +111,41 @@ TEST(menu_elements_are_square_sprites) {
   CHECK(!MenuElements::on(found, 70, 120));
 }
 
+TEST(menu_elements_are_aimed_at_their_centre_also_from_beside) {
+  const std::vector<MenuElements::Element> found = MenuElements::find(bar(), true);
+  // On B, near its edge: its centre.
+  auto aim = MenuElements::aim(found, 233, 190);
+  REQUIRE(aim.has_value());
+  CHECK(aim->x == 244 && aim->y == 176);
+  // Just beside the second icon of the bar (38..70, 133..165), below it:
+  // that icon's centre.
+  aim = MenuElements::aim(found, 50, 167);
+  REQUIRE(aim.has_value());
+  CHECK(aim->x == 54 && aim->y == 149);
+  // Further away: none.
+  CHECK(!MenuElements::aim(found, 50, 175).has_value());
+  CHECK(!MenuElements::aim(found, 128, 60).has_value());
+  // A model: the point itself.
+  std::vector<MenuElements::Polygon> p = bar();
+  p.push_back({100, 40, 140, 80, 0x30000000u | 0x02432580, false, {{100, 40}, {140, 40}, {100, 80}}});
+  aim = MenuElements::aim(MenuElements::find(p, true), 105, 45);
+  REQUIRE(aim.has_value());
+  CHECK(aim->x == 105 && aim->y == 45);
+}
+
+TEST(menu_click_on_an_element_touches_its_centre_until_dragged) {
+  MenuClick click;
+  click.press(true, MenuClick::Point{234, 188}, true, MenuClick::Point{244, 176});
+  MenuClick::Given g = click.sample(true, MenuClick::Point{235, 188});
+  CHECK(g.touching && g.at.x == 244 && g.at.y == 176);
+  // Moved away: where the pointer is.
+  g = click.sample(true, MenuClick::Point{220, 150});
+  CHECK(g.touching && g.at.x == 220 && g.at.y == 150);
+  g = click.sample(true, MenuClick::Point{234, 188});
+  CHECK(g.touching && g.at.x == 234);
+  CHECK(!click.sample(false, MenuClick::Point{234, 188}).touching);
+}
+
 TEST(menu_click_on_an_element_is_the_stylus) {
   MenuClick click;
   click.press(true, MenuClick::Point{240, 170}, true);

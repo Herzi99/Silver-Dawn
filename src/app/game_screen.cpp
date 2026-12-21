@@ -1518,15 +1518,19 @@ bool GameScreen::handle_events() {
             if (SDL_RenderCoordinatesFromWindow(app_.renderer, event.button.x, event.button.y, &rx, &ry))
               if (const auto p = gfx::touch_point(screens_, rx, ry, mouse_moves_)) point = game::MenuClick::Point{p->x, p->y};
             bool on_element = false;
+            std::optional<game::MenuClick::Point> aim;
             std::size_t elements = 0;
             if (button != 0 && point) {
               const std::lock_guard<std::mutex> lock(elements_mutex_);
               // On a screen of rows of text the whole touch screen is the
-              // game's (MenuWheel::confirms_beside()).
-              on_element = !confirms_beside_.load() || game::MenuElements::on(elements_, point->x, point->y);
+              // game's (MenuWheel::confirms_beside()); elsewhere an element
+              // is touched at its centre.
+              const std::optional<game::MenuElements::Aim> on = game::MenuElements::aim(elements_, point->x, point->y);
+              on_element = !confirms_beside_.load() || on.has_value();
+              if (on && confirms_beside_.load()) aim = game::MenuClick::Point{on->x, on->y};
               elements = elements_.size();
             }
-            left_click_.press(button != 0, point, on_element);
+            left_click_.press(button != 0, point, on_element, aim);
             if (button != 0) {
               log::writef(log::Level::Debug, "input", "a left press at %d,%d of the touch screen, %s (%zu elements)",
                           point ? point->x : -1, point ? point->y : -1,

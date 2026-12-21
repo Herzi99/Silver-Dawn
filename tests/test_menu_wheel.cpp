@@ -348,28 +348,37 @@ TEST(menu_wheel_presses_a_click_once_after_the_turns) {
 }
 
 TEST(menu_wheel_knows_where_a_click_beside_the_elements_confirms) {
-  Memory m;
-  MenuWheel wheel;
-  // The bar: yes.
-  show(m, MenuWheel::kPageTables[0]);
-  run(wheel, m, 0, 1);
-  CHECK(wheel.confirms_beside());
-  // A screen whose choices run along a row (a member's Psynergy, a question's
-  // yes and no): yes.
-  for (const std::uint32_t row : MenuWheel::kRowTables) {
-    show(m, row);
+  // In both releases, each with its own tables.
+  for (const bool usa : {false, true}) {
+    const MenuWheel::Addresses& at = usa ? MenuWheel::kUsa : MenuWheel::kEurope;
+    Memory m;
+    m.words[bd::game::kGameCodeAddress] = usa ? bd::game::kUsaCode : bd::game::kEuropeCode;
+    const auto shown = [&](std::uint32_t table) {
+      m.words[at.scene_pointer] = kScene;
+      m.words[kScene] = table;
+    };
+    MenuWheel wheel;
+    // The bar: yes.
+    shown(at.page_tables[0]);
     run(wheel, m, 0, 1);
-    CHECK(wheel.menu_shown() && wheel.confirms_beside());
+    CHECK(wheel.confirms_beside());
+    // A screen whose choices run along a row (a member's Psynergy, a
+    // question's yes and no): yes.
+    for (const std::uint32_t row : at.row_tables) {
+      shown(row);
+      run(wheel, m, 0, 1);
+      CHECK(wheel.menu_shown() && wheel.confirms_beside());
+    }
+    // A screen of rows of text (the save files, the encyclopedia): no,
+    // though the menu is shown.
+    shown(0x021FF958);
+    run(wheel, m, 0, 1);
+    CHECK(wheel.menu_shown() && !wheel.confirms_beside());
+    // A battle: yes. The field: no.
+    wheel.frame(m, 0, 0, false);
+    CHECK(wheel.confirms_beside());
+    shown(at.field_tables[0]);
+    run(wheel, m, 0, 1);
+    CHECK(!wheel.menu_shown() && !wheel.confirms_beside());
   }
-  // A screen of rows of text (the save files, the encyclopedia): no, though
-  // the menu is shown.
-  show(m, 0x021FF958);
-  run(wheel, m, 0, 1);
-  CHECK(wheel.menu_shown() && !wheel.confirms_beside());
-  // A battle: yes. The field: no.
-  wheel.frame(m, 0, 0, false);
-  CHECK(wheel.confirms_beside());
-  show(m, MenuWheel::kFieldTables[0]);
-  run(wheel, m, 0, 1);
-  CHECK(!wheel.menu_shown() && !wheel.confirms_beside());
 }

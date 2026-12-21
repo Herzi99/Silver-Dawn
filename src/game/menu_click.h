@@ -83,6 +83,16 @@ class MenuElements {
   // of 32 by 16 and 64 by 32, which are not.
   static std::vector<Element> sprites(const std::vector<std::uint32_t>& attributes);
   static bool on(const std::vector<Element>& elements, int x, int y);
+  // Where a touch for a click at x, y is to go: an element's centre, if the
+  // click is on one of the icons and buttons or up to kMargin pixels beside
+  // one (the nearest; the game takes touches on a little less than what it
+  // draws, so that a click near an icon's edge would miss it); the point
+  // itself on a model. None: on no element.
+  static constexpr int kMargin = 4;
+  struct Aim {
+    int x = 0, y = 0;
+  };
+  static std::optional<Aim> aim(const std::vector<Element>& elements, int x, int y);
 };
 
 class MenuClick {
@@ -98,7 +108,9 @@ class MenuClick {
   // off it); `on_element`: there is one of the game's elements there.
   // Pressed on an element (or not taken for the menu), it is the stylus at
   // once; else it waits to be let go (A) or moved (a drag).
-  void press(bool confirms, std::optional<Point> at, bool on_element);
+  // `aim`: where on the element the touch goes (its centre), as long as
+  // the pointer stays within kDragDistance of where it was pressed.
+  void press(bool confirms, std::optional<Point> at, bool on_element, std::optional<Point> aim = std::nullopt);
 
   // What the game is to be given, each time the mouse is looked at: whether
   // the stylus touches and where, and whether A is to be pressed (once, as
@@ -116,7 +128,7 @@ class MenuClick {
  private:
   enum class State { Stylus, Waiting, Dragging };
   State state_ = State::Stylus;
-  std::optional<Point> start_;
+  std::optional<Point> start_, aim_;
 };
 
 }  // namespace bd::game
