@@ -1282,7 +1282,7 @@ void Launcher::draw_update_card() {
   }
   if (const std::size_t mods = app_.mod_update.found().size(); mods > 0) {
     menu::small_text(look(), i18n::trf("Newer versions of mods: {0}", {std::to_string(mods)}).c_str());
-    if (button("Show the mods", wide)) page_ = Page::Mods;
+    if (small_button("Show the mods")) page_ = Page::Mods;
     explain("The Mods page lists the installed mods, with Update for those that have a newer version.");
   }
   menu::end_card(look());
