@@ -224,3 +224,22 @@ TEST(dma_repeating_transfer_goes_on_from_where_it_was) {
   CHECK(f.dma.trigger(1));
   CHECK(f.bus.read32(0x02000200) == 0x51 && f.bus.read32(0x02000204) == 0x51);
 }
+
+TEST(cartridge_changes_are_read_in_place_of_the_rom) {
+  Fixture f;
+  // Two bytes in the middle of a word, and four past the ROM's end (0x20000).
+  f.card.change(0x00010005, {0xAA, 0xBB});
+  f.card.change(0x00020002, {1, 2, 3, 4});
+  CHECK(f.card.changes_end() == 0x00020006);
+  f.start(0x00010000, 7);
+  CHECK(f.data() == 0x00010000);
+  f.start(0x00010004, 7);
+  CHECK(f.data() == 0x00BBAA04u);
+  f.start(0x00020000, 7);
+  CHECK(f.data() == 0x0201FFFFu);
+  f.start(0x00020004, 7);
+  CHECK(f.data() == 0xFFFF0403u);
+  f.start(0x00020008, 7);
+  CHECK(f.data() == Cartridge::kNoData);
+  CHECK(f.card.statistics().reads_beyond_the_end == 1);
+}

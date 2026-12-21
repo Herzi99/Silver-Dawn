@@ -354,6 +354,23 @@ class GeometryEngine {
   // HUD. Off, the wide frame is as without it.
   void set_wide_hud(bool on) { wide_hud_ = on; }
   bool wide_hud() const { return wide_hud_; }
+
+  // Silver Dawn: a part of a game's menu left out of the picture
+  // (game/r_shortcut.h). In a frame with a flat polygon of the texture word
+  // `when`, each flat polygon of a texture word in `hide` (0: none) is left
+  // out as the frame is handed over: its size is made 0, so that nothing
+  // draws it, the processor's renderer nor the graphics hardware's scene
+  // (nor the wide frame's, nor a frame made again by replay()). The frame
+  // keeps its polygons' count, as the game sees it. `when` 0: nothing is
+  // left out.
+  struct LeftOut {
+    std::uint32_t when = 0;
+    std::array<std::uint32_t, 4> hide{};
+    bool operator==(const LeftOut&) const = default;
+  };
+  void set_left_out(const LeftOut& left_out) { left_out_ = left_out; }
+  // How many polygons were left out of the frame last handed over.
+  std::size_t left_out_last() const { return left_out_last_; }
   WideAspect aspect() const { return aspect_; }
 
   // Planes of the view, tested with the position test. Besides the box
@@ -517,6 +534,10 @@ class GeometryEngine {
   bool wide_ = false;  // aspect_.wide()
   bool wide_hud_ = false;
   Frame wide_building_, wide_finished_;  // See set_wide().
+  LeftOut left_out_;
+  std::size_t left_out_last_ = 0;
+  // Leaves out of `frame` what left_out_ says; how many.
+  std::size_t leave_out(Frame& frame) const;
   std::size_t wide_placed_ = 0;
   std::array<std::int32_t, 4> position_result_{};
   // The last projection the position test looked at in a wide frame, and

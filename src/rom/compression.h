@@ -43,6 +43,19 @@ inline constexpr std::size_t kLz40MaxPadding = 32;
 // fails unless the stream ends within kLz40MaxPadding bytes of the end.
 Result<std::vector<std::uint8_t>> lz40_decompress_file(ByteSpan input);
 
+// The other way: `input` LZ40 compressed, as lz40_decompress reads it back
+// (for a file of the game that Silver Dawn changes). The longest match at
+// each place is found among the last kLz40ChainSteps places with the same
+// two bytes, within 0xFFF bytes back; then the fewest bits are chosen, from
+// the end back (each literal or back-reference, and how long): a little
+// smaller than the game's own files (about a hundredth). The stream ends as
+// the game's do, with a back-reference of distance 0 (the word 0): the
+// game's decoder goes on until it meets that, whatever the size (and runs
+// into what follows without it); lz40_decompress stops at the size before
+// it.
+inline constexpr std::size_t kLz40ChainSteps = 256;
+std::vector<std::uint8_t> lz40_compress(ByteSpan input);
+
 // Backward LZ ("BLZ"), used for the ARM9 program and for overlays. The
 // 8-byte trailer at the end of `input` describes the compressed region; the
 // bytes before that region are stored uncompressed.

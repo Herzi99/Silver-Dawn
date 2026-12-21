@@ -41,6 +41,7 @@
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/frame_log.h"
+#include "game/r_shortcut.h"
 #include "game_library_host.h"
 #include "gfx/screen_layout.h"
 #include "input/bindings.h"
@@ -546,6 +547,15 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
               translated_functions == 0 ? ": every instruction is interpreted" : "");
   a.report.code = translated_functions == 0 ? "The interpreter" : "The built game";
   a.native_code = translated_functions != 0;
+  // The game's files that Silver Dawn changes, as the cartridge gives them
+  // (game/r_shortcut.h: the R shortcut's texts), made once.
+  std::vector<game::RShortcut::CartridgeChange> cartridge_changes;
+  if (rom) {
+    cartridge_changes = game::RShortcut::cartridge_changes(rom.value());
+    if (!cartridge_changes.empty())
+      log::info("game", "the Psynergy menu's texts of the R shortcut changed, in " +
+                            std::to_string(cartridge_changes.size()) + " message files");
+  }
   // The console: started anew whenever the game asks for a reset, as a reset
   // loads the game from the cartridge again; the save is kept in its file
   // between the two.
@@ -558,6 +568,8 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
     nds::Console console(loaded.value(), translation);
     if (reference) console.set_code_reference(&*reference);
     if (rom) console.insert_cartridge(rom.value().bytes());
+    for (const game::RShortcut::CartridgeChange& change : cartridge_changes)
+      console.cartridge().change(change.offset, change.bytes);
     nds::UserSettings user = console.user_settings();
     user.language = ui::game_language(a.settings);
     console.set_user_settings(user);

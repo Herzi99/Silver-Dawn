@@ -972,6 +972,8 @@ void GeometryEngine::hand_over_frame() {
   statistics_.most_vertices = std::max<std::uint64_t>(statistics_.most_vertices, building_.vertices.size());
   statistics_.most_polygons = std::max<std::uint64_t>(statistics_.most_polygons, building_.polygons.size());
   building_.swap_parameter = swap_parameter_;
+  left_out_last_ = leave_out(building_);
+  leave_out(wide_building_);
   std::swap(building_, finished_);
   building_.vertices.clear();
   building_.polygons.clear();
@@ -1001,6 +1003,21 @@ void GeometryEngine::hand_over_frame() {
     if (recording_ != nullptr && recording_->start != nullptr) recorded_ = std::move(recording_);
     start_recording();
   }
+}
+
+std::size_t GeometryEngine::leave_out(Frame& frame) const {
+  if (left_out_.when == 0) return 0;
+  const auto is = [&](const Polygon& p, std::uint32_t word) { return p.flat && p.size != 0 && p.texture == word; };
+  if (std::none_of(frame.polygons.begin(), frame.polygons.end(), [&](const Polygon& p) { return is(p, left_out_.when); }))
+    return 0;
+  std::size_t count = 0;
+  for (Polygon& p : frame.polygons)
+    for (const std::uint32_t word : left_out_.hide)
+      if (word != 0 && is(p, word)) {
+        p.size = 0;
+        ++count;
+      }
+  return count;
 }
 
 void GeometryEngine::set_recording(bool on) {
