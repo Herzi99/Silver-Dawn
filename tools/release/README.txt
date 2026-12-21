@@ -20,9 +20,8 @@ automatically does it by itself.
 Both releases of the game are supported: Europe (BO5P) and USA/Australia
 (BO5E). A mod package (.sdmod) holds a patch for each; the launcher takes
 the one for your ROM, and updates the mod with the same release's patch.
-Silver Dawn Story Patch, the story builder, is in its own folder when the
-Silver Dusk release has it; the Mods page opens it. A story patch can go on
-from your save of the original game (a copy), never from a mod's save.
+A story patch can go on from your save of the original game (a copy),
+never from a mod's save.
 
 Problems: Help & Info, Report a problem. Attach the log; never the ROM,
 saves or other game files.
@@ -53,10 +52,8 @@ Automatisch aktualisieren tut das von selbst.
 Beide Fassungen des Spiels gehen: Europa (BO5P) und USA/Australien (BO5E).
 Ein Mod-Paket (.sdmod) hat für jede einen Patch; das Startfenster nimmt den
 für deine ROM und aktualisiert den Mod mit dem Patch derselben Fassung.
-Silver Dawn Story Patch, der Story-Baukasten, liegt in seinem eigenen
-Ordner, wenn das Silver-Dusk-Release ihn hat; die Seite Mods öffnet ihn. Ein
-Story-Patch kann mit deinem Spielstand des Originals weitergehen (einer
-Kopie), nie mit dem eines Mods.
+Ein Story-Patch kann mit deinem Spielstand des Originals weitergehen
+(einer Kopie), nie mit dem eines Mods.
 
 Probleme: Hilfe & Info, Problem melden. Das Protokoll anhängen, nie die ROM,
 Spielstände oder andere Spieldateien.
