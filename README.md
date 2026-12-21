@@ -19,9 +19,10 @@ and new ways to see the game on a wide screen. It runs on Windows and Linux.
    [Releases page](https://github.com/Herzi99/Silver-Dawn/releases) and unpack it.
 2. Start **`silver-dawn.exe`** (on Linux `silver-dawn`). Only this one: Silver
    Dusk's town builder (`SilverDusk.exe`, next to it) is started from inside.
-3. Drop your own ROM of *Golden Sun: Dark Dawn* (Europe, BO5P) on the window.
-   The first time, the game is built from it for your computer (some minutes;
-   Python and the compiler are fetched by themselves), then **Play**.
+3. Drop your own ROM of *Golden Sun: Dark Dawn* (Europe, BO5P, or USA, BO5E)
+   on the window. The first time, the game is built from it for your computer
+   (some minutes; Python and the compiler are fetched by themselves), then
+   **Play**.
 
 - **Playing a mod:** drop the mod's patch (`.xdelta`) on the window after your
   ROM. Silver Dawn applies it itself (no patching tool needed), writes the
@@ -176,8 +177,8 @@ Es läuft unter Windows und Linux.
    entpacken.
 2. **`silver-dawn.exe`** starten (unter Linux `silver-dawn`), nur diese:
    Silver Dusk (`SilverDusk.exe`, liegt daneben) wird von innen geöffnet.
-3. Die eigene ROM von *Golden Sun: Dark Dawn* (Europa, BO5P) ins Fenster
-   ziehen. Beim ersten Mal wird das Spiel daraus für deinen PC gebaut (ein paar
+3. Die eigene ROM von *Golden Sun: Dark Dawn* (Europa, BO5P, oder USA, BO5E)
+   ins Fenster ziehen. Beim ersten Mal wird das Spiel daraus für deinen PC gebaut (ein paar
    Minuten; Python und den Compiler lädt Silver Dawn selbst), dann **Play**.
 
 - **Einen Mod spielen:** Nach der ROM die `.xdelta` des Mods ins Fenster
