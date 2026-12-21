@@ -72,11 +72,22 @@ std::string code_variant(std::uint32_t code_id);
 // The game library for this code: game/<id>/bright-dawn-game.dll when the
 // code is changed and that file is there, else, for the European game, the
 // usual one (whose overlays' translations the runtime checks against the code
-// in memory, so it is still right, only less of it is native). The usual one
-// is the European release's: another region's game (its main code wholly
-// other) has none until its own is built (an empty path).
+// in memory, so it is still right, only less of it is native). The release's
+// is that of the game's own release (release_library_path): a European mod
+// borrows the European game's, an American mod the American game's.
 std::filesystem::path game_library_path(const std::filesystem::path& user_data, std::uint32_t code_id,
                                         std::string_view game_code = "BO5P");
+
+// The release of a game code, as Nintendo made it: kReleaseCode for the
+// European game (BO5P), kAmericanReleaseCode for the American (BO5E); 0 for
+// any other.
+std::uint32_t release_code_of(std::string_view game_code);
+// The release's game library for a game code: the one a mod of that release
+// without a library of its own plays with (what it changed interpreted).
+// game/bright-dawn-game.dll for the European game, game/9bcb2552/ for the
+// American (whose code counts as changed, so its library has always been
+// in a folder of its own). Empty for any other game.
+std::filesystem::path release_library_path(const std::filesystem::path& user_data, std::string_view game_code);
 
 // Where the builder puts the game library for this code: game/<id>/ for
 // changed code, the usual place for the release.
@@ -92,7 +103,7 @@ std::string save_file_name(std::string_view game_code, std::uint32_t code_id);
 // what the mod changed is interpreted, the rest runs translated
 // (nds::Console::set_code_reference). Made from the player's own ROM; it
 // stays on their computer.
-std::filesystem::path release_code_path(const std::filesystem::path& user_data);
+std::filesystem::path release_code_path(const std::filesystem::path& user_data, std::string_view game_code = "BO5P");
 bool save_program_code(const std::filesystem::path& path, const nds::Program& program);
 std::optional<nds::Program> load_program_code(const std::filesystem::path& path);
 

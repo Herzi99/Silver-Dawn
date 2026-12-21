@@ -56,9 +56,21 @@ TEST(build_tools_names_a_changed_game_apart) {
   CHECK(bd::app::game_library_build_path(user, 0xfecd612bu).parent_path() == user / "game" / "fecd612b");
   // Not built yet: the release's library, whose translations are checked.
   CHECK(bd::app::game_library_path(user, 0xfecd612bu) == bd::app::game_library_path(user));
-  // Another region's game: not the European release's library, whose main
-  // code is not checked.
-  CHECK(bd::app::game_library_path(user, 0x9bcb2552u, "BO5E").empty());
+  // A mod of the American game borrows the American release's library (in
+  // its folder of its own), never the European one; another game has none.
+  const fs::path american = user / "game" / "9bcb2552" / bd::app::game_library_path(user).filename();
+  CHECK(bd::app::release_code_of("BO5P") == bd::app::kReleaseCode);
+  CHECK(bd::app::release_code_of("BO5E") == bd::app::kAmericanReleaseCode);
+  CHECK(bd::app::release_code_of("BO5J") == 0);
+  CHECK(bd::app::release_library_path(user, "BO5P") == bd::app::game_library_path(user));
+  CHECK(bd::app::release_library_path(user, "BO5E") == american);
+  CHECK(bd::app::release_library_path(user, "BO5J").empty());
+  CHECK(bd::app::game_library_path(user, 0x9bcb2552u, "BO5E") == american);
+  CHECK(bd::app::game_library_path(user, 0x5b79f5e4u, "BO5E") == american);
+  CHECK(bd::app::game_library_path(user, 0x5b79f5e4u, "BO5J").empty());
+  // The release's code kept for each release's mods.
+  CHECK(bd::app::release_code_path(user, "BO5P") == user / "game" / "release-code.bin");
+  CHECK(bd::app::release_code_path(user, "BO5E") == user / "game" / "release-code-BO5E.bin");
 }
 
 TEST(build_tools_writes_a_patched_rom_next_to_the_rom) {
