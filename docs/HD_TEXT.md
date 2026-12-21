@@ -39,7 +39,9 @@ is left as the DS draws it.
 
 ## Finding the text
 
-Each tiled background (16 colours) of both engines and the sprites of each
+As each picture begins (its first line, the game's vertical blank done: a
+battle changes its layers there each frame), each tiled background (16
+colours) of both engines and the sprites of each
 (not turned, not bitmaps) are read from video memory as a picture of palette
 indexes, 16 rows more above and below the screen (a line at the screen's
 edge is read whole). This is done again only where something changed: the

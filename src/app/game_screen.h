@@ -568,6 +568,7 @@ class GameScreen {
   bool slot_touched_ = false;  // A touch began on the slot (and is kept from the game).
   game::QuickHealSlot heal_slot_;
   bool slot_on_ = false, slot_usable_ = false, slot_cure_ = false;  // For the slot as each picture begins (emulation thread).
+  bool hd_text_on_ = false;  // The setting, for HdText::frame as each picture begins (emulation thread).
   // The player's own R shortcut, kept while R is Cure; how long R has been Cure.
   std::uint16_t player_r_ = 0;
   bool have_player_r_ = false;

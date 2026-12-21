@@ -8,7 +8,8 @@
 // help), with the fonts data/font/kiaro1212.dat (bubbles, names of places),
 // kiaro1010.dat (the bar at a menu's foot) and kiaro0808.dat (names,
 // numbers, lists), in one ink colour of the palette with an outline or a
-// shadow of another. Each frame (emulation thread) each tiled background
+// shadow of another. As each picture begins (emulation thread, the game's
+// vertical blank done) each tiled background
 // and the sprites of both engines are read from video memory as a picture
 // of palette indexes, where they changed, and the text found in it
 // (gfx/text_reader.h). The pixels of the text found (its ink, its outline,
@@ -72,7 +73,8 @@ class HdText {
   // The game's fonts, from the ROM (main thread; before frames are run, or between them).
   void load(const rom::Rom& rom);
 
-  // Once a frame on the emulation thread: `on` the setting.
+  // Once a frame on the emulation thread, as the picture begins (its first
+  // line): `on` the setting.
   void frame(nds::Console& console, bool on);
 
   // Adds the font to ImGui's (main thread, outside an ImGui frame).

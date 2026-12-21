@@ -111,6 +111,11 @@ void GameScreen::connect_party_follow() {
   console_->on_first_line = [this] {
     ConsoleVideo video(*console_);
     heal_slot_.frame(video, slot_on_, slot_usable_, slot_cure_);
+    // HD text (app/hd_text.h): the text of both screens found (bubbles,
+    // menus, shops, battles) as the picture begins, the game's vertical
+    // blank done (a battle changes its layers there each frame), and its
+    // pixels left out of this picture where it is drawn again.
+    hd_text_.frame(*console_, hd_text_on_);
   };
 }
 
@@ -1817,10 +1822,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     if (cast != 0 && ready) log::info("game", "the Psynergy wheel casts ability " + std::to_string(cast) + " by L");
     held = psynergy_wheel_.frame(memory, held, ready ? cast : 0);
   }
-  // HD text (app/hd_text.h): the text of both screens found (bubbles,
-  // menus, shops, battles), and its pixels left out of the picture where it
-  // is drawn again.
-  hd_text_.frame(*console_, config.hd_text);
+  hd_text_on_ = config.hd_text;  // Read as the next picture begins (connect_party_follow).
   encounter_rate_.frame(memory, config.encounter_rate);
   {
     const std::uint32_t scene = memory.read32(game::PartyFollow::kScenePointer);
