@@ -76,6 +76,7 @@ inline constexpr std::string_view kUnsavedWarning = "quality_of_life.unsaved_war
 inline constexpr std::string_view kEnemyHp = "quality_of_life.enemy_hp";
 inline constexpr std::string_view kQuickHeal = "quality_of_life.quick_heal";
 inline constexpr std::string_view kPsynergyWheel = "quality_of_life.psynergy_wheel";
+inline constexpr std::string_view kMenuClicks = "quality_of_life.menu_clicks";
 inline constexpr std::string_view kMoreMemory = "game.more_memory";
 inline constexpr std::string_view kMoreTextureMemory = "game.more_texture_memory";
 inline constexpr std::string_view kAnalogWalking = "controls.analog_walking";

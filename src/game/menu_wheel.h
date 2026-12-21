@@ -11,6 +11,12 @@
 // a page opened from it. In a battle a turn
 // goes through the battle's commands (down: the next, as Right does; up: as
 // Left), and a press does nothing: that menu is not to be closed.
+// While the menu is shown (its bar, or a screen opened from it) or a battle
+// runs, a click of the mouse's left button, wherever the pointer is, is A:
+// it confirms what the wheel chose, without aiming at the game's small
+// icons; the right button is B, as the game's own back. Elsewhere (the
+// field, the world map, the name entry, ...) the left button stays the
+// stylus (clicks(): Settings, Game, "Clicks confirm in menus").
 // Everywhere else (the title, the save files' screen) a turn does nothing:
 // on the save files' screen X would delete one.
 //
@@ -41,7 +47,7 @@ namespace bd::game {
 class MenuWheel {
  public:
   // The buttons, as bits of the DS's button register (input::bit()).
-  static constexpr std::uint32_t kB = 1u << 1, kRight = 1u << 4, kLeft = 1u << 5, kUp = 1u << 6, kDown = 1u << 7, kX = 1u << 10;
+  static constexpr std::uint32_t kA = 1u << 0, kB = 1u << 1, kRight = 1u << 4, kLeft = 1u << 5, kUp = 1u << 6, kDown = 1u << 7, kX = 1u << 10;
 
   struct Addresses {
     std::uint32_t scene_pointer;
@@ -101,7 +107,25 @@ class MenuWheel {
   // commands, and a press of the wheel is dropped. `close`: the wheel was
   // pressed, which closes the menu if a page of its bar is shown (or once
   // the bar has turned to one); elsewhere it does nothing.
-  std::uint32_t frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed, bool close = false);
+  // `click`: the button a click of the mouse stands for (kA, kB; clicks()),
+  // pressed after the turns still waiting, in the menu and in a battle;
+  // elsewhere it is dropped.
+  std::uint32_t frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed, bool close = false,
+                      std::uint32_t click = 0);
+
+  // Whether the last frame() was in the game's menu (its bar, a screen
+  // opened from it, once it has opened) or in a battle: there a click is a
+  // button (clicks()), not a touch.
+  bool menu_shown() const { return menu_shown_; }
+
+  enum class Mouse { Left, Right };
+  // What a click of a mouse button stands for: kA (left) or kB (right) when
+  // `on` (the setting) and the menu or a battle is shown (`menu`, as
+  // menu_shown()), unless it is on one of Silver Dawn's own things in the
+  // window (`on_own`: the side column's plates, the quick heal's slot), which
+  // the click is for; else 0: the left button is the stylus, the right one
+  // nothing (on the field it holds the Psynergy wheel).
+  static std::uint32_t clicks(bool on, bool menu, bool on_own, Mouse button);
 
   // Whole notches from SDL's wheel amounts, which a touchpad gives in parts:
   // `rest` keeps what is left over between calls. `y` is up positive (as
@@ -112,12 +136,17 @@ class MenuWheel {
   int waiting() const { return waiting_; }
   // The button whose press began in the last frame(), or 0 (for the log).
   std::uint32_t began() const { return began_; }
+  // Whether that press is a click's (not a turn's or the wheel's press).
+  bool began_click() const { return began_click_; }
 
  private:
   int waiting_ = 0;
   bool closing_ = false;
   bool in_battle_ = false;  // The last frame() was in a battle.
   bool in_menu_ = false;    // The menu's bar was shown since the field last was.
+  bool menu_shown_ = false;
+  std::uint32_t clicking_ = 0;  // A click's button, waiting to be pressed.
+  bool began_click_ = false;
   std::uint32_t pressing_ = 0, began_ = 0;  // The button being pressed, or let go.
   std::uint32_t press_left_ = 0, gap_left_ = 0, opening_left_ = 0;
 };

@@ -579,6 +579,21 @@ class GameScreen {
   std::atomic<int> wheel_turns_{0};
   std::atomic<bool> wheel_pressed_{false};  // The middle button, for MenuWheel's close.
   float wheel_rest_ = 0;
+  // A click in the game's menu or a battle as A or B (MenuWheel::clicks()):
+  // whether the menu or a battle is shown (emulation thread, for the main
+  // one), the button a click stands for (main thread, for the emulation
+  // one), and whether the left button, held since such a click, is kept
+  // from being the stylus until it is let go (main thread).
+  std::atomic<bool> menu_shown_{false};
+  std::atomic<std::uint32_t> click_button_{0};
+  bool left_is_button_ = false;
+  // For tests (SD_CLICKS=left@FRAME,right@FRAME...; SD_CLICK_AT=X,Y in the
+  // window): clicks as the window's events.
+  std::vector<std::pair<bool, std::uint64_t>> scripted_clicks_;
+  std::size_t scripted_click_next_ = 0;
+  bool scripted_click_down_ = false;
+  float scripted_click_x_ = 512, scripted_click_y_ = 384;
+  void send_scripted_clicks();
   // The quick heal (game/quick_heal.h): whether R was held in the last
   // frame (emulation thread).
   bool r_was_held_ = false;

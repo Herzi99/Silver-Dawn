@@ -229,6 +229,20 @@ void PartyFollow::before(runtime::Machine& machine) {
   // A field frame that does not come back to its caller leaves the
   // companions standing: logged, to find out when.
   if (++without_after_ == 120) log::info("party", "120 field frames begun without coming back to their caller");
+  // Calls into the game only on the field, in front, with the same leader,
+  // and not while a battle begins (the game takes the field down for it):
+  // those asked for are dropped then.
+  {
+    std::uint32_t scene = 0, leader = 0;
+    if (!on_field(bus, scene, leader) || leader != leader_ || !field_in_front(bus) || battle_.load()) {
+      shows_.clear();
+      for (Companion& c : companions_) c.start = -1;
+      if (ask_ >= 0 && companions_[static_cast<std::size_t>(ask_)].making)
+        companions_[static_cast<std::size_t>(ask_)] = Companion{};
+      ask_ = -1;
+      return;
+    }
+  }
   // The companions shown or hidden in after, as the game's own calls:
   // showing a person may have to wait for its model (another thread runs
   // meanwhile), which a call from the program cannot.
@@ -238,7 +252,12 @@ void PartyFollow::before(runtime::Machine& machine) {
     bool in_slot = false;
     for (std::uint32_t s = kFirstPeopleSlot; s <= kLastOtherSlot && !in_slot; ++s)
       in_slot = bus.read32(slot_address(s)) == actor;
-    if (!in_slot || !ours(actor) || (read8(bus, actor + kShownOffset) != 0) == shown) {
+    // Still one of the companions', of the kind it was made (not deleted
+    // and its memory another's).
+    const bool same = std::any_of(companions_.begin(), companions_.end(), [&](const Companion& c) {
+      return c.actor == actor && c.kind != 0 && bus.read32(actor) == c.kind;
+    }) || (std::find(left_.begin(), left_.end(), actor) != left_.end());
+    if (!in_slot || !same || (read8(bus, actor + kShownOffset) != 0) == shown) {
       it = shows_.erase(it);
       continue;
     }
@@ -250,7 +269,7 @@ void PartyFollow::before(runtime::Machine& machine) {
     if (c.start < 0) continue;
     const int start = c.start;
     c.start = -1;
-    if (c.making || !present(bus, c)) continue;
+    if (c.making || !present(bus, c) || bus.read32(c.actor) != c.kind) continue;
     const std::uint32_t player = c.actor + kAnimationPlayerOffset;
     if (!machine.call_guest_first(at_->play_animation, {player, static_cast<std::uint32_t>(start), 1, 1}, nullptr))
       c.animation = -1;  // Chosen again in after.
@@ -299,6 +318,7 @@ bool PartyFollow::make(runtime::Machine& machine, std::uint32_t leader, std::uin
   machine.call_guest(at_->set_behaviour, {actor, 0});
   companion.slot = slot;
   companion.actor = actor;
+  companion.kind = bus.read32(actor);
   companion.place = at;
   companion.facing = facing;
   companion.animation = -1;
@@ -529,6 +549,12 @@ void PartyFollow::after(runtime::Machine& machine) {
     note(off_field_reason(bus));
     return;
   }
+  // A battle begins (its music has begun): the game takes the field down,
+  // so nothing more is asked of it until the battle is over.
+  if (battle_.load()) {
+    note("kept as they are while a battle begins");
+    return;
+  }
 
   // The game's people (not the companions): while they change, the game is
   // still putting them in (two a frame), and a companion made meanwhile
@@ -723,7 +749,18 @@ void PartyFollow::after(runtime::Machine& machine) {
     }
     if (game_has_it) {
       show(bus, c, false);
+      c.after_scene = true;
       continue;
+    }
+    // Free again after a scene: out once the game's people have stayed the
+    // same for a while (the scene may end in a battle, or in another area,
+    // and the game take the field down meanwhile).
+    if (c.after_scene) {
+      if (settled_ < kSettleFrames) {
+        show(bus, c, false);
+        continue;
+      }
+      c.after_scene = false;
     }
     std::size_t leg = 0;
     const FieldPoint want =
