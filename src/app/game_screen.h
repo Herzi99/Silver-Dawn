@@ -159,6 +159,7 @@ class GameScreen {
   struct EmulationConfig {
     bool fine_positions = false, modern_effects = false, between = false;
     int hud_shift = 0;
+    bool hud_elements = true;  // The HUD's elements move too (else only a frame around the picture).
     bool analog_walking = false, skip_opening = false;
     int party_follow = 0;  // Companions behind the leader (game/party_follow.h).
     unsigned battle_speed = 1;  // Battles this many times as fast (Settings, Quality of life).

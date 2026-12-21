@@ -57,6 +57,10 @@ struct HudPlan {
 
   bool on = false;
   std::array<std::int8_t, 128> sprite_dx{};  // By sprite (attribute entry): how far across.
+  // By sprite: drawn in front of every background (as priority 0 and
+  // before backgrounds of priority 0), as the field's shortcuts over a
+  // frame moved to the sides.
+  std::array<bool, 128> front{};
   std::array<Area, kMostAreas> areas{};
   unsigned area_count = 0;
   std::array<Touch, kMostTouches> touches{};
@@ -83,9 +87,11 @@ struct HudPlan {
   // y1, dx and layers (16 bits each, x0 or y0 or dx the lower; the top bit
   // of the word for `repeat`, dx then the column); from word
   // kMovedSpritesAt, four words: a bit for each sprite moved (so that a
-  // picture with none moved does not look for them).
-  static constexpr std::size_t kWords = 64;
+  // picture with none moved does not look for them); from word
+  // kFrontSpritesAt, four words: a bit for each sprite in `front`.
+  static constexpr std::size_t kWords = 68;
   static constexpr std::size_t kMovedSpritesAt = 57;
+  static constexpr std::size_t kFrontSpritesAt = 61;
   void to_words(std::uint32_t* words) const;
 
   void clear() { *this = HudPlan{}; }
@@ -102,6 +108,11 @@ class WideHud {
   void set_shift(int columns) { shift_ = columns; }
   int shift() const { return shift_; }
   bool on() const { return shift_ > 0; }
+  // Whether the HUD's elements move (Widescreen HUD: Wide); else only what
+  // covers the whole picture, as a frame around it (plan_2d()), moves, and
+  // the 3D is not changed (apply_3d() is not to be used).
+  void set_elements(bool on) { elements_ = on; }
+  bool elements() const { return elements_; }
 
   // The 3D part: the wide frame as the geometry engine finished it, made
   // into `out` as it is drawn: the HUD's flat polygons moved, or made
@@ -178,6 +189,7 @@ class WideHud {
   std::vector<SeenBubble> seen_bubbles_;
   bool near_bubble(float x0, float y0, float x1, float y1, float margin) const;
   int shift_ = 0;
+  bool elements_ = true;
   HudPlan plan_;
 };
 

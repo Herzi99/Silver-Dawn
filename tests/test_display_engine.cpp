@@ -1432,6 +1432,19 @@ TEST(engine_draws_a_frame_through_a_matrix_moved_to_the_sides) {
   // Line 4: the bar goes on from the part to the DS's column 32.
   CHECK(left(-kShift + 31, 4) == kRed && left(-kShift + 32, 4) == kGreen && f.at(0, 4) == kGreen && f.at(31, 4) == kGreen);
   CHECK(f.at(128, 4) == kGreen);
+  // A sprite of priority 1 on the bar is under it (the frame's priority is
+  // 0); in front where the plan says so (a shortcut over the frame).
+  f.simple_sprite_tile();
+  for (unsigned n = 1; n < 128; ++n) f.sprite(n, kOff, 0, 0);
+  f.sprite(0, 0, 128, kTile3Palette1 | 1u << 10);  // 8 by 8 at (128, 0).
+  f.control(5 | show(2) | kSprites | kPicture);
+  f.draw(4);
+  CHECK(f.at(128, 0) == kGreen);
+  bd::nds::HudPlan front = plan;
+  front.front[0] = true;
+  f.engine.set_hud(&front);
+  f.draw(4);
+  CHECK(f.at(128, 0) == kRed && f.at(131, 0) == kGreen);
 }
 
 // An empty plan draws as no plan, pixel for pixel (the setting "Centred").

@@ -1592,8 +1592,11 @@ GameScreen::EmulationConfig GameScreen::emulation_config() const {
   EmulationConfig c;
   // The scene is made during the frame, for the resolution it is drawn at.
   c.fine_positions = app_.settings.toggle(key::kFineCoordinates) && scale_3d() > 1;
-  // The HUD moves by a side's width, in whole DS pixels.
-  c.hud_shift = wide_hud_ ? Hardware3D::side_shift(scale_3d(), aspect_) : 0;
+  // The HUD moves by a side's width, in whole DS pixels; with the HUD
+  // centred, only a frame around the whole picture does (an effect over it,
+  // not a part of the HUD).
+  c.hud_shift = wide_ ? Hardware3D::side_shift(scale_3d(), aspect_) : 0;
+  c.hud_elements = wide_hud_;
   // The modern versions of the effects, as Hardware3D::modern_effects().
   c.modern_effects = scale_3d() > 1 || wide_;
   c.between = frame_rate_ != 0 || scenes_recorded_;
@@ -1978,7 +1981,7 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   }
 
   console_->polygon_renderer().set_fine_positions(config.fine_positions);
-  console_->display().set_wide_hud(config.hud_shift);
+  console_->display().set_wide_hud(config.hud_shift, config.hud_elements);
   console_->display().set_modern_effects(config.modern_effects);
 }
 

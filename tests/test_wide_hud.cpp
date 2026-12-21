@@ -617,7 +617,39 @@ TEST(wide_hud_moves_a_frame_around_the_screen_to_the_sides) {
   unsigned repeats = 0;
   for (unsigned i = 0; i < (words[0] & 0xF); ++i) repeats += words[35 + 3 * i] >> 31;
   CHECK(repeats == 4);
-  // Filled in the middle too: a picture, not a frame.
+  // The field's shortcuts (sprites in three corners) are drawn in front of
+  // it; with the HUD centred they stay where they are, the frame moves all
+  // the same (an effect over the whole picture, not a part of the HUD).
+  std::array<std::uint8_t, 0x400> sprites{};
+  for (unsigned n = 0; n < 128; ++n) sprites[n * 8 + 1] = 2;  // Off.
+  const auto sprite = [&](unsigned n, int x, int y) {
+    sprites[n * 8] = static_cast<std::uint8_t>(y);
+    sprites[n * 8 + 1] = 0;
+    sprites[n * 8 + 2] = static_cast<std::uint8_t>(x);
+    sprites[n * 8 + 3] = static_cast<std::uint8_t>((x >> 8 & 1) | 1u << 6);  // 16 by 16.
+  };
+  sprite(0, 4, 4);      // L
+  sprite(1, 236, 4);    // R
+  sprite(2, 236, 170);  // X
+  sprite(3, 120, 90);   // Someone in the middle.
+  screen.sprites = sprites.data();
+  screen.sprites_on = true;
+  const HudPlan& wide = hud.plan_2d(screen);
+  CHECK(wide.front[0] && wide.front[1] && wide.front[2] && !wide.front[3]);
+  CHECK(wide.sprite_dx[2] == kShift);
+  hud.set_elements(false);
+  const HudPlan& centred = hud.plan_2d(screen);
+  REQUIRE(centred.on);
+  CHECK(centred.area_count == 6 && centred.source_x(2, 96, 0 - kShift) == 0);
+  CHECK(centred.front[2] && centred.sprite_dx[2] == 0);
+  std::array<u32, HudPlan::kWords> front_words{};
+  centred.to_words(front_words.data());
+  CHECK(front_words[HudPlan::kFrontSpritesAt] == 7u);
+  // Without a frame, with the HUD centred, nothing moves.
   filled = true;
+  CHECK(!hud.plan_2d(screen).on);
+  hud.set_elements(true);
+  // Filled in the middle too: a picture, not a frame.
+  screen.sprites = nullptr;
   CHECK(!hud.plan_2d(screen).on);
 }
