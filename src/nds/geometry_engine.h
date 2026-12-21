@@ -480,8 +480,9 @@ class GeometryEngine {
   // yet cut), to the wide frame, cut to its view.
   void add_wide_polygon(const Polygon& polygon, const Vertex* corners, std::size_t count);
   // A see-through flat polygon of the wide frame, cut at the DS's view, and
-  // its corners cut at the wide view (added to the wide frame's vertices,
-  // used by widen_layers() in its place or not at all).
+  // a version with its corners on the DS's sides moved on to the wide
+  // view's (added to the wide frame's vertices, used by widen_layers() in
+  // its place or not at all).
   struct WideLayerPiece {
     std::size_t polygon = 0;  // Its cut version in the wide frame.
     std::uint16_t first = 0;
