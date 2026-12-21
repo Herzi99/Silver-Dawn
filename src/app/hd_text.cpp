@@ -44,20 +44,19 @@ void mix(std::uint64_t& hash, std::uint64_t value) {
 
 constexpr std::uint64_t kHashStart = 0xCBF29CE484222325ull;
 
-// The letters drawn alike, by one of them: the others.
-bool alike(char32_t a, char32_t b) {
-  static constexpr std::array<std::u32string_view, 4> kGroups{U"Il\u00A6", U"\"\u201C\u201D", U"'\u2018\u2019", U",\u201A"};
+// Whether the game's fonts draw `a` and `b` alike (`groups`: a group of
+// characters drawn alike each).
+bool alike(const std::vector<std::u32string>& groups, char32_t a, char32_t b) {
   if (a == b) return true;
-  for (std::u32string_view g : kGroups)
-    if (g.find(a) != std::u32string_view::npos && g.find(b) != std::u32string_view::npos) return true;
+  for (const std::u32string& g : groups)
+    if (g.find(a) != std::u32string::npos && g.find(b) != std::u32string::npos) return true;
   return false;
 }
 
-bool has_alike(const std::u32string& text) {
+bool has_alike(const std::vector<std::u32string>& groups, const std::u32string& text) {
   for (char32_t c : text)
-    if (c == U'I' || c == U'l' || c == U'"' || c == U'\'' || c == U',' || c == 0x201C || c == 0x201D || c == 0x2018 ||
-        c == 0x2019 || c == 0x201A || c == 0xA6)
-      return true;
+    for (const std::u32string& g : groups)
+      if (g.find(c) != std::u32string::npos) return true;
   return false;
 }
 
@@ -108,11 +107,15 @@ void HdText::load(const rom::Rom& rom) {
     metrics.push_back(m);
     finders.push_back(std::make_unique<gfx::TextFinder>(font.value()));
   }
+  std::vector<std::u32string> alike_groups;
+  for (const auto& f : finders) alike_groups.insert(alike_groups.end(), f->alike().begin(), f->alike().end());
   std::vector<const gfx::TextFinder*> list;
   for (const auto& f : finders) list.push_back(f.get());
   const std::lock_guard<std::mutex> lock(mutex_);
   finders_ = std::move(finders);
   metrics_ = std::move(metrics);
+  alike_ = std::move(alike_groups);
+  told_.clear();
   reader_ = std::make_unique<gfx::TextReader>(list);
   for (auto& engine : sources_)
     for (Source& s : engine) s = Source{};
@@ -403,7 +406,7 @@ void HdText::frame(nds::Console& console, bool on) {
             shown[t] = true;
             Text text;
             text.text = r.run.text;
-            if (has_alike(text.text)) {
+            if (has_alike(alike_, text.text)) {
               // A bubble's run (a message) is looked for in all of memory, once
               // a frame at most; a menu's near the last only.
               const bool everywhere = anywhere && r.font == 0;
@@ -516,7 +519,7 @@ void HdText::tell_alike(nds::Console& console, std::u32string& text, bool anywhe
   };
   const auto matches = [&](std::uint32_t at) {
     for (std::size_t i = 0; i < want.size(); ++i)
-      if (!alike(want[i], unit(at + 2 * static_cast<std::uint32_t>(i)))) return false;
+      if (!alike(alike_, want[i], unit(at + 2 * static_cast<std::uint32_t>(i)))) return false;
     return true;
   };
   std::uint32_t found_at = 0;
@@ -529,7 +532,7 @@ void HdText::tell_alike(nds::Console& console, std::u32string& text, bool anywhe
     const std::uint32_t w = bus.read32(at);
     for (std::uint32_t half = 0; half < 2 && found_at == 0; ++half) {
       const char32_t first = static_cast<char32_t>(half != 0 ? w >> 16 : w & 0xFFFF);
-      if (alike(want[0], first) && matches(at + 2 * half)) found_at = at + 2 * half;
+      if (alike(alike_, want[0], first) && matches(at + 2 * half)) found_at = at + 2 * half;
     }
   }
   if (found_at == 0) {
