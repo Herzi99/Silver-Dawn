@@ -25,7 +25,17 @@ and new ways to see the game on a wide screen. It runs on Windows and Linux.
 
 - **Playing a mod:** drop the mod's patch (`.xdelta`) on the window after your
   ROM. Silver Dawn applies it itself (no patching tool needed), writes the
-  patched ROM next to yours, builds it and plays it.
+  patched ROM next to yours, builds it and plays it. A **mod package**
+  (`.sdmod` from Silver Dusk, or a folder or zip with its `.sdmod.json` and
+  patches) holds a patch for each release: Silver Dawn takes the one for your
+  ROM (Europe BO5P or USA BO5E), checks it and your unchanged ROM by their
+  SHA-1, and says so plainly when the mod has no patch for your release.
+- **Mod updates:** a mod installed from a package with an update source (a
+  GitHub repository or a manifest's address) is checked with the program's
+  own update check; the Mods page then shows "Update for <Mod>: x.y to x.z",
+  and one click downloads the new patch for the same release as before
+  (https only, its SHA-1 checked), backs up the mod's save, applies it to your
+  unchanged ROM and sets the mod up again; the save goes on with it.
 - **Making a mod:** the **Silver Dusk** page in the menu, next to Play, opens
   your ROM in Silver Dusk's town builder. The ROM it writes is taken over by
   itself, built for your computer and played.

@@ -16,6 +16,7 @@
 #include "core/version.h"
 #include "debug/asset_dump.h"
 #include "app/vcdiff.h"
+#include "core/sha256.h"
 #include "game_library_host.h"
 #include "nds/program.h"
 #include "imgui.h"
@@ -83,6 +84,12 @@ Launcher::Launcher(App& app) : app_(app) {
   // only.
   if (app_.update.state() == UpdateCheck::State::Idle && app_.settings.toggle(ui::key::kCheckUpdates))
     app_.update.start();
+  // The mods installed from packages, and, with the program's own check,
+  // whether their sources have newer versions.
+  if (!app_.user_data.empty()) installed_mods_ = ui::read_installed_mods(ui::installed_mods_file(app_.user_data));
+  if (app_.mod_update.state() == ModUpdateCheck::State::Idle && app_.settings.toggle(ui::key::kCheckUpdates) &&
+      std::any_of(installed_mods_.begin(), installed_mods_.end(), [](const ui::InstalledMod& m) { return !m.update.empty(); }))
+    app_.mod_update.start(installed_mods_, app_.options.mod_test_local);
   if (const std::string& wanted = app_.options.launcher_page; !wanted.empty()) {
     setup_ = false;
     page_ = wanted == "mods"       ? Page::Mods
@@ -228,6 +235,10 @@ void Launcher::take_file(const std::filesystem::path& path) {
     apply_patch(path);
     return;
   }
+  if (is_mod_package(path)) {
+    install_package(path);
+    return;
+  }
   patch_result_.clear();
   choose_rom(path);
   build_if_needed();
@@ -276,6 +287,167 @@ void Launcher::apply_patch(const std::filesystem::path& patch) {
   log::info("launcher", i18n::fill(kApplied, {utf8(patch.filename()), utf8(written.filename())}));
   choose_rom(written);
   build_if_needed();
+}
+
+std::optional<std::filesystem::path> Launcher::clean_rom_of(const std::string& release) {
+  std::vector<std::filesystem::path> candidates;
+  if (rom_check_.ok && ui::release_of_game(game_code_) == release) candidates.push_back(rom_);
+  for (const KnownGame& game : games_)
+    if (ui::release_of_game(game.game_code) == release &&
+        (game.code_id == kReleaseCode || game.code_id == kAmericanReleaseCode))
+      candidates.push_back(game.rom);
+  for (const std::filesystem::path& rom : candidates) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(rom, ec)) continue;
+    auto known = clean_sha1_.find(rom);
+    if (known == clean_sha1_.end()) {
+      const std::optional<std::string> sha1 = sha1_of_file(rom);
+      known = clean_sha1_.emplace(rom, sha1.value_or(std::string())).first;
+    }
+    if (ui::release_of_clean_sha1(known->second) == release) return rom;
+  }
+  return std::nullopt;
+}
+
+void Launcher::install_package(const std::filesystem::path& path) {
+  patch_failed_ = true;
+  const std::string file = utf8(path.filename());
+  const auto failed = [&](const char* text, std::initializer_list<std::string_view> arguments) {
+    patch_result_ = i18n::trf(text, arguments);
+    log::warning("launcher", i18n::fill(text, arguments));
+  };
+  ModPackage package;
+  std::string error;
+  if (!read_mod_package(path, package, error)) {
+    failed("The mod package {0} cannot be used: {1}.", {file, error});
+    return;
+  }
+  const ui::ModManifest& mod = package.manifest;
+  // The player's release: that of the chosen ROM, else of a game known.
+  std::string release = rom_check_.ok ? ui::release_of_game(game_code_) : std::string();
+  for (const KnownGame& game : games_)
+    if (release.empty()) release = ui::release_of_game(game.game_code);
+  if (release.empty()) {
+    failed("Choose your ROM first: the mod {0} is made from it.", {mod.name});
+    return;
+  }
+  const ui::ModPatch* patch = ui::patch_for_release(mod, release);
+  if (patch == nullptr) {
+    failed("The mod {0} has no patch for your ROM ({1}): it was made for {2} only.",
+           {mod.name, release, ui::releases_text(mod)});
+    return;
+  }
+  const auto bytes = package.files.find(patch->file);
+  if (bytes == package.files.end()) {
+    failed("The package of {0} lacks its patch for your ROM ({1}).", {mod.name, patch->file});
+    return;
+  }
+  const std::optional<std::filesystem::path> clean = clean_rom_of(release);
+  if (!clean) {
+    failed("The mod {0} is made from the unchanged ROM ({1}), which is not among your games: choose it on the Play "
+           "page, then the mod again.",
+           {mod.name, patch->game});
+    return;
+  }
+  const std::filesystem::path out = mod_rom_path(*clean, *patch);
+  if (!install_mod_patch(*clean, *patch, bytes->second, out, error)) {
+    failed("The mod {0} could not be installed: {1}.", {mod.name, error});
+    return;
+  }
+  patch_failed_ = false;
+  constexpr const char* kInstalled = "The mod {0} {1} is installed for your ROM ({2}): {3}.";
+  patch_result_ = i18n::trf(kInstalled, {mod.name, mod.version, release, utf8(out.filename())});
+  log::info("launcher", i18n::fill(kInstalled, {mod.name, mod.version, release, utf8(out.filename())}));
+  installed_mod(ui::InstalledMod{mod.id, mod.version, release, mod.update, mod.name, out});
+}
+
+void Launcher::installed_mod(const ui::InstalledMod& mod) {
+  installed_mods_ = ui::with_installed_mod(installed_mods_, mod);
+  if (!app_.user_data.empty() && !ui::write_installed_mods(ui::installed_mods_file(app_.user_data), installed_mods_))
+    log::warning("launcher", "the list of installed mods could not be written");
+  choose_rom(mod.rom);
+  build_if_needed();
+}
+
+void Launcher::start_mod_update(const ui::ModUpdateFound& found) {
+  if (app_.mod_download.busy() || app_.user_data.empty()) return;
+  const ui::ModPatch* patch = ui::patch_for_release(found.manifest, found.installed.release);
+  if (patch == nullptr) return;
+  mod_updating_ = found;
+  mod_update_result_.clear();
+  const std::filesystem::path file =
+      app_.user_data / "mods" / "download" / std::filesystem::path(std::u8string(patch->file.begin(), patch->file.end()));
+  if (!app_.mod_download.start(found.patch_url, file, app_.options.mod_test_local)) {
+    constexpr const char* kText = "The update of {0} failed: {1}.";
+    mod_update_failed_ = true;
+    mod_update_result_ = i18n::trf(kText, {found.installed.name, app_.mod_download.error()});
+    log::warning("update", i18n::fill(kText, {found.installed.name, app_.mod_download.error()}));
+    mod_updating_.reset();
+  }
+}
+
+void Launcher::poll_mod_update() {
+  if (!mod_updating_ || app_.mod_download.busy()) return;
+  const ModDownload::State state = app_.mod_download.state();
+  if (state != ModDownload::State::Done && state != ModDownload::State::Failed) return;
+  const ui::ModUpdateFound found = *mod_updating_;
+  mod_updating_.reset();
+  const std::filesystem::path file = app_.mod_download.file();
+  const auto give_up = [&](const std::string& why) {
+    constexpr const char* kText = "The update of {0} failed: {1}.";
+    mod_update_failed_ = true;
+    mod_update_result_ = i18n::trf(kText, {found.installed.name, why});
+    log::warning("update", i18n::fill(kText, {found.installed.name, why}));
+    std::error_code ec;
+    std::filesystem::remove(file, ec);
+  };
+  if (state == ModDownload::State::Failed) {
+    give_up(app_.mod_download.error());
+    return;
+  }
+  // GitHub's digest of the asset, where it gives one; the manifest's SHA-1
+  // is checked as the patch is applied.
+  if (!found.patch_sha256.empty() && sha256_of_file(file).value_or(std::string()) != found.patch_sha256) {
+    give_up("the download is not the file GitHub lists");
+    return;
+  }
+  std::vector<std::uint8_t> bytes;
+  {
+    std::ifstream in(file, std::ios::binary);
+    bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  }
+  const ui::ModPatch* patch = ui::patch_for_release(found.manifest, found.installed.release);
+  const std::optional<std::filesystem::path> clean = clean_rom_of(found.installed.release);
+  if (patch == nullptr || !clean) {
+    give_up("your unchanged ROM (" + found.installed.release + ") is not among your games");
+    return;
+  }
+  // The mod's save as it is, kept aside first (saves/before-<id>-<version>/).
+  for (const KnownGame& game : games_) {
+    if (game.rom != found.installed.rom) continue;
+    std::string error;
+    const std::size_t copied = back_up_mod_save(app_.user_data, save_file_name(game.game_code, game.code_id),
+                                                found.installed.id, found.installed.version, error);
+    log::info("update", std::to_string(copied) + " save files of " + found.installed.name + " backed up" +
+                            (error.empty() ? "" : ": " + error));
+  }
+  std::string error;
+  if (!install_mod_patch(*clean, *patch, bytes, found.installed.rom, error)) {
+    give_up(error);
+    return;
+  }
+  std::error_code ec;
+  std::filesystem::remove(file, ec);
+  ui::InstalledMod mod = found.installed;
+  mod.version = found.manifest.version;
+  mod.name = found.manifest.name;
+  if (!found.manifest.update.empty()) mod.update = found.manifest.update;
+  app_.mod_update.forget(mod.id, mod.release);
+  constexpr const char* kUpdated = "{0} is updated to {1}; its save goes on with it, a copy of it is kept.";
+  mod_update_failed_ = false;
+  mod_update_result_ = i18n::trf(kUpdated, {mod.name, mod.version});
+  log::info("update", i18n::fill(kUpdated, {mod.name, mod.version}));
+  installed_mod(mod);
 }
 
 std::filesystem::path Launcher::save_path(std::uint32_t code_id) const {
@@ -559,6 +731,9 @@ LauncherChoice Launcher::run() {
     poll_rebuild();
     app_.update.poll();
     app_.self_update.poll();
+    app_.mod_update.poll();
+    app_.mod_download.poll();
+    poll_mod_update();
     music_.poll();
     // A newer version: downloaded by itself when the player wants that
     // (once a run), and, once it is ready, put in place and started, when
@@ -1096,6 +1271,11 @@ void Launcher::draw_update_card() {
       explain("Ask GitHub now whether a newer version is out.");
     }
   }
+  if (const std::size_t mods = app_.mod_update.found().size(); mods > 0) {
+    menu::small_text(look(), i18n::trf("Newer versions of mods: {0}", {std::to_string(mods)}).c_str());
+    if (button("Show the mods", wide)) page_ = Page::Mods;
+    explain("The Mods page lists the installed mods, with Update for those that have a newer version.");
+  }
   menu::end_card(look());
   ImGui::PopFont();
   ImGui::PopID();
@@ -1425,7 +1605,8 @@ bool Launcher::dialog_open() const {
 
 void Launcher::choose_file(bool patch) {
   static const SDL_DialogFileFilter roms[] = {{"Nintendo DS ROM", "nds"}, {"All files", "*"}};
-  static const SDL_DialogFileFilter patches[] = {{"Patch", "xdelta;vcdiff;delta"}, {"All files", "*"}};
+  static const SDL_DialogFileFilter patches[] = {{"Patch or mod package", "xdelta;vcdiff;delta;sdmod;zip;json"},
+                                                       {"All files", "*"}};
   if (dialog_open()) return;
   std::string folder = rom_.empty() ? std::string() : utf8(rom_.parent_path());
   // The dialog may answer on another thread, after this launcher is gone:
@@ -1713,12 +1894,13 @@ void Launcher::draw_mods() {
   ImGui::BeginChild("play a mod", ImVec2(width, 0), flags, window);
   menu::begin_card(look(), menu::Card::Paper);
   menu::title(look(), "Play a mod");
-  ImGui::TextWrapped("%s", i18n::tr("Choose a patch (.xdelta), or drop it on this window: Silver Dawn makes the mod "
-                                    "from your ROM with it, sets it up and plays it."));
+  ImGui::TextWrapped("%s", i18n::tr("Choose a patch (.xdelta) or a mod package (.sdmod), or drop it on this window: "
+                                    "Silver Dawn makes the mod from your ROM with it, sets it up and plays it."));
   ImGui::BeginDisabled(!rom_check_.ok || dialog_open() || building() || rebuilding());
   if (button("Choose a patch...")) choose_file(true);
   ImGui::EndDisabled();
-  explain("Choose a mod's patch: an .xdelta file, made by Silver Dusk from the European or American ROM.");
+  explain("Choose a mod's patch (.xdelta) or its package (.sdmod, with the patches for the European and the American "
+          "ROM): the one for your ROM is taken.");
   if (!patch_result_.empty()) menu::result(look(), !patch_failed_, patch_result_);
   menu::end_card(look());
   ImGui::EndChild();
@@ -1758,10 +1940,56 @@ void Launcher::draw_mods() {
   menu::end_card(look());
   ImGui::EndChild();
 
+  if (!installed_mods_.empty()) {
+    menu::begin_card(look(), menu::Card::Paper);
+    menu::title(look(), "Installed mods");
+    draw_installed_mods();
+    menu::end_card(look());
+  }
+
   menu::begin_card(look(), menu::Card::Paper);
   menu::title(look(), "My games");
   draw_known_games();
   menu::end_card(look());
+}
+
+void Launcher::draw_installed_mods() {
+  const ModUpdateCheck& check = app_.mod_update;
+  int index = 0;
+  for (const ui::InstalledMod& mod : installed_mods_) {
+    ImGui::PushID(index++);
+    menu::label(look(), i18n::trf("{0} {1} (for the {2} ROM)", {mod.name, mod.version, mod.release}).c_str());
+    const bool updating = mod_updating_ && mod_updating_->installed.id == mod.id && mod_updating_->installed.release == mod.release;
+    if (updating) {
+      menu::progress(look(), -1.0f, std::floor(ImGui::GetFontSize() * 0.6f));
+      menu::small_text(look(), "Downloading...");
+    } else if (const ui::ModUpdateFound* found = check.found_for(mod.id, mod.release)) {
+      menu::small_text(look(), i18n::trf("Update for {0}: {1} to {2}", {mod.name, mod.version, found->manifest.version}).c_str());
+      ImGui::BeginDisabled(app_.mod_download.busy() || building() || rebuilding());
+      if (menu::gold_button(look(), "Update", ImVec2(0, 0), false, true)) start_mod_update(*found);
+      ImGui::EndDisabled();
+      explain("Downloads the mod's new version, applies it to your unchanged ROM and sets it up. Your save of the mod "
+              "goes on with it; a copy of it is kept first.");
+    }
+    ImGui::PopID();
+  }
+  if (!mod_update_result_.empty()) menu::result(look(), !mod_update_failed_, mod_update_result_);
+  const bool sources = std::any_of(installed_mods_.begin(), installed_mods_.end(),
+                                   [](const ui::InstalledMod& m) { return !m.update.empty(); });
+  if (!sources) return;
+  if (check.state() == ModUpdateCheck::State::Checking) {
+    menu::small_text(look(), "Asking the mods' sources...");
+    return;
+  }
+  if (check.state() == ModUpdateCheck::State::Done) {
+    if (check.found().empty()) menu::small_text(look(), "The mods are up to date.");
+    if (!check.problems().empty())
+      menu::small_text(look(), i18n::trf("{0} of them could not be asked (the log says why).",
+                                         {std::to_string(check.problems().size())}).c_str());
+  }
+  if (button("Check the mods for updates")) app_.mod_update.start(installed_mods_, app_.options.mod_test_local);
+  explain("Ask the sources of the installed mods whether a newer version is out. Nothing is downloaded until you "
+          "click Update.");
 }
 
 void Launcher::draw_known_games() {
