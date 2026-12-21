@@ -76,6 +76,8 @@ class MenuWheel {
 
   enum class Shown { Field, Page, Turning, Other };
   static Shown shown(const GuestMemory& memory);
+  // The virtual table of the scene the game runs, or 0 (for the log).
+  static std::uint32_t scene_table(const GuestMemory& memory);
   // In a screen opened from the bar (Shown::Other): the button a turn down
   // presses, kRight along a row, else kDown (up: kLeft or kUp).
   static std::uint32_t next_button(const GuestMemory& memory);

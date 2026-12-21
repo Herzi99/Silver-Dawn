@@ -1,0 +1,85 @@
+// A click of the left mouse button in the game's menu and in battles
+// (Silver Dawn; the setting "Clicks confirm in menus", game/menu_wheel.h):
+// on one of the game's own elements (an icon of the menu's bar, a member's
+// face, an entry of a list, a battle command, the B button at the bottom
+// right, ...) it is the stylus, as a touch there is on a DS: the game
+// selects, opens or goes back as it does for a touch. Elsewhere it is A,
+// which confirms what the mouse wheel chose. A press that moves before it is
+// let go is always the stylus: a drag, as the game takes one (the party's
+// order on the status screen, Djinn from one member to another, ...).
+//
+// The elements are what the game draws for them: its menus and battle
+// commands are 3D, drawn flat (MenuElements::Polygon::flat), and each
+// element is one square-ish polygon with a texture of its own; the panels,
+// the bar's rail and the message box are made of many pieces of one shared
+// texture, and the text is 2D. These were seen in the 3D scenes of the
+// European game (BO5P): the menu's bar (its icons 32 by 32, the B button 24
+// by 32), the screens opened from it (faces 32 by 32, the lists' icons),
+// and a battle's commands (32 by 32). Nothing here depends on the game's
+// addresses: it reads the 3D hardware's picture, the same in every release.
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace bd::game {
+
+class MenuElements {
+ public:
+  struct Polygon {
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // Its box on the screen, in pixels (x1, y1 past it).
+    std::uint32_t texture = 0;          // The texture parameter word.
+    bool flat = false;                  // Drawn without perspective (menus and HUD).
+  };
+  struct Box {
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    bool operator==(const Box&) const = default;
+  };
+  // An element is kLeast to kMost pixels wide and high (the icons are 32,
+  // the B button 24 by 32; a panel's corner pieces are smaller, its middle
+  // pieces longer).
+  static constexpr int kLeast = 12, kMost = 48;
+  static constexpr int kScreenWidth = 256, kScreenHeight = 192;
+
+  // The elements among a frame's polygons: flat, textured, of a texture no
+  // other flat polygon has, of an element's size, on the screen.
+  static std::vector<Box> find(const std::vector<Polygon>& polygons);
+  static bool on(const std::vector<Box>& elements, int x, int y);
+};
+
+class MenuClick {
+ public:
+  struct Point {
+    int x = 0, y = 0;
+  };
+  // DS pixels the pointer moves, while held, before a press is a drag.
+  static constexpr int kDragDistance = 4;
+
+  // A press of the left button. `confirms`: it was taken for the menu
+  // (MenuWheel::clicks() gave kA); `at`: where on the touch screen (none:
+  // off it); `on_element`: there is one of the game's elements there.
+  // Pressed on an element (or not taken for the menu), it is the stylus at
+  // once; else it waits to be let go (A) or moved (a drag).
+  void press(bool confirms, std::optional<Point> at, bool on_element);
+
+  // What the game is to be given, each time the mouse is looked at: whether
+  // the stylus touches and where, and whether A is to be pressed (once, as
+  // a click that waited is let go without moving).
+  struct Given {
+    bool touching = false;
+    Point at;
+    bool confirm = false;
+  };
+  Given sample(bool held, std::optional<Point> at);
+
+  bool waiting() const { return state_ == State::Waiting; }
+  bool dragging() const { return state_ == State::Dragging; }
+
+ private:
+  enum class State { Stylus, Waiting, Dragging };
+  State state_ = State::Stylus;
+  std::optional<Point> start_;
+};
+
+}  // namespace bd::game

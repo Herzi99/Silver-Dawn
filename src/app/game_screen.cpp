@@ -14,6 +14,7 @@
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -605,17 +606,30 @@ void GameScreen::apply_settings(bool first) {
     if (const char* e = std::getenv("SD_MENU_CLICK"))  // For tests: a click in that menu, at X,Y.
       menu_click_ = std::sscanf(e, "%f,%f", &menu_click_x_, &menu_click_y_) == 2;
   if (first)
-    if (const char* e = std::getenv("SD_CLICKS"))  // For tests: left@FRAME,right@FRAME...
-      for (const char* at = e; *at != 0;) {
-        const bool left = std::strncmp(at, "left@", 5) == 0;
-        if (!left && std::strncmp(at, "right@", 6) != 0) break;
-        at += left ? 5 : 6;
-        char* end = nullptr;
-        const unsigned long long frame = std::strtoull(at, &end, 10);
-        if (end == at) break;
-        scripted_clicks_.emplace_back(left, frame);
-        at = *end == ',' ? end + 1 : end;
+    if (const char* e = std::getenv("SD_CLICKS")) {
+      // For tests: KIND@FRAME[:X,Y[>X2,Y2]];... in the window: KIND left,
+      // right, or drag (left, from X,Y to X2,Y2). Without X,Y at SD_CLICK_AT.
+      const std::string list = e;
+      for (std::size_t at = 0; at < list.size();) {
+        const std::size_t end = std::min(list.find(';', at), list.size());
+        const std::string one = list.substr(at, end - at);
+        at = end + 1;
+        ScriptedClick c;
+        char kind[8] = {};
+        unsigned long long frame = 0;
+        const int read = std::sscanf(one.c_str(), "%7[a-z]@%llu:%f,%f>%f,%f", kind, &frame, &c.x, &c.y, &c.to_x, &c.to_y);
+        const std::string k = kind;
+        if (read < 2 || (k != "left" && k != "right" && k != "drag") || (k == "drag" && read < 6)) {
+          log::warning("game", "SD_CLICKS: not understood: " + one);
+          continue;
+        }
+        c.frame = frame;
+        c.button = k == "right" ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+        c.drag = k == "drag";
+        if (read < 4) c.x = c.y = -1;  // At SD_CLICK_AT.
+        scripted_clicks_.push_back(c);
       }
+    }
   if (first)
     if (const char* e = std::getenv("SD_CLICK_AT"))  // For tests: where those clicks are, in the window.
       std::sscanf(e, "%f,%f", &scripted_click_x_, &scripted_click_y_);
@@ -1486,9 +1500,31 @@ bool GameScreen::handle_events() {
               app_.settings.toggle(key::kMenuClicks), menu_shown_.load(),
               menu_open_ || on_djinn || on_treasure || over_slot_ || wheel_view_.is_open(),
               left ? game::MenuWheel::Mouse::Left : game::MenuWheel::Mouse::Right);
-          if (button != 0) {
+          if (left) {
+            // On one of the game's elements the stylus, elsewhere A when let
+            // go without moving (game/menu_click.h).
+            std::optional<game::MenuClick::Point> point;
+            float rx = 0, ry = 0;
+            if (SDL_RenderCoordinatesFromWindow(app_.renderer, event.button.x, event.button.y, &rx, &ry))
+              if (const auto p = gfx::touch_point(screens_, rx, ry, mouse_moves_)) point = game::MenuClick::Point{p->x, p->y};
+            bool on_element = false;
+            std::size_t elements = 0;
+            if (button != 0 && point) {
+              const std::lock_guard<std::mutex> lock(elements_mutex_);
+              on_element = game::MenuElements::on(elements_, point->x, point->y);
+              elements = elements_.size();
+            }
+            left_click_.press(button != 0, point, on_element);
+            if (button != 0) {
+              log::writef(log::Level::Debug, "input", "a left press at %d,%d of the touch screen, %s (%zu elements)",
+                          point ? point->x : -1, point ? point->y : -1,
+                          on_element ? "on one of the game's elements: the stylus"
+                                     : "beside the game's elements: A when let go without moving",
+                          elements);
+              break;
+            }
+          } else if (button != 0) {
             click_button_.store(button);
-            if (left) left_is_button_ = true;
             break;
           }
         }
@@ -1653,18 +1689,26 @@ GameScreen::LiveInput GameScreen::sample_input(const nds::HudPlan& plan) {
     if (SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) >= input::kTriggerThreshold)
       live.held |= input::bit(input::DsButton::R);
   }
-  // The stylus: the left button, on the touch screen, while the window has
-  // the mouse. Off the screen is not touching it.
+  // The widescreen HUD's moved elements, for where the mouse is on the
+  // touch screen. Off the screen is not touching it.
   std::vector<gfx::TouchMove> moves;
   if (wide_hud_ && layout_.wide_screen == 1) moves = touch_moves(plan);
+  mouse_moves_ = moves;
   float wx = 0, wy = 0;
-  const SDL_MouseButtonFlags buttons = SDL_GetMouseState(&wx, &wy);
+  SDL_MouseButtonFlags buttons = SDL_GetMouseState(&wx, &wy);
+  bool has_mouse = SDL_GetMouseFocus() == app_.window;
+  if (scripted_mouse_.on) {
+    wx = scripted_mouse_.x;
+    wy = scripted_mouse_.y;
+    buttons = scripted_mouse_.left ? SDL_BUTTON_LMASK : 0;
+    has_mouse = true;
+  }
   // Over the quick heal's slot the mouse shows a hand: a click there heals.
   {
     bool over = false;
     const std::uint64_t box = slot_box_.load();
     float rx = 0, ry = 0;
-    if (box != 0 && SDL_GetMouseFocus() == app_.window && SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry))
+    if (box != 0 && has_mouse && SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry))
       if (const auto point = gfx::touch_point(screens_, rx, ry, moves)) {
         const auto side = [&](int n) { return static_cast<int>((box >> (16 * n)) & 0xFFFF); };
         over = point->x >= side(0) && point->y >= side(1) && point->x < side(2) && point->y < side(3);
@@ -1675,17 +1719,20 @@ GameScreen::LiveInput GameScreen::sample_input(const nds::HudPlan& plan) {
       SDL_SetCursor(over && hand_cursor_ != nullptr ? hand_cursor_ : SDL_GetDefaultCursor());
     }
   }
-  // A left click that was A in the game's menu or a battle (handle_events)
-  // is no touch, as long as the button is held.
-  if ((buttons & SDL_BUTTON_LMASK) == 0) left_is_button_ = false;
-  if ((buttons & SDL_BUTTON_LMASK) != 0 && !left_is_button_ && SDL_GetMouseFocus() == app_.window) {
+  // The stylus: the left button, on the touch screen, while the window has
+  // the mouse; in the game's menu and battles a click beside its elements is
+  // A instead, when let go (game/menu_click.h).
+  std::optional<game::MenuClick::Point> point;
+  if (has_mouse) {
     float rx = 0, ry = 0;
-    if (SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry)) {
-      if (const auto point = gfx::touch_point(screens_, rx, ry, moves)) {
-        live.touching = true;
-        live.at = *point;
-      }
-    }
+    if (SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry))
+      if (const auto p = gfx::touch_point(screens_, rx, ry, moves)) point = game::MenuClick::Point{p->x, p->y};
+  }
+  const game::MenuClick::Given given = left_click_.sample(has_mouse && (buttons & SDL_BUTTON_LMASK) != 0, point);
+  if (given.confirm) click_button_.store(game::MenuWheel::kA);
+  if (given.touching) {
+    live.touching = true;
+    live.at = {given.at.x, given.at.y};
   }
   return live;
 }
@@ -1756,6 +1803,36 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty(), wheel_pressed_.exchange(false),
                              click_button_.exchange(0));
     menu_shown_.store(menu_wheel_.menu_shown());
+    if (const std::uint32_t table = game::MenuWheel::scene_table(memory); table != scene_table_) {
+      scene_table_ = table;
+      log::writef(log::Level::Debug, "game", "the game's scene now has the virtual table %08X", table);
+    }
+    // The game's elements on the touch screen (game/menu_click.h), while the
+    // menu or a battle is shown and the 3D picture is on the touch screen.
+    std::vector<game::MenuElements::Box> elements;
+    if (menu_wheel_.menu_shown() && !console_->display().main_on_top()) {
+      const nds::GeometryEngine::Frame& frame = console_->geometry().finished();
+      std::vector<game::MenuElements::Polygon> polygons;
+      polygons.reserve(frame.polygons.size());
+      for (const nds::GeometryEngine::Polygon& p : frame.polygons) {
+        if (!p.flat || p.beyond || p.size == 0) continue;
+        game::MenuElements::Polygon box{std::numeric_limits<int>::max(), std::numeric_limits<int>::max(),
+                                        std::numeric_limits<int>::min(), std::numeric_limits<int>::min(), p.texture, true};
+        for (unsigned k = 0; k < p.size; ++k) {
+          const nds::GeometryEngine::Vertex& v = frame.vertices[p.first + k];
+          box.x0 = std::min(box.x0, static_cast<int>(v.x));
+          box.y0 = std::min(box.y0, static_cast<int>(v.y));
+          box.x1 = std::max(box.x1, static_cast<int>(v.x));
+          box.y1 = std::max(box.y1, static_cast<int>(v.y));
+        }
+        polygons.push_back(box);
+      }
+      elements = game::MenuElements::find(polygons);
+    }
+    {
+      const std::lock_guard<std::mutex> lock(elements_mutex_);
+      elements_ = std::move(elements);
+    }
     if (const std::uint32_t began = menu_wheel_.began(); began != 0)
       log::info("input", menu_wheel_.began_click() ? (began == game::MenuWheel::kA ? "a left click confirms (A)"
                                                                                    : "a right click goes back (B)")
@@ -3123,25 +3200,49 @@ void GameScreen::send_menu_click() {
 }
 
 // For tests (SD_CLICKS): a click pressed at its frame and let go a few
-// frames later, as the window's events, which handle_events takes as a
-// player's.
+// frames later, or a drag pressed, moved along and let go, as the window's
+// events, which handle_events takes as a player's; the mouse is where the
+// script put it (sample_input).
 void GameScreen::send_scripted_clicks() {
   if (scripted_click_next_ >= scripted_clicks_.size()) return;
-  const auto [left, frame] = scripted_clicks_[scripted_click_next_];
-  constexpr std::uint64_t kHeldFrames = 6;
-  const bool down = view_.frame >= frame && !scripted_click_down_;
-  const bool up = scripted_click_down_ && view_.frame >= frame + kHeldFrames;
+  const ScriptedClick& c = scripted_clicks_[scripted_click_next_];
+  constexpr std::uint64_t kHeldFrames = 6, kDragFrames = 30, kDragHeldFrames = 40;
+  const float x = c.x < 0 ? scripted_click_x_ : c.x, y = c.y < 0 ? scripted_click_y_ : c.y;
+  const SDL_WindowID window = SDL_GetWindowID(app_.window);
+  const bool down = view_.frame >= c.frame && !scripted_click_down_;
+  const bool up = scripted_click_down_ && view_.frame >= c.frame + (c.drag ? kDragHeldFrames : kHeldFrames);
+  if (c.drag && scripted_click_down_ && !up) {
+    // Along the way, a step each frame.
+    const float part = std::min(1.0f, static_cast<float>(view_.frame - c.frame) / kDragFrames);
+    scripted_mouse_.x = x + (c.to_x - x) * part;
+    scripted_mouse_.y = y + (c.to_y - y) * part;
+    SDL_Event event{};
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    event.motion.windowID = window;
+    event.motion.x = scripted_mouse_.x;
+    event.motion.y = scripted_mouse_.y;
+    SDL_PushEvent(&event);
+    return;
+  }
   if (!down && !up) return;
+  scripted_mouse_.on = true;
+  if (down) {
+    scripted_mouse_.x = x;
+    scripted_mouse_.y = y;
+  }
+  const bool left = c.button == SDL_BUTTON_LEFT;
+  if (left) scripted_mouse_.left = down;
   SDL_Event event{};
   event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-  event.button.windowID = SDL_GetWindowID(app_.window);
-  event.button.button = left ? SDL_BUTTON_LEFT : SDL_BUTTON_RIGHT;
+  event.button.windowID = window;
+  event.button.button = static_cast<Uint8>(c.button);
   event.button.down = down;
   event.button.clicks = 1;
-  event.button.x = scripted_click_x_;
-  event.button.y = scripted_click_y_;
+  event.button.x = scripted_mouse_.x;
+  event.button.y = scripted_mouse_.y;
   log::info("game", std::string("the ") + (left ? "left" : "right") + " button " + (down ? "pressed" : "let go") +
-                        ", for a test");
+                        (c.drag ? " (a drag)" : "") + ", for a test, at " + std::to_string(static_cast<int>(scripted_mouse_.x)) +
+                        "," + std::to_string(static_cast<int>(scripted_mouse_.y)));
   scripted_click_down_ = down;
   if (up) ++scripted_click_next_;
   SDL_PushEvent(&event);

@@ -56,6 +56,7 @@ add_executable(bd_tests
   test_texture_pack.cpp
   test_opening_skip.cpp
   test_menu_wheel.cpp
+  test_menu_click.cpp
   test_psynergy_wheel.cpp
   test_quick_heal.cpp
   test_quick_heal_slot.cpp
