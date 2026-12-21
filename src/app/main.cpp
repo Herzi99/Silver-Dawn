@@ -513,9 +513,10 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
   // The release's code: kept when the release is played; with it, a mod
   // without a game library of its own runs with the release's (below).
   std::optional<nds::Program> reference;
-  if (!a.user_data.empty() && game_code == "BO5P") {
-    const std::filesystem::path code_path = app::release_code_path(a.user_data);
-    if (variant.empty()) {
+  const bool release_code = code_id == app::release_code_of(game_code);
+  if (!a.user_data.empty() && release_code) {
+    const std::filesystem::path code_path = app::release_code_path(a.user_data, game_code);
+    {
       if (!std::filesystem::is_regular_file(code_path, ec)) {
         if (app::save_program_code(code_path, loaded.value())) log::info("game", "the release's code is kept for mods");
         else log::warning("game", "the release's code could not be kept for mods");
@@ -532,9 +533,9 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
       // memory is compared with (not the mod's, which would let a
       // translation run where the mod changed the code). Without the
       // release's code kept, the mod is interpreted.
-      const bool borrowed = !variant.empty() && path == app::game_library_path(a.user_data);
+      const bool borrowed = !release_code && !path.empty() && path == app::release_library_path(a.user_data, game_code);
       if (borrowed) {
-        reference = app::load_program_code(app::release_code_path(a.user_data));
+        reference = app::load_program_code(app::release_code_path(a.user_data, game_code));
         if (!reference)
           log::info("game", "a mod with the release's game library, but the release's code is not kept yet "
                             "(play the original game once): everything is interpreted");

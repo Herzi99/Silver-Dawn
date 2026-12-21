@@ -114,6 +114,12 @@ where it gives one and by the manifest's SHA-1, the mod's save copied to
 mod's ROM replaced in place (written whole first). The mod is then chosen
 again: its save goes on with it as for a mod built again in Silver Dusk.
 
+A mod of either release without a game library of its own plays with its
+release's: a European mod with `game/bright-dawn-game.*`, an American mod
+with the American game's (`game/9bcb2552/`), compared with that release's
+code kept when the original was played (`game/release-code.bin`,
+`game/release-code-BO5E.bin`); what the mod changed is interpreted.
+
 A story patch (`"kind": "story"` in its manifest, made with Silver Dawn Story
 Patch's Patch fertigstellen) goes on from the player's save of the original
 game of its release: the Mods page offers *Continue from my save of the

@@ -1442,6 +1442,21 @@ bool GameScreen::handle_events() {
     scripted_menu_pictures_ = 10;
     log::info("game", "the menu is opened, for a test");
   }
+  if (practice_wanted_.load() && std::getenv("SD_PRACTICE") != nullptr) {
+    // For tests: the choice given (enemy,count,strength) in place of the
+    // window, which waits for the player.
+    practice_wanted_ = false;
+    unsigned enemy = 0;
+    int count = 1, strength = 100;
+    if (std::sscanf(std::getenv("SD_PRACTICE"), "%u,%d,%d", &enemy, &count, &strength) >= 1) {
+      game::PracticeSetup setup;
+      setup.enemies.push_back({enemy, count});
+      setup.strength = strength;
+      practice_.set(setup);
+      log::info("game", "practice battle chosen, for a test: enemy " + std::to_string(enemy) + " x" +
+                            std::to_string(count) + " at " + std::to_string(strength) + "%");
+    }
+  }
   if (practice_wanted_.exchange(false)) {
     menu_first_page_ = MenuPage::Practice;
     menu_open_ = true;

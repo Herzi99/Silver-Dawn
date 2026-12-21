@@ -81,6 +81,8 @@ Launcher::Launcher(App& app) : app_(app) {
     std::vector<std::uint32_t> keep;
     for (const KnownGame& g : games_) keep.push_back(g.code_id);
     keep.push_back(code_id_);
+    // The releases' own, which mods borrow, stay whatever the list holds.
+    keep.push_back(kAmericanReleaseCode);
     if (const std::size_t removed = remove_stale_game_files(app_.user_data / "game", keep); removed > 0)
       log::info("launcher", "removed " + std::to_string(removed) + " files of games set up before that are no longer known");
   }
@@ -526,16 +528,17 @@ void Launcher::check_built_game() {
   log::info("launcher", "game library " + utf8(library_) + ": " +
                             (built_state_ == BuiltState::Ready ? "ready, " : "not usable: ") + built_detail_);
   release_ready_ = borrowed_ = false;
-  if (built_state_ == BuiltState::Ready || !rom_check_.ok || code_id_ == kReleaseCode || game_code_ != "BO5P" ||
+  if (built_state_ == BuiltState::Ready || !rom_check_.ok || code_id_ == release_code_of(game_code_) ||
+      release_code_of(game_code_) == 0 ||
       app_.user_data.empty())
     return;
-  const std::filesystem::path release = game_library_path(app_.user_data);
+  const std::filesystem::path release = release_library_path(app_.user_data, game_code_);
   if (!std::filesystem::is_regular_file(release, ec)) return;
   runtime::GameLibrary release_library;
   if (!release_library.open(release, BD_GAME_KEY)) return;
   release_ready_ = true;
-  if (!std::filesystem::is_regular_file(release_code_path(app_.user_data), ec)) keep_release_code();
-  borrowed_ = std::filesystem::is_regular_file(release_code_path(app_.user_data), ec);
+  if (!std::filesystem::is_regular_file(release_code_path(app_.user_data, game_code_), ec)) keep_release_code();
+  borrowed_ = std::filesystem::is_regular_file(release_code_path(app_.user_data, game_code_), ec);
   log::info("launcher", borrowed_ ? "the mod plays with the release's game library, what it changed interpreted"
                                   : "the mod plays with the release's game library once the original has been played");
 }
@@ -543,12 +546,14 @@ void Launcher::check_built_game() {
 void Launcher::keep_release_code() {
   for (const KnownGame& game : games_) {
     std::error_code ec;
-    if (game.code_id != kReleaseCode || game.game_code != "BO5P" || !std::filesystem::is_regular_file(game.rom, ec)) continue;
+    if (game.game_code != game_code_ || game.code_id != release_code_of(game.game_code) ||
+        !std::filesystem::is_regular_file(game.rom, ec))
+      continue;
     Result<rom::Rom> rom = rom::Rom::open(game.rom);
     if (!rom) continue;
     Result<nds::Program> program = nds::program_from_rom(rom.value());
-    if (!program || program_code_id(program.value()) != kReleaseCode) continue;
-    if (save_program_code(release_code_path(app_.user_data), program.value())) {
+    if (!program || program_code_id(program.value()) != release_code_of(game.game_code)) continue;
+    if (save_program_code(release_code_path(app_.user_data, game.game_code), program.value())) {
       log::info("launcher", "the release's code is kept for mods, from " + utf8(game.rom));
       return;
     }

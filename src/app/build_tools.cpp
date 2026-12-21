@@ -140,8 +140,21 @@ std::string save_file_name(std::string_view game_code, std::uint32_t code_id) {
   return std::string(game_code) + (variant.empty() ? "" : "-" + variant) + ".sav";
 }
 
-std::filesystem::path release_code_path(const std::filesystem::path& user_data) {
-  return user_data / "game" / "release-code.bin";
+std::uint32_t release_code_of(std::string_view game_code) {
+  return game_code == "BO5P" ? kReleaseCode : game_code == "BO5E" ? kAmericanReleaseCode : 0;
+}
+
+std::filesystem::path release_library_path(const std::filesystem::path& user_data, std::string_view game_code) {
+  const std::uint32_t release = release_code_of(game_code);
+  if (release == 0) return {};
+  return game_library_build_path(user_data, release);
+}
+
+std::filesystem::path release_code_path(const std::filesystem::path& user_data, std::string_view game_code) {
+  // Each release has its own file; the American one's is named by its game code.
+  // both-releases: the European one keeps the name it always had.
+  if (game_code == "BO5P") return user_data / "game" / "release-code.bin";
+  return user_data / "game" / ("release-code-" + std::string(game_code) + ".bin");
 }
 
 namespace {
@@ -492,8 +505,7 @@ std::filesystem::path game_library_path(const std::filesystem::path& user_data, 
     const std::filesystem::path own = user_data / "game" / variant / runtime::GameLibrary::file_name();
     if (std::filesystem::is_regular_file(own, ec)) return own;
   }
-  if (game_code != "BO5P") return {};
-  return game_library_path(user_data);
+  return release_library_path(user_data, game_code);
 }
 
 }  // namespace bd::app
