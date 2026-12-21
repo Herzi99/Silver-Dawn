@@ -3,25 +3,19 @@
 
 ## Novedades
 
-- Silver Dawn ahora funciona también con la versión americana del juego (ROM de EE. UU.), con todo lo que hace la europea: curación rápida, rueda de Psinergia, tu grupo detrás de ti, seguimientos, campo de entrenamiento y columna lateral.
-- Un nuevo lanzador al estilo de Dark Dawn. Las actualizaciones llegan con un clic: las partidas se copian antes y los mods siguen funcionando.
-- Campo de entrenamiento en el taller de Patcher: el guarda prepara tus propios combates, con los enemigos, su fuerza y tu grupo a tu gusto.
-- Seguimiento de Djinn y cofres: cada Djinn por elemento con dónde encontrarlo, cada cofre por lugar en el orden de la historia.
-- Curación rápida: un clic en el icono de curación arriba a la derecha, o R, cura al grupo con su propia Psinergia curativa y revive a los caídos si alguien puede.
-- La rueda del ratón abre el menú y recorre páginas, listas, submenús y órdenes de combate. Un clic en la rueda vuelve atrás.
-- Tu grupo te sigue por el mapa y se oculta cuando trepas o viajas.
-- 5 idiomas, según tu sistema: inglés, alemán, francés, italiano y español.
-- Silver Dusk: muros de 10 pueblos originales, piezas de decoración sueltas, puestos, tiendas y pozos que se pueden girar, fuentes con agua que corre, caminos con bordillo y una página de traducciones.
+- La versión americana (ROM US) ya tiene todas las funciones de la europea: curación rápida, rueda de Psinergía, tu grupo detrás de ti, rastreadores, campo de entrenamiento, PV de los enemigos, columna lateral y todos los ajustes. Quien tenga una ROM US la recibe con Actualizar ahora, como todos.
+- Mods para ambas versiones: un paquete de mod trae el parche para tu ROM (EU o US), y los mods US también funcionan con el juego compilado.
+- Actualizaciones de mods: la página Mods avisa cuando un mod instalado tiene una versión más nueva, y un clic la instala. La partida del mod se copia antes.
+- Clics en los menús: en el menú del juego y en combate, un clic izquierdo confirma (A) y uno derecho vuelve atrás (B). Los personajes de la pantalla de estado se pueden arrastrar. Activado de serie (Ajustes, Juego).
+- Texto HD: bocadillos, menús, tiendas y combates muestran texto nítido al tamaño de tu ventana. Activado de serie (Ajustes, Imagen).
 
 ## Mejoras
 
-- Mejores valores por defecto: pantalla ancha sin franjas negras, una disposición para monitores anchos y un 3D tan fluido como tu pantalla. Los ajustes que cambiaste se mantienen.
-- El menú del juego (Esc) con el aspecto del lanzador.
-- Los mods empiezan enseguida, y un mod reconstruido conserva su partida.
+- Panorámico: la lente de Revelar, el marco de una Psinergía de campo y el destello de color de una invocación llegan también a los lados.
+- Una actualización descargada se instala también en la página de configuración, antes de que tu ROM esté lista.
+- El filtro Pixel art suavizado (xBR) ya no está; si lo usabas, tienes el ajuste por defecto.
 
 ## Corregido
 
-- El seguimiento de cofres nombra bien cada lugar con la ROM de EE. UU.
-- Al aire libre, el menú de Psinergia ya no muestra una casilla vacía para R.
-- La pantalla de título ya no va a trompicones y el sonido ya no chisporrotea.
-- El sonido sigue limpio tras Alt+Intro y el menú Esc.
+- El menú de Psinergía ya no muestra una casilla vacía para R, tampoco al aire libre.
+- El rastreador de cofres nombra bien cada lugar con la ROM US.

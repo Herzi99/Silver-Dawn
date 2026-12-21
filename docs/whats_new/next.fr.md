@@ -3,25 +3,19 @@
 
 ## Nouveautés
 
-- Silver Dawn marche maintenant aussi avec la version américaine du jeu (ROM US), avec tout ce que fait l'européenne : soin rapide, roue de Psynergie, équipe qui vous suit, suivis, terrain d'entraînement et colonne latérale.
-- Un nouveau lanceur dans le style de Dark Dawn. Les mises à jour arrivent en un clic : les sauvegardes sont copiées d'abord, les mods continuent de marcher.
-- Terrain d'entraînement dans l'atelier de Patcher : le gardien prépare vos propres combats, avec les ennemis, leur force et votre équipe au choix.
-- Suivi des Djinns et des coffres : chaque Djinn par élément avec l'endroit où le trouver, chaque coffre par lieu dans l'ordre de l'histoire.
-- Soin rapide : un clic sur l'icône de soin en haut à droite, ou R, soigne l'équipe avec ses propres Psynergies de soin et ranime les membres K.O. si quelqu'un le peut.
-- La molette de la souris ouvre le menu et fait défiler pages, listes, sous-menus et commandes de combat. Un clic sur la molette revient en arrière.
-- Votre équipe vous suit sur le terrain et se cache quand vous grimpez ou voyagez.
-- 5 langues, choisies selon votre système : anglais, allemand, français, italien et espagnol.
-- Silver Dusk : murs de 10 villes d'origine, éléments de décor un par un, étals, tentes et puits orientables, fontaines à l'eau qui coule, chemins avec bordure et une page de traductions.
+- La version américaine (ROM US) a maintenant toutes les fonctions de la version européenne : soin rapide, roue de Psynergie, ton équipe derrière toi, suivis, terrain d'entraînement, PV des ennemis, colonne latérale et tous les réglages. Les joueurs US l'obtiennent avec Mettre à jour, comme tout le monde.
+- Mods pour les deux versions : un paquet de mod apporte le patch pour ta ROM (EU ou US), et les mods US tournent aussi avec le jeu construit.
+- Mises à jour des mods : la page Mods indique quand un mod installé a une version plus récente, et un clic l'installe. La sauvegarde du mod est copiée avant.
+- Clics dans les menus : dans le menu du jeu et en combat, un clic gauche confirme (A) et un clic droit revient (B). Les personnages de l'écran de statut peuvent être glissés. Activé par défaut (Paramètres, Jeu).
+- Texte HD : bulles, menus, boutiques et combats affichent un texte net à la taille de ta fenêtre. Activé par défaut (Paramètres, Image).
 
 ## Améliorations
 
-- De meilleurs réglages par défaut : écran large sans bandes noires, une disposition pour les écrans larges et une 3D aussi fluide que votre écran. Les réglages que vous avez changés restent.
-- Le menu du jeu (Échap) dans le style du lanceur.
-- Les mods démarrent tout de suite, et un mod reconstruit garde sa sauvegarde.
+- Écran large : la lentille de Révélation, le cadre d'une Psynergie de terrain et l'éclair de couleur d'une invocation couvrent aussi les côtés.
+- Une mise à jour téléchargée s'installe aussi sur la page de configuration, avant que ta ROM soit prête.
+- Le filtre Pixel art lissé (xBR) a disparu ; si tu l'utilisais, tu as le réglage par défaut.
 
 ## Corrigé
 
-- Le suivi des coffres nomme bien chaque lieu avec la ROM US.
-- Dehors, le menu Psynergie n'affiche plus de case vide pour R.
-- L'écran titre ne saccade plus et le son ne grésille plus.
-- Le son reste propre après Alt+Entrée et le menu Échap.
+- Le menu Psynergie n'affiche plus de case vide pour R, dehors non plus.
+- Le suivi des coffres nomme chaque lieu correctement avec la ROM US.

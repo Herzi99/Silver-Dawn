@@ -213,6 +213,22 @@ std::vector<Recommendation> apply_at_start(platform::Settings& settings, const M
     if (!programs(settings, r.key) || settings.value(r.key) == r.value) continue;
     if (settings.set(r.key, r.value).ok()) note(r.key, r.why);
   }
+  // Once for everybody: full screen and the side column (see
+  // kFullScreenColumnVersion), not left to the program afterwards.
+  if (settings.number(key::kRecommended) < kFullScreenColumnVersion) {
+    const auto once = [&](std::string_view k, std::string_view value, const std::string& why) {
+      if (settings.overridden(k) || settings.value(k) == value || !settings.set(k, std::string(value)).ok()) return;
+      changed.erase(std::remove_if(changed.begin(), changed.end(), [&](const Recommendation& r) { return r.key == k; }),
+                    changed.end());
+      changed.push_back({std::string(k), std::string(value), why});
+    };
+    once(key::kFullscreen, "on", "full screen for everybody, once");
+    // On a display too narrow for the column (4:3, 5:4), its own
+    // recommendation stays.
+    const bool narrow = machine.display_width > 0 && machine.display_height > 0 &&
+                        static_cast<double>(machine.display_width) / machine.display_height < 1.5;
+    if (!narrow) once(key::kArrangement, "side_column", "the side column for everybody, once");
+  }
   if (!settings.overridden(key::kRecommended)) (void)settings.set(key::kRecommended, std::to_string(kVersion));
   return changed;
 }
