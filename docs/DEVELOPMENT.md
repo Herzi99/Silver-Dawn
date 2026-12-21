@@ -132,11 +132,11 @@ original's save is checked too (`ui::original_save_problem`): one with a
 flag set that only mods use (0x1000–0x13ff, 0x1c00–0x1dff) or standing in one
 of the areas own towns are built in is refused.
 
-The package holds Silver Dawn Story Patch in a folder of its own (`Silver
-Dawn Story Patch/`) when the Silver Dusk release the CI takes has the
-program (`SilverDawnStoryPatch.exe`, `silverdawn-storypatch`); without it
-the package is made without the folder, and the Mods page shows no button
-for it.
+Silver Dawn Story Patch is never part of a package: if the Silver Dusk
+release the CI takes has the program (`SilverDawnStoryPatch.exe`,
+`silverdawn-storypatch`), the package step takes it out. The Mods page
+shows its button only when a `Silver Dawn Story Patch/` folder with it is
+next to the program (a developer's own install).
 
 Without a window: `silver-dawn --install-mod <package> <clean ROM>` and
 `silver-dawn --update-mods <mods.txt> <clean ROM>`; with
