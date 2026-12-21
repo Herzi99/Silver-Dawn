@@ -508,6 +508,14 @@ TEST(display_windows) {
   f.reg(DisplayEngine::kWindowOutside, 2, 0x21);
   f.draw(6);
   CHECK(f.at(8, 3) == kRed && f.at(7, 3) == rgb(31, 0, 0));
+  // Silver Dawn: the windows at a place of the screen, by the registers (for
+  // the HD text, between frames).
+  f.reg(DisplayEngine::kWindowAcross, 2, 8u << 8 | 16);
+  f.reg(DisplayEngine::kWindowAcross + 4, 2, 2u << 8 | 5);
+  CHECK(f.engine.shown_at(8, 2) == 0x01 && f.engine.shown_at(15, 4) == 0x01);
+  CHECK(f.engine.shown_at(8, 5) == 0x21 && f.engine.shown_at(16, 3) == 0x21 && f.engine.shown_at(7, 1) == 0x21);
+  f.control(0 | show(0) | kPicture);
+  CHECK(f.engine.shown_at(0, 0) == 0x3F);
 }
 
 TEST(display_tiles_through_a_matrix) {

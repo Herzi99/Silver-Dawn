@@ -308,9 +308,10 @@ void HdText::frame(nds::Console& console, bool on) {
         read_sprites(console, engine, sources[kSprites]);
         nds::DisplayEngine& e = engine == 0 ? display.main_engine() : display.second_engine();
         const std::uint32_t control = e.control();
-        // The picture shown as such, with no window: else it is left alone.
-        if (((control >> nds::DisplayEngine::kDisplayModeShift) & 3) != 1 ||
-            (control & (nds::DisplayEngine::kWindow0 | nds::DisplayEngine::kWindow1 | nds::DisplayEngine::kSpriteWindow)) != 0)
+        // The picture shown as such, with no window that sprites make: else
+        // it is left alone (windows 0 and 1: a text shows where its layer is
+        // in them).
+        if (((control >> nds::DisplayEngine::kDisplayModeShift) & 3) != 1 || (control & nds::DisplayEngine::kSpriteWindow) != 0)
           continue;
         const std::uint32_t blend = console.bus().read32(nds::DisplayEngine::kBases[engine] + nds::DisplayEngine::kBlendControl);
         const unsigned effect = (blend >> 6) & 3, eva = std::min(16u, (blend >> 16) & 31u);
@@ -368,6 +369,16 @@ void HdText::frame(nds::Console& console, bool on) {
               priority = sprite >= 0 ? (console.bus().sprite_memory()[engine * 0x400 + sprite * 8 + 5] >> 2) & 3 : 0;
             }
             if (unread_over(priority, layer)) { ++why[2]; continue; }
+            // In the windows: all of it where its layer shows.
+            {
+              const int x1 = std::clamp(r.run.left, 0, kWidth - 1), x2 = std::clamp(r.run.right - 1, 0, kWidth - 1);
+              const int y1 = std::clamp(top, 0, kHeight - 1), y2 = std::clamp(top + cell - 1, 0, kHeight - 1);
+              const unsigned bit = 1u << layer;
+              if ((e.shown_at(x1, y1) & e.shown_at(x2, y1) & e.shown_at(x1, y2) & e.shown_at(x2, y2) & bit) == 0) {
+                ++why[5];
+                continue;
+              }
+            }
             int pixels = 0, covered = 0;
             for (int y = std::max(0, r.run.top - 1); y < std::min(kRows, r.run.top + cell + 2); ++y)
               for (int x = std::max(0, r.run.left - 2); x < std::min(kWidth, r.run.right + 2); ++x) {
@@ -469,7 +480,7 @@ void HdText::frame(nds::Console& console, bool on) {
                                 ": effect skips " + std::to_string(why[0]) + ", off " + std::to_string(why[1]) + ", under " +
                                 std::to_string(why[2]) + ", covered " + std::to_string(why[3]) + ", drawn " +
                                 std::to_string(why[4]) + ", hidden pixels " + std::to_string(bits) + ", hiding " +
-                                std::to_string(e.hiding()) + ", blend " + std::to_string(blend & 0xFFFF) +
+                                std::to_string(e.hiding()) + ", outside windows " + std::to_string(why[5]) + ", blend " + std::to_string(blend & 0xFFFF) +
                                 ", bldy " + std::to_string(e.blend_brightness()) + ", master " + std::to_string(brightness) + texts);
         }
         hidden[static_cast<std::size_t>(engine)] = std::move(mask);
@@ -602,7 +613,7 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
       // between them kept: else the HD font, a little narrower or wider
       // than the DS one, would leave a hole before the word or run into it.
       if (before != nullptr && !t.digits && before->engine == t.engine && before->layer == t.layer &&
-          std::abs(t.top - before->top) <= 2 && t.left >= before->right && t.left - before->right <= m.space + 4)
+          std::abs(t.top - before->top) <= 2 && t.left >= before->right && t.left - before->right <= m.space + 6)
         x = before_end + static_cast<float>(t.left - before->right) * px;
       const float ascent = font_->GetFontBaked(size)->Ascent;
       const float y = static_cast<float>(r.y + (t.top + m.baseline) * s) * k + ay - ascent;

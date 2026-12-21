@@ -325,6 +325,11 @@ class DisplayEngine {
   // field so, under them, with its text: nds::Display): all is drawn then.
   void set_hiding(bool on) { hiding_ = on; }
   bool hiding() const { return hiding_; }
+  // Silver Dawn: the six bits of the window (0 and 1, else the outside) at
+  // x, y of the screen by its registers as they are now, as each line of a
+  // frame takes them (the window the sprites make is not known here: it
+  // counts as the outside).
+  unsigned shown_at(int x, int y) const;
   bool hidden_pixel(unsigned layer, int line, int x) const {
     if (!hiding_ || hidden_pixels_.empty() || x < 0 || x >= kWidth || line < 0 || line >= kHeight) return false;
     const std::size_t at = (static_cast<std::size_t>(line) * kHiddenLayers + layer) * kHiddenWords + static_cast<std::size_t>(x) / 32;

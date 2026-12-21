@@ -139,6 +139,20 @@ unsigned DisplayEngine::shown_inside(int x) const {
   return window_outside_ & 0x3Fu;
 }
 
+unsigned DisplayEngine::shown_at(int x, int y) const {
+  if ((control_ & (kWindow0 | kWindow1 | kSpriteWindow)) == 0) return 0x3F;
+  for (unsigned n = 0; n < 2; ++n) {
+    if ((control_ & (kWindow0 << n)) == 0) continue;
+    // On from line y1 up to line y2 (round past the frame's end if y2 is less).
+    const int y1 = window_y1_[n], y2 = window_y2_[n];
+    const bool on_line = y1 <= y2 ? (y >= y1 && y < y2) : (y >= y1 || y < y2);
+    if (!on_line) continue;
+    const int left = std::min(window_x1_[n], window_x2_[n]), right = std::max(window_x1_[n], window_x2_[n]);
+    if ((x >= left && x < right) != window_flipped_[n]) return (window_inside_ >> (8 * n)) & 0x3Fu;
+  }
+  return window_outside_ & 0x3Fu;
+}
+
 void DisplayEngine::place(unsigned background, int x, std::uint32_t colour, bool from_3d, std::uint8_t alpha) {
   if ((shown_inside(x) & (1u << background)) == 0) return;
   Dot dot;
