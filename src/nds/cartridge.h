@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <vector>
 
 #include "core/bytes.h"
 #include "nds/arm9_io.h"
@@ -33,6 +34,15 @@ class Cartridge {
   // Without one the slot is empty.
   void insert(ByteSpan rom) { rom_ = rom; }
   bool inserted() const { return !rom_.empty(); }
+
+  // Silver Dawn: bytes read in place of the ROM's from `offset` on, for a
+  // file of the game that is changed (game/r_shortcut.h). Past the ROM's
+  // end too: there the cartridge reads as if it were longer (and as an
+  // empty slot elsewhere past its end). A later change goes over an
+  // earlier one where they meet.
+  void change(std::uint32_t offset, std::vector<std::uint8_t> bytes);
+  // Where the changes end (0 without any).
+  std::uint32_t changes_end() const { return changed_to_; }
 
   // Registers: slot control (0x040001A0), transfer control (0x040001A4), the
   // command (0x040001A8, eight bytes) and data in (0x04100010).
@@ -76,6 +86,12 @@ class Cartridge {
   bool word_ready_ = false;
   bool pumping_ = false;
   Statistics statistics_;
+  struct Change {
+    std::uint32_t offset = 0;
+    std::vector<std::uint8_t> bytes;
+  };
+  std::vector<Change> changes_;
+  std::uint32_t changed_from_ = ~std::uint32_t{0}, changed_to_ = 0;  // What the changes cover, together.
 };
 
 }  // namespace bd::nds

@@ -175,6 +175,112 @@ Result<std::vector<std::uint8_t>> lz40_decompress_file(ByteSpan in) {
   return decoded;
 }
 
+std::vector<std::uint8_t> lz40_compress(ByteSpan in) {
+  constexpr std::size_t kFarthest = 0xFFF, kLongest = 0x110 + 0xFFFF;
+  const std::size_t n = in.size();
+  // The longest match at each place, and how far back it is: of the last
+  // kLz40ChainSteps places with the same two bytes.
+  std::vector<std::int32_t> latest(1u << 16, -1), before(n, -1);
+  std::vector<std::uint32_t> longest(n, 0), distance(n, 0);
+  for (std::size_t at = 0; at + 1 < n; ++at) {
+    const std::size_t pair = static_cast<std::size_t>(in[at]) | static_cast<std::size_t>(in[at + 1]) << 8;
+    const std::size_t most = std::min(kLongest, n - at);
+    std::size_t best = 0, steps = 0;
+    for (std::int32_t from = latest[pair]; from >= 0 && at - static_cast<std::size_t>(from) <= kFarthest &&
+                                           steps < kLz40ChainSteps;
+         from = before[static_cast<std::size_t>(from)], ++steps) {
+      std::size_t length = 0;
+      while (length < most && in[static_cast<std::size_t>(from) + length] == in[at + length]) ++length;
+      if (length > best) {
+        best = length;
+        distance[at] = static_cast<std::uint32_t>(at - static_cast<std::size_t>(from));
+        if (length == most) break;
+      }
+    }
+    longest[at] = static_cast<std::uint32_t>(best);
+    before[at] = latest[pair];
+    latest[pair] = static_cast<std::int32_t>(at);
+  }
+  // The fewest bits from each place to the end, from the end back: a
+  // literal is 9 (its flag and its byte), a back-reference 17, 25 or 33 by
+  // its length (2 to 15, to 271, longer). Any length up to the longest match
+  // can be taken; within a kind of length, the cost is the same.
+  const auto bits = [](std::size_t length) -> std::uint64_t { return length < 0x10 ? 17 : length < 0x110 ? 25 : 33; };
+  std::vector<std::uint64_t> cost(n + 1, 0);
+  std::vector<std::uint32_t> take(n, 1);
+  for (std::size_t at = n; at-- > 0;) {
+    std::uint64_t best = 9 + cost[at + 1];
+    std::uint32_t taken = 1;
+    const std::size_t most = longest[at];
+    const auto consider = [&](std::size_t length) {
+      const std::uint64_t c = bits(length) + cost[at + length];
+      if (c < best) {
+        best = c;
+        taken = static_cast<std::uint32_t>(length);
+      }
+    };
+    for (std::size_t length = 2; length <= std::min<std::size_t>(most, 0x10F); ++length) consider(length);
+    if (most >= 0x110) {
+      consider(0x110);
+      consider(most);
+    }
+    cost[at] = best;
+    take[at] = taken;
+  }
+
+  std::vector<std::uint8_t> out;
+  out.reserve(n / 2 + 16);
+  // The header: the type, and the size in 24 bits, or 0 and the size in 32.
+  const bool extended = n == 0 || n > 0xFFFFFF;
+  out.push_back(0x40);
+  for (int shift = 0; shift < 24; shift += 8) out.push_back(static_cast<std::uint8_t>(extended ? 0 : n >> shift));
+  if (extended)
+    for (int shift = 0; shift < 32; shift += 8) out.push_back(static_cast<std::uint8_t>(n >> shift));
+  std::size_t flags_at = 0;
+  unsigned bit = 0;
+  std::vector<std::size_t> flag_bytes;
+  const auto token = [&](bool reference) {
+    if (bit == 0) {
+      flags_at = out.size();
+      flag_bytes.push_back(flags_at);
+      out.push_back(0);
+      bit = 0x80;
+    }
+    if (reference) out[flags_at] = static_cast<std::uint8_t>(out[flags_at] | bit);
+    bit >>= 1;
+  };
+  for (std::size_t at = 0; at < n;) {
+    const std::size_t length = take[at];
+    if (length == 1) {
+      token(false);
+      out.push_back(in[at++]);
+      continue;
+    }
+    token(true);
+    // Lengths 2 to 15 in the word; longer ones in one byte more (+16) or
+    // two (+272).
+    const std::size_t code = length < 0x10 ? length : length < 0x110 ? 0 : 1;
+    const std::size_t word = static_cast<std::size_t>(distance[at]) << 4 | code;
+    out.push_back(static_cast<std::uint8_t>(word));
+    out.push_back(static_cast<std::uint8_t>(word >> 8));
+    if (code == 0) {
+      out.push_back(static_cast<std::uint8_t>(length - 0x10));
+    } else if (code == 1) {
+      out.push_back(static_cast<std::uint8_t>(length - 0x110));
+      out.push_back(static_cast<std::uint8_t>((length - 0x110) >> 8));
+    }
+    at += length;
+  }
+  // The end: a back-reference of distance 0 (the word 0), as the game's own
+  // files end; the game's decoder stops there.
+  token(true);
+  out.push_back(0);
+  out.push_back(0);
+  // Flag bytes are stored negated.
+  for (const std::size_t at : flag_bytes) out[at] = static_cast<std::uint8_t>(0x100u - out[at]);
+  return out;
+}
+
 Result<std::vector<std::uint8_t>> blz_decompress(ByteSpan in) {
   static constexpr char kScheme[] = "BLZ";
   if (in.size() < 8) return corrupt(kScheme, "missing trailer");

@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cstdint>
 #include <initializer_list>
+#include <vector>
 
 #include "nds/arm9_io.h"
 #include "nds/geometry_engine.h"
@@ -949,4 +950,62 @@ TEST(geometry_room_for_more_polygons_than_the_ds_counts_as_full) {
   CHECK(f.g.most_polygons() == 4 * GeometryEngine::kMostPolygons);
   f.g.set_room(3);  // Not a choice: the next lower one.
   CHECK(f.g.most_polygons() == 2 * GeometryEngine::kMostPolygons);
+}
+
+TEST(polygons_left_out_only_in_a_frame_with_the_polygon_that_tells_it) {
+  Fixture f;
+  f.send(GeometryEngine::kViewport, {kWholeScreen});
+  GeometryEngine::LeftOut left_out;
+  left_out.when = 0x31330C80;
+  left_out.hide = {0x31330D80, 0x31230F00};
+  f.g.set_left_out(left_out);
+  const auto triangle = [&](std::uint32_t texture) {
+    f.send(GeometryEngine::kTextureParameters, {texture});
+    f.begin(GeometryEngine::kTriangles, kBoth);
+    f.v(-W, -W);
+    f.v(W, -W);
+    f.v(0, W);
+  };
+  // A frame without it: nothing is left out.
+  triangle(0x31330D80);
+  triangle(0x31230F00);
+  f.swap();
+  CHECK(f.g.left_out_last() == 0);
+  CHECK(f.g.finished().polygons.size() == 2 && f.g.finished().polygons[0].size == 3 &&
+        f.g.finished().polygons[1].size == 3);
+  // With it: the two to hide, not the one that tells it nor another.
+  triangle(0x31330D80);
+  triangle(0x31330C80);
+  triangle(0x31230E80);
+  triangle(0x31230F00);
+  CHECK(f.g.counts() == 0x000C0004);
+  f.swap();
+  CHECK(f.g.left_out_last() == 2);
+  const std::vector<Polygon>& p = f.g.finished().polygons;
+  REQUIRE(p.size() == 4);
+  CHECK(p[0].size == 0 && p[1].size == 3 && p[2].size == 3 && p[3].size == 0);
+  // Not a polygon with perspective of that texture.
+  f.send(GeometryEngine::kMatrixMode, {0});
+  GeometryEngine::Matrix projection = GeometryEngine::kIdentity;
+  projection[11] = -W;
+  projection[15] = 0;
+  for (std::int32_t value : projection) f.send(GeometryEngine::kMatrixLoad4x4, {static_cast<std::uint32_t>(value)});
+  f.send(GeometryEngine::kMatrixMode, {1});
+  f.send(GeometryEngine::kTextureParameters, {0x31330D80});
+  f.begin(GeometryEngine::kTriangles, kBoth);
+  f.v(-W, -W, -2 * W);
+  f.v(W, -W, -2 * W);
+  f.v(0, W, -2 * W);
+  f.send(GeometryEngine::kMatrixMode, {0});
+  f.send(GeometryEngine::kMatrixIdentity);
+  f.send(GeometryEngine::kMatrixMode, {1});
+  triangle(0x31330C80);
+  f.swap();
+  CHECK(f.g.left_out_last() == 0);
+  // Switched off.
+  f.g.set_left_out({});
+  triangle(0x31330C80);
+  triangle(0x31330D80);
+  f.swap();
+  CHECK(f.g.left_out_last() == 0 && f.g.finished().polygons[1].size == 3);
 }

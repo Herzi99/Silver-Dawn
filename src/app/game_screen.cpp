@@ -22,6 +22,7 @@
 #include "core/log.h"
 #include "core/version.h"
 #include "debug/frame_log.h"
+#include "game/r_shortcut.h"
 #include "gfx/png_file.h"
 #include "gfx/screen_image.h"
 #include "imgui.h"
@@ -1742,6 +1743,24 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
         have_player_r_ = false;
         cure_frames_ = 0;
       }
+    }
+    // The R shortcut is gone (game/r_shortcut.h): kept empty while the
+    // menu's bar shows (before any of its screens shows the shortcuts), on
+    // the screen of a member's Psynergy R's tab and box are left out of the
+    // picture, and R puts nothing on R there (while they are left out).
+    if (game::QuickHeal::known_game(memory)) {
+      const game::MenuWheel::Shown shown = game::MenuWheel::shown(memory);
+      if (shown == game::MenuWheel::Shown::Page && game::read16(memory, game::QuickHeal::kShortcutR) != 0) {
+        game::write16(memory, game::QuickHeal::kShortcutR, 0);
+        player_r_ = 0;
+      }
+      const bool menu = shown != game::MenuWheel::Shown::Field && game::BattleEnemies::read(memory).empty();
+      nds::GeometryEngine::LeftOut left_out;
+      if (menu) left_out = {game::RShortcut::kTabL, {game::RShortcut::kTabR, game::RShortcut::kBoxR, 0, 0}};
+      console_->geometry().set_left_out(left_out);
+      if (menu && console_->geometry().left_out_last() != 0) held &= ~kQuickHealButton;
+    } else {
+      console_->geometry().set_left_out({});
     }
     slot_on_ = on;
     slot_usable_ = on && (game::QuickHeal::can_heal(party) || game::QuickHeal::can_revive(party));

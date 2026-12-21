@@ -1,5 +1,7 @@
 #include "nds/cartridge.h"
 
+#include <algorithm>
+
 namespace bd::nds {
 namespace {
 
@@ -21,6 +23,13 @@ constexpr u32 kControlWritable = 0xDF7F7FFF;
 constexpr u32 kProtectedEnd = 0x8000;
 
 }  // namespace
+
+void Cartridge::change(u32 offset, std::vector<std::uint8_t> bytes) {
+  if (bytes.empty()) return;
+  changed_from_ = std::min(changed_from_, offset);
+  changed_to_ = std::max(changed_to_, offset + static_cast<u32>(bytes.size()));
+  changes_.push_back({offset, std::move(bytes)});
+}
 
 void Cartridge::attach(Arm9Io& io) {
   io.add(0x040001A0, 2, [this] { return slot_control_; },
@@ -91,15 +100,24 @@ u32 Cartridge::next_word() {
       address_ += 4;
       if (!inserted()) return kNoData;
       if (address < kProtectedEnd) address = kProtectedEnd + (address & 0x1FFu);
-      if (address > rom_.size() || rom_.size() - address < 4) {
+      const bool changed = address < changed_to_ && address + 4 > changed_from_;
+      if ((address > rom_.size() || rom_.size() - address < 4) && !changed) {
         ++statistics_.reads_beyond_the_end;
         return kNoData;
       }
       statistics_.data_bytes += 4;
       if (address < statistics_.lowest_address) statistics_.lowest_address = address;
       if (address + 3 > statistics_.highest_address) statistics_.highest_address = address + 3;
-      return static_cast<u32>(rom_[address]) | (static_cast<u32>(rom_[address + 1]) << 8) |
-             (static_cast<u32>(rom_[address + 2]) << 16) | (static_cast<u32>(rom_[address + 3]) << 24);
+      if (!changed)
+        return static_cast<u32>(rom_[address]) | (static_cast<u32>(rom_[address + 1]) << 8) |
+               (static_cast<u32>(rom_[address + 2]) << 16) | (static_cast<u32>(rom_[address + 3]) << 24);
+      std::uint8_t bytes[4];
+      for (u32 i = 0; i < 4; ++i) bytes[i] = address + i < rom_.size() ? rom_[address + i] : std::uint8_t{0xFF};
+      for (const Change& c : changes_)
+        for (u32 i = 0; i < 4; ++i)
+          if (address + i >= c.offset && address + i - c.offset < c.bytes.size()) bytes[i] = c.bytes[address + i - c.offset];
+      return static_cast<u32>(bytes[0]) | (static_cast<u32>(bytes[1]) << 8) | (static_cast<u32>(bytes[2]) << 16) |
+             (static_cast<u32>(bytes[3]) << 24);
     }
     case Reply::Nothing:
       break;

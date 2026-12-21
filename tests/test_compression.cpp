@@ -1,3 +1,5 @@
+#include <string>
+
 #include "codecs.h"
 #include "rom/compression.h"
 #include "test.h"
@@ -129,6 +131,29 @@ TEST(lz40_round_trip) {
     CHECK(decoded.value() == raw);
     CHECK(consumed == packed.size());
   }
+}
+
+TEST(lz40_compress_round_trip) {
+  std::vector<Bytes> inputs = samples();
+  // Text as the game's message files hold it: UTF-16, much repeated.
+  Bytes text;
+  for (int i = 0; i < 400; ++i)
+    for (const char c : std::string("Set a shortcut for L. ") + std::to_string(i * 7))
+      text.insert(text.end(), {static_cast<std::uint8_t>(c), 0});
+  inputs.push_back(text);
+  for (const Bytes& raw : inputs) {
+    const Bytes packed = bd::rom::lz40_compress(raw);
+    std::size_t consumed = 0;
+    const auto decoded = bd::rom::lz40_decompress(packed, &consumed);
+    REQUIRE(decoded.ok());
+    CHECK(decoded.value() == raw);
+    // Then the end: the word 0, after a flag byte where the last one was full.
+    REQUIRE(packed.size() >= 2);
+    CHECK(packed.size() - consumed == 2 || packed.size() - consumed == 3);
+    CHECK(packed[packed.size() - 1] == 0 && packed[packed.size() - 2] == 0);
+  }
+  CHECK(bd::rom::lz40_compress(text).size() < text.size() / 4);
+  CHECK(bd::rom::lz40_compress(Bytes(70000, 0x5C)).size() < 20);
 }
 
 TEST(lz40_known_stream) {
