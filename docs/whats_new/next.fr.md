@@ -2,7 +2,7 @@
 
 ## Améliorations
 
-- Silver Dawn démarre maintenant en plein écran ; F11 bascule.
+- Silver Dawn démarre maintenant en plein écran, avec la colonne latérale : l'écran du haut et le menu à gauche, l'écran tactile en grand à droite. Tout le monde l'obtient une fois ; F11 et les réglages le changent.
 
 ## Corrigé
 

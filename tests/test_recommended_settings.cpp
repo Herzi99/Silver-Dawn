@@ -97,7 +97,9 @@ TEST(recommended_settings_never_change_what_the_player_chose) {
   CHECK(s.set_for_run(key::kWidescreen, "16:10").ok());  // The command line, for this run.
   CHECK(recommended::due(s));
   recommended::apply_at_start(s, machine(2560, 1080));
-  CHECK(s.value(key::kArrangement) == "stacked" && s.value(key::kAntiAliasing) == "msaa8" &&
+  // The side column once for everybody (kFullScreenColumnVersion), else
+  // the player's own settings as they were.
+  CHECK(s.value(key::kArrangement) == "side_column" && s.value(key::kAntiAliasing) == "msaa8" &&
         s.value(key::kScreenFilter) == "sharp");
   CHECK(s.value(key::kWidescreen) == "16:10" && s.overridden(key::kWidescreen));
   CHECK(s.value(key::kScale) != "2");
@@ -242,10 +244,34 @@ TEST(new_defaults_replace_the_old_ones_once) {
   Settings stacked(bd::ui::game_setting_definitions());
   CHECK(stacked.set(key::kArrangement, "stacked").ok() && stacked.set(key::kWidescreen, "16:10").ok());
   recommended::apply_at_start(stacked, machine(1920, 1080));
-  CHECK(stacked.value(key::kArrangement) == "stacked" && stacked.value(key::kWidescreen) == "16:10");
+  // The side column once for everybody on a wide display
+  // (kFullScreenColumnVersion); the widescreen chosen stays.
+  CHECK(stacked.value(key::kArrangement) == "side_column" && stacked.value(key::kWidescreen) == "16:10");
   // A 4:3 display: the old arrangement is what suits it.
   Settings square(bd::ui::game_setting_definitions());
   CHECK(square.set(key::kArrangement, "main_screen").ok());
   recommended::apply_at_start(square, machine(1600, 1200));
   CHECK(square.value(key::kArrangement) == "main_screen");
+}
+
+TEST(full_screen_and_the_side_column_once_for_everybody) {
+  Settings s(bd::ui::game_setting_definitions());
+  CHECK(s.set(key::kFullscreen, "off").ok() && s.set(key::kArrangement, "stacked").ok());
+  CHECK(s.set(key::kRecommended, "2").ok());
+  CHECK(recommended::due(s));
+  recommended::apply_at_start(s, machine(1920, 1080));
+  CHECK(s.toggle(key::kFullscreen) && s.value(key::kArrangement) == "side_column");
+  // Chosen again by the player afterwards: kept at the next start.
+  CHECK(s.set(key::kFullscreen, "off").ok() && s.set(key::kArrangement, "stacked").ok());
+  CHECK(!recommended::due(s));
+  // The command line for this run is not overridden.
+  Settings t(bd::ui::game_setting_definitions());
+  CHECK(t.set(key::kRecommended, "2").ok() && t.set_for_run(key::kFullscreen, "off").ok());
+  recommended::apply_at_start(t, machine(1920, 1080));
+  CHECK(!t.toggle(key::kFullscreen) && t.value(key::kArrangement) == "side_column");
+  // A 4:3 display: full screen, but the arrangement that suits it.
+  Settings square(bd::ui::game_setting_definitions());
+  CHECK(square.set(key::kRecommended, "2").ok() && square.set(key::kFullscreen, "off").ok());
+  recommended::apply_at_start(square, machine(1600, 1200));
+  CHECK(square.toggle(key::kFullscreen) && square.value(key::kArrangement) == "main_screen");
 }

@@ -2,7 +2,7 @@
 
 ## Besser
 
-- Silver Dawn startet jetzt im Vollbild; F11 schaltet um.
+- Silver Dawn startet jetzt im Vollbild, mit der Seitenspalte: links der obere Bildschirm und das Menü, rechts groß der Touchscreen. Alle bekommen das einmal; F11 und die Einstellungen ändern es.
 
 ## Behoben
 

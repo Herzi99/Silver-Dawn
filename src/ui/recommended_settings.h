@@ -47,7 +47,12 @@ namespace recommended {
 // at the next start (for the settings still as the program had them).
 // With Screen as the default frame rate (kScreenFrameRateByDefault), once
 // more: for the frame rate's new default.
-inline constexpr int kVersion = kScreenFrameRateByDefault ? 2 : 1;
+inline constexpr int kVersion = 3;
+// From this version on (Silver Dawn): every player once in full screen, with
+// the side column (the top screen and the menu at the left, the touch screen
+// large at the right; not on a display too narrow for it), whatever was
+// chosen before; afterwards the player's choice stays.
+inline constexpr int kFullScreenColumnVersion = 3;
 
 // The recommended value of each setting that has one, for this machine and
 // the settings as they are (the 3D drawing chosen, vsync).

@@ -2,7 +2,7 @@
 
 ## Miglioramenti
 
-- Silver Dawn ora parte a schermo intero; F11 lo cambia.
+- Silver Dawn ora parte a schermo intero, con la colonna laterale: lo schermo superiore e il menu a sinistra, il touch screen grande a destra. Tutti lo ricevono una volta; F11 e le impostazioni lo cambiano.
 
 ## Corretti
 
