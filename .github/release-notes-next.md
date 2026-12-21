@@ -1,13 +1,15 @@
 ## What's new
 
-A small update with one fix.
+A small update with two changes.
 
-- **No more stop when leaving a building:** the game could stop with "The game stopped at …" when you left a building, for example the Alchemy Forge in Passaj. Your party now walks behind you in a way that always leaves the game room for the people of its scenes.
+- **Characters in scenes are back:** story characters such as Bojo in the Alchemy Forge in Passaj did not show up in some scenes while your party walked behind you. They now appear and act as in the original game.
+- **Full screen by default:** Silver Dawn now starts in full screen. F11 switches it, and a setting you chose yourself stays.
 
 ---
 
 ## Was ist neu
 
-Ein kleines Update mit einer Korrektur.
+Ein kleines Update mit zwei Änderungen.
 
-- **Kein Abbruch mehr beim Verlassen eines Gebäudes:** Das Spiel konnte mit „The game stopped at …“ abbrechen, wenn du ein Gebäude verlassen hast, zum Beispiel die Alchemieschmiede in Passaj. Deine Gruppe läuft jetzt so hinter dir her, dass das Spiel immer Platz für die Figuren seiner Szenen behält.
+- **Figuren in Szenen sind wieder da:** Story-Figuren wie Bojo in der Alchemieschmiede in Passaj erschienen in manchen Szenen nicht, während deine Gruppe hinter dir herlief. Jetzt sind sie da und spielen ihre Szene wie im Originalspiel.
+- **Vollbild als Standard:** Silver Dawn startet jetzt im Vollbild. F11 schaltet um, und eine selbst gewählte Einstellung bleibt.

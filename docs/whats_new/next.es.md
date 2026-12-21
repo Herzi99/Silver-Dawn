@@ -1,5 +1,9 @@
 -->
 
+## Mejoras
+
+- Silver Dawn ahora empieza en pantalla completa; F11 lo cambia.
+
 ## Corregido
 
-- El juego ya no se detiene al salir de un edificio, por ejemplo de la forja alquímica de Passaj. Tu grupo ahora te sigue dejando al juego sitio para los personajes de sus escenas.
+- Los personajes de la historia, como Bojo en la forja alquímica, vuelven a aparecer en las escenas aunque tu grupo te siga.

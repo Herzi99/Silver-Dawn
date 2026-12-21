@@ -1,5 +1,9 @@
 -->
 
+## Better
+
+- Silver Dawn now starts in full screen; F11 switches it.
+
 ## Fixed
 
-- The game no longer stops when you leave a building, as on leaving the Alchemy Forge in Passaj. Your party walks behind you in a way that leaves the game room for the people of its scenes.
+- Story characters such as Bojo in the Alchemy Forge show up in scenes again while your party walks behind you.

@@ -1,5 +1,9 @@
 -->
 
+## Besser
+
+- Silver Dawn startet jetzt im Vollbild; F11 schaltet um.
+
 ## Behoben
 
-- Das Spiel bricht beim Verlassen eines Gebäudes nicht mehr ab, etwa beim Verlassen der Alchemieschmiede in Passaj. Deine Gruppe läuft jetzt so hinter dir her, dass das Spiel Platz für die Figuren seiner Szenen behält.
+- Story-Figuren wie Bojo in der Alchemieschmiede erscheinen in Szenen wieder, auch wenn deine Gruppe hinter dir herläuft.

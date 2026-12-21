@@ -1,5 +1,9 @@
 -->
 
+## Améliorations
+
+- Silver Dawn démarre maintenant en plein écran ; F11 bascule.
+
 ## Corrigé
 
-- Le jeu ne s'arrête plus quand on quitte un bâtiment, par exemple la forge alchimique de Passaj. Ton équipe te suit désormais en laissant au jeu la place pour les personnages de ses scènes.
+- Les personnages de l'histoire, comme Bojo dans la forge alchimique, apparaissent de nouveau dans les scènes quand ton équipe te suit.
