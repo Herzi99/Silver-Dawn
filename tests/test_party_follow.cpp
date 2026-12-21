@@ -1,6 +1,7 @@
 // The party behind the leader (game/party_follow.h): the facing for a step,
 // the place a companion stands on the leader's trail, the leader's moves
-// the companions copy, and the leader carried (a ride).
+// the companions copy, the leader carried (a ride), and the slot a
+// companion is put into.
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -208,4 +209,26 @@ TEST(the_downed_are_left_out_and_the_row_closes_up) {
   downed[1] = false;
   wanted = bd::game::following(order, 2, 3, downed);
   CHECK(wanted[0] == 0 && wanted[1] == 1 && wanted[2] == 6);
+}
+
+TEST(a_companion_goes_right_after_the_games_people_and_leaves_room_for_a_scenes) {
+  using bd::game::PartyFollow;
+  std::array<std::uint32_t, PartyFollow::kLastPeopleSlot + 1> slots{};
+  // No people: the first townspeople slot (the party slots do not count).
+  slots[0] = 0x02200000;
+  CHECK(bd::game::companion_slot(slots) == PartyFollow::kFirstPeopleSlot);
+  // The area's people in 8 to 15: the slot after them, where the game would
+  // put its next person, not at the end (31), where the game's people
+  // routine would have none left for a scene's people.
+  for (std::uint32_t s = 8; s <= 15; ++s) slots[s] = 0x02300000 + s;
+  CHECK(bd::game::companion_slot(slots) == 16);
+  // After the last one taken, even with a free slot before it.
+  slots[12] = 0;
+  slots[20] = 0x02310000;
+  CHECK(bd::game::companion_slot(slots) == 21);
+  // Up to the room for a scene's people, and no further.
+  slots[31 - PartyFollow::kSceneRoom - 1] = 0x02320000;
+  CHECK(bd::game::companion_slot(slots) == 31 - PartyFollow::kSceneRoom);
+  slots[31 - PartyFollow::kSceneRoom] = 0x02330000;
+  CHECK(bd::game::companion_slot(slots) == 0);
 }
