@@ -83,9 +83,9 @@ class MenuElements {
   // battle's ground is not drawn), and a touch on one chooses it, as on a
   // DS: ring() tells it, and the caller has find() take the models then. The
   // ring blinks (it is not drawn in every other few frames): the caller keeps
-  // it for kRingFrames after it was last seen.
+  // it for kRingFrames after it was last seen (seen gone for 45 frames).
   static constexpr int kLeastRing = 40, kMostRing = 160;
-  static constexpr int kRingFrames = 30;
+  static constexpr int kRingFrames = 120;
   static bool ring(const std::vector<Polygon>& polygons);
   // The elements among the sprites of the engine on the touch screen (its
   // 128 entries' first two attribute halves, attr0 | attr1 << 16): square
