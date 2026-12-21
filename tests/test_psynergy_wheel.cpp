@@ -99,3 +99,22 @@ TEST(psynergy_wheel_casts_through_l) {
   wheel.frame(m, 0, 0x30);
   CHECK(bd::game::read16(m, PsynergyWheel::kShortcutL) == (PsynergyWheel::kShortcutSet | 0x5A));
 }
+
+TEST(psynergy_wheel_puts_its_caster_on_l) {
+  Memory m = a_party();
+  // L as the player left it: another's Psynergy, cast by character 2.
+  m.write32(PsynergyWheel::kShortcutL, 0x00021000u | 0x5A);
+  PsynergyWheel wheel;
+  // Character 3's Jupiter one: the high half names character 3, who pays.
+  wheel.frame(m, 0, 0x30);
+  CHECK(m.read32(PsynergyWheel::kShortcutL) == (0x00030000u | PsynergyWheel::kShortcutSet | 0x30));
+  for (int i = 0; i < PsynergyWheel::kPressFrames; ++i) wheel.frame(m, 0, 0);
+  // The leader's own: character 0.
+  wheel.frame(m, 0, 0xD8);
+  CHECK(m.read32(PsynergyWheel::kShortcutL) == (PsynergyWheel::kShortcutSet | 0xD8));
+  for (int i = 0; i < PsynergyWheel::kPressFrames; ++i) wheel.frame(m, 0, 0);
+  // One nobody knows: the caster on L is left as it is.
+  m.write32(PsynergyWheel::kShortcutL, 0x00020000u | PsynergyWheel::kShortcutSet | 0x5A);
+  wheel.frame(m, 0, 0x77);
+  CHECK(m.read32(PsynergyWheel::kShortcutL) == (0x00020000u | PsynergyWheel::kShortcutSet | 0x77));
+}
