@@ -141,6 +141,7 @@ jobs:
           name: ${{ matrix.asset }}
           path: package/${{ matrix.asset }}
           if-no-files-found: error
+          retention-days: 14
 
   sanitizers:
     runs-on: ubuntu-24.04
@@ -253,6 +254,7 @@ jobs:
           name: release-notes
           path: release-notes.md
           if-no-files-found: error
+          retention-days: 14
 
   # A release run (workflow_dispatch on main, when the owner asks for one)
   # that passes the jobs above is published as a pre-release. Pushes are
