@@ -16,7 +16,10 @@
 //     kTabL (at x 0 to 36, y 32 to 64 once the bar has slid in), R's tab
 //     kTabR (x 219 to 256), L's box 0x31230E80 (x 8 to 40, y 36 to 68),
 //     R's box kBoxR (x 216 to 248). The same in every language and for
-//     every member, as the screen's 3D was seen. The bar itself, its text
+//     every member, as the screen's 3D was seen in a house; in an area
+//     outside (the town before Patcher's Place) every one of these
+//     textures lies 0x40000 bytes further on in texture memory (the words
+//     0x8000 higher), which nds::GeometryEngine::LeftOut allows for. The bar itself, its text
 //     (sprites) and the icon of L's Psynergy are drawn apart from them;
 //   - the bar's text is text kBarText of data/msg/msg_field.dat<n> (one
 //     file a language: game_text.h; the American release has English in

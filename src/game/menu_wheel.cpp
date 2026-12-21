@@ -21,6 +21,14 @@ MenuWheel::Shown MenuWheel::shown(const GuestMemory& memory) {
   return Shown::Other;
 }
 
+std::uint32_t MenuWheel::scene_table(const GuestMemory& memory) {
+  const Addresses* at = for_release(release_of(memory), kEurope, kUsa);
+  if (at == nullptr) return 0;
+  const std::uint32_t scene = memory.read32(at->scene_pointer);
+  if (!((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u))) return 0;
+  return memory.read32(scene);
+}
+
 std::uint32_t MenuWheel::next_button(const GuestMemory& memory) {
   const Addresses* at = for_release(release_of(memory), kEurope, kUsa);
   if (at == nullptr) return kDown;

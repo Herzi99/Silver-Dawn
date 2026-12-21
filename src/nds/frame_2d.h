@@ -60,7 +60,7 @@ struct Frame2D {
   std::vector<std::uint8_t> sprites;   // And of its sprite attribute memory.
   // The widescreen HUD's moves for the frame (HudPlan::to_words()): all 0
   // when nothing moves.
-  static constexpr std::size_t kHudWords = 64;
+  static constexpr std::size_t kHudWords = 68;
   std::array<std::uint32_t, kHudWords> hud{};
   // Silver Dawn: pixels of the layers left out (the HD text's,
   // DisplayEngine::set_hidden_pixels()), as it has them; empty for none.

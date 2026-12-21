@@ -1122,6 +1122,21 @@ TEST(polygons_left_out_only_in_a_frame_with_the_polygon_that_tells_it) {
   const std::vector<Polygon>& p = f.g.finished().polygons;
   REQUIRE(p.size() == 4);
   CHECK(p[0].size == 0 && p[1].size == 3 && p[2].size == 3 && p[3].size == 0);
+  // Outside, the game puts the menu's textures 0x40000 bytes further on:
+  // every word 0x8000 higher, and they are left out all the same; a word
+  // moved by another amount than the polygon that tells it is not.
+  triangle(0x31338D80);
+  triangle(0x31338C80);
+  triangle(0x31238E80);
+  triangle(0x31238F00);
+  triangle(0x31230F00);
+  f.swap();
+  CHECK(f.g.left_out_last() == 2);
+  {
+    const std::vector<Polygon>& q = f.g.finished().polygons;
+    REQUIRE(q.size() == 5);
+    CHECK(q[0].size == 0 && q[1].size == 3 && q[2].size == 3 && q[3].size == 0 && q[4].size == 3);
+  }
   // Not a polygon with perspective of that texture.
   f.send(GeometryEngine::kMatrixMode, {0});
   GeometryEngine::Matrix projection = GeometryEngine::kIdentity;

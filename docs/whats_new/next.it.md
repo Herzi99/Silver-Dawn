@@ -3,6 +3,7 @@
 
 ## Novità
 
+- Silver Dawn ora funziona anche con la versione americana del gioco (ROM US), con tutto ciò che fa quella europea: cura rapida, ruota della Psinergia, squadra che ti segue, tracker, campo di addestramento e colonna laterale.
 - Un nuovo launcher nello stile di Dark Dawn. Gli aggiornamenti arrivano con un clic: i salvataggi vengono copiati prima, le mod continuano a funzionare.
 - Campo di addestramento nella bottega di Patcher: il custode prepara le tue battaglie, con nemici, forza e squadra a scelta.
 - Tracker di Djinn e forzieri: ogni Djinn per elemento con il luogo dove trovarlo, ogni forziere per luogo nell'ordine della storia.
@@ -20,5 +21,7 @@
 
 ## Corretti
 
+- Il tracker dei forzieri nomina bene ogni luogo con la ROM US.
+- All'aperto il menu della Psinergia non mostra più una casella vuota per R.
 - La schermata del titolo non scatta più e il suono non gracchia più.
 - Il suono resta pulito dopo Alt+Invio e il menu Esc.

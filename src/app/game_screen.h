@@ -57,6 +57,7 @@
 #include "game/encounter_rate.h"
 #include "game/fought_enemies.h"
 #include "game/practice_battle.h"
+#include "game/menu_click.h"
 #include "game/menu_wheel.h"
 #include "game/quick_heal.h"
 #include "game/quick_heal_slot.h"
@@ -159,6 +160,7 @@ class GameScreen {
   struct EmulationConfig {
     bool fine_positions = false, modern_effects = false, between = false;
     int hud_shift = 0;
+    bool hud_elements = true;  // The HUD's elements move too (else only a frame around the picture).
     bool analog_walking = false, skip_opening = false;
     int party_follow = 0;  // Companions behind the leader (game/party_follow.h).
     unsigned battle_speed = 1;  // Battles this many times as fast (Settings, Quality of life).
@@ -582,17 +584,35 @@ class GameScreen {
   // A click in the game's menu or a battle as A or B (MenuWheel::clicks()):
   // whether the menu or a battle is shown (emulation thread, for the main
   // one), the button a click stands for (main thread, for the emulation
-  // one), and whether the left button, held since such a click, is kept
-  // from being the stylus until it is let go (main thread).
+  // one), and what the left button is: the stylus, a click waiting to be
+  // let go (A) or moved (a drag) (game/menu_click.h; main thread).
   std::atomic<bool> menu_shown_{false};
   std::atomic<std::uint32_t> click_button_{0};
-  bool left_is_button_ = false;
-  // For tests (SD_CLICKS=left@FRAME,right@FRAME...; SD_CLICK_AT=X,Y in the
-  // window): clicks as the window's events.
-  std::vector<std::pair<bool, std::uint64_t>> scripted_clicks_;
+  game::MenuClick left_click_;
+  std::uint32_t scene_table_ = 0;  // The game's scene's, for the log (emulation thread).
+  // The game's elements on the touch screen while the menu or a battle is
+  // shown (emulation thread, for the main one), and the widescreen HUD's
+  // moves the mouse was last placed through (main thread).
+  std::mutex elements_mutex_;
+  std::vector<game::MenuElements::Element> elements_;
+  std::vector<gfx::TouchMove> mouse_moves_;
+  // For tests (SD_CLICKS, as send_scripted_clicks() reads it): the mouse
+  // moved, pressed and let go by a script, as the window's events; while one
+  // runs, the mouse is where the script puts it.
+  struct ScriptedClick {
+    int button = 1;  // 1 left, 3 right (SDL's numbers).
+    std::uint64_t frame = 0;
+    float x = 0, y = 0, to_x = 0, to_y = 0;  // A drag goes to to_x, to_y.
+    bool drag = false;
+  };
+  std::vector<ScriptedClick> scripted_clicks_;
   std::size_t scripted_click_next_ = 0;
   bool scripted_click_down_ = false;
   float scripted_click_x_ = 512, scripted_click_y_ = 384;
+  struct ScriptedMouse {
+    bool on = false, left = false;
+    float x = 0, y = 0;
+  } scripted_mouse_;
   void send_scripted_clicks();
   // The quick heal (game/quick_heal.h): whether R was held in the last
   // frame (emulation thread).
@@ -626,6 +646,7 @@ class GameScreen {
   std::atomic<std::uint16_t> wheel_cast_{0};
   std::mutex wheel_mutex_;
   std::vector<game::WheelPsynergy> wheel_list_;
+  std::size_t wheel_logged_ = static_cast<std::size_t>(-1);  // The list's size last logged.
   std::array<std::string, 8> wheel_members_;
   void draw_psynergy_wheel();
   // HD text (app/hd_text.h): found on the emulation thread, drawn on the main one.

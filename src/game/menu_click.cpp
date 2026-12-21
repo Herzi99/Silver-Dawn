@@ -1,0 +1,89 @@
+#include "game/menu_click.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <unordered_map>
+
+namespace bd::game {
+
+std::vector<MenuElements::Element> MenuElements::find(const std::vector<Polygon>& polygons, bool models) {
+  // Texture format: bits 26 to 28 of the parameter word; 0 is none.
+  const auto textured = [](std::uint32_t texture) { return ((texture >> 26) & 7) != 0; };
+  std::unordered_map<std::uint32_t, int> uses;
+  for (const Polygon& p : polygons)
+    if (p.flat && textured(p.texture)) ++uses[p.texture];
+  std::vector<Element> found;
+  for (const Polygon& p : polygons) {
+    if (!p.flat) {
+      if (models && p.corners.size() >= 3) found.push_back({{p.x0, p.y0, p.x1, p.y1}, p.corners});
+      continue;
+    }
+    if (!textured(p.texture) || uses[p.texture] != 1) continue;
+    const int w = p.x1 - p.x0, h = p.y1 - p.y0;
+    if (w < kLeast || h < kLeast || w > kMost || h > kMost) continue;
+    const Box box{std::max(p.x0, 0), std::max(p.y0, 0), std::min(p.x1, kScreenWidth), std::min(p.y1, kScreenHeight)};
+    if (box.x1 - box.x0 < kLeast / 2 || box.y1 - box.y0 < kLeast / 2) continue;  // Mostly off the screen.
+    found.push_back({box, {}});
+  }
+  return found;
+}
+
+bool MenuElements::on(const std::vector<Element>& elements, int x, int y) {
+  return std::any_of(elements.begin(), elements.end(), [&](const Element& e) {
+    const Box& b = e.box;
+    if (x < b.x0 || x >= b.x1 || y < b.y0 || y >= b.y1) return false;
+    if (e.corners.empty()) return true;
+    // Inside a convex polygon: on the same side of each of its edges, which
+    // ever way round they run.
+    bool left = false, right = false;
+    for (std::size_t i = 0; i < e.corners.size(); ++i) {
+      const Point& a = e.corners[i];
+      const Point& c = e.corners[(i + 1) % e.corners.size()];
+      const long long cross = static_cast<long long>(c.x - a.x) * (y - a.y) - static_cast<long long>(c.y - a.y) * (x - a.x);
+      if (cross > 0) left = true;
+      if (cross < 0) right = true;
+    }
+    return !(left && right);
+  });
+}
+
+void MenuClick::press(bool confirms, std::optional<Point> at, bool on_element) {
+  start_ = at;
+  state_ = confirms && !on_element ? State::Waiting : State::Stylus;
+}
+
+MenuClick::Given MenuClick::sample(bool held, std::optional<Point> at) {
+  Given given;
+  switch (state_) {
+    case State::Stylus:
+      given.touching = held && at.has_value();
+      if (given.touching) given.at = *at;
+      return given;
+    case State::Waiting:
+      if (!held) {
+        // Let go where it was pressed: A.
+        state_ = State::Stylus;
+        given.confirm = true;
+        return given;
+      }
+      // Moved far enough on the touch screen from where it was pressed: a
+      // drag, from there.
+      if (start_ && at && std::max(std::abs(at->x - start_->x), std::abs(at->y - start_->y)) > kDragDistance) {
+        state_ = State::Dragging;
+        given.touching = true;
+        given.at = *start_;
+      }
+      return given;
+    case State::Dragging:
+      if (!held) {
+        state_ = State::Stylus;
+        return given;
+      }
+      given.touching = at.has_value();
+      if (given.touching) given.at = *at;
+      return given;
+  }
+  return given;
+}
+
+}  // namespace bd::game

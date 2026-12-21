@@ -62,10 +62,11 @@ class MenuWheel {
     // scene's virtual table tells them (seen pressing A, Right and Down
     // through the menu): Psynergy's "whose Psynergy" row and a member's
     // Psynergy; Items' "whose items" row, a member's items and what to do
-    // with one (and the scenes going from one to the next). A turn there is
-    // Right or Left; in any other screen opened from the bar (the Djinn's
-    // rows, one for each member, the save files, ...) Down or Up.
-    std::array<std::uint32_t, 7> row_tables;
+    // with one (and the scenes going from one to the next); a question's yes
+    // and no (seen saving over a file: "Diese Datei überschreiben?"). A turn
+    // there is Right or Left; in any other screen opened from the bar (the
+    // Djinn's rows, one for each member, the save files, ...) Down or Up.
+    std::array<std::uint32_t, 8> row_tables;
   };
   // The European release's (BO5P, ROM version 0), as seen; the American's
   // (BO5E) are the same tables, 0x1A0 bytes lower (overlay 0 is loaded 0xC0
@@ -76,14 +77,14 @@ class MenuWheel {
       kEuropeGame.field_tables,
       {0x021DF858, 0x021DF790, 0x021DFB50, 0x021DFB28, 0x021DF920, 0x021DF8F8, 0x021DF8D0, 0x021DF880, 0x021DF8A8},
       0x021DF714,
-      {0x021E0448, 0x021FBF34, 0x021E0614, 0x021DFB78, 0x021E0CC0, 0x021FBE54, 0x021DF808},
+      {0x021E0448, 0x021FBF34, 0x021E0614, 0x021DFB78, 0x021E0CC0, 0x021FBE54, 0x021DF808, 0x021E03D0},
   };
   static constexpr Addresses kUsa{
       kUsaGame.scene_pointer,
       kUsaGame.field_tables,
       {0x021DF6B8, 0x021DF5F0, 0x021DF9B0, 0x021DF988, 0x021DF780, 0x021DF758, 0x021DF730, 0x021DF6E0, 0x021DF708},
       0x021DF574,
-      {0x021E02A8, 0x021FBD94, 0x021E0474, 0x021DF9D8, 0x021E0B20, 0x021FBCB4, 0x021DF668},
+      {0x021E02A8, 0x021FBD94, 0x021E0474, 0x021DF9D8, 0x021E0B20, 0x021FBCB4, 0x021DF668, 0x021E0230},
   };
 
   static constexpr std::uint32_t kPressFrames = 4, kGapFrames = 4;
@@ -96,6 +97,8 @@ class MenuWheel {
 
   enum class Shown { Field, Page, Turning, Other };
   static Shown shown(const GuestMemory& memory);
+  // The virtual table of the scene the game runs, or 0 (for the log).
+  static std::uint32_t scene_table(const GuestMemory& memory);
   // In a screen opened from the bar (Shown::Other): the button a turn down
   // presses, kRight along a row, else kDown (up: kLeft or kUp).
   static std::uint32_t next_button(const GuestMemory& memory);

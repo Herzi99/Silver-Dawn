@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <vector>
 
 #include "debug/frame_log.h"
 
@@ -1016,16 +1017,40 @@ void GeometryEngine::hand_over_frame() {
 
 std::size_t GeometryEngine::leave_out(Frame& frame) const {
   if (left_out_.when == 0) return 0;
+  // The texture words as the game gave them in one place: the menu's
+  // textures lie elsewhere in texture memory in some areas (outside, the
+  // field's own take more room), all moved by the same amount. The low
+  // half of a word is the texture's address (in 8-byte steps), the high
+  // half its format and size; so a word matches with its address moved by
+  // `shift`, and a shift is taken only if, besides the polygon of `when`,
+  // one of a word in `hide` is there with it.
+  const auto moved = [](std::uint32_t word, std::uint32_t shift) {
+    return (word & 0xFFFF0000u) | ((word + shift) & 0xFFFFu);
+  };
   const auto is = [&](const Polygon& p, std::uint32_t word) { return p.flat && p.size != 0 && p.texture == word; };
-  if (std::none_of(frame.polygons.begin(), frame.polygons.end(), [&](const Polygon& p) { return is(p, left_out_.when); }))
-    return 0;
+  const auto present = [&](std::uint32_t word) {
+    return std::any_of(frame.polygons.begin(), frame.polygons.end(), [&](const Polygon& p) { return is(p, word); });
+  };
   std::size_t count = 0;
-  for (Polygon& p : frame.polygons)
+  std::vector<std::uint32_t> tried;
+  for (const Polygon& candidate : frame.polygons) {
+    if (!candidate.flat || candidate.size == 0 || (candidate.texture & 0xFFFF0000u) != (left_out_.when & 0xFFFF0000u))
+      continue;
+    const std::uint32_t shift = (candidate.texture - left_out_.when) & 0xFFFFu;
+    if (std::find(tried.begin(), tried.end(), shift) != tried.end()) continue;
+    tried.push_back(shift);
+    bool any = false;
     for (const std::uint32_t word : left_out_.hide)
-      if (word != 0 && is(p, word)) {
-        p.size = 0;
-        ++count;
-      }
+      if (word != 0 && present(moved(word, shift))) any = true;
+    if (!any) continue;
+    for (Polygon& p : frame.polygons)
+      for (const std::uint32_t word : left_out_.hide)
+        if (word != 0 && is(p, moved(word, shift))) {
+          p.size = 0;
+          ++count;
+        }
+    break;
+  }
   return count;
 }
 

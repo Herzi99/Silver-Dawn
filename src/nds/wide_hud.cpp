@@ -234,7 +234,8 @@ bool same_texture(const Polygon& a, const Polygon& b) { return a.texture == b.te
 // --- HudPlan
 
 static_assert(HudPlan::kWords == Frame2D::kHudWords);
-static_assert(33 + 3 * HudPlan::kMostAreas <= HudPlan::kMovedSpritesAt && HudPlan::kMovedSpritesAt + 4 <= HudPlan::kWords);
+static_assert(33 + 3 * HudPlan::kMostAreas <= HudPlan::kMovedSpritesAt &&
+              HudPlan::kMovedSpritesAt + 4 <= HudPlan::kFrontSpritesAt && HudPlan::kFrontSpritesAt + 4 <= HudPlan::kWords);
 
 int HudPlan::source_x(unsigned layer, int line, int x) const {
   // Where an area moved to, then where one repeats a column, then where one
@@ -269,7 +270,8 @@ bool HudPlan::moves(unsigned layer, int line) const {
 }
 
 bool HudPlan::moves_sprites() const {
-  return std::any_of(sprite_dx.begin(), sprite_dx.end(), [](std::int8_t dx) { return dx != 0; });
+  return std::any_of(sprite_dx.begin(), sprite_dx.end(), [](std::int8_t dx) { return dx != 0; }) ||
+         std::any_of(front.begin(), front.end(), [](bool f) { return f; });
 }
 
 int HudPlan::touch_x(int x, int y) const {
@@ -287,6 +289,7 @@ void HudPlan::to_words(std::uint32_t* words) const {
   for (unsigned i = 0; i < 128; ++i) {
     words[1 + i / 4] |= static_cast<std::uint32_t>(static_cast<std::uint8_t>(sprite_dx[i])) << (8 * (i % 4));
     if (sprite_dx[i] != 0) words[kMovedSpritesAt + i / 32] |= 1u << (i % 32);
+    if (front[i]) words[kFrontSpritesAt + i / 32] |= 1u << (i % 32);
   }
   const auto pair = [](int low, int high) {
     return static_cast<std::uint32_t>(static_cast<std::uint16_t>(low)) | static_cast<std::uint32_t>(static_cast<std::uint16_t>(high)) << 16;
@@ -743,6 +746,7 @@ const HudPlan& WideHud::plan_2d(const Screen2D& screen) {
   };
 
   // A frame around the screen: its parts to the sides, its bars longer.
+  bool framed = false;
   for (unsigned n = 0; n < 4 && screen.has_pixels; ++n) {
     if ((screen.layers & (1u << n)) == 0) continue;
     const auto any = [&](int x0, int y0, int x1, int y1) { return screen.has_pixels(n, x0, y0, x1, y1); };
@@ -774,7 +778,19 @@ const HudPlan& WideHud::plan_2d(const Screen2D& screen) {
     plan_.add_repeat(left - d, bottom, left, 192, left, bit);
     plan_.add_repeat(right, 0, right + d, top, right - 1, bit);
     plan_.add_repeat(right, bottom, right + d, 192, right - 1, bit);
+    framed = true;
     break;
+  }
+  // The field's shortcuts over the frame: a corner of it moved to a side
+  // (or a bar going on) would cover one, so they are drawn in front of it.
+  if (framed)
+    for (const SpriteRule& rule : kFieldShortcuts)
+      for (unsigned i = 0; i < 128; ++i)
+        if (sprites[i].on && sprites[i].box.inside(rule.region, 0)) plan_.front[i] = true;
+  // Widescreen HUD: Centred: only what covers the whole picture moves.
+  if (!elements_) {
+    plan_.on = plan_.area_count != 0 || plan_.moves_sprites();
+    return plan_;
   }
 
   bool menus = false;
