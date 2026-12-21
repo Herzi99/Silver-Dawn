@@ -161,11 +161,13 @@ class Display {
   void set_check_2d(bool on) { check_2d_ = on; }
   // Widescreen with the graphics hardware's scene: the HUD drawn at the wide
   // screen's edges (WideHud), moved by `shift` DS pixels (a side's width);
-  // 0 for none. The geometry engine is to keep the polygons it needs
-  // (GeometryEngine::set_wide_hud).
-  void set_wide_hud(int shift) {
-    if (shift != hud_.shift()) swaps_built_ = ~std::uint64_t{0};  // The scene again.
+  // 0 for none. Without `elements` (Widescreen HUD: Centred) only what
+  // covers the whole picture moves (a frame around it). The geometry engine
+  // is to keep the polygons it needs (GeometryEngine::set_wide_hud).
+  void set_wide_hud(int shift, bool elements = true) {
+    if (shift != hud_.shift() || elements != hud_.elements()) swaps_built_ = ~std::uint64_t{0};  // The scene again.
     hud_.set_shift(shift);
+    hud_.set_elements(elements);
   }
   // This frame's moves: for the touch screen (HudPlan::touch_x()).
   const HudPlan& hud_plan() const { return hud_.plan(); }

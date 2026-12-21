@@ -686,7 +686,9 @@ void DisplayEngine::draw_sprites(int line, bool window_pass) {
     x += hud_dx;
     // At the sides, only those that reach the screen (or are moved there).
     if (origin_ != 0 && hud_dx == 0 && (x >= kWidth || x + room_x <= 0)) continue;
-    const std::int8_t priority = static_cast<std::int8_t>(static_cast<int>((a2 >> 10) & 3) - 1);
+    // In front of every background where the widescreen HUD says so.
+    const bool front = hud_ != nullptr && hud_->front[i];
+    const std::int8_t priority = static_cast<std::int8_t>(front ? -1 : static_cast<int>((a2 >> 10) & 3) - 1);
 
     // The matrix: one of 32 sets of four numbers, kept in the gaps between
     // the sprites' attributes.

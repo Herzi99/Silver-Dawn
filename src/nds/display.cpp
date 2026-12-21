@@ -208,7 +208,7 @@ void Display::line_begins(unsigned line) {
       if (swaps != swaps_built_) {
         swaps_built_ = swaps;
         frame_log::Scope frame_log_scope(frame_log::kBuildScene);
-        if (geometry_.wide() && hud_.on()) {
+        if (geometry_.wide() && hud_.on() && hud_.elements()) {
           // Only the touch screen is wide: with the scene on the top screen,
           // the HUD stays where the game puts it.
           hud_.apply_3d(geometry_.wide_finished(), hud_frame_, (power_control_ & kMainOnTop) == 0);

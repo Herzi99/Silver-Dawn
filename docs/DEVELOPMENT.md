@@ -1052,14 +1052,19 @@ picture is the DS's, pixel for pixel (`bd_gpu_tests` compares them).
   screen's middle out to a ring a little past its corners, the same tint
   near the ring; it stopped at the DS's edges, and the game's own ring
   ends inside the wide picture.
-- *A frame around the screen* (`WideHud::plan_2d`, with *Widescreen HUD:
-  Wide*): a background with a pixel all along the screen's four edges and
+- *A frame around the screen* (`WideHud::plan_2d`, with either setting of
+  *Widescreen HUD*: it is an effect over the whole picture, not a part of
+  the HUD; with *Centred* nothing else moves, `WideHud::set_elements`): a
+  background with a pixel all along the screen's four edges and
   none in its middle (the mirror's frame that a field Psynergy, the game's
   ability 220, Offenbarung in German, shows over the field, background 2
   through its matrix) has its left and right parts moved to the sides; its
   top and bottom bars go on between as the bar's column next to each part
   (`HudPlan::add_repeat`: a straight moulding, the same down each column),
-  and the field shows through the middle and the sides. The HUD's moves
+  and the field shows through the middle and the sides. The field's
+  shortcuts (sprites in the screen's corners) are drawn in front of it
+  (`HudPlan::front`), as a corner of the frame moved to a side or a bar
+  going on would cover them. The HUD's moves
   work on backgrounds through a matrix too (`DisplayEngine::matrix_step`,
   `through_matrix` in `engine2d.frag`).
 - *Texels of flat polygons where the DS takes them* (`scene.frag`,

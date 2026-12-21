@@ -256,10 +256,18 @@ bool hud_moves_line(uint layer) {
 // after the HUD's words, where the line has any (nds::Frame2D::
 // kHidesPixels): layer 0 to 3 a background, 4 the sprites; `at` where the
 // pixel is on the DS's screen as the game placed it.
-const int kHiddenAt = kHudAt + 64;  // nds::HudPlan::kWords
+const int kHiddenAt = kHudAt + 68;  // nds::HudPlan::kWords
 bool hidden_pixel(uint layer, int at) {
   if ((w[16] & (1u << 17)) == 0u || at < 0 || at >= kWidth) return false;
   return ((lines[kHiddenAt + (line * 5 + int(layer)) * 8 + at / 32] >> uint(at % 32)) & 1u) != 0u;
+}
+
+// Whether sprite i is drawn in front of every background (nds::HudPlan::
+// front, from word kFrontSpritesAt).
+const int kHudFrontAt = 61;  // nds::HudPlan::kFrontSpritesAt
+bool hud_sprite_front(uint i) {
+  if (!hud_on) return false;
+  return ((lines[kHudAt + kHudFrontAt + int(i / 32u)] >> (i % 32u)) & 1u) != 0u;
 }
 
 int hud_sprite_dx(uint i) {
@@ -384,7 +392,7 @@ void draw_sprites(bool window_pass) {
       continue;
     }
     if ((shown_inside() & 0x10u) == 0u) continue;
-    const int priority = int((a2 >> 10) & 3u) - 1;
+    const int priority = hud_sprite_front(i) ? -1 : int((a2 >> 10) & 3u) - 1;
     if (top.layer == 5u || priority < top.priority) {
       top.colour = colour;
       top.priority = priority;
