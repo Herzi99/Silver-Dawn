@@ -67,16 +67,19 @@ bool all_digits(const std::u32string& text) {
   return !text.empty();
 }
 
-// A DS colour (five bits a part) as the screen shows it: the master
-// brightness's fade towards white (mode 1) or black (mode 2) applied, and
-// `alpha` (0 to 16) as its alpha.
-ImU32 shown_colour(std::uint16_t ds, std::uint16_t brightness, int alpha) {
+// A DS colour (five bits a part) as the screen shows it: the layer's
+// brighter (effect 2) or darker (3) effect by `factor` sixteenths, then the
+// master brightness's fade towards white (mode 1) or black (mode 2)
+// applied, and `alpha` (0 to 16) as its alpha.
+ImU32 shown_colour(std::uint16_t ds, unsigned effect, int factor, std::uint16_t brightness, int alpha) {
   int part[3] = {assets::widen5(ds), assets::widen5(ds >> 5), assets::widen5(ds >> 10)};
   const unsigned mode = (brightness >> 14) & 3;
-  const int factor = std::min(16, brightness & 31);
+  const int fade = std::min(16, brightness & 31);
   for (int& p : part) {
-    if (mode == 1) p += (255 - p) * factor / 16;
-    else if (mode == 2) p -= p * factor / 16;
+    if (effect == 2) p += (255 - p) * factor / 16;
+    else if (effect == 3) p -= p * factor / 16;
+    if (mode == 1) p += (255 - p) * fade / 16;
+    else if (mode == 2) p -= p * fade / 16;
   }
   return IM_COL32(part[0], part[1], part[2], std::clamp(alpha, 0, 16) * 255 / 16);
 }
@@ -313,8 +316,11 @@ void HdText::frame(nds::Console& console, bool on) {
         const unsigned effect = (blend >> 6) & 3, eva = std::min(16u, (blend >> 16) & 31u);
         const std::uint16_t brightness = e.master_brightness();
         const std::uint8_t* palette = console.bus().palette_memory() + engine * 0x400;
+        // The colours as shown: `lit` the brighter/darker effect on the layer.
+        int lit = 0;
         const auto colour_of = [&](std::uint16_t index, int alpha) {
-          return shown_colour(static_cast<std::uint16_t>(palette[index * 2] | palette[index * 2 + 1] << 8), brightness, alpha);
+          return shown_colour(static_cast<std::uint16_t>(palette[index * 2] | palette[index * 2 + 1] << 8), lit != 0 ? effect : 0,
+                              static_cast<int>(e.blend_brightness()), brightness, alpha);
         };
         const bool on_top = (engine == 0) == display.main_on_top();
         const nds::HudPlan* plan = engine == 0 && display.hud_plan().on ? &display.hud_plan() : nullptr;
@@ -335,10 +341,10 @@ void HdText::frame(nds::Console& console, bool on) {
         for (int layer = 0; layer < kSources; ++layer) {
           Source& source = sources[static_cast<std::size_t>(layer)];
           if (!source.on || source.read.texts.empty()) continue;
-          // Translucent (alpha blending): the text so; brighter or darker
-          // (a factor that cannot be read back): left alone.
+          // Translucent (alpha blending): the text so; brighter or darker:
+          // its colours so.
           const bool first_target = (blend & (1u << layer)) != 0;
-          if (first_target && effect >= 2) { why[0] += static_cast<int>(source.read.texts.size()); continue; }
+          lit = first_target && effect >= 2 ? 1 : 0;
           const int alpha = first_target && effect == 1 ? static_cast<int>(eva) : 16;
           const std::vector<std::uint16_t>& owner = source.read.text_pixels;
           std::vector<bool> shown(source.read.texts.size(), false);

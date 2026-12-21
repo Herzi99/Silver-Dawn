@@ -38,6 +38,7 @@
 // - The display fed from main memory (display mode 3). Noted when asked for.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <map>
@@ -147,6 +148,8 @@ class DisplayEngine {
   // the two lowest of green and blue.
   static std::uint32_t for_hardware(std::uint32_t pixel, bool marks);
   std::uint16_t master_brightness() const { return master_brightness_; }
+  // The brighter/darker effect's factor (BLDY, which cannot be read back): 0 to 16.
+  unsigned blend_brightness() const { return std::min(16u, blend_brightness_ & 31u); }
   // The 3D layer is moved across by background 0's scroll (BG0HOFS), line
   // by line; its scroll down does nothing. As on the DS (GBATEK; melonDS's
   // GPU3D::GetLine), the 3D picture is 256 pixels of a ring of 512: a
