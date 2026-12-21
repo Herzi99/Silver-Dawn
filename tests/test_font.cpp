@@ -4,6 +4,7 @@
 
 #include "assets/font.h"
 #include "gfx/text_finder.h"
+#include "gfx/text_reader.h"
 #include "codecs.h"
 #include "test.h"
 
@@ -187,4 +188,85 @@ TEST(text_finder_reads_the_letters_back_with_spaces_and_runs) {
   // Ink that is no letter: nothing read.
   std::vector<std::uint8_t> blot(static_cast<std::size_t>(width * height), 1);
   CHECK(finder.find(blot, width, height).empty());
+}
+
+TEST(text_finder_marks_the_letters_it_found_and_reads_blocks_apart) {
+  // Two lines at heights that overlap, far apart across (a number beside a
+  // column of names): each read in its block; the glyphs found are marked
+  // where their ink is.
+  auto font = bd::assets::Font::parse(made_up_font().file);
+  CHECK(font.ok());
+  if (!font) return;
+  const bd::assets::Font& f = font.value();
+  const int width = 80, height = 10;
+  std::vector<std::uint8_t> ink(static_cast<std::size_t>(width * height), 0);
+  const bd::assets::Glyph* a = f.find(U'A');
+  const auto stamp = [&](int pen, int top) {
+    for (int y = 0; y < f.cell_height(); ++y)
+      for (int x = 0; x < f.cell_width(); ++x)
+        if (a->pixels[static_cast<std::size_t>(y * f.cell_width() + x)] != 0)
+          ink[static_cast<std::size_t>((top + y) * width + pen + x)] = 1;
+  };
+  stamp(2, 1);
+  stamp(6, 1);
+  stamp(60, 3);
+  stamp(64, 3);
+  const bd::gfx::TextFinder finder(f);
+  const auto runs = finder.find(ink, width, height);
+  CHECK(runs.size() == 2);
+  if (runs.size() != 2) return;
+  CHECK(runs[0].text == U"AA" && runs[0].top == 1 && runs[0].glyphs.size() == 2 && runs[0].glyphs[1].pen == 6);
+  CHECK(runs[1].text == U"AA" && runs[1].top == 3 && runs[1].left == 60);
+  std::vector<std::uint8_t> marked(ink.size(), 0);
+  for (const auto& r : runs) finder.mark(r, marked, width, height, 1);
+  CHECK(marked == ink);
+}
+
+TEST(text_reader_finds_text_with_its_outline_or_shadow_and_leaves_a_ground_alone) {
+  auto font = bd::assets::Font::parse(made_up_font().file);
+  CHECK(font.ok());
+  if (!font) return;
+  const bd::assets::Font& f = font.value();
+  const bd::gfx::TextFinder finder(f);
+  const bd::gfx::TextReader reader({&finder});
+  const int width = 40, height = 8;
+  const bd::assets::Glyph* a = f.find(U'A');
+  // Six A's of ink 5 at (2, 3), with colour `around` at the neighbours
+  // `where` of their ink (the empty ones), or as a ground under all.
+  const auto picture = [&](std::uint16_t around, std::vector<std::array<int, 2>> where, bool ground) {
+    std::vector<std::uint16_t> p(static_cast<std::size_t>(width * height), ground ? around : 0);
+    std::vector<std::array<int, 2>> ink;
+    for (int i = 0; i < 6; ++i)
+      for (int y = 0; y < f.cell_height(); ++y)
+        for (int x = 0; x < f.cell_width(); ++x)
+          if (a->pixels[static_cast<std::size_t>(y * f.cell_width() + x)] != 0) ink.push_back({2 + 4 * i + x, 3 + y});
+    for (const auto& q : ink) p[static_cast<std::size_t>(q[1] * width + q[0])] = 5;
+    for (const auto& q : ink)
+      for (const auto& d : where) {
+        const std::size_t at = static_cast<std::size_t>((q[1] + d[1]) * width + q[0] + d[0]);
+        if (p[at] != 5) p[at] = around;
+      }
+    return p;
+  };
+  std::vector<std::array<int, 2>> all(bd::gfx::TextReader::kAround.begin(), bd::gfx::TextReader::kAround.end());
+  // An outline all round: found, and all of its pixels the text's.
+  auto outlined = picture(6, all, false);
+  auto read = reader.read(outlined, width, height);
+  CHECK(read.texts.size() == 1);
+  if (read.texts.size() != 1) return;
+  CHECK(read.texts[0].run.text == U"AAAAAA" && read.texts[0].ink == 5 && read.texts[0].outline == 6 &&
+        read.texts[0].around == 0xFF);
+  for (std::size_t i = 0; i < outlined.size(); ++i) CHECK((read.text_pixels[i] != 0) == (outlined[i] != 0));
+  // A shadow, right of and under the letters.
+  read = reader.read(picture(7, {{1, 1}}, false), width, height);
+  CHECK(read.texts.size() == 1 && read.texts[0].outline == 7 && read.texts[0].around == 0x80);
+  // On a ground of a colour: left as it is (nothing would show where the
+  // letters were).
+  read = reader.read(picture(6, {}, true), width, height);
+  CHECK(read.texts.empty());
+  for (std::uint16_t v : read.text_pixels) CHECK(v == 0);
+  // The fonts' own pictures and runs without letters are not text.
+  CHECK(!bd::gfx::TextReader::is_text(U"\uF30C\uF301"));
+  CHECK(!bd::gfx::TextReader::is_text(U"--."));
+  CHECK(bd::gfx::TextReader::is_text(U"78") && bd::gfx::TextReader::is_text(U"Mnz."));
 }

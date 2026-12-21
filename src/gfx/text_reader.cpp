@@ -1,0 +1,183 @@
+#include "gfx/text_reader.h"
+
+#include <algorithm>
+#include <map>
+
+namespace bd::gfx {
+
+bool TextReader::is_text(const std::u32string& text) {
+  std::size_t letters = 0;
+  for (char32_t c : text) {
+    // The fonts' own pictures (private use): the HD font has none of them.
+    if (c >= 0xE000 && c <= 0xF8FF) return false;
+    letters += (c >= U'0' && c <= U'9') || (c >= U'A' && c <= U'Z') || (c >= U'a' && c <= U'z') ||
+               (c >= 0xC0 && c != 0xD7 && c != 0xF7 && c < 0x2000);
+  }
+  return letters >= kLeastLetters && letters * 2 >= text.size();
+}
+
+ReadPicture TextReader::read(const std::vector<std::uint16_t>& picture, int width, int height) const {
+  ReadPicture out;
+  const std::size_t size = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+  if (width <= 0 || height <= 0 || picture.size() < size) return out;
+  out.text_pixels.assign(size, 0);
+  const auto at = [&](int x, int y) { return static_cast<std::size_t>(y * width + x); };
+  const auto inside = [&](int x, int y) { return x >= 0 && y >= 0 && x < width && y < height; };
+
+  // Of each colour, how many pixels, and how many of them are inside a
+  // patch of it (three of their four neighbours the same): a letter's
+  // strokes are a pixel wide, a fill's are not.
+  std::map<std::uint16_t, int> count, solid;
+  for (int y = 0; y < height; ++y)
+    for (int x = 0; x < width; ++x) {
+      const std::uint16_t v = picture[at(x, y)];
+      if (v == 0) continue;
+      ++count[v];
+      const int same = (x > 0 && picture[at(x - 1, y)] == v) + (x + 1 < width && picture[at(x + 1, y)] == v) +
+                       (y > 0 && picture[at(x, y - 1)] == v) + (y + 1 < height && picture[at(x, y + 1)] == v);
+      if (same >= 3) ++solid[v];
+    }
+  std::vector<std::uint16_t> colours;
+  for (const auto& [c, n] : count)
+    if (n >= kLeastInk && solid[c] * 100 <= kMostSolid * n) colours.push_back(c);
+  std::stable_sort(colours.begin(), colours.end(), [&](std::uint16_t a, std::uint16_t b) { return count[a] > count[b]; });
+  if (colours.size() > kMostColours) colours.resize(kMostColours);
+
+  std::vector<std::uint8_t> ink(size), glyphs(size);
+  for (std::uint16_t c : colours) {
+    // The colour's pixels, less those already taken as another text's.
+    for (std::size_t i = 0; i < size; ++i) ink[i] = picture[i] == c && out.text_pixels[i] == 0;
+    // Underlines: a long row of ink with none just above or below it (a
+    // letter's stroke has its neighbours); out before the search.
+    std::vector<ReadUnderline> lines;
+    for (int y = 0; y < height; ++y)
+      for (int x = 0; x < width;) {
+        int end = x;
+        while (end < width && ink[at(end, y)] != 0) ++end;
+        if (end - x >= kLeastUnderline) {
+          int touching = 0;
+          for (int k = x; k < end; ++k)
+            touching += (y > 0 && ink[at(k, y - 1)] != 0) + (y + 1 < height && ink[at(k, y + 1)] != 0);
+          if (touching * 4 < end - x) {
+            for (int k = x; k < end; ++k) ink[at(k, y)] = 0;
+            lines.push_back(ReadUnderline{x, end, y, c});
+          }
+        }
+        x = end + 1;
+      }
+    for (std::size_t f = 0; f < fonts_.size(); ++f) {
+      const TextFinder& finder = *fonts_[f];
+      std::vector<TextRun> runs = finder.find(ink, width, height);
+      for (TextRun& run : runs) {
+        if (!is_text(run.text)) continue;
+        // The run's rows, with a pixel more each way for its outline.
+        const int y0 = std::max(0, run.top - 2), y1 = std::min(height, run.top + finder.cell_height() + 2);
+        const int x0 = std::max(0, run.left - 2), x1 = std::min(width, run.right + 2);
+        for (int y = y0; y < y1; ++y) std::fill(glyphs.begin() + static_cast<std::ptrdiff_t>(at(0, y)),
+                                                glyphs.begin() + static_cast<std::ptrdiff_t>(at(0, y) + static_cast<std::size_t>(width)), 0);
+        finder.mark(run, glyphs, width, height, 1);
+        // Its outline or shadow: the colour most often next to its ink.
+        std::array<std::map<std::uint16_t, int>, 8> next;
+        std::array<int, 8> free{};
+        std::map<std::uint16_t, int> all;
+        int all_free = 0;
+        for (int y = y0; y < y1; ++y)
+          for (int x = x0; x < x1; ++x) {
+            if (glyphs[at(x, y)] == 0) continue;
+            for (std::size_t d = 0; d < kAround.size(); ++d) {
+              const int nx = x + kAround[d][0], ny = y + kAround[d][1];
+              if (!inside(nx, ny) || glyphs[at(nx, ny)] != 0) continue;
+              ++free[d];
+              ++all_free;
+              const std::uint16_t v = picture[at(nx, ny)];
+              if (v != 0 && v != c) {
+                ++next[d][v];
+                ++all[v];
+              }
+            }
+          }
+        ReadText text;
+        text.font = static_cast<int>(f);
+        text.ink = c;
+        std::uint16_t outline = 0;
+        int most = 0;
+        for (const auto& [v, n] : all)
+          if (n > most) {
+            most = n;
+            outline = v;
+          }
+        const auto share = [&](std::size_t d) {
+          const auto it = next[d].find(outline);
+          return free[d] > 0 && it != next[d].end() ? it->second * 100 / free[d] : 0;
+        };
+        // An outline: on most of the pixels around the letters, left of and
+        // over them too (it can be cut where they touch other pictures of
+        // the layer, a bar under a number); a shadow: right of them and
+        // under them only. Either way all the pixels of its colour next to
+        // the letters are its.
+        std::uint8_t around = 0;
+        if (outline != 0) {
+          bool before = false;
+          for (std::size_t d : {0u, 1u, 3u}) before = before || share(d) >= kLeastAround / 2;
+          if (before && most * 100 >= kLeastAround * all_free / 2) {
+            around = 0xFF;
+          } else {
+            for (std::size_t d : {4u, 6u, 7u})
+              if (share(d) >= kLeastAround / 2) around = static_cast<std::uint8_t>(around | 1u << d);
+          }
+        }
+        // Outline pixels, and whether its colour goes on beyond them (the
+        // ground the letters are drawn on).
+        if (around != 0) {
+          std::vector<std::size_t> ring;
+          for (int y = y0; y < y1; ++y)
+            for (int x = x0; x < x1; ++x) {
+              if (glyphs[at(x, y)] != 1) continue;
+              for (std::size_t d = 0; d < kAround.size(); ++d) {
+                const int nx = x + kAround[d][0], ny = y + kAround[d][1];
+                if (inside(nx, ny) && glyphs[at(nx, ny)] == 0 && picture[at(nx, ny)] == outline) {
+                  glyphs[at(nx, ny)] = 2;
+                  ring.push_back(at(nx, ny));
+                }
+              }
+            }
+          int beyond = 0, beyond_of = 0;
+          for (std::size_t i : ring) {
+            const int x = static_cast<int>(i % static_cast<std::size_t>(width)), y = static_cast<int>(i / static_cast<std::size_t>(width));
+            for (const auto& d : kAround) {
+              const int nx = x + d[0], ny = y + d[1];
+              if (!inside(nx, ny) || glyphs[at(nx, ny)] != 0) continue;
+              ++beyond_of;
+              beyond += picture[at(nx, ny)] == outline;
+            }
+          }
+          if (beyond_of > 0 && beyond * 100 >= kMostBeyond * beyond_of) continue;  // On a ground of its colour.
+          text.outline = outline;
+          text.around = around;
+        }
+        const auto number = static_cast<std::uint16_t>(out.texts.size() + 1);
+        for (int y = y0; y < y1; ++y)
+          for (int x = x0 - 1; x <= x1; ++x)
+            if (x >= 0 && x < width && glyphs[at(x, y)] != 0) {
+              out.text_pixels[at(x, y)] = number;
+              ink[at(x, y)] = 0;
+            }
+        // Its underline: one of its colour just under it, across its letters.
+        for (ReadUnderline& l : lines) {
+          if (l.ink == 0 || l.y < run.top || l.y > run.top + finder.cell_height() + 1 || l.right <= run.left ||
+              l.left >= run.right)
+            continue;
+          for (int k = l.left; k < l.right; ++k) out.text_pixels[at(k, l.y)] = number;
+          l.text = out.texts.size();
+          out.underlines.push_back(l);
+          l.ink = 0;  // Taken.
+        }
+        text.run = std::move(run);
+        out.texts.push_back(std::move(text));
+      }
+    }
+  }
+  return out;
+}
+
+}  // namespace bd::gfx

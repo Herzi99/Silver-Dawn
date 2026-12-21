@@ -601,8 +601,18 @@ void DisplayEngine::record_line(int line, Frame2D& frame, std::uint32_t palette_
     w[12 + 2 * n] = static_cast<u32>(line_y_[n]);
   }
   w[15] = u32{window_x1_[0]} | u32{window_x2_[0]} << 8 | u32{window_x1_[1]} << 16 | u32{window_x2_[1]} << 24;
+  // Silver Dawn: the pixels left out (set_hidden_pixels()), for the frame
+  // as its first line is recorded, and whether this line has any.
+  if (line == 0) {
+    if (hiding_) frame.hidden = hidden_pixels_;
+    else frame.hidden.clear();
+  }
+  bool hides = false;
+  if (!frame.hidden.empty())
+    for (std::size_t i = 0; i < std::size_t{kHiddenLayers} * kHiddenWords && !hides; ++i)
+      hides = frame.hidden[static_cast<std::size_t>(line) * kHiddenLayers * kHiddenWords + i] != 0;
   w[16] = (window_on_line_[0] ? 1u : 0u) | (window_on_line_[1] ? 2u : 0u) | (window_flipped_[0] ? 4u : 0u) |
-          (window_flipped_[1] ? 8u : 0u) | (hardware_3d_ ? 1u << 16 : 0u);
+          (window_flipped_[1] ? 8u : 0u) | (hardware_3d_ ? 1u << 16 : 0u) | (hides ? Frame2D::kHidesPixels : 0u);
   w[17] = pair(window_inside_, window_outside_);
   w[18] = mosaic_;
   w[19] = pair(blend_control_, blend_alpha_);
@@ -705,6 +715,7 @@ void DisplayEngine::draw_sprites(int line, bool window_pass) {
         px = j;
         py = (a1 & (1u << 13)) != 0 ? height - 1 - in_y : in_y;
       }
+      if (kind != 2 && hidden_pixel(4, line, at_x - hud_dx)) continue;
       at_x -= origin_;
       if (at_x < 0 || at_x >= columns_) continue;
 
@@ -970,7 +981,7 @@ void DisplayEngine::draw_tiles_moved(unsigned background, int line) {
       if (!wide_map && (scroll_x_[background] & 0x1FF) == 0 && !plain_here(background)) continue;
       if (!wide_map && hud_->covers(background, line, x & (kWidth - 1))) continue;
     }
-    if (tile_pixel(background, line, from, colour)) place(background, i, colour);
+    if (!hidden_pixel(background, line, from) && tile_pixel(background, line, from, colour)) place(background, i, colour);
   }
 }
 
@@ -1035,7 +1046,7 @@ void DisplayEngine::draw_tiles(unsigned background, int line) {
     for (; numbers != 0; numbers >>= bits, x += mirrored ? -1 : 1) {
       const u32 number = static_cast<u32>(numbers) & ((1u << bits) - 1);
       // Colour 0 is see-through.
-      if (number == 0 || x < 0 || x >= kWidth) continue;
+      if (number == 0 || x < 0 || x >= kWidth || hidden_pixel(background, line, x)) continue;
       u32 colour;
       if (extended) {
         const u32 at = ((entry >> 3) & 0x1E00) + number * 2;

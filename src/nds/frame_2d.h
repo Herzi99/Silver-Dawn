@@ -30,7 +30,8 @@ struct Frame2D {
   //  15    the windows' left and right edges: x1, x2 of window 0, then of 1
   //  16    bits: window 0 on the line, window 1 on it, window 0 inside out,
   //        window 1 inside out; 16: the 3D layer is the graphics
-  //        hardware's (the line is marked where it goes)
+  //        hardware's (the line is marked where it goes); kHidesPixels: the
+  //        line has pixels left out (`hidden`)
   //  17    inside of the windows | outside << 16
   //  18    mosaic
   //  19    blend control | blend alpha << 16
@@ -49,6 +50,7 @@ struct Frame2D {
   //        (DisplayEngine::kEdgeInsetMost)
   static constexpr int kWords = 24;
   static constexpr std::uint32_t kCaptureMiddle = 1u << 2;
+  static constexpr std::uint32_t kHidesPixels = 1u << 17;
   static constexpr std::size_t kCopySize = 0x400;  // A palette or sprite attribute copy: 1 KiB.
 
   bool by_hardware = false;    // Drawn by the graphics hardware (else by the processor).
@@ -60,6 +62,10 @@ struct Frame2D {
   // when nothing moves.
   static constexpr std::size_t kHudWords = 64;
   std::array<std::uint32_t, kHudWords> hud{};
+  // Silver Dawn: pixels of the layers left out (the HD text's,
+  // DisplayEngine::set_hidden_pixels()), as it has them; empty for none.
+  // engine2d.frag reads them after the HUD's words.
+  std::vector<std::uint32_t> hidden;
 };
 
 // Video memory as the 2D engines read it, taken as a frame begins.

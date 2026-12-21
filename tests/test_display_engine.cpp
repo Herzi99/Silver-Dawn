@@ -1410,3 +1410,60 @@ TEST(display_engine_rim_mark_is_kept_apart_from_the_3d_marks) {
   CHECK(E::with_rim(brighter) == brighter && !E::is_rim(brighter));
   CHECK(!E::is_rim(0) && !E::is_rim(E::kMark3D) && !E::is_rim(E::kMark3DBelow));
 }
+
+// Silver Dawn's HD text: single pixels of a background and of the sprites
+// left out, the rest of their layers drawn; by where the game placed them
+// (a sprite the widescreen HUD moves, its pixel there); all drawn while a
+// capture takes the picture; and handed to the graphics hardware with the
+// frame's lines.
+TEST(engine_leaves_out_the_hidden_pixels_of_a_layer) {
+  Fixture f;
+  f.simple_tiles();  // Background 0: red, green, blue at the top left.
+  f.simple_sprite_tile();
+  f.sprite(0, 5, 10, kTile3Palette1);  // Red, green, blue at (10, 5).
+  for (unsigned n = 1; n < 128; ++n) f.sprite(n, kOff, 0, 0);
+  f.control(0 | show(0) | kSprites | kPicture);
+  std::vector<u32> hidden(DisplayEngine::kHiddenSize, 0);
+  const auto hide = [&](unsigned layer, int line, int x) {
+    hidden[(static_cast<std::size_t>(line) * DisplayEngine::kHiddenLayers + layer) * DisplayEngine::kHiddenWords +
+           static_cast<std::size_t>(x) / 32] |= 1u << (x % 32);
+  };
+  hide(0, 0, 1);
+  hide(4, 5, 11);
+  f.engine.set_hidden_pixels(hidden);
+  f.draw(12);
+  CHECK(f.at(0) == kRed && f.at(1) == kGrey && f.at(2) == kBlue);
+  CHECK(f.at(10, 5) == kRed && f.at(11, 5) == kGrey && f.at(12, 5) == kBlue);
+  // A mask of another size is none.
+  f.engine.set_hidden_pixels(std::vector<u32>(5, ~0u));
+  CHECK(f.engine.hidden_pixels().empty());
+  f.draw(12);
+  CHECK(f.at(1) == kGreen && f.at(11, 5) == kGreen);
+  // While a capture takes the picture, all is drawn.
+  f.engine.set_hidden_pixels(hidden);
+  f.engine.set_hiding(false);
+  f.draw(12);
+  CHECK(f.at(1) == kGreen && f.at(11, 5) == kGreen);
+  f.engine.set_hiding(true);
+  // Moved by the HUD, the sprite's pixel is left out where it is drawn.
+  bd::nds::HudPlan plan;
+  plan.on = true;
+  plan.sprite_dx[0] = 20;
+  f.engine.set_hud(&plan);
+  f.draw(12);
+  CHECK(f.at(30, 5) == kRed && f.at(31, 5) == kGrey && f.at(32, 5) == kBlue);
+  f.engine.set_hud(nullptr);
+  // For the graphics hardware: the mask with the frame, and the lines that
+  // have some marked.
+  bd::nds::Frame2D frame;
+  f.engine.start_frame();
+  for (int line = 0; line < 8; ++line) {
+    f.engine.start_line(line);
+    f.engine.record_line(line, frame, 0, 0);
+  }
+  CHECK(frame.hidden == hidden);
+  const auto marked = [&](int line) {
+    return (frame.lines[static_cast<std::size_t>(line) * bd::nds::Frame2D::kWords + 16] & bd::nds::Frame2D::kHidesPixels) != 0;
+  };
+  CHECK(marked(0) && !marked(1) && marked(5) && !marked(6));
+}

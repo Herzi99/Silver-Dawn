@@ -1,18 +1,27 @@
-// HD text (Silver Dawn; docs/HD_TEXT.md): the game's speech bubbles drawn
-// again at the window's resolution in M PLUS 1p (third_party/mplus1p), in
-// place of the DS's 12-pixel letters.
+// HD text (Silver Dawn; docs/HD_TEXT.md): the game's text drawn again at
+// the window's resolution in M PLUS 1p (third_party/mplus1p), in place of
+// the DS's small letters: the speech bubbles, the menus, the shops and the
+// battles, on both screens.
 //
-// Golden Sun: Dark Dawn draws a bubble's text into the tiles of the main
-// engine's background 1 (16 colours; the bubble itself is 3D), in one ink
-// colour of its palette, with the font data/font/kiaro1212.dat. Each frame
-// (emulation thread) that layer is read from video memory as a picture of
-// each of its colours (the ink, a highlighted word's red), and the text found in it
-// (gfx/text_finder.h). Where text is found the layer is left out of the
-// picture (nds::DisplayEngine::set_hidden_backgrounds), and the main thread
-// draws the text found, each run in its colour where it began on the DS, on
-// the font's baseline, at one size: the one that sets ordinary text as wide
-// as the DS font does. The layer is read again only when its
-// map, its tiles or its scroll changed.
+// Golden Sun: Dark Dawn draws its text into the tiles of its 2D
+// backgrounds (16 colours) and into sprites (a menu's labels, its bar of
+// help), with the fonts data/font/kiaro1212.dat (bubbles, names of places),
+// kiaro1010.dat (the bar at a menu's foot) and kiaro0808.dat (names,
+// numbers, lists), in one ink colour of the palette with an outline or a
+// shadow of another. Each frame (emulation thread) each tiled background
+// and the sprites of both engines are read from video memory as a picture
+// of palette indexes, where they changed, and the text found in it
+// (gfx/text_reader.h). The pixels of the text found (its ink, its outline,
+// its underline) are left out of the picture
+// (nds::DisplayEngine::set_hidden_pixels): the rest of the layer, its
+// frames, bars and icons, stays as the game drew it. The main thread draws
+// the text found, each run in its colours where it began on the DS (a
+// number where it ended), on its font's baseline, at the size that sets
+// ordinary text as wide as that font does.
+//
+// Where it cannot be sure the text shows as the game has it (a window of
+// the engine on, a layer over it, a colour effect on it, letters the HD
+// font has no match for), the DS's picture is left as it is.
 #pragma once
 
 #include <array>
@@ -26,7 +35,7 @@
 #include <SDL3/SDL.h>
 
 #include "gfx/screen_layout.h"
-#include "gfx/text_finder.h"
+#include "gfx/text_reader.h"
 #include "imgui.h"
 
 namespace bd::rom {
@@ -40,18 +49,25 @@ namespace bd::app {
 
 class HdText {
  public:
-  static constexpr unsigned kLayer = 1;  // The main engine's background that holds the text.
-  static constexpr const char* kFontPath = "data/font/kiaro1212.dat";
-  // The colours looked at for text: those with this many pixels at least,
-  // the most used first, so many.
-  static constexpr int kLeastInk = 12;
-  static constexpr std::size_t kMostColours = 6;
-  static constexpr int kLeastUnderline = 10;
+  // The fonts, the largest first (gfx::TextReader tries them so).
+  static constexpr std::array<const char*, 3> kFontPaths{"data/font/kiaro1212.dat", "data/font/kiaro1010.dat",
+                                                          "data/font/kiaro0808.dat"};
+  static constexpr int kSources = 5;  // Backgrounds 0 to 3, the sprites.
+  static constexpr int kSprites = 4;
+  // Rows read above and below the screen: a line cut by the screen's edge
+  // (a bar of help at its foot) is read whole.
+  static constexpr int kMargin = 16;
+  static constexpr int kWidth = 256, kHeight = 192, kRows = kHeight + 2 * kMargin;
+  // A text over which sprites lie on more than this share of its pixels
+  // (hundredths) is not drawn anew (a window over it).
+  static constexpr int kMostCovered = 25;
+  // At least so many frames apart, all is read again, changed or not.
+  static constexpr int kRecheck = 60;
 
   HdText();
   ~HdText();
 
-  // The game's font, from the ROM (main thread; before frames are run, or between them).
+  // The game's fonts, from the ROM (main thread; before frames are run, or between them).
   void load(const rom::Rom& rom);
 
   // Once a frame on the emulation thread: `on` the setting.
@@ -64,42 +80,67 @@ class HdText {
   void draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens);
 
  private:
-  struct Found {
-    std::vector<gfx::TextRun> runs;
-    std::vector<ImU32> colours;  // Each run's: the colour it was drawn in.
-    // Underlines (a highlighted word's, for the encyclopedia): a row of a
-    // colour's pixels kLeastUnderline long or more, taken out before the
-    // letters are looked for and drawn again with them.
-    struct Line {
-      int left = 0, right = 0, y = 0;
-      ImU32 colour = IM_COL32_BLACK;
-    };
-    std::vector<Line> underlines;
-    bool on_top = true;  // On the top screen (else the touch screen).
+  // A layer as last read: what it was made of, and what was found in it.
+  struct Source {
+    std::uint64_t key = 0;      // Its registers and the writes to its memory.
+    std::uint64_t content = 0;  // The picture read.
+    bool on = false;            // Read this frame (shown, tiled, 16 colours).
+    int priority = 0;           // A background's.
+    std::vector<std::uint16_t> picture;  // kWidth by kRows.
+    std::vector<std::uint8_t> sprite;    // The sprites': which sprite is at each pixel (255 none).
+    std::vector<std::uint8_t> sprite_priority;
+    gfx::ReadPicture read;
   };
-  bool read_layer(nds::Console& console, std::vector<std::uint8_t>& indexes, std::array<std::uint16_t, 256>& palette);
+  // A text to draw, in DS pixels of its screen.
+  struct Text {
+    std::u32string text;
+    int left = 0, right = 0, top = 0;
+    int font = 0;
+    ImU32 colour = IM_COL32_BLACK, outline = 0;
+    std::uint8_t around = 0;
+    int dx = 0;  // The widescreen HUD's move.
+    bool on_top = true;
+    bool digits = false;  // A number: set where it ends.
+    int engine = 0, layer = 0;
+  };
+  struct Line {
+    int left = 0, right = 0, y = 0, dx = 0;
+    ImU32 colour = IM_COL32_BLACK;
+    bool on_top = true;
+    int engine = 0, layer = 0;
+  };
+  struct Found {
+    std::vector<Text> texts;
+    std::vector<Line> underlines;
+  };
 
-  std::mutex mutex_;  // finder_ and found_.
-  std::unique_ptr<gfx::TextFinder> finder_;
-  int baseline_ = 11, cell_height_ = 12;
-  // A sample of ordinary text, and how wide the DS font sets it (in DS
-  // pixels): the HD text's size is the one that sets it as wide.
+  void read_background(nds::Console& console, int engine, unsigned n, Source& source);
+  void read_sprites(nds::Console& console, int engine, Source& source);
+  // Letters the font draws alike (I and l) told apart by the message
+  // itself: the run looked for in main memory, where the game keeps its
+  // texts (UTF-16); near where the last was found, or (`anywhere`, once a
+  // frame at most) all of it. What was read so is kept by the run.
+  void tell_alike(nds::Console& console, std::u32string& text, bool anywhere);
+
+  std::mutex mutex_;  // found_, fonts.
+  std::vector<std::unique_ptr<gfx::TextFinder>> finders_;
+  std::unique_ptr<gfx::TextReader> reader_;
+  struct FontMetrics {
+    int baseline = 11, cell_height = 12;
+    int sample = 0;  // How wide the DS font sets kSample (DS pixels).
+    int space = 4;
+  };
+  std::vector<FontMetrics> metrics_;
+  // A sample of ordinary text: the HD text's size for a font is the one
+  // that sets it as wide as that font does.
   static constexpr const char32_t* kSample = U"Sie sagten, dass es hier ganz in der Naehe sei, oder?";
-  int ds_sample_ = 0;
   Found found_;
-  // The emulation thread's: what the layer was made of when last read.
-  std::uint64_t seen_ = 0, detected_ = 0;  // The layer read now, and the one whose text is in last_.
-  bool hidden_ = false;
-  Found last_;
-  // Letters the font draws alike (I and l, the quotes) told apart by the
-  // message itself: the run looked for in main memory, where the game keeps
-  // its texts (UTF-16), once the layer has stood still for a frame; near
-  // where the last was found first. What was read so is kept by the run.
-  void tell_alike(nds::Console& console, Found& found, bool still);
+  // The emulation thread's.
+  std::array<std::array<Source, kSources>, 2> sources_{};
+  std::array<std::vector<std::uint32_t>, 2> hidden_;  // What each engine leaves out.
+  std::uint64_t frames_ = 0;
   std::unordered_map<std::u32string, std::u32string> told_;
   std::uint32_t told_at_ = 0;
-  std::uint64_t still_seen_ = 0;  // The layer as last seen, to tell when it stood still.
-  bool told_still_ = false;
   ImFont* font_ = nullptr;  // M PLUS 1p, added to ImGui's atlas when first drawn.
 };
 

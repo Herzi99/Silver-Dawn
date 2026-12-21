@@ -305,6 +305,27 @@ class DisplayEngine {
   // wrote it.
   void set_hidden_backgrounds(unsigned mask) { hidden_ = mask & 15u; }
   unsigned hidden_backgrounds() const { return hidden_; }
+  // Silver Dawn: single pixels left out of the picture, of backgrounds 0 to
+  // 3 (tiled) and the sprites (layer 4): the HD text's letters, which it
+  // draws anew, so that the rest of their layers (frames, bars, icons)
+  // stays. For each line, each of the kHiddenLayers, kHiddenWords words of
+  // a bit a pixel (pixel x at bit x % 32 of word x / 32), by where the pixel
+  // is on the DS's screen as the game placed it (before the widescreen HUD
+  // moves it); empty for none. Not at the sides.
+  static constexpr int kHiddenLayers = 5, kHiddenWords = 8;
+  static constexpr std::size_t kHiddenSize = std::size_t{kHeight} * kHiddenLayers * kHiddenWords;
+  void set_hidden_pixels(const std::vector<std::uint32_t>& pixels) {
+    hidden_pixels_ = pixels.size() == kHiddenSize ? pixels : std::vector<std::uint32_t>{};
+  }
+  const std::vector<std::uint32_t>& hidden_pixels() const { return hidden_pixels_; }
+  // Off while the game captures this engine's picture (the menus keep the
+  // field so, under them, with its text: nds::Display): all is drawn then.
+  void set_hiding(bool on) { hiding_ = on; }
+  bool hidden_pixel(unsigned layer, int line, int x) const {
+    if (!hiding_ || hidden_pixels_.empty() || x < 0 || x >= kWidth || line < 0 || line >= kHeight) return false;
+    const std::size_t at = (static_cast<std::size_t>(line) * kHiddenLayers + layer) * kHiddenWords + static_cast<std::size_t>(x) / 32;
+    return ((hidden_pixels_[at] >> (x % 32)) & 1u) != 0;
+  }
   // What was asked for that is not carried out, with how many lines.
   const std::map<std::string, std::uint64_t>& notes() const { return notes_; }
 
@@ -435,8 +456,10 @@ class DisplayEngine {
 
   std::uint32_t control_ = 0;
   unsigned hidden_ = 0;  // set_hidden_backgrounds()
+  std::vector<std::uint32_t> hidden_pixels_;  // set_hidden_pixels()
+  bool hiding_ = true;
   // The control register as the picture is drawn: without the hidden backgrounds.
-  std::uint32_t shown_control() const { return control_ & ~(std::uint32_t{hidden_} << 8); }
+  std::uint32_t shown_control() const { return hiding_ ? control_ & ~(std::uint32_t{hidden_} << 8) : control_; }
   std::array<std::uint16_t, 4> background_control_{}, scroll_x_{}, scroll_y_{};
   // For backgrounds 2 and 3: the matrix, the reference point as written and
   // as it stands on the current line.

@@ -248,6 +248,16 @@ bool hud_moves_line(uint layer) {
   return false;
 }
 
+// Silver Dawn: pixels left out (nds::DisplayEngine::set_hidden_pixels()),
+// after the HUD's words, where the line has any (nds::Frame2D::
+// kHidesPixels): layer 0 to 3 a background, 4 the sprites; `at` where the
+// pixel is on the DS's screen as the game placed it.
+const int kHiddenAt = kHudAt + 64;  // nds::HudPlan::kWords
+bool hidden_pixel(uint layer, int at) {
+  if ((w[16] & (1u << 17)) == 0u || at < 0 || at >= kWidth) return false;
+  return ((lines[kHiddenAt + (line * 5 + int(layer)) * 8 + at / 32] >> uint(at % 32)) & 1u) != 0u;
+}
+
 int hud_sprite_dx(uint i) {
   if (!hud_sprites) return 0;
   return int(lines[kHudAt + 1 + int(i / 4u)] << (24u - 8u * (i % 4u))) >> 24;
@@ -314,6 +324,7 @@ void draw_sprites(bool window_pass) {
     const bool mirrored = !matrix && (a1 & (1u << 12)) != 0u;
     const int j = mirrored ? sx + width - 1 - x : x - sx;
     if (j < 0 || j >= room_x) continue;
+    if (kind != 2u && hidden_pixel(4u, x - hud_dx)) continue;
     const uint a2 = sprite_word(i * 8u + 4u);
     int px, py;
     if (matrix) {
@@ -442,6 +453,7 @@ void draw_tiles(uint background) {
   // At a side, one fixed to the screen only where the HUD moved it there,
   // or where it goes on plain (plain_here()).
   if ((x < 0 || x >= kWidth) && hx == x && fixed_to_screen(background) && !plain_here(background)) return;
+  if (hidden_pixel(background, hx)) return;
   const uint x_in = (uint(hx) + scroll_x(background)) & 0x1FFu;
   uint entry_at = map + ((x_in & 0xF8u) >> 2);
   if (x_in >= 256u && (bg_control & (1u << 14)) != 0u) entry_at += 0x800u;
