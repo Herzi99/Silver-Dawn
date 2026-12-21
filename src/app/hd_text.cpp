@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cfloat>
 #include <string>
+#include <string_view>
 
 #include "app/hd_text_font.h"
 #include "assets/font.h"
@@ -54,6 +55,10 @@ void HdText::load(const rom::Rom& rom) {
   {
     const std::lock_guard<std::mutex> lock(mutex_);
     baseline_ = font.value().baseline();
+    // How wide the DS font sets ordinary text: the sample's advances.
+    ds_sample_ = 0;
+    for (char32_t c : std::u32string_view(kSample))
+      if (const assets::Glyph* g = font.value().find(c)) ds_sample_ += g->advance;
     cell_height_ = font.value().cell_height();
     finder_ = std::make_unique<gfx::TextFinder>(font.value());
   }
@@ -300,12 +305,13 @@ void HdText::tell_alike(nds::Console& console, Found& found, bool still) {
 
 void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
   Found found;
-  int baseline = 11, cell = 12;
+  int baseline = 11, cell = 12, sample = 0;
   {
     const std::lock_guard<std::mutex> lock(mutex_);
     found = found_;
     baseline = baseline_;
     cell = cell_height_;
+    sample = ds_sample_;
   }
   if (found.runs.empty() || font_ == nullptr) return;
   const gfx::Rect& r = found.on_top ? screens.top : screens.bottom;
@@ -320,13 +326,21 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
   SDL_RenderCoordinatesToWindow(renderer, 1000, 1000, &bx, &by);
   const float k = (bx - ax) / 1000.0f;
   ImDrawList* d = ImGui::GetBackgroundDrawList();
+  const float base_size = static_cast<float>(cell * s) * k;
+  float text_size = base_size;
+  if (sample > 0) {
+    const std::string utf8_sample = utf8(std::u32string(kSample));
+    const float measured = font_->CalcTextSizeA(base_size, FLT_MAX, 0, utf8_sample.c_str()).x;
+    if (measured > 0)
+      text_size = std::clamp(base_size * static_cast<float>(sample * s) * k / measured, base_size * 0.8f, base_size * 1.25f);
+  }
   for (std::size_t i = 0; i < found.runs.size(); ++i) {
     const gfx::TextRun& run = found.runs[i];
     const std::string text = utf8(run.text);
-    const float want = static_cast<float>((run.right - run.left) * s) * k;
-    const float base_size = static_cast<float>(cell * s) * k;
-    const float measured = font_->CalcTextSizeA(base_size, FLT_MAX, 0, text.c_str()).x;
-    const float size = measured > 0 ? std::clamp(base_size * want / measured, base_size * 0.8f, base_size * 1.25f) : base_size;
+    // One size for all the text, as wide as the DS font sets the sample:
+    // a size of each run's own would change as a message is written letter
+    // by letter, and the letters would wobble.
+    const float size = text_size;
     const float ascent = font_->GetFontBaked(size)->Ascent;
     const float x = static_cast<float>(x0 + run.left * s) * k + ax;
     const float y = static_cast<float>(r.y + (run.top + baseline) * s) * k + ay - ascent;

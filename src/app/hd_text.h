@@ -9,8 +9,9 @@
 // each of its colours (the ink, a highlighted word's red), and the text found in it
 // (gfx/text_finder.h). Where text is found the layer is left out of the
 // picture (nds::DisplayEngine::set_hidden_backgrounds), and the main thread
-// draws the text found, in the ink's colour, each run as wide as it was on
-// the DS, on the font's baseline. The layer is read again only when its
+// draws the text found, each run in its colour where it began on the DS, on
+// the font's baseline, at one size: the one that sets ordinary text as wide
+// as the DS font does. The layer is read again only when its
 // map, its tiles or its scroll changed.
 #pragma once
 
@@ -81,6 +82,10 @@ class HdText {
   std::mutex mutex_;  // finder_ and found_.
   std::unique_ptr<gfx::TextFinder> finder_;
   int baseline_ = 11, cell_height_ = 12;
+  // A sample of ordinary text, and how wide the DS font sets it (in DS
+  // pixels): the HD text's size is the one that sets it as wide.
+  static constexpr const char32_t* kSample = U"Sie sagten, dass es hier ganz in der Naehe sei, oder?";
+  int ds_sample_ = 0;
   Found found_;
   // The emulation thread's: what the layer was made of when last read.
   std::uint64_t seen_ = 0, detected_ = 0;  // The layer read now, and the one whose text is in last_.
