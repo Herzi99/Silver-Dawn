@@ -961,10 +961,11 @@ TEST(polygons_a_see_through_layer_past_both_sides_goes_on_over_a_scene_at_the_si
   // A see-through textured layer the game makes past the screen's edges, in
   // pieces of one texture that each reach one side (the tinted lens of
   // Reveal: a fan from the middle out past the corners): over a scene with
-  // perspective that goes on at the sides, the wide frame draws its pieces
-  // as far as the wide view, as the game made them; without one (a picture
-  // in the story), and for a layer past one side only (a box sliding in),
-  // they stay cut at the DS's edges.
+  // perspective that goes on at the sides, the wide frame's pieces have
+  // their corners on the DS's sides moved on to the wide view's, their
+  // texture coordinates kept; without such a scene (a picture in the
+  // story), and for a layer past one side only (a box sliding in), they
+  // stay cut at the DS's edges.
   const std::uint32_t lens = 6u << 26 | 2u << 20 | 2u << 23 | 3u << 16;
   const std::uint32_t see_through = kBoth | 29u << 16 | 62u << 24;
   const auto run = [&](bool scene, bool both_sides, int& least, int& most, std::size_t& pieces) {
@@ -1010,8 +1011,12 @@ TEST(polygons_a_see_through_layer_past_both_sides_goes_on_over_a_scene_at_the_si
       if (!p.flat || p.size == 0) continue;
       ++pieces;
       for (unsigned i = 0; i < p.size; ++i) {
-        least = std::min(least, wide.vertices[p.first + i].x);
-        most = std::max(most, wide.vertices[p.first + i].x);
+        const Vertex& v = wide.vertices[p.first + i];
+        least = std::min(least, v.x);
+        most = std::max(most, v.x);
+        // The corners at the sides keep the texture coordinate the cut at the
+        // DS's edge gave them (half way out: 165 to 502).
+        if (v.x < 0 || v.x > 256) CHECK(v.s >= 333 && v.s <= 334);
       }
     }
     // The DS's own frame is cut at its edges, as before.

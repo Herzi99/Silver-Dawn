@@ -1044,10 +1044,12 @@ picture is the DS's, pixel for pixel (`bd_gpu_tests` compares them).
   the DS's sides, over a scene with perspective that goes on at the sides
   (`GeometryEngine::widen_layers`: the frame's see-through pieces of one
   texture, palette and polygon number, together past the left and the
-  right edge), is drawn as far as the wide view, as the game made it: the
-  tinted lens of Reveal (Suche in German) is a fan of such pieces from the
-  screen's middle out to a ring past its corners, and stopped at the DS's
-  edges.
+  right edge) goes on to the wide view: its corners on the DS's sides are
+  moved there, each with its texture coordinates and colour. The tinted
+  lens of Reveal (Suche in German) is a fan of such pieces from the
+  screen's middle out to a ring a little past its corners, the same tint
+  near the ring; it stopped at the DS's edges, and the game's own ring
+  ends inside the wide picture.
 - *A frame around the screen* (`WideHud::plan_2d`, with *Widescreen HUD:
   Wide*): a background with a pixel all along the screen's four edges and
   none in its middle (the mirror's frame that a field Psynergy, the game's
