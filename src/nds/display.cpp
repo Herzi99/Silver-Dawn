@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <utility>
 
 #include "debug/frame_log.h"
@@ -282,6 +283,16 @@ void Display::plan_hud() {
       return main_.has_pixels(layer, x0, y0, x1, y1);
     };
     plan = &hud_.plan_2d(screen);
+    if (std::getenv("SD_PROBE")) {
+      static int k = 0;
+      if (++k % 30 == 0) {
+        std::string row;
+        for (int y = 0; y < 192; y += 8) row += main_.has_pixels(2, 0, y, 8, y + 8) ? '#' : '.';
+        std::fprintf(stderr, "PROBE layers %x areas %u ctl %08x bg2 %s inside %d top %d\n", screen.layers, plan->area_count,
+                     control, row.c_str(), main_.has_pixels(2, 40, 40, 216, 152) ? 1 : 0, main_.has_pixels(2, 0, 0, 256, 8) ? 1 : 0);
+        main_.probe_matrix();
+      }
+    }
     if (!plan->on) plan = nullptr;
   } else {
     hud_.clear_plan();

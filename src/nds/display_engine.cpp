@@ -1,6 +1,7 @@
 #include "nds/display_engine.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <functional>
 
 namespace bd::nds {
@@ -967,6 +968,11 @@ bool DisplayEngine::tile_pixel(unsigned background, int line, int x, std::uint32
     colour = colour_of(((entry >> 12) & 0xF) * 16 + number);
   }
   return true;
+}
+
+void DisplayEngine::probe_matrix() const {
+  std::fprintf(stderr, "PROBE m %d %d %d %d lx %d ly %d bg2cnt %04x\n", pa_[0], pb_[0], pc_[0], pd_[0], line_x_[0], line_y_[0],
+               static_cast<unsigned>(background_control_[2]));
 }
 
 bool DisplayEngine::has_pixels(unsigned layer, int x0, int y0, int x1, int y1) {

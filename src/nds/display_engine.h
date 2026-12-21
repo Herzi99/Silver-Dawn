@@ -269,6 +269,7 @@ class DisplayEngine {
   // Whether background `layer` (tiled) has a pixel in x0..x1, y0..y1 of the
   // screen (not including x1 and y1), with the registers as they are now.
   bool has_pixels(unsigned layer, int x0, int y0, int x1, int y1);
+  void probe_matrix() const;
   bool sides() const { return sides_; }
   // Of each line, the kSideColumns left of the screen then those right of
   // it (kHeight * 2 * kSideColumns): the colours mixed, with the marks
