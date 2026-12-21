@@ -259,6 +259,13 @@ std::vector<SettingDef> game_setting_definitions() {
                         "cannot be cast now. What is cast is put on L.",
                         true));
   defs.back().note = "the right mouse button, held";
+  defs.push_back(toggle(key::kMenuClicks, "Game", "Clicks confirm in menus",
+                        "In the game's menu and in battles, a click of the left mouse button anywhere in the window "
+                        "confirms what is chosen (as A), so there is no need to aim at the small icons; the right "
+                        "button goes back (as B). Choose with the mouse wheel. On the field, on the world map and in "
+                        "the name entry the left button stays the stylus.",
+                        true));
+  defs.back().note = "left: A, right: B";
   defs.push_back(choice(key::kEncounterRate, "Game", "Random battles",
                         "How often battles come while walking: as the game has them, half as often, twice as often "
                         "or never. Battles of the story, and those you start yourself, stay as they are.",

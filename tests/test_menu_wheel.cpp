@@ -251,3 +251,97 @@ TEST(scripted_wheel_turns_are_read_and_found_by_frame) {
   CHECK(scripted_wheel(script, 1300) == -2);
   CHECK(scripted_wheel(script, 1) == 0);
 }
+
+TEST(menu_wheel_takes_clicks_as_a_and_b_only_in_the_menu_and_battles) {
+  using Mouse = MenuWheel::Mouse;
+  // In the menu or a battle, with the setting on: left A, right B.
+  CHECK(MenuWheel::clicks(true, true, false, Mouse::Left) == MenuWheel::kA);
+  CHECK(MenuWheel::clicks(true, true, false, Mouse::Right) == MenuWheel::kB);
+  // The setting off, elsewhere (the field: the stylus, the Psynergy wheel),
+  // or on Silver Dawn's own things: no button.
+  CHECK(MenuWheel::clicks(false, true, false, Mouse::Left) == 0);
+  CHECK(MenuWheel::clicks(true, false, false, Mouse::Left) == 0);
+  CHECK(MenuWheel::clicks(true, false, false, Mouse::Right) == 0);
+  CHECK(MenuWheel::clicks(true, true, true, Mouse::Left) == 0);
+  CHECK(MenuWheel::clicks(true, true, true, Mouse::Right) == 0);
+}
+
+TEST(menu_wheel_knows_where_the_menu_is_shown) {
+  Memory m;
+  MenuWheel wheel;
+  // The field, and the field while X opens the menu: not the menu.
+  show(m, MenuWheel::kFieldTables[0]);
+  run(wheel, m, 0, 2);
+  CHECK(!wheel.menu_shown());
+  run(wheel, m, 1, 2);
+  CHECK(!wheel.menu_shown());
+  // The name entry, the title, the save files (before the bar was shown).
+  show(m, 0x021FF860);
+  run(wheel, m, 0, 80);
+  CHECK(!wheel.menu_shown());
+  // The bar, its turning, a page opened from it.
+  show(m, MenuWheel::kPageTables[0]);
+  run(wheel, m, 0, 1);
+  CHECK(wheel.menu_shown());
+  show(m, MenuWheel::kTurningTable);
+  run(wheel, m, 0, 1);
+  CHECK(wheel.menu_shown());
+  show(m, MenuWheel::kRowTables[0]);
+  run(wheel, m, 0, 1);
+  CHECK(wheel.menu_shown());
+  // The field again: not, and a scene after it neither.
+  show(m, MenuWheel::kFieldTables[1]);
+  run(wheel, m, 0, 1);
+  CHECK(!wheel.menu_shown());
+  show(m, 0x021FF860);
+  run(wheel, m, 0, 1);
+  CHECK(!wheel.menu_shown());
+  // A battle, whatever scene is behind it.
+  show(m, MenuWheel::kFieldTables[0]);
+  wheel.frame(m, 0, 0, false);
+  CHECK(wheel.menu_shown());
+}
+
+TEST(menu_wheel_presses_a_click_once_after_the_turns) {
+  Memory m;
+  MenuWheel wheel;
+  // On a page of the bar: A, once, kPressFrames frames.
+  show(m, MenuWheel::kPageTables[2]);
+  std::uint32_t all = 0;
+  unsigned pressed = 0;
+  for (unsigned f = 0; f < 20; ++f) {
+    const std::uint32_t held = wheel.frame(m, 0, 0, true, false, f == 0 ? MenuWheel::kA : 0);
+    if (f == 0) CHECK(wheel.began() == MenuWheel::kA && wheel.began_click());
+    all |= held;
+    if (held != 0) ++pressed;
+  }
+  CHECK(all == MenuWheel::kA);
+  CHECK(pressed == MenuWheel::kPressFrames);
+  // In a page opened from it: a notch, then the click: Down first, then A.
+  show(m, 0x021FE0E0);
+  std::vector<std::uint32_t> began;
+  for (unsigned f = 0; f < 30; ++f) {
+    wheel.frame(m, 0, f == 0 ? 1 : 0, true, false, f == 0 ? MenuWheel::kA : 0);
+    if (wheel.began() != 0) began.push_back(wheel.began());
+  }
+  CHECK(began == (std::vector<std::uint32_t>{MenuWheel::kDown, MenuWheel::kA}));
+  // B goes back there.
+  CHECK(wheel.frame(m, 0, 0, true, false, MenuWheel::kB) == MenuWheel::kB);
+  run(wheel, m, 0, 10);
+  // While the bar turns, a click waits for the page.
+  show(m, MenuWheel::kTurningTable);
+  CHECK(wheel.frame(m, 0, 0, true, false, MenuWheel::kA) == 0);
+  show(m, MenuWheel::kPageTables[3]);
+  CHECK(run(wheel, m, 0, 10) == MenuWheel::kA);
+  // In a battle: A, and B too (the game's own back from a target).
+  show(m, 0x02123456);
+  all = 0;
+  for (unsigned f = 0; f < 10; ++f) all |= wheel.frame(m, 0, 0, false, false, f == 0 ? MenuWheel::kB : 0);
+  CHECK(all == MenuWheel::kB);
+  // On the field, or elsewhere, it is dropped, and not kept for the menu.
+  show(m, MenuWheel::kFieldTables[0]);
+  CHECK(run(wheel, m, 0, 80) == 0);
+  CHECK(wheel.frame(m, 0, 0, true, false, MenuWheel::kA) == 0);
+  show(m, MenuWheel::kPageTables[0]);
+  CHECK(run(wheel, m, 0, 10) == 0);
+}

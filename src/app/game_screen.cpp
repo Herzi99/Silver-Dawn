@@ -603,6 +603,21 @@ void GameScreen::apply_settings(bool first) {
     if (const char* e = std::getenv("SD_MENU_CLICK"))  // For tests: a click in that menu, at X,Y.
       menu_click_ = std::sscanf(e, "%f,%f", &menu_click_x_, &menu_click_y_) == 2;
   if (first)
+    if (const char* e = std::getenv("SD_CLICKS"))  // For tests: left@FRAME,right@FRAME...
+      for (const char* at = e; *at != 0;) {
+        const bool left = std::strncmp(at, "left@", 5) == 0;
+        if (!left && std::strncmp(at, "right@", 6) != 0) break;
+        at += left ? 5 : 6;
+        char* end = nullptr;
+        const unsigned long long frame = std::strtoull(at, &end, 10);
+        if (end == at) break;
+        scripted_clicks_.emplace_back(left, frame);
+        at = *end == ',' ? end + 1 : end;
+      }
+  if (first)
+    if (const char* e = std::getenv("SD_CLICK_AT"))  // For tests: where those clicks are, in the window.
+      std::sscanf(e, "%f,%f", &scripted_click_x_, &scripted_click_y_);
+  if (first)
     if (const char* e = std::getenv("SD_CAMERA"))  // For tests: tilt,turn,back.
       std::sscanf(e, "%lf,%lf,%lf", &camera_.tilt, &camera_.turn, &camera_.back);
   if (hardware != scenes_recorded_) {
@@ -1406,6 +1421,7 @@ bool GameScreen::handle_events() {
     menu_open_ = true;
     practice_choice_loaded_ = false;
   }
+  send_scripted_clicks();
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
     switch (event.type) {
@@ -1455,19 +1471,37 @@ bool GameScreen::handle_events() {
           camera_ = {};
           wheel_pressed_ = true;
         }
+        const SDL_FPoint at{event.button.x, event.button.y};
+        const bool on_djinn = djinn_plate_.w > 0 && SDL_PointInRectFloat(&at, &djinn_plate_);
+        const bool on_treasure = treasure_plate_.w > 0 && SDL_PointInRectFloat(&at, &treasure_plate_);
+        // In the game's menu and in a battle a click, wherever it is, is A
+        // (left) or B (right) (game/menu_wheel.h), not a touch: but not on
+        // the side column's plates, the quick heal's slot or the Psynergy
+        // wheel, which are Silver Dawn's own.
+        if (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT) {
+          const bool left = event.button.button == SDL_BUTTON_LEFT;
+          const std::uint32_t button = game::MenuWheel::clicks(
+              app_.settings.toggle(key::kMenuClicks), menu_shown_.load(),
+              menu_open_ || on_djinn || on_treasure || over_slot_ || wheel_view_.is_open(),
+              left ? game::MenuWheel::Mouse::Left : game::MenuWheel::Mouse::Right);
+          if (button != 0) {
+            click_button_.store(button);
+            if (left) left_is_button_ = true;
+            break;
+          }
+        }
         // The right button, held on the field: the Psynergy wheel.
         if (event.button.button == SDL_BUTTON_RIGHT && wheel_ready_.load() && !menu_open_) {
           wheel_view_.open(ImVec2(event.button.x, event.button.y));
           wheel_open_.store(true);
         }
         // The side column's Djinn line: the Djinn page.
-        const SDL_FPoint at{event.button.x, event.button.y};
-        if (event.button.button == SDL_BUTTON_LEFT && djinn_plate_.w > 0 && SDL_PointInRectFloat(&at, &djinn_plate_)) {
+        if (event.button.button == SDL_BUTTON_LEFT && on_djinn) {
           menu_first_page_ = MenuPage::Djinn;
           menu_open_ = true;
         }
         // And its treasure line: the treasure page.
-        if (event.button.button == SDL_BUTTON_LEFT && treasure_plate_.w > 0 && SDL_PointInRectFloat(&at, &treasure_plate_)) {
+        if (event.button.button == SDL_BUTTON_LEFT && on_treasure) {
           menu_first_page_ = MenuPage::Treasure;
           menu_open_ = true;
         }
@@ -1639,7 +1673,10 @@ GameScreen::LiveInput GameScreen::sample_input(const nds::HudPlan& plan) {
       SDL_SetCursor(over && hand_cursor_ != nullptr ? hand_cursor_ : SDL_GetDefaultCursor());
     }
   }
-  if ((buttons & SDL_BUTTON_LMASK) != 0 && SDL_GetMouseFocus() == app_.window) {
+  // A left click that was A in the game's menu or a battle (handle_events)
+  // is no touch, as long as the button is held.
+  if ((buttons & SDL_BUTTON_LMASK) == 0) left_is_button_ = false;
+  if ((buttons & SDL_BUTTON_LMASK) != 0 && !left_is_button_ && SDL_GetMouseFocus() == app_.window) {
     float rx = 0, ry = 0;
     if (SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry)) {
       if (const auto point = gfx::touch_point(screens_, rx, ry, moves)) {
@@ -1714,9 +1751,13 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   // the field, its pages turned), and in a battle through its commands.
   {
     const int turns = wheel_turns_.exchange(0) + input::scripted_wheel(app_.options.wheel, frames_run_);
-    held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty(), wheel_pressed_.exchange(false));
+    held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty(), wheel_pressed_.exchange(false),
+                             click_button_.exchange(0));
+    menu_shown_.store(menu_wheel_.menu_shown());
     if (const std::uint32_t began = menu_wheel_.began(); began != 0)
-      log::info("input", began == game::MenuWheel::kB       ? "a press of the mouse wheel goes back (B)"
+      log::info("input", menu_wheel_.began_click() ? (began == game::MenuWheel::kA ? "a left click confirms (A)"
+                                                                                   : "a right click goes back (B)")
+                         : began == game::MenuWheel::kB       ? "a press of the mouse wheel goes back (B)"
                          : began == game::MenuWheel::kX     ? "the mouse wheel opens the game's menu (X)"
                          : began == game::MenuWheel::kRight ? "the mouse wheel goes right (Right)"
                          : began == game::MenuWheel::kLeft  ? "the mouse wheel goes left (Left)"
@@ -3076,6 +3117,31 @@ void GameScreen::send_menu_click() {
   } else {
     return;
   }
+  SDL_PushEvent(&event);
+}
+
+// For tests (SD_CLICKS): a click pressed at its frame and let go a few
+// frames later, as the window's events, which handle_events takes as a
+// player's.
+void GameScreen::send_scripted_clicks() {
+  if (scripted_click_next_ >= scripted_clicks_.size()) return;
+  const auto [left, frame] = scripted_clicks_[scripted_click_next_];
+  constexpr std::uint64_t kHeldFrames = 6;
+  const bool down = view_.frame >= frame && !scripted_click_down_;
+  const bool up = scripted_click_down_ && view_.frame >= frame + kHeldFrames;
+  if (!down && !up) return;
+  SDL_Event event{};
+  event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+  event.button.windowID = SDL_GetWindowID(app_.window);
+  event.button.button = left ? SDL_BUTTON_LEFT : SDL_BUTTON_RIGHT;
+  event.button.down = down;
+  event.button.clicks = 1;
+  event.button.x = scripted_click_x_;
+  event.button.y = scripted_click_y_;
+  log::info("game", std::string("the ") + (left ? "left" : "right") + " button " + (down ? "pressed" : "let go") +
+                        ", for a test");
+  scripted_click_down_ = down;
+  if (up) ++scripted_click_next_;
   SDL_PushEvent(&event);
 }
 
