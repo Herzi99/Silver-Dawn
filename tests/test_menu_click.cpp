@@ -99,11 +99,24 @@ TEST(menu_elements_are_the_targets_while_a_battle_shows_its_ring) {
   p.push_back({110, 80, 140, 130, 0x30000000u | 0x02435000, false, {{110, 80}, {140, 80}, {140, 130}, {110, 130}}});
   CHECK(!MenuElements::ring(p));
   CHECK(!MenuElements::on(MenuElements::find(p, false), 120, 100));  // The battle's scene.
-  p.push_back(quad(97, 75, 159, 137, 0x012f71d0));  // The ring.
+  const auto ring = [](int x0, int y0, int x1, int y1) {
+    MenuElements::Polygon q = quad(x0, y0, x1, y1, 0x012f71d0);
+    q.s1 = q.t1 = 64;  // All of a texture of 64 by 64.
+    return q;
+  };
+  p.push_back(ring(97, 75, 159, 137));  // The ring.
   CHECK(MenuElements::ring(p));
-  // 78 by 78 (the American release, around a Drohnenbiene).
-  p.back() = quad(89, 71, 167, 149, 0x012f71d0);
+  // 78 by 78 and 36 by 36 (the American release, pulsing around a
+  // Drohnenbiene).
+  p.back() = ring(89, 71, 167, 149);
   CHECK(MenuElements::ring(p));
+  p.back() = ring(86, 58, 122, 94);
+  CHECK(MenuElements::ring(p));
+  // A square of that size showing a texture of 32 (an icon, a face): no.
+  p.back() = quad(86, 58, 122, 94, 0x012f71d0);
+  p.back().s1 = p.back().t1 = 32;
+  CHECK(!MenuElements::ring(p));
+  p.back() = ring(89, 71, 167, 149);
   const std::vector<MenuElements::Element> found = MenuElements::find(p, true);
   CHECK(MenuElements::on(found, 120, 100));
   CHECK(MenuElements::on(found, 70, 170));

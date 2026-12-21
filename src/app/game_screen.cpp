@@ -1904,8 +1904,15 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
         for (game::MenuElements::Element& e : game::MenuElements::sprites(attributes)) elements.push_back(std::move(e));
       }
     }
-    {
+    // A frame whose 3D picture is on the top screen (a battle can show it
+    // there in some frames) keeps the touch screen's elements of the last.
+    if (!menu_wheel_.menu_shown() || !console_->display().main_on_top()) {
       const std::lock_guard<std::mutex> lock(elements_mutex_);
+      // For the log: when a battle's targets become elements, or stop.
+      if ((ring_frames_ > 0) != targets_logged_) {
+        targets_logged_ = ring_frames_ > 0;
+        log::debug("input", targets_logged_ ? "a battle's targets are touched by a click" : "a battle's targets are not");
+      }
       elements_ = std::move(elements);
     }
     if (const std::uint32_t began = menu_wheel_.began(); began != 0)

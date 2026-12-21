@@ -14,8 +14,9 @@ bool MenuElements::ring(const std::vector<Polygon>& polygons) {
     if (p.flat && textured(p.texture)) ++uses[p.texture];
   return std::any_of(polygons.begin(), polygons.end(), [&](const Polygon& p) {
     const int w = p.x1 - p.x0, h = p.y1 - p.y0;
-    return p.flat && textured(p.texture) && uses[p.texture] == 1 && w >= kLeastRing && w <= kMostRing &&
-           h >= kLeastRing && h <= kMostRing && std::abs(w - h) <= 6;
+    return p.flat && textured(p.texture) && uses[p.texture] == 1 && p.s1 - p.s0 >= kRingTexels &&
+           p.t1 - p.t0 >= kRingTexels && w >= kLeastRing && w <= kMostRing && h >= kLeastRing && h <= kMostRing &&
+           std::abs(w - h) <= 6;
   });
 }
 

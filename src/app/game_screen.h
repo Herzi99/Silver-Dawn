@@ -590,6 +590,7 @@ class GameScreen {
   std::atomic<bool> confirms_beside_{false};  // MenuWheel::confirms_beside().
   std::atomic<std::uint32_t> click_button_{0};
   game::MenuClick left_click_;
+  bool targets_logged_ = false;  // For the log (emulation thread).
   int ring_frames_ = 0;  // A battle's target ring was seen this many frames ago, counted down (emulation thread).
   std::uint32_t scene_table_ = 0;  // The game's scene's, for the log (emulation thread).
   // The game's elements on the touch screen while the menu or a battle is
