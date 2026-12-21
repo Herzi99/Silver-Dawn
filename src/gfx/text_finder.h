@@ -45,12 +45,14 @@ class TextFinder {
     int advance = 0;
     int ink = 0;  // How many of its pixels are ink.
     std::vector<std::uint8_t> pixels;  // cell_width by cell_height, 0 or 1.
+    std::vector<std::uint32_t> columns;  // Its columns as bits (row y at bit y), from `first` to `last`.
   };
   struct Line {
     std::vector<TextRun> runs;
     int read = 0;  // Ink pixels in letters found.
   };
-  Line read_line(const std::vector<std::uint8_t>& ink, int width, int height, int top, int band_top, int band_end) const;
+  // `columns`: the picture's columns as bits, row top + y at bit y.
+  Line read_line(const std::vector<std::uint32_t>& columns, int width, int top) const;
 
   int cell_width_ = 0, cell_height_ = 0, space_ = 4;
   std::vector<Shape> shapes_;

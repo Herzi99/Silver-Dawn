@@ -6,7 +6,7 @@
 // engine's background 1 (16 colours; the bubble itself is 3D), in one ink
 // colour of its palette, with the font data/font/kiaro1212.dat. Each frame
 // (emulation thread) that layer is read from video memory as a picture of
-// each of its two most used colours, and the text found in it
+// each of its colours (the ink, a highlighted word's red), and the text found in it
 // (gfx/text_finder.h). Where text is found the layer is left out of the
 // picture (nds::DisplayEngine::set_hidden_backgrounds), and the main thread
 // draws the text found, in the ink's colour, each run as wide as it was on
@@ -41,6 +41,10 @@ class HdText {
  public:
   static constexpr unsigned kLayer = 1;  // The main engine's background that holds the text.
   static constexpr const char* kFontPath = "data/font/kiaro1212.dat";
+  // The colours looked at for text: those with this many pixels at least,
+  // the most used first, so many.
+  static constexpr int kLeastInk = 12;
+  static constexpr std::size_t kMostColours = 6;
 
   HdText();
   ~HdText();
@@ -60,7 +64,7 @@ class HdText {
  private:
   struct Found {
     std::vector<gfx::TextRun> runs;
-    ImU32 colour = IM_COL32_BLACK;
+    std::vector<ImU32> colours;  // Each run's: the colour it was drawn in.
     bool on_top = true;  // On the top screen (else the touch screen).
   };
   bool read_layer(nds::Console& console, std::vector<std::uint8_t>& indexes, std::array<std::uint16_t, 256>& palette);

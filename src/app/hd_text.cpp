@@ -145,27 +145,24 @@ void HdText::frame(nds::Console& console, bool on) {
     if (on && finder_ != nullptr) {
       read = read_layer(console, indexes, palette);
       if (read && seen_ != detected_) {
-        // The layer changed: the text in it, in each of its two most used colours.
+        // The layer changed: the text in it, in each of its colours (the
+        // ink, a highlighted word's red, ...), the most used first.
         std::array<int, 256> count{};
         for (std::uint8_t v : indexes) ++count[v];
         count[0] = 0;
         int drawn = 0;  // The layer's pixels.
         for (int n : count) drawn += n;
-        std::array<int, 2> colours{-1, -1};
-        for (int c = 1; c < 256; ++c) {
-          if (count[static_cast<std::size_t>(c)] == 0) continue;
-          if (colours[0] < 0 || count[static_cast<std::size_t>(c)] > count[static_cast<std::size_t>(colours[0])]) {
-            colours[1] = colours[0];
-            colours[0] = c;
-          } else if (colours[1] < 0 || count[static_cast<std::size_t>(c)] > count[static_cast<std::size_t>(colours[1])]) {
-            colours[1] = c;
-          }
-        }
+        std::vector<int> colours;
+        for (int c = 1; c < 256; ++c)
+          if (count[static_cast<std::size_t>(c)] >= kLeastInk) colours.push_back(c);
+        std::sort(colours.begin(), colours.end(), [&](int a, int b) {
+          return count[static_cast<std::size_t>(a)] > count[static_cast<std::size_t>(b)];
+        });
+        if (colours.size() > kMostColours) colours.resize(kMostColours);
         Found best;
-        std::size_t best_letters = 0;
+        int text_ink = 0;  // The pixels of the colours that hold text.
         std::vector<std::uint8_t> ink(indexes.size());
         for (int c : colours) {
-          if (c < 0) continue;
           for (std::size_t i = 0; i < ink.size(); ++i) ink[i] = indexes[i] == c;
           std::vector<gfx::TextRun> runs = finder_->find(ink, kWidth, kHeight);
           // Text has letters: runs of lines or dots alone (a bar, a frame)
@@ -176,19 +173,19 @@ void HdText::frame(nds::Console& console, bool on) {
               letters += (ch >= U'0' && ch <= U'9') || (ch >= U'A' && ch <= U'Z') || (ch >= U'a' && ch <= U'z') || ch >= 0xC0;
             return letters < 2 || letters * 2 < r.text.size();
           });
-          std::size_t letters = 0;
-          for (const gfx::TextRun& r : runs) letters += r.text.size();
-          // A layer of text only: besides the ink, at most its outline or
-          // shadow (twice as much); else it holds more than text, which
-          // would go missing with it.
-          if (drawn - count[static_cast<std::size_t>(c)] > 2 * count[static_cast<std::size_t>(c)]) continue;
-          if (letters > best_letters) {
-            best_letters = letters;
-            best.runs = std::move(runs);
-            const std::uint16_t ds = palette[static_cast<std::size_t>(c)];
-            best.colour = IM_COL32(assets::widen5(ds), assets::widen5(ds >> 5), assets::widen5(ds >> 10), 255);
+          if (runs.empty()) continue;
+          text_ink += count[static_cast<std::size_t>(c)];
+          const std::uint16_t ds = palette[static_cast<std::size_t>(c)];
+          const ImU32 colour = IM_COL32(assets::widen5(ds), assets::widen5(ds >> 5), assets::widen5(ds >> 10), 255);
+          for (gfx::TextRun& r : runs) {
+            best.runs.push_back(std::move(r));
+            best.colours.push_back(colour);
           }
         }
+        // A layer of text only: besides the text's colours, at most their
+        // outline or shadow (twice as much); else it holds more than text,
+        // which would go missing with it.
+        if (text_ink == 0 || drawn - text_ink > 2 * text_ink) best = Found{};
         last_ = std::move(best);
         tell_alike(console, last_, false);
         detected_ = seen_;
@@ -299,7 +296,8 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
   SDL_RenderCoordinatesToWindow(renderer, 1000, 1000, &bx, &by);
   const float k = (bx - ax) / 1000.0f;
   ImDrawList* d = ImGui::GetBackgroundDrawList();
-  for (const gfx::TextRun& run : found.runs) {
+  for (std::size_t i = 0; i < found.runs.size(); ++i) {
+    const gfx::TextRun& run = found.runs[i];
     const std::string text = utf8(run.text);
     const float want = static_cast<float>((run.right - run.left) * s) * k;
     const float base_size = static_cast<float>(cell * s) * k;
@@ -308,7 +306,7 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
     const float ascent = font_->GetFontBaked(size)->Ascent;
     const float x = static_cast<float>(x0 + run.left * s) * k + ax;
     const float y = static_cast<float>(r.y + (run.top + baseline) * s) * k + ay - ascent;
-    d->AddText(font_, size, ImVec2(x, y), found.colour, text.c_str());
+    d->AddText(font_, size, ImVec2(x, y), i < found.colours.size() ? found.colours[i] : IM_COL32_BLACK, text.c_str());
   }
 }
 
