@@ -35,7 +35,8 @@ std::uint32_t MenuWheel::next_button(const GuestMemory& memory) {
   const std::uint32_t scene = memory.read32(at->scene_pointer);
   if (!((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u))) return kDown;
   const std::uint32_t table = memory.read32(scene);
-  return std::find(at->row_tables.begin(), at->row_tables.end(), table) != at->row_tables.end() ? kRight : kDown;
+  const auto in = [&](const auto& tables) { return std::find(tables.begin(), tables.end(), table) != tables.end(); };
+  return in(at->row_tables) || in(at->shop_tables) ? kRight : kDown;
 }
 
 std::uint32_t MenuWheel::clicks(bool on, bool menu, bool on_own, Mouse button) {
@@ -44,12 +45,20 @@ std::uint32_t MenuWheel::clicks(bool on, bool menu, bool on_own, Mouse button) {
 }
 
 std::uint32_t MenuWheel::frame(const GuestMemory& memory, std::uint32_t held, int turns, bool allowed, bool close,
-                               std::uint32_t click) {
+                               std::uint32_t click, bool free) {
   began_ = 0;
   began_click_ = false;
   if (close && allowed) closing_ = true;
   if (click != 0) clicking_ = click;
-  const Shown now = allowed ? shown(memory) : Shown::Other;
+  const Shown now = !allowed ? Shown::Other : free ? Shown::Field : shown(memory);
+  // A shop's screens, or a question, from the field: the game's menu too.
+  if (allowed && now == Shown::Other) {
+    const std::uint32_t table = scene_table(memory);
+    if (const Addresses* at = for_release(release_of(memory), kEurope, kUsa); at != nullptr && table != 0)
+      if (std::find(at->shop_tables.begin(), at->shop_tables.end(), table) != at->shop_tables.end() ||
+          table == at->row_tables.back())
+        in_menu_ = true;
+  }
   // A click is a button in a battle, and in the menu once it has opened
   // (while X opens it the field is still shown: a click is a touch there).
   menu_shown_ = !allowed || now == Shown::Page || now == Shown::Turning ||

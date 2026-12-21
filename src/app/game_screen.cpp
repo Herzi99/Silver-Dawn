@@ -1842,8 +1842,11 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   // the field, its pages turned), and in a battle through its commands.
   {
     const int turns = wheel_turns_.exchange(0) + input::scripted_wheel(app_.options.wheel, frames_run_);
+    // The field's shortcuts shown: the player walks on the field, whatever
+    // scene the game's pointer names (game/quick_heal_slot.h).
+    const bool free = game::QuickHeal::known_game(memory) && heal_slot_.shortcuts_shown(ConsoleVideo(*console_));
     held = menu_wheel_.frame(memory, held, turns, game::BattleEnemies::read(memory).empty(), wheel_pressed_.exchange(false),
-                             click_button_.exchange(0));
+                             click_button_.exchange(0), free);
     menu_shown_.store(menu_wheel_.menu_shown());
     confirms_beside_.store(menu_wheel_.confirms_beside());
     if (const std::uint32_t table = game::MenuWheel::scene_table(memory); table != scene_table_) {
