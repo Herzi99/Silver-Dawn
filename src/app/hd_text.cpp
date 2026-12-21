@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <cfloat>
+#include <cstdlib>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "app/hd_text_font.h"
 #include "assets/font.h"
@@ -334,23 +336,57 @@ void HdText::draw(SDL_Renderer* renderer, const gfx::ScreenLayout& screens) {
     if (measured > 0)
       text_size = std::clamp(base_size * static_cast<float>(sample * s) * k / measured, base_size * 0.8f, base_size * 1.25f);
   }
-  for (std::size_t i = 0; i < found.runs.size(); ++i) {
+  // One size for all the text, as wide as the DS font sets the sample: a
+  // size of each run's own would change as a message is written letter by
+  // letter, and the letters would wobble.
+  const float size = text_size;
+  const float ascent = font_->GetFontBaked(size)->Ascent;
+  const float px = static_cast<float>(s) * k;  // A DS pixel, in the window's.
+  // Runs on one line that follow each other closely (a highlighted word
+  // within its sentence) are set one after the other, the DS gap between
+  // them kept: else the HD font, a little narrower or wider than the DS
+  // one, would leave a hole before the word or run into it.
+  constexpr int kFollowGap = 10;  // DS pixels at most between runs set on.
+  std::vector<std::size_t> order(found.runs.size());
+  for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+  std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+    const gfx::TextRun &ra = found.runs[a], &rb = found.runs[b];
+    if (std::abs(ra.top - rb.top) > 2) return ra.top < rb.top;
+    return ra.left < rb.left;
+  });
+  std::vector<float> at(found.runs.size()), width(found.runs.size());
+  const gfx::TextRun* before = nullptr;
+  float before_end = 0;
+  for (std::size_t i : order) {
     const gfx::TextRun& run = found.runs[i];
     const std::string text = utf8(run.text);
-    // One size for all the text, as wide as the DS font sets the sample:
-    // a size of each run's own would change as a message is written letter
-    // by letter, and the letters would wobble.
-    const float size = text_size;
-    const float ascent = font_->GetFontBaked(size)->Ascent;
-    const float x = static_cast<float>(x0 + run.left * s) * k + ax;
+    float x = static_cast<float>(x0 + run.left * s) * k + ax;
+    if (before != nullptr && std::abs(run.top - before->top) <= 2 && run.left >= before->right &&
+        run.left - before->right <= kFollowGap)
+      x = before_end + static_cast<float>(run.left - before->right) * px;
     const float y = static_cast<float>(r.y + (run.top + baseline) * s) * k + ay - ascent;
+    width[i] = font_->CalcTextSizeA(size, FLT_MAX, 0, text.c_str()).x;
+    at[i] = x;
     d->AddText(font_, size, ImVec2(x, y), i < found.colours.size() ? found.colours[i] : IM_COL32_BLACK, text.c_str());
+    before = &run;
+    before_end = x + width[i];
   }
-  // The underlines, as wide as on the DS, a DS pixel high.
+  // The underlines, a DS pixel high, under the word they belong to (its
+  // colour, the line under it) and as wide as it is drawn here; one that
+  // belongs to none as on the DS.
   for (const Found::Line& l : found.underlines) {
-    const float from = static_cast<float>(x0_ds(l.left)) * k + ax, to = static_cast<float>(x0_ds(l.right)) * k + ax;
+    float from = static_cast<float>(x0_ds(l.left)) * k + ax, to = static_cast<float>(x0_ds(l.right)) * k + ax;
+    for (std::size_t i = 0; i < found.runs.size(); ++i) {
+      const gfx::TextRun& run = found.runs[i];
+      const ImU32 colour = i < found.colours.size() ? found.colours[i] : IM_COL32_BLACK;
+      if (colour != l.colour || l.y < run.top || l.y > run.top + cell + 1 || run.right <= l.left || run.left >= l.right)
+        continue;
+      from = at[i] - static_cast<float>(std::max(0, run.left - l.left)) * px;
+      to = at[i] + width[i] + static_cast<float>(std::max(0, std::min(l.right - run.right, 2))) * px;
+      break;
+    }
     const float top = static_cast<float>(r.y + l.y * s) * k + ay;
-    d->AddRectFilled(ImVec2(from, top), ImVec2(to, top + static_cast<float>(s) * k), l.colour);
+    d->AddRectFilled(ImVec2(from, top), ImVec2(to, top + px), l.colour);
   }
 }
 
