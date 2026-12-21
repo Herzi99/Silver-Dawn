@@ -1856,6 +1856,10 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     // The game's elements on the touch screen (game/menu_click.h), while the
     // menu or a battle is shown and the 3D picture is on the touch screen.
     std::vector<game::MenuElements::Element> elements;
+    if (const bool top = console_->display().main_on_top(); top != main_on_top_seen_) {
+      main_on_top_seen_ = top;
+      log::writef(log::Level::Debug, "input", "the 3D picture is on the %s screen", top ? "top" : "touch");
+    }
     if (menu_wheel_.menu_shown() && !console_->display().main_on_top()) {
       const nds::GeometryEngine::Frame& frame = console_->geometry().finished();
       std::vector<game::MenuElements::Polygon> polygons;
@@ -1904,8 +1908,13 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
         for (game::MenuElements::Element& e : game::MenuElements::sprites(attributes)) elements.push_back(std::move(e));
       }
     }
-    {
+    // A frame whose 3D picture is on the top screen (a battle can show it
+    // there in some frames) keeps the touch screen's elements of the last.
+    if (!menu_wheel_.menu_shown() || !console_->display().main_on_top()) {
       const std::lock_guard<std::mutex> lock(elements_mutex_);
+      if (elements.size() != elements_.size())
+        log::writef(log::Level::Debug, "input", "the game's elements on the touch screen: %zu%s", elements.size(),
+                    ring_frames_ > 0 ? " (a battle's targets)" : "");
       elements_ = std::move(elements);
     }
     if (const std::uint32_t began = menu_wheel_.began(); began != 0)
