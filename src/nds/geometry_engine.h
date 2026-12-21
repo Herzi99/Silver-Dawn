@@ -362,7 +362,9 @@ class GeometryEngine {
   // draws it, the processor's renderer nor the graphics hardware's scene
   // (nor the wide frame's, nor a frame made again by replay()). The frame
   // keeps its polygons' count, as the game sees it. `when` 0: nothing is
-  // left out.
+  // left out. The words are those of one place in texture memory: in some
+  // areas the game puts the menu's textures elsewhere, all moved by the
+  // same amount, and they match moved so (leave_out).
   struct LeftOut {
     std::uint32_t when = 0;
     std::array<std::uint32_t, 4> hide{};

@@ -1,0 +1,125 @@
+// A left click in the game's menu (game/menu_click.h): on the game's
+// elements the stylus, elsewhere A; a drag always the stylus.
+#include <vector>
+
+#include "game/menu_click.h"
+#include "test.h"
+
+using bd::game::MenuClick;
+using bd::game::MenuElements;
+
+namespace {
+
+// A flat polygon with a texture (256 colours, at `address`).
+MenuElements::Polygon quad(int x0, int y0, int x1, int y1, std::uint32_t address) {
+  return {x0, y0, x1, y1, 0x30000000u | address, true, {}};
+}
+
+// The menu's bar as the European game draws it (seen in its 3D scene): the
+// B button, the bar's icons, the rail and the label and the message box in
+// pieces of one shared texture, a coin from it too, and a polygon without a
+// texture.
+std::vector<MenuElements::Polygon> bar() {
+  std::vector<MenuElements::Polygon> p;
+  p.push_back(quad(232, 160, 256, 192, 0x01230c00));  // B.
+  for (int i = 0; i < 6; ++i) p.push_back(quad(38 + 37 * i, 133, 70 + 37 * i, 165, 0x012f0d00 + 0x80 * i));
+  constexpr std::uint32_t kShared = 0x01c00280;
+  p.push_back(quad(0, 130, 40, 148, kShared));
+  p.push_back(quad(40, 130, 95, 138, kShared));
+  p.push_back(quad(94, 130, 118, 145, kShared));      // An element's size, but shared.
+  p.push_back(quad(3, 114, 19, 130, kShared));        // The coin.
+  p.push_back(quad(8, 168, 224, 180, kShared));       // The message box.
+  p.push_back({0, 32, 20, 48, 0x20000000u, true, {}});  // No texture.
+  p.push_back(quad(252, 40, 292, 72, 0x01330d80));    // Mostly off the screen.
+  return p;
+}
+
+}  // namespace
+
+TEST(menu_elements_are_the_icons_and_the_b_button) {
+  const std::vector<MenuElements::Element> found = MenuElements::find(bar(), true);
+  REQUIRE(found.size() == 7);
+  CHECK(found[0].box == (MenuElements::Box{232, 160, 256, 192}));
+  CHECK(found[1].box == (MenuElements::Box{38, 133, 70, 165}));
+  CHECK(MenuElements::on(found, 240, 170));  // B.
+  CHECK(MenuElements::on(found, 120, 150));  // An icon of the bar.
+  CHECK(!MenuElements::on(found, 72, 150));  // Between two icons.
+  CHECK(!MenuElements::on(found, 100, 175)); // The message box.
+  CHECK(!MenuElements::on(found, 10, 120));  // The coin.
+  CHECK(!MenuElements::on(found, 10, 40));   // No texture.
+  CHECK(!MenuElements::on(found, 254, 50));  // Off the screen.
+  CHECK(!MenuElements::on(found, 0, 0));
+}
+
+TEST(menu_elements_are_the_models_in_the_menu_not_in_a_battle) {
+  // A triangle of a figure on the status screen (not flat), and a flat
+  // panel piece.
+  std::vector<MenuElements::Polygon> p = bar();
+  p.push_back({100, 40, 140, 80, 0x30000000u | 0x02432580, false, {{100, 40}, {140, 40}, {100, 80}}});
+  const std::vector<MenuElements::Element> menu = MenuElements::find(p, true);
+  CHECK(MenuElements::on(menu, 105, 45));
+  CHECK(MenuElements::on(menu, 119, 59));
+  CHECK(!MenuElements::on(menu, 135, 75));  // In its box, not in it.
+  // The corners the other way round.
+  p.back().corners = {{100, 40}, {100, 80}, {140, 40}};
+  CHECK(MenuElements::on(MenuElements::find(p, true), 105, 45));
+  // In a battle the models are its scene: not elements.
+  CHECK(!MenuElements::on(MenuElements::find(p, false), 105, 45));
+}
+
+TEST(menu_click_on_an_element_is_the_stylus) {
+  MenuClick click;
+  click.press(true, MenuClick::Point{240, 170}, true);
+  MenuClick::Given g = click.sample(true, MenuClick::Point{240, 170});
+  CHECK(g.touching && g.at.x == 240 && g.at.y == 170 && !g.confirm);
+  g = click.sample(false, MenuClick::Point{240, 170});
+  CHECK(!g.touching && !g.confirm);
+}
+
+TEST(menu_click_beside_the_elements_is_a_when_let_go) {
+  MenuClick click;
+  click.press(true, MenuClick::Point{100, 100}, false);
+  CHECK(click.waiting());
+  // Held, a little moved: nothing yet, no touch.
+  MenuClick::Given g = click.sample(true, MenuClick::Point{102, 101});
+  CHECK(!g.touching && !g.confirm);
+  g = click.sample(false, MenuClick::Point{102, 101});
+  CHECK(!g.touching && g.confirm);
+  // Only once.
+  g = click.sample(false, MenuClick::Point{102, 101});
+  CHECK(!g.confirm);
+  // Off the touch screen (the top screen, the window's sides): A as well.
+  click.press(true, std::nullopt, false);
+  CHECK(click.sample(true, std::nullopt).touching == false);
+  CHECK(click.sample(false, std::nullopt).confirm);
+}
+
+TEST(menu_click_moved_is_a_drag_from_where_it_was_pressed) {
+  MenuClick click;
+  click.press(true, MenuClick::Point{100, 100}, false);
+  MenuClick::Given g = click.sample(true, MenuClick::Point{100 + MenuClick::kDragDistance + 1, 100});
+  CHECK(g.touching && g.at.x == 100 && g.at.y == 100);  // The drag begins where it was pressed.
+  CHECK(click.dragging());
+  g = click.sample(true, MenuClick::Point{150, 120});
+  CHECK(g.touching && g.at.x == 150 && g.at.y == 120);
+  g = click.sample(false, MenuClick::Point{150, 120});
+  CHECK(!g.touching && !g.confirm);  // Let go: no A.
+  // A drag that begins on an element (a face on the status screen) is the
+  // stylus from the start.
+  click.press(true, MenuClick::Point{120, 140}, true);
+  CHECK(click.sample(true, MenuClick::Point{120, 140}).touching);
+  g = click.sample(true, MenuClick::Point{180, 140});
+  CHECK(g.touching && g.at.x == 180);
+  CHECK(!click.sample(false, MenuClick::Point{180, 140}).confirm);
+}
+
+TEST(menu_click_not_for_the_menu_is_the_stylus) {
+  MenuClick click;
+  click.press(false, MenuClick::Point{50, 60}, false);
+  const MenuClick::Given g = click.sample(true, MenuClick::Point{50, 60});
+  CHECK(g.touching && g.at.x == 50);
+  CHECK(!click.sample(false, MenuClick::Point{50, 60}).confirm);
+  // Held without a press seen (the window got the button down before):
+  // the stylus too.
+  CHECK(click.sample(true, MenuClick::Point{10, 10}).touching);
+}

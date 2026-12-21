@@ -746,7 +746,8 @@ LauncherChoice Launcher::run() {
     music_.poll();
     // A newer version: downloaded by itself when the player wants that
     // (once a run), and, once it is ready, put in place and started, when
-    // asked or, by itself, while the first page is shown and nothing runs.
+    // asked or, by itself, while the first page (or the setup's, with a ROM
+    // not set up yet, of whatever release) is shown and nothing runs.
     if (update_found() && can_update() && app_.self_update.state() == SelfUpdate::State::Idle &&
         app_.settings.toggle(ui::key::kAutoUpdate) &&
         !ui::skipped(app_.update.result().latest, app_.settings.value(ui::key::kSkippedVersion))) {
@@ -754,7 +755,7 @@ LauncherChoice Launcher::run() {
       app_.self_update.start(app_.update.result().latest, program_);
     }
     if (app_.self_update.state() == SelfUpdate::State::Ready &&
-        (update_asked_ || (page_ == Page::Play && !setup_ && !building() && !rebuilding() && !update_popup_)) &&
+        (update_asked_ || ((page_ == Page::Play || setup_) && !building() && !rebuilding() && !update_popup_)) &&
         !building() && !(town_process_ && town_process_->running())) {
       // The saves as they are, kept aside first (saves/before-<version>/).
       std::string error;
