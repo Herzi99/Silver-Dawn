@@ -756,6 +756,37 @@ TEST(polygons_a_flat_shape_without_a_texture_reaches_the_wide_sides) {
   CHECK(right_most(wide, 1) == 256);
 }
 
+TEST(polygons_a_flat_shape_past_one_edge_and_on_the_other_reaches_both_wide_sides) {
+  // The sheet that darkens the room under a message (flat, no texture, see
+  // through): from past the screen's left edge to exactly its right edge.
+  // In the wide frame it reaches past the left side, cut at the box test's
+  // view, and its right side goes on to the wide picture's edge too, not
+  // ending at the DS's (a bright bar at the right).
+  Fixture f;
+  f.g.set_wide(bd::nds::kWide16x9);
+  f.send(GeometryEngine::kViewport, {kWholeScreen});
+  f.begin(GeometryEngine::kQuads, kBoth);
+  f.v(-2 * W, W);
+  f.v(W, W);
+  f.v(W, -W);
+  f.v(-2 * W, -W);
+  f.swap();
+  const GeometryEngine::Frame& ds = f.g.finished();
+  const GeometryEngine::Frame& wide = f.g.wide_finished();
+  REQUIRE(ds.polygons.size() == 1 && wide.polygons.size() == 1);
+  int least = 1000, most = -1000;
+  for (unsigned i = 0; i < wide.polygons[0].size; ++i) {
+    least = std::min(least, wide.vertices[wide.polygons[0].first + i].x);
+    most = std::max(most, wide.vertices[wide.polygons[0].first + i].x);
+  }
+  // 16:9's picture: 42.75 DS pixels past each edge.
+  CHECK(least <= -43 && most >= 298 && most <= 299);
+  // The DS's own frame stays at the screen's edges.
+  int ds_most = -1000;
+  for (unsigned i = 0; i < ds.polygons[0].size; ++i) ds_most = std::max(ds_most, ds.vertices[ds.polygons[0].first + i].x);
+  CHECK(ds_most == 256);
+}
+
 TEST(polygons_a_flat_shape_out_of_the_ds_view_stays_out_of_the_wide_frame) {
   // A shape the game put past the screen's left edge (a menu's dark box,
   // its right side on the edge) is out of sight on the DS, and stays so in
