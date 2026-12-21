@@ -77,6 +77,66 @@ new name afterwards (a file `<tag>.<lang>.md`, such as
 shows them in the player's language, else in English, else the entries from
 the commits; versions skipped are merged.
 
+Every release must keep working for players of both releases of the game,
+Europe (BO5P) and USA/Australia (BO5E): the program is built from the
+player's own ROM, so a release has no ROM in it, but the launcher's paths
+(choosing the ROM, mods, mod packages and their updates, What's new in the
+player's language, English for an English game) are checked for both before
+a release is asked for.
+
+### Mod packages and their updates
+
+A mod package of Silver Dusk (`src/ui/mod_package.h`, `src/app/mod_install.h`)
+is a `.sdmod` (zip of `mod.json` and the patches), or a folder or zip with
+`<Mod>.sdmod.json` and the patches beside it. Its manifest names a patch for
+each release (`"release": "EU"`/`"US"`, `"game"`, `"file"`, the SHA-1 of the
+patch, of the clean ROM it applies to and of the patched ROM). Dropped on the
+window (or chosen as a patch is), the patch whose release is the chosen ROM's
+is applied to the player's unchanged ROM of that release (the chosen one or
+one of the games known, checked by its SHA-1; it is only read), the result
+checked against the manifest and written next to it as `<patch name>.nds`;
+a mod without a patch for that release is refused with a line that says
+which releases it has. The mod is remembered in `mods.txt` in the user data
+folder (id, version, release, update source, name, ROM): the release it was
+installed for is kept, and an update takes the same release's patch.
+
+With the program's own update check (Settings, Program, Check for updates),
+each installed mod with an update source is asked about: a GitHub source
+(`https://github.com/<owner>/<repo>` or `github:<owner>/<repo>`) through the
+API's newest release of the repository and its `.sdmod.json` asset, an
+`https://….sdmod.json` directly. Nothing but those answers is downloaded
+until the player clicks **Update** on the Mods page ("Update for <Mod>: x.y
+to x.z"): then the patch (the GitHub release's asset of its name, else the
+manifest's `url`, else beside the manifest) is downloaded over https only
+(curl `--proto =https`, also after redirects), checked by GitHub's SHA-256
+where it gives one and by the manifest's SHA-1, the mod's save copied to
+`saves/before-<id>-<version>/`, the patch applied to the clean ROM and the
+mod's ROM replaced in place (written whole first). The mod is then chosen
+again: its save goes on with it as for a mod built again in Silver Dusk.
+
+A story patch (`"kind": "story"` in its manifest, made with Silver Dawn Story
+Patch's Patch fertigstellen) goes on from the player's save of the original
+game of its release: the Mods page offers *Continue from my save of the
+original game*, which copies `saves/BO5P.sav` (or `BO5E-9bcb2552.sav`) to
+the patch's own save (its save of before copied aside first; the original's
+is never moved). Saves are kept one per program code, so which game a save
+belongs to is known by its name: a save of any other game (a mod of Silver
+Dusk's town builder) is refused, also in *Take over a save from...*, and the
+original's save is checked too (`ui::original_save_problem`): one with a
+flag set that only mods use (0x1000–0x13ff, 0x1c00–0x1dff) or standing in one
+of the areas own towns are built in is refused.
+
+The package holds Silver Dawn Story Patch in a folder of its own (`Silver
+Dawn Story Patch/`) when the Silver Dusk release the CI takes has the
+program (`SilverDawnStoryPatch.exe`, `silverdawn-storypatch`); without it
+the package is made without the folder, and the Mods page shows no button
+for it.
+
+Without a window: `silver-dawn --install-mod <package> <clean ROM>` and
+`silver-dawn --update-mods <mods.txt> <clean ROM>`; with
+`--mod-test-local-http` sources and downloads may also be `http://127.0.0.1`
+or `http://localhost` (for tests with a local server only).
+
 ## Using silver-dawn
 
 Start `silver-dawn` without anything else. The first time, and again after an
@@ -133,8 +193,8 @@ such a stick stops, as the d-pad does, and slides along it only when pushed
 more than 30° to the side. The d-pad, keys and the
 stylus win over it; B with it runs. Its limits: the slowest pace is the
 game's walk; another button held (A, for example) stops the walk while it is held,
-as in the game; the European release (BO5P, version 0) only, with
-others the stick is the d-pad. `--stick X,Y@F[-L]` pushes it in a scripted
+as in the game; the European and the American release (BO5P and BO5E,
+version 0) only, with others the stick is the d-pad. `--stick X,Y@F[-L]` pushes it in a scripted
 run (percent, -100 to 100).
 
 *Party walks behind* (Settings, Game; 3 by default, Off, 1, 2 or
@@ -148,7 +208,18 @@ then sets its place on the leader's trail, its facing and its animation
 (STAND, WALK, RUN) every frame. A companion the game puts into a scene
 itself is not drawn twice. On the world map too (there is room for their
 textures); on the ship they are hidden, and come out at the leader's place
-ashore. The European release only.
+ashore. The European and the American release only.
+
+The game's addresses that Silver Dawn's own features use (the quick heal,
+the Psynergy wheel, the party walking behind, the stick walk, the trackers,
+the enemies' HP, the encounter rate, the practice battle, the menu wheel,
+more memory and texture room) are kept for each release in tables:
+`src/game/release.h` for the game's state and the field, which several
+features share, and a feature's own (`kEurope`, `kUsa`) for the rest. The
+American release's were found by matching the code around each European
+address in both programs (the same instructions, a little lower in
+memory). For the Japanese release (BO5J) none are known: there these
+features stay off.
 
 Escape, or a controller's guide button, pauses the game and opens its menu:
 continue, the settings, report a problem, back to the launcher, quit. F11 or Alt+Enter switches
@@ -1034,14 +1105,39 @@ picture is the DS's, pixel for pixel (`bd_gpu_tests` compares them).
   out of the wide frame (`out_of_view`).
 - *Pictures across the screen not drawn out at the sides*
   (`widen_across`, `GeometryEngine::add_wide_polygon`): a flat polygon from
-  one edge of the screen to the other is made longer in the wide frame, its
-  texture going on. A texture that does not repeat and has detail across
+  one edge of the screen to the other (within a DS pixel of it: the flash
+  of colour when a summon strikes is drawn from 0 to 255) is made longer in
+  the wide frame, its texture going on. A texture that does not repeat and has detail across
   (half a texel a pixel or more) goes on only to its own edge: a picture as
   large as the screen (the story's parchment) stays as on the DS, and its
   edge texels are not drawn out into streaks. One stretched further (a
   band's shading) goes on. A see-through textured one (a glow or sparkle
   over a picture, as in the story) stays as on the DS: alone on the dark
-  sides it showed as coloured blotches.
+  sides it showed as coloured blotches. But one the game made past both of
+  the DS's sides, over a scene with perspective that goes on at the sides
+  (`GeometryEngine::widen_layers`: the frame's see-through pieces of one
+  texture, palette and polygon number, together past the left and the
+  right edge) goes on to the wide view: its corners on the DS's sides are
+  moved there, each with its texture coordinates and colour. The tinted
+  lens of Reveal (Suche in German) is a fan of such pieces from the
+  screen's middle out to a ring a little past its corners, the same tint
+  near the ring; it stopped at the DS's edges, and the game's own ring
+  ends inside the wide picture.
+- *A frame around the screen* (`WideHud::plan_2d`, with either setting of
+  *Widescreen HUD*: it is an effect over the whole picture, not a part of
+  the HUD; with *Centred* nothing else moves, `WideHud::set_elements`): a
+  background with a pixel all along the screen's four edges and
+  none in its middle (the mirror's frame that a field Psynergy, the game's
+  ability 220, Offenbarung in German, shows over the field, background 2
+  through its matrix) has its left and right parts moved to the sides; its
+  top and bottom bars go on between as the bar's column next to each part
+  (`HudPlan::add_repeat`: a straight moulding, the same down each column),
+  and the field shows through the middle and the sides. The field's
+  shortcuts (sprites in the screen's corners) are drawn in front of it
+  (`HudPlan::front`), as a corner of the frame moved to a side or a bar
+  going on would cover them. The HUD's moves
+  work on backgrounds through a matrix too (`DisplayEngine::matrix_step`,
+  `through_matrix` in `engine2d.frag`).
 - *Texels of flat polygons where the DS takes them* (`scene.frag`,
   `HardwareScene::kFlat`): the DS takes a pixel's texel at the pixel's top
   left corner; the graphics hardware above 1x at points inside it. For a
@@ -1666,6 +1762,49 @@ To have the same check before every commit:
 printf '#!/bin/sh\nexec python3 tools/ci/check_no_game_data.py $(git diff --cached --name-only --diff-filter=AM)\n' > .git/hooks/pre-commit
 chmod +x .git/hooks/pre-commit
 ```
+
+## Both releases
+
+Every feature, fix and build step works with the European release (game
+code BO5P) and the American one (BO5E, "USA, Australia"), version 0 of
+each. Their programs are the same code at slightly other addresses (the
+American ARM9 program 0xC0 bytes shorter, overlay 0 0xC0 to 0x1A0), so a
+feature never writes a game address into its code: it puts each in
+`src/game/release.h` (the game's state and the field, which several features
+share) or in its own `kEurope` and `kUsa` tables, the American one found by
+matching the code around the European address in both programs (never
+guessed). The language the game shows differs too: the American release
+has its texts in English and Spanish only, and shows English for a console
+set to another language (`assets/game_text.h`).
+
+Two checks keep it so:
+
+- In CI, without a ROM, `tools/ci/check_both_releases.py` refuses a table
+  of one release only (or of other lengths, or with an address 0), an
+  American address that is not the European one moved by one of the known
+  amounts, a game address written into a feature outside such a table, and
+  a line that asks for the European release alone (unless it says why with
+  a `both-releases:` comment, or is listed in the script). No release is made
+  while it fails.
+- Before every release, on both ROMs, the headless check
+  `tools/check_both_releases.sh` (`tools/release_smoke.py`). It runs the
+  program without a window from the same save in each release and prints a
+  table of PASS and FAIL: the title, the save, the field with the party
+  following, the quick heal, the Psynergy wheel, the game's menu opened and
+  closed, the R shortcut's texts, the sound, and with `--battle-save` a
+  battle. **It must pass on both releases before a release is made.**
+
+```sh
+tools/check_both_releases.sh --binary build/silver-dawn \
+    --eu ~/roms/BO5P.nds --us ~/roms/BO5E.nds --save ~/saves/patchers-place.sav \
+    --battle-save ~/saves/world-map.sav --out release-check
+```
+
+The save is one on the field in Patcher's Place with a member hurt and one
+who knows a healing Psynergy (one save serves both releases); the game
+libraries are taken from the user data folder's `game/` (the launcher builds
+them, the American one in `game/9bcb2552/`). `release-check/` holds the
+pictures, logs and sound of the run: never commit it.
 
 ## Code map (graphify)
 

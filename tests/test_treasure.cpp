@@ -56,8 +56,8 @@ TEST(treasure_reads_the_flags_of_a_loaded_game) {
   CHECK(!Treasure::read(m).has_value());
   m.write32(0x027FFE0C, 0x50354F42);
   m.write32(0x0207B22C, 0x4D);  // A first name: a game is loaded.
-  m.write32(Treasure::kFlags + 4 * (0x200 / 32), 0x3);         // Flags 0x200, 0x201.
-  m.write32(Treasure::kFlags + 4 * (0x332 / 32), 1u << (0x332 % 32));
+  m.write32(bd::game::kEuropeGame.flags() + 4 * (0x200 / 32), 0x3);         // Flags 0x200, 0x201.
+  m.write32(bd::game::kEuropeGame.flags() + 4 * (0x332 / 32), 1u << (0x332 % 32));
   const auto opened = Treasure::read(m);
   CHECK(opened.has_value());
   CHECK(opened->test(0) && opened->test(1) && !opened->test(2));

@@ -7,29 +7,35 @@
 namespace bd::game {
 
 MenuWheel::Shown MenuWheel::shown(const GuestMemory& memory) {
-  const std::uint32_t scene = memory.read32(kScenePointer);
+  const Addresses* at = for_release(release_of(memory), kEurope, kUsa);
+  if (at == nullptr) return Shown::Other;
+  const std::uint32_t scene = memory.read32(at->scene_pointer);
   // The scene is on the game's heap: in main memory, or in the memory added
   // to it (game/heap_extension.h).
   if (!((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)))
     return Shown::Other;
   const std::uint32_t table = memory.read32(scene);
-  if (std::find(kFieldTables.begin(), kFieldTables.end(), table) != kFieldTables.end()) return Shown::Field;
-  if (std::find(kPageTables.begin(), kPageTables.end(), table) != kPageTables.end()) return Shown::Page;
-  if (table == kTurningTable) return Shown::Turning;
+  if (std::find(at->field_tables.begin(), at->field_tables.end(), table) != at->field_tables.end()) return Shown::Field;
+  if (std::find(at->page_tables.begin(), at->page_tables.end(), table) != at->page_tables.end()) return Shown::Page;
+  if (table == at->turning_table) return Shown::Turning;
   return Shown::Other;
 }
 
 std::uint32_t MenuWheel::scene_table(const GuestMemory& memory) {
-  const std::uint32_t scene = memory.read32(kScenePointer);
+  const Addresses* at = for_release(release_of(memory), kEurope, kUsa);
+  if (at == nullptr) return 0;
+  const std::uint32_t scene = memory.read32(at->scene_pointer);
   if (!((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u))) return 0;
   return memory.read32(scene);
 }
 
 std::uint32_t MenuWheel::next_button(const GuestMemory& memory) {
-  const std::uint32_t scene = memory.read32(kScenePointer);
+  const Addresses* at = for_release(release_of(memory), kEurope, kUsa);
+  if (at == nullptr) return kDown;
+  const std::uint32_t scene = memory.read32(at->scene_pointer);
   if (!((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u))) return kDown;
   const std::uint32_t table = memory.read32(scene);
-  return std::find(kRowTables.begin(), kRowTables.end(), table) != kRowTables.end() ? kRight : kDown;
+  return std::find(at->row_tables.begin(), at->row_tables.end(), table) != at->row_tables.end() ? kRight : kDown;
 }
 
 std::uint32_t MenuWheel::clicks(bool on, bool menu, bool on_own, Mouse button) {

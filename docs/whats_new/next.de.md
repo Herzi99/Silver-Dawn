@@ -3,6 +3,7 @@ nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unte
 
 ## Neu
 
+- Silver Dawn läuft jetzt auch mit der amerikanischen Fassung des Spiels (US-ROM), mit allem, was die europäische kann: Schnellheilung, Psynergie-Rad, Gruppe hinter dir, Tracker, Übungsgelände und Seitenleiste.
 - Ein neuer Launcher im Stil von Dark Dawn. Updates kommen mit einem Klick auf Jetzt aktualisieren: Spielstände werden vorher gesichert, Mods laufen weiter.
 - Übungsgelände in Tüftlers Laden: Der Platzwart stellt dir eigene Kämpfe zusammen, mit Gegnern, Stärke und Gruppe nach Wunsch.
 - Dschinn- und Truhen-Tracker: jeder Dschinn nach Element mit Fundort, jede Truhe nach Ort in der Reihenfolge der Geschichte.
@@ -20,5 +21,7 @@ nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unte
 
 ## Behoben
 
+- Der Truhen-Tracker nennt mit der US-ROM jeden Ort richtig.
+- Draußen zeigt das Psynergie-Menü kein leeres Feld für R mehr.
 - Der Titelbildschirm ruckelt nicht mehr, und der Ton knistert nicht mehr.
 - Der Ton bleibt nach Alt+Enter und dem Escape-Menü sauber.

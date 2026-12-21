@@ -565,3 +565,91 @@ TEST(wide_hud_spreads_a_menu_page_bar_to_the_sides) {
   CHECK(hud.found().empty());
   CHECK(same_frames(out, two));
 }
+
+// A frame around the whole screen in a background (as a field Psynergy
+// shows one over the field): its left and right parts move to the sides,
+// and its top and bottom bars go on between, as the bar's column next to
+// each part; the 3D shows through the middle and in the sides. A picture
+// that also fills the middle is not a frame.
+TEST(wide_hud_moves_a_frame_around_the_screen_to_the_sides) {
+  // Background 2: bars 13 high at the top and the bottom, sides 13 wide,
+  // and an ornament on each side, to x 29, about the middle.
+  const auto frame_pixel = [](int x, int y) {
+    if (y < 13 || y >= 179) return true;
+    if (x < 13 || x >= 243) return true;
+    return (x < 30 || x >= 226) && y >= 88 && y < 104;
+  };
+  bool filled = false;
+  WideHud::Screen2D screen;
+  screen.layers = 1u << 2;
+  screen.has_pixels = [&](unsigned layer, int x0, int y0, int x1, int y1) {
+    if (layer != 2) return false;
+    for (int y = std::max(y0, 0); y < std::min(y1, 192); ++y)
+      for (int x = std::max(x0, 0); x < std::min(x1, 256); ++x)
+        if (filled || frame_pixel(x, y)) return true;
+    return false;
+  };
+  WideHud hud;
+  hud.set_shift(kShift);
+  const HudPlan& plan = hud.plan_2d(screen);
+  REQUIRE(plan.on);
+  // The left part (to x 30) at the left side, the right one (from 226) at
+  // the right side.
+  CHECK(plan.source_x(2, 96, 0 - kShift) == 0);
+  CHECK(plan.source_x(2, 96, 29 - kShift) == 29);
+  CHECK(plan.source_x(2, 96, 226 + kShift) == 226);
+  CHECK(plan.source_x(2, 96, 255 + kShift) == 255);
+  // Where they were, nothing (the 3D shows), but for the bars, which go on
+  // as their column next to the part.
+  CHECK(plan.source_x(2, 96, 10) == HudPlan::kEmpty);
+  CHECK(plan.source_x(2, 96, 240) == HudPlan::kEmpty);
+  CHECK(plan.source_x(2, 5, 10) == 30);
+  CHECK(plan.source_x(2, 185, 29) == 30);
+  CHECK(plan.source_x(2, 5, 240) == 225);
+  CHECK(plan.source_x(2, 5, 226 + kShift - 1) == 225);
+  // The middle as it is; other backgrounds as they are.
+  CHECK(plan.source_x(2, 5, 128) == 128 && plan.source_x(2, 96, 128) == 128);
+  CHECK(plan.source_x(1, 96, 10) == 10);
+  CHECK(plan.covers(2, 5, 10) && !plan.covers(2, 96, 128));
+  // The words for the graphics hardware: the repeated columns marked.
+  std::array<u32, HudPlan::kWords> words{};
+  plan.to_words(words.data());
+  unsigned repeats = 0;
+  for (unsigned i = 0; i < (words[0] & 0xF); ++i) repeats += words[35 + 3 * i] >> 31;
+  CHECK(repeats == 4);
+  // The field's shortcuts (sprites in three corners) are drawn in front of
+  // it; with the HUD centred they stay where they are, the frame moves all
+  // the same (an effect over the whole picture, not a part of the HUD).
+  std::array<std::uint8_t, 0x400> sprites{};
+  for (unsigned n = 0; n < 128; ++n) sprites[n * 8 + 1] = 2;  // Off.
+  const auto sprite = [&](unsigned n, int x, int y) {
+    sprites[n * 8] = static_cast<std::uint8_t>(y);
+    sprites[n * 8 + 1] = 0;
+    sprites[n * 8 + 2] = static_cast<std::uint8_t>(x);
+    sprites[n * 8 + 3] = static_cast<std::uint8_t>((x >> 8 & 1) | 1u << 6);  // 16 by 16.
+  };
+  sprite(0, 4, 4);      // L
+  sprite(1, 236, 4);    // R
+  sprite(2, 236, 170);  // X
+  sprite(3, 120, 90);   // Someone in the middle.
+  screen.sprites = sprites.data();
+  screen.sprites_on = true;
+  const HudPlan& wide = hud.plan_2d(screen);
+  CHECK(wide.front[0] && wide.front[1] && wide.front[2] && !wide.front[3]);
+  CHECK(wide.sprite_dx[2] == kShift);
+  hud.set_elements(false);
+  const HudPlan& centred = hud.plan_2d(screen);
+  REQUIRE(centred.on);
+  CHECK(centred.area_count == 6 && centred.source_x(2, 96, 0 - kShift) == 0);
+  CHECK(centred.front[2] && centred.sprite_dx[2] == 0);
+  std::array<u32, HudPlan::kWords> front_words{};
+  centred.to_words(front_words.data());
+  CHECK(front_words[HudPlan::kFrontSpritesAt] == 7u);
+  // Without a frame, with the HUD centred, nothing moves.
+  filled = true;
+  CHECK(!hud.plan_2d(screen).on);
+  hud.set_elements(true);
+  // Filled in the middle too: a picture, not a frame.
+  screen.sprites = nullptr;
+  CHECK(!hud.plan_2d(screen).on);
+}

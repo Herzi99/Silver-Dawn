@@ -1,12 +1,13 @@
 #include "ui/party_view.h"
 
+#include "game/release.h"
+
 namespace bd::ui {
 namespace {
 
-constexpr std::uint32_t kState = 0x0207B204;
-constexpr std::uint32_t kCharacters = kState + 0x28;
+constexpr std::uint32_t kCharactersOffset = 0x28;
 constexpr std::uint32_t kCharacterSize = 0x15C;
-constexpr std::uint32_t kOrder = kState + 0x2BEE;
+constexpr std::uint32_t kOrderOffset = 0x2BEE;
 constexpr int kMostMembers = 8;
 
 std::uint32_t u8_at(std::span<const std::uint8_t> ram, std::uint32_t address) {
@@ -30,16 +31,31 @@ void append_utf8(std::string& out, std::uint32_t c) {
   }
 }
 
+std::uint32_t u32_at(std::span<const std::uint8_t> ram, std::uint32_t address) {
+  return u8_at(ram, address) | u8_at(ram, address + 1) << 8 | u8_at(ram, address + 2) << 16 | u8_at(ram, address + 3) << 24;
+}
+
 }  // namespace
+
+std::uint32_t game_state(std::span<const std::uint8_t> ram) {
+  // The header's copy is at the end of the 4 MiB (0x027FFE00 is a mirror
+  // of 0x023FFE00).
+  constexpr std::uint32_t kMirror = 0x00400000;
+  const game::GameAddresses* game = game::game_addresses(
+      game::release_of(u32_at(ram, game::kGameCodeAddress - kMirror), u32_at(ram, game::kVersionWord - kMirror)));
+  return game != nullptr ? game->state : 0;
+}
 
 std::vector<PartyMember> read_party(std::span<const std::uint8_t> ram) {
   std::vector<PartyMember> party;
-  if (ram.size() < kOrder + kMostMembers - kMainRamStart) return party;
+  const std::uint32_t state = game_state(ram);
+  const std::uint32_t order = state + kOrderOffset, characters = state + kCharactersOffset;
+  if (state == 0 || ram.size() < order + kMostMembers - kMainRamStart) return party;
   for (int slot = 0; slot < kMostMembers; ++slot) {
-    const auto who = static_cast<std::int8_t>(u8_at(ram, kOrder + static_cast<std::uint32_t>(slot)));
+    const auto who = static_cast<std::int8_t>(u8_at(ram, order + static_cast<std::uint32_t>(slot)));
     if (who < 0) break;
     if (who >= kMostMembers) return {};
-    const std::uint32_t at = kCharacters + static_cast<std::uint32_t>(who) * kCharacterSize;
+    const std::uint32_t at = characters + static_cast<std::uint32_t>(who) * kCharacterSize;
     PartyMember m;
     m.who = who;
     for (std::uint32_t i = 0; i < 20; ++i) {

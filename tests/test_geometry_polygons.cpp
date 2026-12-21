@@ -787,6 +787,35 @@ TEST(polygons_a_flat_shape_past_one_edge_and_on_the_other_reaches_both_wide_side
   CHECK(ds_most == 256);
 }
 
+TEST(polygons_a_flat_shape_one_pixel_short_of_the_right_edge_reaches_both_wide_sides) {
+  // The flash of colour when a summon strikes: a flat quad without a
+  // texture, opaque, from x 0 to 255 (one DS pixel short of the right
+  // edge). In the wide frame it covers the wide picture, both sides.
+  Fixture f;
+  f.g.set_wide(bd::nds::kWide16x9);
+  f.send(GeometryEngine::kViewport, {kWholeScreen});
+  const int short_of = W - W / 128;
+  f.begin(GeometryEngine::kQuads, kBoth | 31u << 16);
+  f.v(-W, W);
+  f.v(short_of, W);
+  f.v(short_of, -W);
+  f.v(-W, -W);
+  f.swap();
+  const GeometryEngine::Frame& wide = f.g.wide_finished();
+  REQUIRE(wide.polygons.size() == 1);
+  int least = 1000, most = -1000;
+  for (unsigned i = 0; i < wide.polygons[0].size; ++i) {
+    least = std::min(least, wide.vertices[wide.polygons[0].first + i].x);
+    most = std::max(most, wide.vertices[wide.polygons[0].first + i].x);
+  }
+  CHECK(least <= -42 && most >= 298);
+  // The DS's own frame as the game made it.
+  int ds_most = -1000;
+  for (unsigned i = 0; i < f.g.finished().polygons[0].size; ++i)
+    ds_most = std::max(ds_most, f.g.finished().vertices[f.g.finished().polygons[0].first + i].x);
+  CHECK(ds_most == 255);
+}
+
 TEST(polygons_a_flat_shape_out_of_the_ds_view_stays_out_of_the_wide_frame) {
   // A shape the game put past the screen's left edge (a menu's dark box,
   // its right side on the edge) is out of sight on the DS, and stays so in
@@ -957,6 +986,84 @@ TEST(polygons_a_flat_picture_across_the_screen_goes_on_only_where_its_texture_do
   CHECK(least == 0 && most == 256);
 }
 
+TEST(polygons_a_see_through_layer_past_both_sides_goes_on_over_a_scene_at_the_sides) {
+  // A see-through textured layer the game makes past the screen's edges, in
+  // pieces of one texture that each reach one side (the tinted lens of
+  // Reveal: a fan from the middle out past the corners): over a scene with
+  // perspective that goes on at the sides, the wide frame's pieces have
+  // their corners on the DS's sides moved on to the wide view's, their
+  // texture coordinates kept; without such a scene (a picture in the
+  // story), and for a layer past one side only (a box sliding in), they
+  // stay cut at the DS's edges.
+  const std::uint32_t lens = 6u << 26 | 2u << 20 | 2u << 23 | 3u << 16;
+  const std::uint32_t see_through = kBoth | 29u << 16 | 62u << 24;
+  const auto run = [&](bool scene, bool both_sides, int& least, int& most, std::size_t& pieces) {
+    Fixture f;
+    f.g.set_wide(bd::nds::kWide16x9);
+    f.send(GeometryEngine::kViewport, {kWholeScreen});
+    if (scene) {
+      // With perspective (w = -z), past both of the DS's sides.
+      f.send(GeometryEngine::kMatrixMode, {0});
+      GeometryEngine::Matrix projection = GeometryEngine::kIdentity;
+      projection[11] = -W;
+      projection[15] = 0;
+      for (std::int32_t value : projection) f.send(GeometryEngine::kMatrixLoad4x4, {static_cast<std::uint32_t>(value)});
+      f.send(GeometryEngine::kMatrixMode, {1});
+      f.begin(GeometryEngine::kTriangles, kBoth);
+      f.v(-2 * W, -W, -W);
+      f.v(2 * W, -W, -W);
+      f.v(0, W, -W);
+      f.send(GeometryEngine::kMatrixMode, {0});
+      f.send(GeometryEngine::kMatrixIdentity);
+      f.send(GeometryEngine::kMatrixMode, {1});
+    }
+    f.send(GeometryEngine::kTextureParameters, {lens});
+    // The left piece, from the middle to past the left edge; the right one
+    // to past the right edge (or, for one side only, to the middle again).
+    f.begin(GeometryEngine::kTriangles, see_through);
+    f.texture_coordinates(165, 412);
+    f.v(0, 0);
+    f.texture_coordinates(502, 412);
+    f.v(-2 * W, -W);
+    f.v(-2 * W, W);
+    f.begin(GeometryEngine::kTriangles, see_through);
+    f.texture_coordinates(165, 412);
+    f.v(0, 0);
+    f.texture_coordinates(502, 412);
+    f.v(both_sides ? 2 * W : W / 2, W);
+    f.v(both_sides ? 2 * W : W / 2, -W);
+    f.send(GeometryEngine::kTextureParameters, {0});
+    f.swap();
+    const GeometryEngine::Frame& wide = f.g.wide_finished();
+    least = 1000, most = -1000, pieces = 0;
+    for (const Polygon& p : wide.polygons) {
+      if (!p.flat || p.size == 0) continue;
+      ++pieces;
+      for (unsigned i = 0; i < p.size; ++i) {
+        const Vertex& v = wide.vertices[p.first + i];
+        least = std::min(least, v.x);
+        most = std::max(most, v.x);
+        // The corners at the sides keep the texture coordinate the cut at the
+        // DS's edge gave them (half way out: 165 to 502).
+        if (v.x < 0 || v.x > 256) CHECK(v.s >= 333 && v.s <= 334);
+      }
+    }
+    // The DS's own frame is cut at its edges, as before.
+    for (const Polygon& p : f.g.finished().polygons)
+      for (unsigned i = 0; i < p.size; ++i) CHECK(f.g.finished().vertices[p.first + i].x >= 0 && f.g.finished().vertices[p.first + i].x <= 256);
+  };
+  int least = 0, most = 0;
+  std::size_t pieces = 0;
+  run(true, true, least, most, pieces);
+  // Past the wide picture's edges (42.75 DS pixels past each of the DS's),
+  // cut at the box test's view.
+  CHECK(pieces == 2 && least <= -43 && most >= 299);
+  run(false, true, least, most, pieces);
+  CHECK(pieces == 2 && least == 0 && most == 256);
+  run(true, false, least, most, pieces);
+  CHECK(pieces == 2 && least == 0 && most <= 256);
+}
+
 TEST(geometry_room_for_more_polygons_than_the_ds_counts_as_full) {
   Fixture f;
   f.begin(GeometryEngine::kTriangles, kFront);
@@ -1015,6 +1122,21 @@ TEST(polygons_left_out_only_in_a_frame_with_the_polygon_that_tells_it) {
   const std::vector<Polygon>& p = f.g.finished().polygons;
   REQUIRE(p.size() == 4);
   CHECK(p[0].size == 0 && p[1].size == 3 && p[2].size == 3 && p[3].size == 0);
+  // Outside, the game puts the menu's textures 0x40000 bytes further on:
+  // every word 0x8000 higher, and they are left out all the same; a word
+  // moved by another amount than the polygon that tells it is not.
+  triangle(0x31338D80);
+  triangle(0x31338C80);
+  triangle(0x31238E80);
+  triangle(0x31238F00);
+  triangle(0x31230F00);
+  f.swap();
+  CHECK(f.g.left_out_last() == 2);
+  {
+    const std::vector<Polygon>& q = f.g.finished().polygons;
+    REQUIRE(q.size() == 5);
+    CHECK(q[0].size == 0 && q[1].size == 3 && q[2].size == 3 && q[3].size == 0 && q[4].size == 3);
+  }
   // Not a polygon with perspective of that texture.
   f.send(GeometryEngine::kMatrixMode, {0});
   GeometryEngine::Matrix projection = GeometryEngine::kIdentity;

@@ -26,8 +26,10 @@ Result<std::vector<std::string>> parse_game_text(ByteSpan file, const std::vecto
 inline constexpr std::uint32_t kPlaceControl = 0xF01C;
 inline constexpr std::size_t kFirstPlace = 0x2AC;
 
-// The texts of msg_<name> in `language`, or in English where the ROM does
-// not have that language; with `fill_places`, place names filled in.
+// The texts of msg_<name> in `language`, or in English where the release
+// does not show that language (it has no kernel text in it: the American
+// release shows English for a German console, though it has German in some
+// files); with `fill_places`, place names filled in.
 Result<std::vector<std::string>> read_game_text(const rom::Rom& rom, std::string_view name,
                                                 nds::UserSettings::Language language, bool fill_places = false);
 

@@ -24,8 +24,8 @@ void write16(GuestMemory& memory, std::uint32_t address, std::uint32_t value) {
   memory.write32(word, (old & ~(0xFFFFu << shift)) | ((value & 0xFFFF) << shift));
 }
 
-bool flag_set(const GuestMemory& memory, std::uint32_t flag) {
-  const std::uint32_t byte = StickWalk::kFlags + (flag >> 3);
+bool flag_set(const GuestMemory& memory, const GameAddresses& game, std::uint32_t flag) {
+  const std::uint32_t byte = game.flags() + (flag >> 3);
   const std::uint32_t word = memory.read32(byte & ~3u) >> ((byte & 3) * 8);
   return ((word >> (flag & 7)) & 1) != 0;
 }
@@ -65,16 +65,16 @@ FieldStep field_step(const StickPush& push, std::uint16_t camera_angle, std::int
 }
 
 bool StickWalk::find_field(const GuestMemory& memory, Field& field) {
-  if (memory.read32(kGameCodeAddress) != kGameCode || ((memory.read32(kVersionWord) >> 16) & 0xFF) != 0) return false;
-  const std::uint32_t scene = memory.read32(kScenePointer);
+  const GameAddresses* game = game_addresses(memory);
+  if (game == nullptr) return false;
+  const std::uint32_t scene = memory.read32(game->scene_pointer);
   if (!in_main_memory(scene)) return false;
-  const std::uint32_t table = memory.read32(scene);
-  if (table != kFieldControlTable && table != kFieldControlTableAfterMenu) return false;
-  if (read16(memory, kState + kModeOffset) == kOtherMode) return false;
+  if (!game->is_field_table(memory.read32(scene))) return false;
+  if (read16(memory, game->state + kModeOffset) == kOtherMode) return false;
   const std::uint32_t number =
-      flag_set(memory, kSixthCharacterFlag) ? kSixthCharacter : read16(memory, kState + kCharacterOffset);
+      flag_set(memory, *game, kSixthCharacterFlag) ? kSixthCharacter : read16(memory, game->state + kCharacterOffset);
   if (number >= kCharacterCount) return false;
-  const std::uint32_t character = memory.read32(kCharacters + 4 * number);
+  const std::uint32_t character = memory.read32(game->characters + 4 * number);
   if (!in_main_memory(character)) return false;
   field.control = scene;
   field.character = character;
@@ -177,7 +177,8 @@ std::uint32_t StickWalk::frame(GuestMemory& memory, const Input& input) {
   // On a ladder the climb reads the d-pad, and a walk written takes the
   // character back down; nothing is written (the pace neither). A stick
   // near straight up or down is pure Up or Down there.
-  const bool climbing = on_field && read16(memory, kState + kModeOffset) == kClimbMode;
+  const GameAddresses* game = game_addresses(memory);
+  const bool climbing = on_field && game != nullptr && read16(memory, game->state + kModeOffset) == kClimbMode;
   std::uint32_t stick_directions = input.stick_directions;
   if (climbing) {
     const int side = up_or_down(push, kClimbCone);

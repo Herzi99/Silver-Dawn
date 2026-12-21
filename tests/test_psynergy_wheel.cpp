@@ -28,18 +28,18 @@ void put8(Memory& m, std::uint32_t a, std::uint8_t v) {
 // An ability's row: its element, icon, what it does on the field, PP.
 void put_ability(Memory& m, std::uint16_t id, std::uint8_t element, std::uint16_t icon, std::uint8_t field,
                  std::uint8_t pp) {
-  const std::uint32_t at = QuickHeal::kAbilities + id * QuickHeal::kAbilitySize;
+  const std::uint32_t at = bd::game::kEuropeGame.abilities + id * QuickHeal::kAbilitySize;
   put8(m, at + 2, element);
   bd::game::write16(m, at + 4, icon);
   put8(m, at + 6, field);
   put8(m, at + 9, pp);
 }
 
-std::uint32_t character(int who) { return QuickHeal::kCharacters + static_cast<std::uint32_t>(who) * QuickHeal::kCharacterSize; }
+std::uint32_t character(int who) { return QuickHeal::character(bd::game::kEuropeGame, who); }
 
 void put_member(Memory& m, int slot, int who, int hp, int pp, std::initializer_list<std::uint16_t> known) {
-  put8(m, QuickHeal::kPartyOrder + static_cast<std::uint32_t>(slot), static_cast<std::uint8_t>(who));
-  put8(m, QuickHeal::kPartyOrder + static_cast<std::uint32_t>(slot) + 1, 0xFF);
+  put8(m, bd::game::kEuropeGame.party_order() + static_cast<std::uint32_t>(slot), static_cast<std::uint8_t>(who));
+  put8(m, bd::game::kEuropeGame.party_order() + static_cast<std::uint32_t>(slot) + 1, 0xFF);
   const std::uint32_t c = character(who);
   bd::game::write16(m, c + QuickHeal::kHp, static_cast<std::uint16_t>(hp));
   bd::game::write16(m, c + QuickHeal::kPp, static_cast<std::uint16_t>(pp));
@@ -50,7 +50,7 @@ void put_member(Memory& m, int slot, int who, int hp, int pp, std::initializer_l
 
 Memory a_party() {
   Memory m;
-  m.write32(QuickHeal::kGameCodeAddress, QuickHeal::kGameCode);
+  m.write32(bd::game::kGameCodeAddress, bd::game::kEuropeCode);
   put_ability(m, 0xD8, 0, 0x489, 1, 0);   // Move: Venus, on the field.
   put_ability(m, 0x5A, 2, 0x448, 2, 5);   // A Mars one, 5 PP.
   put_ability(m, 0xC6, 0, 0x434, 0, 3);   // Cure: healing, not on the field's list here.
@@ -79,7 +79,7 @@ TEST(psynergy_wheel_lists_the_field_psynergy_without_healing) {
 
 TEST(psynergy_wheel_another_game_lists_nothing) {
   Memory m = a_party();
-  m.write32(QuickHeal::kGameCodeAddress, 0);
+  m.write32(bd::game::kGameCodeAddress, 0);
   CHECK(PsynergyWheel::read(m).empty());
 }
 
@@ -90,31 +90,31 @@ TEST(psynergy_wheel_casts_through_l) {
   // L held by the player: let go for a frame first, so that the game sees a
   // new press; the Psynergy put on L.
   CHECK((wheel.frame(m, l, 0xD8) & l) == 0);
-  CHECK(bd::game::read16(m, PsynergyWheel::kShortcutL) == (PsynergyWheel::kShortcutSet | 0xD8));
+  CHECK(bd::game::read16(m, bd::game::kEuropeGame.shortcut_l()) == (PsynergyWheel::kShortcutSet | 0xD8));
   for (int i = 0; i < PsynergyWheel::kPressFrames; ++i) CHECK((wheel.frame(m, 0, 0) & l) != 0);
   CHECK(!wheel.casting());
   CHECK((wheel.frame(m, 0, 0) & l) == 0);
   // Another wish while one is cast is not taken.
   wheel.frame(m, 0, 0x5A);
   wheel.frame(m, 0, 0x30);
-  CHECK(bd::game::read16(m, PsynergyWheel::kShortcutL) == (PsynergyWheel::kShortcutSet | 0x5A));
+  CHECK(bd::game::read16(m, bd::game::kEuropeGame.shortcut_l()) == (PsynergyWheel::kShortcutSet | 0x5A));
 }
 
 TEST(psynergy_wheel_puts_its_caster_on_l) {
   Memory m = a_party();
   // L as the player left it: another's Psynergy, cast by character 2.
-  m.write32(PsynergyWheel::kShortcutL, 0x00021000u | 0x5A);
+  m.write32(bd::game::kEuropeGame.shortcut_l(), 0x00021000u | 0x5A);
   PsynergyWheel wheel;
   // Character 3's Jupiter one: the high half names character 3, who pays.
   wheel.frame(m, 0, 0x30);
-  CHECK(m.read32(PsynergyWheel::kShortcutL) == (0x00030000u | PsynergyWheel::kShortcutSet | 0x30));
+  CHECK(m.read32(bd::game::kEuropeGame.shortcut_l()) == (0x00030000u | PsynergyWheel::kShortcutSet | 0x30));
   for (int i = 0; i < PsynergyWheel::kPressFrames; ++i) wheel.frame(m, 0, 0);
   // The leader's own: character 0.
   wheel.frame(m, 0, 0xD8);
-  CHECK(m.read32(PsynergyWheel::kShortcutL) == (PsynergyWheel::kShortcutSet | 0xD8));
+  CHECK(m.read32(bd::game::kEuropeGame.shortcut_l()) == (PsynergyWheel::kShortcutSet | 0xD8));
   for (int i = 0; i < PsynergyWheel::kPressFrames; ++i) wheel.frame(m, 0, 0);
   // One nobody knows: the caster on L is left as it is.
-  m.write32(PsynergyWheel::kShortcutL, 0x00020000u | PsynergyWheel::kShortcutSet | 0x5A);
+  m.write32(bd::game::kEuropeGame.shortcut_l(), 0x00020000u | PsynergyWheel::kShortcutSet | 0x5A);
   wheel.frame(m, 0, 0x77);
-  CHECK(m.read32(PsynergyWheel::kShortcutL) == (0x00020000u | PsynergyWheel::kShortcutSet | 0x77));
+  CHECK(m.read32(bd::game::kEuropeGame.shortcut_l()) == (0x00020000u | PsynergyWheel::kShortcutSet | 0x77));
 }

@@ -64,6 +64,7 @@
 #include "game/psynergy_wheel.h"
 #include "game/opening_skip.h"
 #include "game/party_follow.h"
+#include "game/release.h"
 #include "game/stick_walk.h"
 #include "app/hardware_3d.h"
 #include "app/settings_book.h"
@@ -159,6 +160,7 @@ class GameScreen {
   struct EmulationConfig {
     bool fine_positions = false, modern_effects = false, between = false;
     int hud_shift = 0;
+    bool hud_elements = true;  // The HUD's elements move too (else only a frame around the picture).
     bool analog_walking = false, skip_opening = false;
     int party_follow = 0;  // Companions behind the leader (game/party_follow.h).
     unsigned battle_speed = 1;  // Battles this many times as fast (Settings, Quality of life).
@@ -645,6 +647,7 @@ class GameScreen {
   std::atomic<std::uint16_t> wheel_cast_{0};
   std::mutex wheel_mutex_;
   std::vector<game::WheelPsynergy> wheel_list_;
+  std::size_t wheel_logged_ = static_cast<std::size_t>(-1);  // The list's size last logged.
   std::array<std::string, 8> wheel_members_;
   void draw_psynergy_wheel();
   // HD text (app/hd_text.h): found on the emulation thread, drawn on the main one.
@@ -682,6 +685,9 @@ class GameScreen {
   FieldHook field_hook_{*this};
   bool heal_sound_wanted_ = false;  // Emulation thread.
   void connect_party_follow();
+  // The hook at the field's function of `release` (none for another).
+  void connect_field_hook(game::Release release);
+  game::Release hooked_release_ = game::Release::Other;  // Emulation thread.
   game::StickWalk::Mode stick_mode_ = game::StickWalk::Mode::Idle;
   // The frame log, when it is on (debug/frame_log.h).
   std::unique_ptr<frame_log::File> frame_log_;

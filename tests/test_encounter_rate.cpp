@@ -18,13 +18,13 @@ class Memory : public bd::game::GuestMemory {
   std::unordered_map<std::uint32_t, std::uint32_t> words;
 };
 
-std::uint32_t row(std::size_t i) { return EncounterRate::kTables + static_cast<std::uint32_t>(i) * EncounterRate::kRowSize; }
+std::uint32_t row(std::size_t i) { return EncounterRate::kTablesEurope + static_cast<std::uint32_t>(i) * EncounterRate::kRowSize; }
 std::uint16_t rate(const Memory& m, std::size_t i) { return static_cast<std::uint16_t>(m.read32(row(i)) & 0xFFFF); }
 
 // The tables as the game loads them: row i has area i, rate 20 + i (row 0:
 // no battles).
 void load(Memory& m) {
-  m.words[EncounterRate::kGameCodeAddress] = EncounterRate::kGameCode;
+  m.words[bd::game::kGameCodeAddress] = bd::game::kEuropeCode;
   for (std::size_t i = 0; i < EncounterRate::kRows; ++i) {
     m.words[row(i)] = (static_cast<std::uint32_t>(i) << 16) | (i == 0 ? 0 : 20 + i);
     m.words[row(i) + 4] = 106 | (107u << 16);
@@ -84,7 +84,7 @@ TEST(encounter_rate_takes_rates_loaded_afresh_as_the_games) {
 TEST(encounter_rate_writes_nothing_where_the_tables_are_not_the_games) {
   Memory m;
   load(m);
-  m.words[EncounterRate::kGameCodeAddress] = 0x45354F42;  // "BO5E".
+  m.words[bd::game::kGameCodeAddress] = 0x4A354F42;  // "BO5J".
   EncounterRate e;
   e.frame(m, Rate::Off);
   CHECK(rate(m, 10) == 30);

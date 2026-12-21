@@ -9,10 +9,9 @@
 // The chests' flags lie in kFirstFlag..kLastFlag; one chest can have rows in
 // several tables (the area before and after a story event), so a chest is
 // one flag. The story flags themselves are bits in the game's state at
-// kFlags (flag n: bit n % 32 of word n / 32), so chests opened before
-// Silver Dawn was used, or in a patched game, count too.
-//
-// The address is that of the European release (game code BO5P, ROM
+// GameAddresses::flags() (game/release.h; flag n: bit n % 32 of word n /
+// 32), so chests opened before Silver Dawn was used, or in a patched game,
+// count too. In the European and the American release (BO5P and BO5E, ROM
 // version 0); for another, nothing is read.
 #pragma once
 
@@ -24,6 +23,7 @@
 
 #include "core/bytes.h"
 #include "game/opening_skip.h"
+#include "game/release.h"
 #include "rom/rom.h"
 
 namespace bd::game {
@@ -38,7 +38,6 @@ struct Chest {
 
 class Treasure {
  public:
-  static constexpr std::uint32_t kFlags = 0x0207BD0C;
   static constexpr int kFirstFlag = 0x200, kLastFlag = 0x3FF;
   static constexpr int kCount = kLastFlag - kFirstFlag + 1;
   using Opened = std::bitset<kCount>;  // Bit f - kFirstFlag for flag f.

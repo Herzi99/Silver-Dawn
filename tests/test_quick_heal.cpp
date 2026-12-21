@@ -48,7 +48,7 @@ int pp_spent(const std::vector<bd::game::HealCast>& casts) {
 // An ability in the table at `id`: as Cure's row is laid out.
 void put_ability(Memory& m, std::uint16_t id, std::uint8_t target, std::uint8_t flags, std::uint8_t element,
                  std::uint8_t effect, std::uint8_t range, std::uint8_t pp, std::uint16_t power) {
-  const std::uint32_t at = QuickHeal::kAbilities + id * QuickHeal::kAbilitySize;
+  const std::uint32_t at = bd::game::kEuropeGame.abilities + id * QuickHeal::kAbilitySize;
   put8(m, at, target);
   put8(m, at + 1, flags);
   put8(m, at + 2, element);
@@ -199,7 +199,7 @@ TEST(quick_heal_adds_the_random_part_and_never_overheals) {
 
 TEST(quick_heal_reads_the_party_and_its_spells_from_memory) {
   Memory m;
-  m.words[QuickHeal::kGameCodeAddress] = QuickHeal::kGameCode;
+  m.words[bd::game::kGameCodeAddress] = bd::game::kEuropeCode;
   put_ability(m, 198, 2, 0xC1, 0, 0, 1, 3, 70);     // Cure.
   put_ability(m, 204, 2, 0xC1, 1, 0, 0xFF, 9, 80);  // Wish.
   put_ability(m, 213, 2, 0xC2, 0, 0x0C, 1, 15, 0);  // Revive: no.
@@ -213,11 +213,11 @@ TEST(quick_heal_reads_the_party_and_its_spells_from_memory) {
   CHECK(!QuickHeal::heal_spell(m, 39).has_value());
 
   // Party: characters 0 and 2.
-  put8(m, QuickHeal::kPartyOrder, 0);
-  put8(m, QuickHeal::kPartyOrder + 1, 2);
-  put8(m, QuickHeal::kPartyOrder + 2, 0xFF);
+  put8(m, bd::game::kEuropeGame.party_order(), 0);
+  put8(m, bd::game::kEuropeGame.party_order() + 1, 2);
+  put8(m, bd::game::kEuropeGame.party_order() + 2, 0xFF);
   const auto put_member = [&](int who, int hp, int max_hp, int pp, std::vector<std::uint16_t> known) {
-    const std::uint32_t c = QuickHeal::kCharacters + static_cast<std::uint32_t>(who) * QuickHeal::kCharacterSize;
+    const std::uint32_t c = QuickHeal::character(bd::game::kEuropeGame, who);
     bd::game::write16(m, c + QuickHeal::kMaxHp, static_cast<std::uint16_t>(max_hp));
     bd::game::write16(m, c + QuickHeal::kHp, static_cast<std::uint16_t>(hp));
     bd::game::write16(m, c + QuickHeal::kPp, static_cast<std::uint16_t>(pp));
@@ -241,6 +241,6 @@ TEST(quick_heal_reads_the_party_and_its_spells_from_memory) {
   CHECK(QuickHeal::heal(m).empty());  // Nobody hurt now.
 
   // Another game: nothing.
-  m.words[QuickHeal::kGameCodeAddress] = 0;
+  m.words[bd::game::kGameCodeAddress] = 0;
   CHECK(QuickHeal::read_party(m).empty());
 }

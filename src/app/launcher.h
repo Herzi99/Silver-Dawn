@@ -57,6 +57,7 @@
 #include "app/music_download.h"
 #include "app/settings_book.h"
 #include "app/update_check.h"
+#include "app/mod_install.h"
 #include "rom/rom.h"
 #include "ui/build_progress.h"
 #include "ui/save_summary.h"
@@ -100,6 +101,33 @@ class Launcher {
   // applied to the chosen ROM first.
   void take_file(const std::filesystem::path& path);
   void apply_patch(const std::filesystem::path& patch);
+  // A mod package of Silver Dusk (app/mod_install.h): the patch for the
+  // player's release applied to their clean ROM, the mod remembered with its
+  // release (mods.txt), chosen and set up as a patch is.
+  void install_package(const std::filesystem::path& path);
+  // The player's unchanged ROM of a release ("EU", "US"): the chosen one or
+  // one of the games known, checked by its SHA-1. Nothing if there is none.
+  std::optional<std::filesystem::path> clean_rom_of(const std::string& release);
+  // The mod installed or updated: remembered, chosen and set up.
+  void installed_mod(const ui::InstalledMod& mod);
+  // Update of an installed mod: its newer patch downloaded (after the click),
+  // then checked and applied once it is there (poll_mod_update), the mod's
+  // save backed up first.
+  void start_mod_update(const ui::ModUpdateFound& found);
+  void poll_mod_update();
+  // The installed mods, each with its version, release and update.
+  void draw_installed_mods();
+  // A story patch (kind "story") goes on from the player's save of the
+  // original game of its release: a copy of it (checked by
+  // ui::original_save_problem) becomes the patch's save, the patch's own
+  // save, if it has one, copied aside first. Never from a mod's save.
+  void continue_from_original(const ui::InstalledMod& mod);
+  // The story patch installed from the ROM `rom`, if it is one.
+  const ui::InstalledMod* story_patch_of(const std::filesystem::path& rom) const;
+  // The save file of the original game of a release, and of the mod's ROM
+  // (empty if the mod's ROM is not among the games known yet).
+  std::filesystem::path original_save_path(const std::string& release) const;
+  std::filesystem::path mod_save_path(const ui::InstalledMod& mod) const;
   void build_if_needed();
   // The save of the game the player played before, taken over by this one
   // when it has none yet (a mod changed again in the town builder, say).
@@ -184,7 +212,7 @@ class Launcher {
   void draw_build_controls();
   // Silver Dusk with the chosen ROM: its mod kit, or with `editors`
   // straight into its editors (--editor).
-  void start_town_builder(bool editors);
+  void start_town_builder(bool editors, bool story = false);
   void poll_town_builder();
   // Everything the build printed, in what is left of the page.
   void draw_build_output();
@@ -303,6 +331,9 @@ class Launcher {
   std::unique_ptr<Fetch> fetch_;
   std::unique_ptr<ChildProcess> build_;
   std::optional<std::filesystem::path> town_builder_;     // SilverDusk.exe, if it is next to the program.
+  // Silver Dawn Story Patch, the story builder (Silver Dusk built as a
+  // program of its own), in its folder of the package, if it is there.
+  std::optional<std::filesystem::path> story_patch_;
   std::unique_ptr<ChildProcess> town_process_;
   // A town ROM built by an older town builder: built again by the new one
   // (its --rebuild-if-old) before it is played; the save goes on with it.
@@ -321,6 +352,11 @@ class Launcher {
   std::optional<std::filesystem::path> town_rom_;        // The newest ROM it wrote.
   std::uint64_t town_checked_at_ = 0;
   std::string patch_result_;  // What became of the last patch given.
+  std::vector<ui::InstalledMod> installed_mods_;           // mods.txt.
+  std::map<std::filesystem::path, std::string> clean_sha1_;  // ROMs checked in this run, by path.
+  std::optional<ui::ModUpdateFound> mod_updating_;          // The update being downloaded.
+  std::string mod_update_result_;
+  bool mod_update_failed_ = false;
   bool patch_failed_ = false;
   ui::BuildProgress progress_;
   std::deque<std::string> output_;

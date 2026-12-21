@@ -10,6 +10,7 @@ namespace {
 
 class Memory : public bd::game::GuestMemory {
  public:
+  Memory() { words[bd::game::kGameCodeAddress] = bd::game::kEuropeCode; }
   std::uint32_t read32(std::uint32_t address) const override {
     const auto i = words.find(address);
     return i == words.end() ? 0 : i->second;
@@ -22,7 +23,7 @@ constexpr std::uint32_t kScene = 0x022C5370;
 
 // The game runs the scene whose virtual table is `table`.
 void show(Memory& m, std::uint32_t table) {
-  m.words[MenuWheel::kScenePointer] = kScene;
+  m.words[MenuWheel::kEurope.scene_pointer] = kScene;
   m.words[kScene] = table;
 }
 
@@ -44,26 +45,26 @@ std::uint32_t run(MenuWheel& wheel, const Memory& m, int turns, unsigned frames,
 TEST(menu_wheel_knows_the_field_the_pages_and_elsewhere) {
   Memory m;
   CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Other);  // No scene yet.
-  show(m, MenuWheel::kFieldTables[0]);
+  show(m, MenuWheel::kEurope.field_tables[0]);
   CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Field);
-  show(m, MenuWheel::kFieldTables[1]);
+  show(m, MenuWheel::kEurope.field_tables[1]);
   CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Field);
-  for (const std::uint32_t page : MenuWheel::kPageTables) {
+  for (const std::uint32_t page : MenuWheel::kEurope.page_tables) {
     show(m, page);
     CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Page);
   }
-  show(m, MenuWheel::kTurningTable);
+  show(m, MenuWheel::kEurope.turning_table);
   CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Turning);
   show(m, 0x021FE0E0);  // A page opened from the bar.
   CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Other);
-  m.words[MenuWheel::kScenePointer] = 0x01000000;  // Not on the heap.
-  m.words[0x01000000] = MenuWheel::kFieldTables[0];
+  m.words[MenuWheel::kEurope.scene_pointer] = 0x01000000;  // Not on the heap.
+  m.words[0x01000000] = MenuWheel::kEurope.field_tables[0];
   CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Other);
 }
 
 TEST(menu_wheel_opens_the_menu_on_the_field_with_one_press_of_x) {
   Memory m;
-  show(m, MenuWheel::kFieldTables[0]);
+  show(m, MenuWheel::kEurope.field_tables[0]);
   MenuWheel wheel;
   unsigned pressed = 0;
   // Three notches at once: one press of X, the rest not kept.
@@ -73,7 +74,7 @@ TEST(menu_wheel_opens_the_menu_on_the_field_with_one_press_of_x) {
   // While the menu opens (the field still shown), turns do nothing.
   CHECK(run(wheel, m, 1, 20) == 0);
   // Then the menu's first page: the next turn goes to the next page.
-  show(m, MenuWheel::kPageTables[0]);
+  show(m, MenuWheel::kEurope.page_tables[0]);
   pressed = 0;
   CHECK(run(wheel, m, 1, 20, &pressed) == MenuWheel::kRight);
   CHECK(pressed == MenuWheel::kPressFrames);
@@ -81,7 +82,7 @@ TEST(menu_wheel_opens_the_menu_on_the_field_with_one_press_of_x) {
 
 TEST(menu_wheel_turns_the_pages_one_press_at_a_time) {
   Memory m;
-  show(m, MenuWheel::kPageTables[2]);
+  show(m, MenuWheel::kEurope.page_tables[2]);
   MenuWheel wheel;
   // Up: Left, pressed and let go, twice for two notches.
   std::vector<std::uint32_t> given;
@@ -93,10 +94,10 @@ TEST(menu_wheel_turns_the_pages_one_press_at_a_time) {
   }
   CHECK(wheel.waiting() == 0);
   // While the bar goes to the next page, a turn waits for it.
-  show(m, MenuWheel::kTurningTable);
+  show(m, MenuWheel::kEurope.turning_table);
   CHECK(run(wheel, m, 1, 30) == 0);
   CHECK(wheel.waiting() == 1);
-  show(m, MenuWheel::kPageTables[3]);
+  show(m, MenuWheel::kEurope.page_tables[3]);
   CHECK(run(wheel, m, 0, 10) == MenuWheel::kRight);
   // A quick spin keeps a few turns, not all.
   CHECK(run(wheel, m, 20, 1) == MenuWheel::kRight);
@@ -110,7 +111,7 @@ TEST(menu_wheel_goes_down_and_up_in_a_page_opened_from_the_bar) {
   show(m, 0x021FF860);
   CHECK(run(wheel, m, 2, 30) == 0);
   // The bar, then a page opened from it: Down, then Up.
-  show(m, MenuWheel::kPageTables[2]);
+  show(m, MenuWheel::kEurope.page_tables[2]);
   CHECK(run(wheel, m, 0, 5) == 0);
   show(m, 0x021FF860);
   CHECK(run(wheel, m, 1, 10) == MenuWheel::kDown);
@@ -118,7 +119,7 @@ TEST(menu_wheel_goes_down_and_up_in_a_page_opened_from_the_bar) {
   // A press goes back.
   CHECK(wheel.frame(m, 0, 0, true, true) == MenuWheel::kB);
   // Back on the field, that scene is no page again.
-  show(m, MenuWheel::kFieldTables[1]);
+  show(m, MenuWheel::kEurope.field_tables[1]);
   run(wheel, m, 0, 80);
   show(m, 0x021FF860);
   CHECK(run(wheel, m, 1, 10) == 0);
@@ -127,11 +128,11 @@ TEST(menu_wheel_goes_down_and_up_in_a_page_opened_from_the_bar) {
 TEST(menu_wheel_goes_along_the_rows_of_a_page_opened_from_the_bar) {
   Memory m;
   MenuWheel wheel;
-  show(m, MenuWheel::kPageTables[2]);  // Items.
+  show(m, MenuWheel::kEurope.page_tables[2]);  // Items.
   CHECK(run(wheel, m, 0, 5) == 0);
   // Its "whose items" row, a member's items, what to do with one: Right and
   // Left, as in Psynergy's row and a member's Psynergy.
-  for (const std::uint32_t row : MenuWheel::kRowTables) {
+  for (const std::uint32_t row : MenuWheel::kEurope.row_tables) {
     show(m, row);
     CHECK(MenuWheel::next_button(m) == MenuWheel::kRight);
     CHECK(run(wheel, m, 1, 10) == MenuWheel::kRight);
@@ -145,12 +146,12 @@ TEST(menu_wheel_goes_along_the_rows_of_a_page_opened_from_the_bar) {
     CHECK(run(wheel, m, -1, 10) == MenuWheel::kUp);
   }
   // Two notches along a row: two presses of Right, never X.
-  show(m, MenuWheel::kRowTables[0]);
+  show(m, MenuWheel::kEurope.row_tables[0]);
   unsigned pressed = 0;
   CHECK(run(wheel, m, 2, 30, &pressed) == MenuWheel::kRight);
   CHECK(pressed == 2 * MenuWheel::kPressFrames);
   // No scene: Down.
-  m.words[MenuWheel::kScenePointer] = 0;
+  m.words[MenuWheel::kEurope.scene_pointer] = 0;
   CHECK(MenuWheel::next_button(m) == MenuWheel::kDown);
 }
 
@@ -158,7 +159,7 @@ TEST(menu_wheel_closes_the_menu_when_pressed) {
   Memory m;
   MenuWheel wheel;
   // On a page of the bar: B, once, and turns still waiting are dropped.
-  show(m, MenuWheel::kPageTables[1]);
+  show(m, MenuWheel::kEurope.page_tables[1]);
   std::uint32_t all = 0;
   unsigned pressed = 0;
   for (unsigned f = 0; f < 20; ++f) {
@@ -170,17 +171,17 @@ TEST(menu_wheel_closes_the_menu_when_pressed) {
   CHECK(pressed == MenuWheel::kPressFrames);
   CHECK(wheel.waiting() == 0);
   // While the bar turns, the press waits for the page.
-  show(m, MenuWheel::kTurningTable);
+  show(m, MenuWheel::kEurope.turning_table);
   CHECK(wheel.frame(m, 0, 0, true, true) == 0);
-  show(m, MenuWheel::kPageTables[2]);
+  show(m, MenuWheel::kEurope.page_tables[2]);
   CHECK(run(wheel, m, 0, 10) == MenuWheel::kB);
   // On the field, in a battle and elsewhere it does nothing, and is not
   // kept for the next time the menu opens.
-  show(m, MenuWheel::kFieldTables[0]);
+  show(m, MenuWheel::kEurope.field_tables[0]);
   CHECK(wheel.frame(m, 0, 0, true, true) == 0);
   show(m, 0x02123456);
   CHECK(wheel.frame(m, 0, 0, true, true) == 0);
-  show(m, MenuWheel::kPageTables[0]);
+  show(m, MenuWheel::kEurope.page_tables[0]);
   CHECK(run(wheel, m, 0, 10) == 0);
 }
 
@@ -202,7 +203,7 @@ TEST(menu_wheel_goes_through_the_battle_commands) {
   for (unsigned f = 0; f < 10; ++f) all |= wheel.frame(m, 0, f == 0 ? -1 : 0, false);
   CHECK(all == MenuWheel::kLeft);
   // Even where the field is still behind the battle.
-  show(m, MenuWheel::kFieldTables[0]);
+  show(m, MenuWheel::kEurope.field_tables[0]);
   all = 0;
   for (unsigned f = 0; f < 10; ++f) all |= wheel.frame(m, 0, f == 0 ? 1 : 0, false, true);
   CHECK(all == MenuWheel::kRight);
@@ -213,14 +214,14 @@ TEST(menu_wheel_goes_through_the_battle_commands) {
 
 TEST(menu_wheel_does_nothing_elsewhere) {
   Memory m;
-  show(m, MenuWheel::kFieldTables[0]);
+  show(m, MenuWheel::kEurope.field_tables[0]);
   MenuWheel wheel;
   // The save files' screen, or a page opened from the bar.
   show(m, 0x021FF860);
   CHECK(run(wheel, m, 2, 30) == 0);
   CHECK(wheel.waiting() == 0);
   // What the player holds goes through.
-  show(m, MenuWheel::kPageTables[0]);
+  show(m, MenuWheel::kEurope.page_tables[0]);
   CHECK(wheel.frame(m, 1u << 0, 0, true) == 1u << 0);
   CHECK((wheel.frame(m, 1u << 0, 1, true) & (1u << 0 | MenuWheel::kRight)) == (1u << 0 | MenuWheel::kRight));
 }
@@ -270,7 +271,7 @@ TEST(menu_wheel_knows_where_the_menu_is_shown) {
   Memory m;
   MenuWheel wheel;
   // The field, and the field while X opens the menu: not the menu.
-  show(m, MenuWheel::kFieldTables[0]);
+  show(m, MenuWheel::kEurope.field_tables[0]);
   run(wheel, m, 0, 2);
   CHECK(!wheel.menu_shown());
   run(wheel, m, 1, 2);
@@ -280,24 +281,24 @@ TEST(menu_wheel_knows_where_the_menu_is_shown) {
   run(wheel, m, 0, 80);
   CHECK(!wheel.menu_shown());
   // The bar, its turning, a page opened from it.
-  show(m, MenuWheel::kPageTables[0]);
+  show(m, MenuWheel::kEurope.page_tables[0]);
   run(wheel, m, 0, 1);
   CHECK(wheel.menu_shown());
-  show(m, MenuWheel::kTurningTable);
+  show(m, MenuWheel::kEurope.turning_table);
   run(wheel, m, 0, 1);
   CHECK(wheel.menu_shown());
-  show(m, MenuWheel::kRowTables[0]);
+  show(m, MenuWheel::kEurope.row_tables[0]);
   run(wheel, m, 0, 1);
   CHECK(wheel.menu_shown());
   // The field again: not, and a scene after it neither.
-  show(m, MenuWheel::kFieldTables[1]);
+  show(m, MenuWheel::kEurope.field_tables[1]);
   run(wheel, m, 0, 1);
   CHECK(!wheel.menu_shown());
   show(m, 0x021FF860);
   run(wheel, m, 0, 1);
   CHECK(!wheel.menu_shown());
   // A battle, whatever scene is behind it.
-  show(m, MenuWheel::kFieldTables[0]);
+  show(m, MenuWheel::kEurope.field_tables[0]);
   wheel.frame(m, 0, 0, false);
   CHECK(wheel.menu_shown());
 }
@@ -306,7 +307,7 @@ TEST(menu_wheel_presses_a_click_once_after_the_turns) {
   Memory m;
   MenuWheel wheel;
   // On a page of the bar: A, once, kPressFrames frames.
-  show(m, MenuWheel::kPageTables[2]);
+  show(m, MenuWheel::kEurope.page_tables[2]);
   std::uint32_t all = 0;
   unsigned pressed = 0;
   for (unsigned f = 0; f < 20; ++f) {
@@ -329,9 +330,9 @@ TEST(menu_wheel_presses_a_click_once_after_the_turns) {
   CHECK(wheel.frame(m, 0, 0, true, false, MenuWheel::kB) == MenuWheel::kB);
   run(wheel, m, 0, 10);
   // While the bar turns, a click waits for the page.
-  show(m, MenuWheel::kTurningTable);
+  show(m, MenuWheel::kEurope.turning_table);
   CHECK(wheel.frame(m, 0, 0, true, false, MenuWheel::kA) == 0);
-  show(m, MenuWheel::kPageTables[3]);
+  show(m, MenuWheel::kEurope.page_tables[3]);
   CHECK(run(wheel, m, 0, 10) == MenuWheel::kA);
   // In a battle: A, and B too (the game's own back from a target).
   show(m, 0x02123456);
@@ -339,10 +340,10 @@ TEST(menu_wheel_presses_a_click_once_after_the_turns) {
   for (unsigned f = 0; f < 10; ++f) all |= wheel.frame(m, 0, 0, false, false, f == 0 ? MenuWheel::kB : 0);
   CHECK(all == MenuWheel::kB);
   // On the field, or elsewhere, it is dropped, and not kept for the menu.
-  show(m, MenuWheel::kFieldTables[0]);
+  show(m, MenuWheel::kEurope.field_tables[0]);
   CHECK(run(wheel, m, 0, 80) == 0);
   CHECK(wheel.frame(m, 0, 0, true, false, MenuWheel::kA) == 0);
-  show(m, MenuWheel::kPageTables[0]);
+  show(m, MenuWheel::kEurope.page_tables[0]);
   CHECK(run(wheel, m, 0, 10) == 0);
 }
 

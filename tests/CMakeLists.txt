@@ -44,6 +44,8 @@ add_executable(bd_tests
   test_save_summary.cpp
   test_party_view.cpp
   test_update_check.cpp
+  test_mod_package.cpp
+  ${PROJECT_SOURCE_DIR}/src/app/mod_install.cpp
   test_whats_new.cpp
   test_music_download.cpp
   test_asset_dump.cpp
@@ -59,6 +61,7 @@ add_executable(bd_tests
   test_menu_click.cpp
   test_psynergy_wheel.cpp
   test_quick_heal.cpp
+  test_release.cpp
   test_quick_heal_slot.cpp
   test_r_shortcut.cpp
   test_stick_walk.cpp

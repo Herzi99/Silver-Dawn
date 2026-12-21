@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <string>
 
+#include "game/release.h"
 #include "rom/compression.h"
 
 namespace bd::game {
@@ -84,7 +85,7 @@ std::size_t RShortcut::change_texts(std::vector<std::uint8_t>& file) {
 
 std::vector<RShortcut::CartridgeChange> RShortcut::cartridge_changes(const rom::Rom& rom) {
   std::vector<CartridgeChange> changes;
-  if (rom.header().game_code != kGameCode) return changes;
+  if (release_of(rom.header().game_code, rom.header().rom_version) == Release::Other) return changes;
   for (int n = 1; n <= kFiles; ++n) {
     const rom::NamedFile* named = rom.fs().find("data/msg/msg_field.dat" + std::to_string(n));
     if (named == nullptr || named->file_id >= rom.fs().ranges().size()) continue;

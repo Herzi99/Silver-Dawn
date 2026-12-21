@@ -43,11 +43,11 @@ bool BattleEnemies::read_record(const GuestMemory& memory, std::uint32_t at, Bat
 
 std::vector<BattleEnemy> BattleEnemies::read(const GuestMemory& memory) {
   std::vector<BattleEnemy> enemies;
-  if (memory.read32(kGameCodeAddress) != kGameCode || ((memory.read32(kVersionWord) >> 16) & 0xFF) != 0)
-    return enemies;
+  const std::uint32_t first = first_record(release_of(memory));
+  if (first == 0) return enemies;
   for (int slot = 0; slot < kSlots; ++slot) {
     BattleEnemy e;
-    if (read_record(memory, kFirstRecord + static_cast<std::uint32_t>(slot) * kRecordSize, e))
+    if (read_record(memory, first + static_cast<std::uint32_t>(slot) * kRecordSize, e))
       enemies.push_back(std::move(e));
   }
   return enemies;

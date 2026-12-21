@@ -159,6 +159,18 @@ constexpr SpriteRule kFieldShortcuts[] = {
     {{216, 152, 264, 196}, 1},   // X, the compass and settings
 };
 
+// A frame around the whole screen in a background, over the 3D (a field
+// Psynergy shows one: the game's ability 220, Offenbarung in German): a
+// pixel in every kFrameStep along each edge, kFrameEdge in, and none in
+// kFrameInside. Its left and right parts move to the sides; its top and
+// bottom bars (at most kFrameBarMost high, measured at kFrameBarAt and the
+// same column from the right) go on between, as the bar's column next to
+// each part (a straight moulding: each column the same down, as across
+// it). A part reaches in as far as the first column without a pixel
+// between the bars, at most to kFramePartMost.
+constexpr int kFrameStep = 16, kFrameEdge = 8, kFrameBarMost = 32, kFrameBarAt = 64, kFramePartMost = 64;
+constexpr Box kFrameInside{40, 40, 216, 152};
+
 // A polygon's corners moved across, each by its own amount; where they move
 // by different amounts (a bar's middle, made longer), its texture, colour
 // and depth go on as they change across it: not stretched.
@@ -222,19 +234,20 @@ bool same_texture(const Polygon& a, const Polygon& b) { return a.texture == b.te
 // --- HudPlan
 
 static_assert(HudPlan::kWords == Frame2D::kHudWords);
-static_assert(33 + 3 * HudPlan::kMostAreas <= HudPlan::kMovedSpritesAt && HudPlan::kMovedSpritesAt + 4 <= HudPlan::kWords);
+static_assert(33 + 3 * HudPlan::kMostAreas <= HudPlan::kMovedSpritesAt &&
+              HudPlan::kMovedSpritesAt + 4 <= HudPlan::kFrontSpritesAt && HudPlan::kFrontSpritesAt + 4 <= HudPlan::kWords);
 
 int HudPlan::source_x(unsigned layer, int line, int x) const {
-  for (unsigned i = 0; i < area_count; ++i) {
-    const Area& a = areas[i];
-    if ((a.layers & (1u << layer)) == 0 || line < a.y0 || line >= a.y1) continue;
-    if (x >= a.x0 + a.dx && x < a.x1 + a.dx) return x - a.dx;
-  }
-  for (unsigned i = 0; i < area_count; ++i) {
-    const Area& a = areas[i];
-    if ((a.layers & (1u << layer)) == 0 || line < a.y0 || line >= a.y1) continue;
-    if (x >= a.x0 && x < a.x1) return kEmpty;
-  }
+  // Where an area moved to, then where one repeats a column, then where one
+  // moved away from.
+  for (int pass = 0; pass < 3; ++pass)
+    for (unsigned i = 0; i < area_count; ++i) {
+      const Area& a = areas[i];
+      if ((a.layers & (1u << layer)) == 0 || line < a.y0 || line >= a.y1 || a.repeat != (pass == 1)) continue;
+      if (pass == 0 && x >= a.x0 + a.dx && x < a.x1 + a.dx) return x - a.dx;
+      if (pass == 1 && x >= a.x0 && x < a.x1) return a.dx;
+      if (pass == 2 && x >= a.x0 && x < a.x1) return kEmpty;
+    }
   return x;
 }
 
@@ -242,7 +255,8 @@ bool HudPlan::covers(unsigned layer, int line, int x) const {
   for (unsigned i = 0; i < area_count; ++i) {
     const Area& a = areas[i];
     if ((a.layers & (1u << layer)) == 0 || line < a.y0 || line >= a.y1) continue;
-    if ((x >= a.x0 && x < a.x1) || (x >= a.x0 + a.dx && x < a.x1 + a.dx)) return true;
+    if (x >= a.x0 && x < a.x1) return true;
+    if (!a.repeat && x >= a.x0 + a.dx && x < a.x1 + a.dx) return true;
   }
   return false;
 }
@@ -256,7 +270,8 @@ bool HudPlan::moves(unsigned layer, int line) const {
 }
 
 bool HudPlan::moves_sprites() const {
-  return std::any_of(sprite_dx.begin(), sprite_dx.end(), [](std::int8_t dx) { return dx != 0; });
+  return std::any_of(sprite_dx.begin(), sprite_dx.end(), [](std::int8_t dx) { return dx != 0; }) ||
+         std::any_of(front.begin(), front.end(), [](bool f) { return f; });
 }
 
 int HudPlan::touch_x(int x, int y) const {
@@ -274,6 +289,7 @@ void HudPlan::to_words(std::uint32_t* words) const {
   for (unsigned i = 0; i < 128; ++i) {
     words[1 + i / 4] |= static_cast<std::uint32_t>(static_cast<std::uint8_t>(sprite_dx[i])) << (8 * (i % 4));
     if (sprite_dx[i] != 0) words[kMovedSpritesAt + i / 32] |= 1u << (i % 32);
+    if (front[i]) words[kFrontSpritesAt + i / 32] |= 1u << (i % 32);
   }
   const auto pair = [](int low, int high) {
     return static_cast<std::uint32_t>(static_cast<std::uint16_t>(low)) | static_cast<std::uint32_t>(static_cast<std::uint16_t>(high)) << 16;
@@ -282,7 +298,7 @@ void HudPlan::to_words(std::uint32_t* words) const {
     const Area& a = areas[i];
     words[33 + 3 * i] = pair(a.x0, a.x1);
     words[34 + 3 * i] = pair(a.y0, a.y1);
-    words[35 + 3 * i] = pair(a.dx, a.layers);
+    words[35 + 3 * i] = pair(a.dx, a.layers | (a.repeat ? 0x8000 : 0));
   }
 }
 
@@ -290,6 +306,13 @@ void HudPlan::add_area(int x0, int y0, int x1, int y1, int dx, unsigned layers) 
   if (area_count >= kMostAreas || x1 <= x0 || y1 <= y0 || dx == 0 || layers == 0) return;
   areas[area_count++] = Area{static_cast<std::int16_t>(x0), static_cast<std::int16_t>(y0), static_cast<std::int16_t>(x1),
                              static_cast<std::int16_t>(y1), static_cast<std::int16_t>(dx), static_cast<std::uint8_t>(layers)};
+}
+
+void HudPlan::add_repeat(int x0, int y0, int x1, int y1, int column, unsigned layers) {
+  if (area_count >= kMostAreas || x1 <= x0 || y1 <= y0 || layers == 0) return;
+  areas[area_count++] = Area{static_cast<std::int16_t>(x0), static_cast<std::int16_t>(y0), static_cast<std::int16_t>(x1),
+                             static_cast<std::int16_t>(y1), static_cast<std::int16_t>(column),
+                             static_cast<std::uint8_t>(layers), true};
 }
 
 void HudPlan::add_touch(int x0, int y0, int x1, int y1, int dx) {
@@ -721,6 +744,54 @@ const HudPlan& WideHud::plan_2d(const Screen2D& screen) {
            screen.has_pixels(static_cast<unsigned>(text), static_cast<int>(b.x0), static_cast<int>(b.y0),
                              static_cast<int>(b.x1), static_cast<int>(b.y1));
   };
+
+  // A frame around the screen: its parts to the sides, its bars longer.
+  bool framed = false;
+  for (unsigned n = 0; n < 4 && screen.has_pixels; ++n) {
+    if ((screen.layers & (1u << n)) == 0) continue;
+    const auto any = [&](int x0, int y0, int x1, int y1) { return screen.has_pixels(n, x0, y0, x1, y1); };
+    bool frame = !any(static_cast<int>(kFrameInside.x0), static_cast<int>(kFrameInside.y0),
+                      static_cast<int>(kFrameInside.x1), static_cast<int>(kFrameInside.y1));
+    for (int x = 0; frame && x < 256; x += kFrameStep)
+      frame = any(x, 0, x + kFrameStep, kFrameEdge) && any(x, 192 - kFrameEdge, x + kFrameStep, 192);
+    for (int y = 0; frame && y < 192; y += kFrameStep)
+      frame = any(0, y, kFrameEdge, y + kFrameStep) && any(256 - kFrameEdge, y, 256, y + kFrameStep);
+    if (!frame) continue;
+    // The bars: as far down (and up) as both measured columns have pixels.
+    int top = 0, bottom = 192;
+    while (top < kFrameBarMost && any(kFrameBarAt, top, kFrameBarAt + 1, top + 1) &&
+           any(255 - kFrameBarAt, top, 256 - kFrameBarAt, top + 1))
+      ++top;
+    while (bottom > 192 - kFrameBarMost && any(kFrameBarAt, bottom - 1, kFrameBarAt + 1, bottom) &&
+           any(255 - kFrameBarAt, bottom - 1, 256 - kFrameBarAt, bottom))
+      --bottom;
+    if (top == 0 || top >= kFrameBarMost || bottom == 192 || bottom <= 192 - kFrameBarMost) continue;
+    // The parts: the left one up to `left`, the right one from `right` on.
+    int left = kFrameEdge, right = 256 - kFrameEdge;
+    while (left < kFramePartMost && any(left, top, left + 1, bottom)) ++left;
+    while (right > 256 - kFramePartMost && any(right - 1, top, right, bottom)) --right;
+    if (left >= kFramePartMost || right <= 256 - kFramePartMost) continue;
+    const unsigned bit = 1u << n;
+    plan_.add_area(0, 0, left, 192, -d, bit);
+    plan_.add_area(right, 0, 256, 192, d, bit);
+    plan_.add_repeat(left - d, 0, left, top, left, bit);
+    plan_.add_repeat(left - d, bottom, left, 192, left, bit);
+    plan_.add_repeat(right, 0, right + d, top, right - 1, bit);
+    plan_.add_repeat(right, bottom, right + d, 192, right - 1, bit);
+    framed = true;
+    break;
+  }
+  // The field's shortcuts over the frame: a corner of it moved to a side
+  // (or a bar going on) would cover one, so they are drawn in front of it.
+  if (framed)
+    for (const SpriteRule& rule : kFieldShortcuts)
+      for (unsigned i = 0; i < 128; ++i)
+        if (sprites[i].on && sprites[i].box.inside(rule.region, 0)) plan_.front[i] = true;
+  // Widescreen HUD: Centred: only what covers the whole picture moves.
+  if (!elements_) {
+    plan_.on = plan_.area_count != 0 || plan_.moves_sprites();
+    return plan_;
+  }
 
   bool menus = false;
   // The boxes: their text and sprites with them.

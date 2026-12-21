@@ -6,6 +6,7 @@ Everything now looks and works the same way across the launcher, the in-game men
 
 ### Silver Dawn
 
+- **The American release (US ROM) works too**, with every feature of the European one: quick heal, Psynergy wheel, your party behind you, trackers, training grounds and the side column. Players with a US ROM get it with **Update now**, like everyone; the chest tracker names its places right there, and outside the Psynergy menu no longer shows an empty box for R.
 - **New launcher** in a Dark Dawn style, with an **Update now** button.
 - **Mods start right away**, with no long setup. A rebuilt mod keeps its save.
 - **Training grounds:** the keeper lets you set up your own battles. Pick the enemies (bosses you have beaten too), their strength and your party. With records, a reward and some XP.
@@ -39,6 +40,7 @@ Launcher, Spielmenü und Mod-Baukasten sehen jetzt gleich aus und funktionieren 
 
 ### Silver Dawn
 
+- **Die amerikanische Fassung (US-ROM) läuft jetzt auch**, mit allem, was die europäische kann: Schnellheilung, Psynergie-Rad, Gruppe hinter dir, Tracker, Übungsgelände und Seitenleiste. Wer eine US-ROM hat, bekommt das wie alle mit **Jetzt aktualisieren**; der Truhen-Tracker nennt dort die Orte richtig, und draußen zeigt das Psynergie-Menü kein leeres Feld für R mehr.
 - **Neuer Launcher** im Stil von Dark Dawn, mit dem Knopf **Jetzt aktualisieren**.
 - **Mods starten sofort**, ohne lange Vorbereitung. Eine neu gebaute Mod behält ihren Spielstand.
 - **Übungsgelände:** Beim Platzwart stellst du dir eigene Kämpfe zusammen. Wähle die Gegner (auch besiegte Bosse), ihre Stärke und deine Gruppe. Mit Bestwerten, einer Belohnung und etwas Erfahrung.

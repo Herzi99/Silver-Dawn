@@ -2,8 +2,8 @@
 // Dawn, at any angle and at any pace from the game's walk to its run.
 //
 // How the game moves the character: while the player has control on the
-// field, the field's control object (its virtual table kFieldControlTable;
-// the current scene object at kScenePointer) runs a function each game
+// field, the field's control object (its virtual table one of
+// GameAddresses::field_tables; the current scene object at scene_pointer) runs a function each game
 // frame that reads the buttons and the touch screen:
 // - the d-pad gives one of eight directions, turned by the camera's angle;
 //   its pace (kPaceOffset, 0 to kRunPace) goes up by one each game frame a
@@ -46,13 +46,15 @@
 // or there is no field (battles, menus of their own), the stick is the
 // d-pad, as without this.
 //
-// The addresses are those of the European release (game code BO5P, ROM
-// version 0); with any other, the stick is the d-pad.
+// The addresses are those of game/release.h (the European and the American
+// release, BO5P and BO5E, ROM version 0); with any other, the stick is the
+// d-pad.
 #pragma once
 
 #include <cstdint>
 
 #include "game/opening_skip.h"
+#include "game/release.h"
 
 namespace bd::game {
 
@@ -104,15 +106,8 @@ class StickWalk {
   static constexpr std::int32_t kStuckMove = 64;
   static constexpr int kStuckFrames = 2;
 
-  // The release: the cartridge header's copy in main memory, its game code
-  // and version.
-  static constexpr std::uint32_t kGameCodeAddress = 0x027FFE0C, kGameCode = 0x50354F42;  // "BO5P".
-  static constexpr std::uint32_t kVersionWord = 0x027FFE1C;  // The version is its third byte.
-
-  // The current scene object, and the virtual table of the field's control
-  // object.
-  static constexpr std::uint32_t kScenePointer = 0x020792FC, kFieldControlTable = 0x021DCFAC;
-  static constexpr std::uint32_t kFieldControlTableAfterMenu = 0x021E0E3C;  // After the game's menu was open.
+  // The current scene object (GameAddresses::scene_pointer), and the
+  // virtual tables of the field's control object (field_tables).
   // In the field's control object: the count of frames and the point to
   // walk to (16-bit; x, z 8 bytes on, 32-bit), the pace (32-bit) and the
   // camera's angle (16-bit).
@@ -120,16 +115,16 @@ class StickWalk {
   static constexpr std::uint32_t kPaceOffset = 0x12C4, kCameraAngleOffset = 0x284;
   static constexpr int kWalkPace = 6, kRunPace = 20, kPaceDecay = 4;
 
-  // The character the player moves: the game's state (kState) holds the
+  // The character the player moves: the game's state (state) holds the
   // control mode (16-bit, at kModeOffset; kClimbMode is on a ladder,
   // kOtherMode is a control of another kind) and the character's number (16-bit, at kCharacterOffset), unless
-  // flag kSixthCharacterFlag (of the flags at kFlags) is set, which makes it
-  // kSixthCharacter. Characters 0 to 7 are pointed to from kCharacters; a
+  // flag kSixthCharacterFlag (of the flags, flags()) is set, which makes it
+  // kSixthCharacter. Characters 0 to 7 are pointed to from characters; a
   // character's place (x, y, z, 32-bit) is at kPositionOffset.
-  static constexpr std::uint32_t kState = 0x0207B204, kModeOffset = 0x2C42, kCharacterOffset = 0x2BEC;
+  static constexpr std::uint32_t kModeOffset = 0x2C42, kCharacterOffset = 0x2BEC;
   static constexpr std::uint32_t kClimbMode = 1, kOtherMode = 4;
-  static constexpr std::uint32_t kFlags = 0x0207BD0C, kSixthCharacterFlag = 47, kSixthCharacter = 5;
-  static constexpr std::uint32_t kCharacters = 0x021ED664, kCharacterCount = 8;
+  static constexpr std::uint32_t kSixthCharacterFlag = 47, kSixthCharacter = 5;
+  static constexpr std::uint32_t kCharacterCount = 8;
   static constexpr std::uint32_t kPositionOffset = 0x5C;
 
   // How far ahead the point is put (4 units; the game stops at half of one),

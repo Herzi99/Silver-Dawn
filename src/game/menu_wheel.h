@@ -26,19 +26,21 @@
 // only when a button goes down).
 //
 // What is shown is told by the scene the game runs, the object at
-// kScenePointer, by its virtual table: the field's (kFieldTables), one for
-// each page of the menu's bar (kPageTables, in the bar's order), and
-// kTurningTable while the bar goes from one page to the next. A page opened
+// scene_pointer, by its virtual table: the field's (field_tables), one for
+// each page of the menu's bar (page_tables, in the bar's order), and
+// turning_table while the bar goes from one page to the next. A page opened
 // from the bar (A) is a scene of its own, not in these: it is told by the
 // bar having been shown since the field last was. These were seen on the
 // European game (BO5P): X on the world map, then Right through the nine
-// pages and back to the first.
+// pages and back to the first. With another release than the European or
+// the American, nothing is known to be shown (Shown::Other).
 #pragma once
 
 #include <array>
 #include <cstdint>
 
 #include "game/opening_skip.h"
+#include "game/release.h"
 
 namespace bd::game {
 
@@ -47,25 +49,43 @@ class MenuWheel {
   // The buttons, as bits of the DS's button register (input::bit()).
   static constexpr std::uint32_t kA = 1u << 0, kB = 1u << 1, kRight = 1u << 4, kLeft = 1u << 5, kUp = 1u << 6, kDown = 1u << 7, kX = 1u << 10;
 
-  static constexpr std::uint32_t kScenePointer = 0x020792FC;
-  // The field's scene: as a save is loaded, and as it is made again when
-  // the menu closes.
-  static constexpr std::array<std::uint32_t, 2> kFieldTables{0x021DCFAC, 0x021E0E3C};
-  // The bar's pages: Psynergy, Djinn, Items, Status, Encyclopedia, Djinn
-  // lexicon, Atlas, Settings, Save (Right goes from the last to the first).
-  static constexpr std::array<std::uint32_t, 9> kPageTables{0x021DF858, 0x021DF790, 0x021DFB50, 0x021DFB28, 0x021DF920,
-                                                            0x021DF8F8, 0x021DF8D0, 0x021DF880, 0x021DF8A8};
-  static constexpr std::uint32_t kTurningTable = 0x021DF714;
-  // Screens opened from the bar whose choices run along a row, as the
-  // scene's virtual table tells them (seen pressing A, Right and Down
-  // through the menu): Psynergy's "whose Psynergy" row and a member's
-  // Psynergy; Items' "whose items" row, a member's items and what to do with
-  // one (and the scenes going from one to the next); a question's yes and
-  // no (seen saving over a file: "Diese Datei überschreiben?"). A turn there
-  // is Right or Left; in any other screen opened from the bar (the Djinn's
-  // rows, one for each member, the save files, ...) Down or Up.
-  static constexpr std::array<std::uint32_t, 8> kRowTables{0x021E0448, 0x021FBF34, 0x021E0614, 0x021DFB78,
-                                                           0x021E0CC0, 0x021FBE54, 0x021DF808, 0x021E03D0};
+  struct Addresses {
+    std::uint32_t scene_pointer;
+    // The field's scene: as a save is loaded, and as it is made again when
+    // the menu closes.
+    std::array<std::uint32_t, 2> field_tables;
+    // The bar's pages: Psynergy, Djinn, Items, Status, Encyclopedia, Djinn
+    // lexicon, Atlas, Settings, Save (Right goes from the last to the first).
+    std::array<std::uint32_t, 9> page_tables;
+    std::uint32_t turning_table;
+    // Screens opened from the bar whose choices run along a row, as the
+    // scene's virtual table tells them (seen pressing A, Right and Down
+    // through the menu): Psynergy's "whose Psynergy" row and a member's
+    // Psynergy; Items' "whose items" row, a member's items and what to do
+    // with one (and the scenes going from one to the next); a question's yes
+    // and no (seen saving over a file: "Diese Datei überschreiben?"). A turn
+    // there is Right or Left; in any other screen opened from the bar (the
+    // Djinn's rows, one for each member, the save files, ...) Down or Up.
+    std::array<std::uint32_t, 8> row_tables;
+  };
+  // The European release's (BO5P, ROM version 0), as seen; the American's
+  // (BO5E) are the same tables, 0x1A0 bytes lower (overlay 0 is loaded 0xC0
+  // bytes lower and its code before them is 0xE0 bytes shorter; the same for
+  // the menu's overlay after it), as the code that makes each scene shows.
+  static constexpr Addresses kEurope{
+      kEuropeGame.scene_pointer,
+      kEuropeGame.field_tables,
+      {0x021DF858, 0x021DF790, 0x021DFB50, 0x021DFB28, 0x021DF920, 0x021DF8F8, 0x021DF8D0, 0x021DF880, 0x021DF8A8},
+      0x021DF714,
+      {0x021E0448, 0x021FBF34, 0x021E0614, 0x021DFB78, 0x021E0CC0, 0x021FBE54, 0x021DF808, 0x021E03D0},
+  };
+  static constexpr Addresses kUsa{
+      kUsaGame.scene_pointer,
+      kUsaGame.field_tables,
+      {0x021DF6B8, 0x021DF5F0, 0x021DF9B0, 0x021DF988, 0x021DF780, 0x021DF758, 0x021DF730, 0x021DF6E0, 0x021DF708},
+      0x021DF574,
+      {0x021E02A8, 0x021FBD94, 0x021E0474, 0x021DF9D8, 0x021E0B20, 0x021FBCB4, 0x021DF668, 0x021E0230},
+  };
 
   static constexpr std::uint32_t kPressFrames = 4, kGapFrames = 4;
   // After X, the menu takes this long at most to show its first page; turns

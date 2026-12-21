@@ -1,7 +1,8 @@
 // More memory for Golden Sun: Dark Dawn's heap.
 //
 // The game takes nearly all its memory from one heap: an expanded heap of
-// Nintendo's NITRO-System (signature "EXPH") at kHeapPointer, from
+// Nintendo's NITRO-System (signature "EXPH") at GameAddresses::heap_pointer
+// (game/release.h), from
 // 0x02203038 to 0x023E0000 in main memory, some 1.8 MiB. When it runs short
 // (many figures, bigger scenes), what does not fit is not shown. The extra
 // memory of nds::Arm9Bus (6 MiB at kBase) is given to it here as one more
@@ -16,8 +17,8 @@
 //
 // It is done once a game is loaded (not during the opening), and again
 // whenever the heap no longer has a block in the extra memory (after a
-// reset, which makes the heap anew). The addresses are those of the European
-// release (BO5P, ROM version 0); for another, nothing is done.
+// reset, which makes the heap anew). In the European and the American
+// release (BO5P and BO5E, ROM version 0); for another, nothing is done.
 #pragma once
 
 #include <cstdint>
@@ -28,7 +29,6 @@ namespace bd::game {
 
 class HeapExtension {
  public:
-  static constexpr std::uint32_t kHeapPointer = 0x02079278;
   static constexpr std::uint32_t kHeapSignature = 0x45585048;  // "EXPH", as read as a word.
   static constexpr std::uint32_t kHeapEnd = 0x1C;
   static constexpr std::uint32_t kFreeHead = 0x24, kFreeTail = 0x28, kUsedHead = 0x2C;

@@ -20,24 +20,24 @@ class Memory : public bd::game::GuestMemory {
 TEST(djinn_count_counts_the_djinn_that_stay) {
   Memory m;
   CHECK(DjinnCount::found(m) == -1);  // Not this release.
-  m.words[DjinnCount::kGameCodeAddress] = DjinnCount::kGameCode;
+  m.words[bd::game::kGameCodeAddress] = bd::game::kEuropeCode;
   CHECK(DjinnCount::found(m) == -1);  // No game yet.
-  m.words[DjinnCount::kFirstNameAddress] = 'M';
+  m.words[bd::game::kEuropeGame.first_name()] = 'M';
   CHECK(DjinnCount::found(m) == 0);
   // Matthew's Flint and Tyrell's Forge, as in a save.
-  m.words[DjinnCount::kFound] = 1;
-  m.words[DjinnCount::kFound + 4] = 1u << 21;
+  m.words[bd::game::kEuropeGame.djinn()] = 1;
+  m.words[bd::game::kEuropeGame.djinn() + 4] = 1u << 21;
   CHECK(DjinnCount::found(m) == 2);
   const auto bits = DjinnCount::read(m);
   CHECK(bits && bits->test(DjinnCount::bit(DjinnCount::Element::Venus, 0)));
   CHECK(bits && bits->test(DjinnCount::bit(DjinnCount::Element::Mars, 12)));
   // Isaac's and Garet's Djinn of the start do not count.
-  m.words[DjinnCount::kFound] = 1 | (0x1Fu << 18);
-  m.words[DjinnCount::kFound + 4] = (1u << 21) | (0x1Fu << 27);
-  m.words[DjinnCount::kFound + 8] = 1;
+  m.words[bd::game::kEuropeGame.djinn()] = 1 | (0x1Fu << 18);
+  m.words[bd::game::kEuropeGame.djinn() + 4] = (1u << 21) | (0x1Fu << 27);
+  m.words[bd::game::kEuropeGame.djinn() + 8] = 1;
   CHECK(DjinnCount::found(m) == 2);
   // A save of the end: all.
-  m.words[DjinnCount::kFound] = m.words[DjinnCount::kFound + 4] = m.words[DjinnCount::kFound + 8] = 0xFFFFFFFFu;
+  m.words[bd::game::kEuropeGame.djinn()] = m.words[bd::game::kEuropeGame.djinn() + 4] = m.words[bd::game::kEuropeGame.djinn() + 8] = 0xFFFFFFFFu;
   CHECK(DjinnCount::found(m) == DjinnCount::kInGame);
 }
 

@@ -1,6 +1,6 @@
 #include "game/heap_extension.h"
 
-#include "game/djinn_count.h"
+#include "game/release.h"
 
 namespace bd::game {
 
@@ -26,11 +26,9 @@ Walk walk(const GuestMemory& memory, std::uint32_t first) {
 }  // namespace
 
 HeapExtension::Result HeapExtension::extend(GuestMemory& memory) {
-  if (memory.read32(DjinnCount::kGameCodeAddress) != DjinnCount::kGameCode ||
-      ((memory.read32(DjinnCount::kVersionWord) >> 16) & 0xFF) != 0)
-    return Result::NoGame;
-  if ((memory.read32(DjinnCount::kFirstNameAddress) & 0xFFFF) == 0) return Result::NoGame;
-  const std::uint32_t heap = memory.read32(kHeapPointer);
+  const GameAddresses* game = game_addresses(memory);
+  if (game == nullptr || (memory.read32(game->first_name()) & 0xFFFF) == 0) return Result::NoGame;
+  const std::uint32_t heap = memory.read32(game->heap_pointer);
   if (!in_heap_memory(heap) || (heap & 3) != 0 || memory.read32(heap) != kHeapSignature) return Result::NoHeap;
   const Walk free_blocks = walk(memory, memory.read32(heap + kFreeHead));
   const Walk used_blocks = walk(memory, memory.read32(heap + kUsedHead));

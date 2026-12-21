@@ -3,12 +3,11 @@
 namespace bd::game {
 
 std::optional<DjinnCount::Found> DjinnCount::read(const GuestMemory& memory) {
-  if (memory.read32(kGameCodeAddress) != kGameCode || ((memory.read32(kVersionWord) >> 16) & 0xFF) != 0)
-    return std::nullopt;
-  if ((memory.read32(kFirstNameAddress) & 0xFFFF) == 0) return std::nullopt;
+  const GameAddresses* game = game_addresses(memory);
+  if (game == nullptr || (memory.read32(game->first_name()) & 0xFFFF) == 0) return std::nullopt;
   Found found;
   for (int i = 0; i < kBits; ++i)
-    if ((memory.read32(kFound + 4u * static_cast<std::uint32_t>(i / 32)) >> (i % 32)) & 1u) found.set(static_cast<std::size_t>(i));
+    if ((memory.read32(game->djinn() + 4u * static_cast<std::uint32_t>(i / 32)) >> (i % 32)) & 1u) found.set(static_cast<std::size_t>(i));
   return found;
 }
 
