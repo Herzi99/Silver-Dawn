@@ -12,7 +12,7 @@
 // with no ink just above or below), then each font tried in turn (the
 // largest first), what a font reads taken out before the next is tried.
 // What is read counts as text only if it has letters (kLeastLetters, at
-// least half of it) and no character the HD font cannot draw (the game's
+// least half of it, not all of them strokes as I, l, i, 1) and no character the HD font cannot draw (the game's
 // own pictures in its fonts, as its "HP" sign): else it is left as it is.
 //
 // Around the letters of a run, the colour on most of the pixels next to

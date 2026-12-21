@@ -268,5 +268,6 @@ TEST(text_reader_finds_text_with_its_outline_or_shadow_and_leaves_a_ground_alone
   // The fonts' own pictures and runs without letters are not text.
   CHECK(!bd::gfx::TextReader::is_text(U"\uF30C\uF301"));
   CHECK(!bd::gfx::TextReader::is_text(U"--."));
+  CHECK(!bd::gfx::TextReader::is_text(U"ll") && !bd::gfx::TextReader::is_text(U"Il1"));
   CHECK(bd::gfx::TextReader::is_text(U"78") && bd::gfx::TextReader::is_text(U"Mnz."));
 }

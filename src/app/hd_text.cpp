@@ -455,12 +455,17 @@ void HdText::frame(nds::Console& console, bool on) {
           for (std::uint32_t w : mask) bits += std::popcount(w);
           std::string texts;
           for (const Text& t : found.texts)
-            if (t.engine == engine) texts += " [" + std::to_string(t.layer) + ":" + utf8(t.text) + "]";
+            if (t.engine == engine) {
+              char c[32];
+              std::snprintf(c, sizeof c, " %08X/%08X", t.colour, t.outline);
+              texts += " [" + std::to_string(t.layer) + ":" + utf8(t.text) + c + "]";
+            }
           log::info("game", "HD text engine " + std::to_string(engine) + " frame " + std::to_string(frames_) +
                                 ": effect skips " + std::to_string(why[0]) + ", off " + std::to_string(why[1]) + ", under " +
                                 std::to_string(why[2]) + ", covered " + std::to_string(why[3]) + ", drawn " +
                                 std::to_string(why[4]) + ", hidden pixels " + std::to_string(bits) + ", hiding " +
-                                std::to_string(e.hiding()) + ", blend " + std::to_string(blend & 0xFFFF) + texts);
+                                std::to_string(e.hiding()) + ", blend " + std::to_string(blend & 0xFFFF) +
+                                ", bldy " + std::to_string(e.blend_brightness()) + ", master " + std::to_string(brightness) + texts);
         }
         hidden[static_cast<std::size_t>(engine)] = std::move(mask);
       }

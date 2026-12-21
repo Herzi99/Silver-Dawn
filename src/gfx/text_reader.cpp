@@ -2,18 +2,22 @@
 
 #include <algorithm>
 #include <map>
+#include <string_view>
 
 namespace bd::gfx {
 
 bool TextReader::is_text(const std::u32string& text) {
   std::size_t letters = 0;
+  // Strokes alone (a frame's lines, "ll") are no text.
+  bool more_than_strokes = false;
   for (char32_t c : text) {
+    if (std::u32string_view(U"Iil1j!|.,:;'-\u00A6 ").find(c) == std::u32string_view::npos) more_than_strokes = true;
     // The fonts' own pictures (private use): the HD font has none of them.
     if (c >= 0xE000 && c <= 0xF8FF) return false;
     letters += (c >= U'0' && c <= U'9') || (c >= U'A' && c <= U'Z') || (c >= U'a' && c <= U'z') ||
                (c >= 0xC0 && c != 0xD7 && c != 0xF7 && c < 0x2000);
   }
-  return letters >= kLeastLetters && letters * 2 >= text.size();
+  return more_than_strokes && letters >= kLeastLetters && letters * 2 >= text.size();
 }
 
 ReadPicture TextReader::read(const std::vector<std::uint16_t>& picture, int width, int height) const {
