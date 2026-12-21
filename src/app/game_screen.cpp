@@ -3783,7 +3783,10 @@ void GameScreen::draw_psynergy_wheel() {
   int w = 0, h = 0;
   SDL_GetWindowSize(app_.window, &w, &h);
   app_.gui.begin_frame();
-  wheel_view_.draw(app_.renderer, app_.gui.plain_font(), list, spells, members, ImGui::GetIO().MousePos,
+  // The mouse from SDL: ImGui is not given the window's events while the game runs.
+  float mx = 0, my = 0;
+  SDL_GetMouseState(&mx, &my);
+  wheel_view_.draw(app_.renderer, app_.gui.plain_font(), list, spells, members, ImVec2(mx, my),
                    static_cast<float>(h));
   app_.gui.end_frame();
 }
