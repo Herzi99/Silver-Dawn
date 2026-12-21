@@ -108,7 +108,7 @@ build/silver-dawn path/to/your-rom.nds
 | Enter, Right Shift | Start, Select |
 | Left mouse button on the touch screen | The stylus |
 | Mouse wheel | On the field, opens the game's menu (as X); in it, down goes to the next page of its bar and up to the one before (as Right and Left) |
-| Left / right mouse button in the game's menu or a battle | Anywhere in the window: A (confirm) and B (back); Settings, Game, *Clicks confirm in menus* (on by default). On the field, the world map and the name entry the left button stays the stylus |
+| Left / right mouse button in the game's menu or a battle | Left: on one of the game's icons or buttons a touch there, a drag the stylus's, elsewhere A (confirm); right: B (back); Settings, Game, *Clicks confirm in menus* (on by default). On the field, the world map and the name entry the left button stays the stylus |
 | A controller | By position, as on the DS: the right face button is A, the bottom one B, the top one X, the left one Y; the shoulders and triggers L and R; the pad the directions, and the left stick too (on the field it walks, see below) |
 
 These are the defaults. Settings, Controls binds another key or controller
