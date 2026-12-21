@@ -133,6 +133,14 @@ std::array<std::uint32_t, PartyFollow::kMostCompanions> following(const std::arr
   return wanted;
 }
 
+std::uint32_t companion_slot(const std::array<std::uint32_t, PartyFollow::kLastPeopleSlot + 1>& slots) {
+  std::uint32_t last = PartyFollow::kFirstPeopleSlot - 1;
+  for (std::uint32_t s = PartyFollow::kFirstPeopleSlot; s <= PartyFollow::kLastPeopleSlot; ++s)
+    if (slots[s] != 0) last = s;
+  const std::uint32_t slot = last + 1;
+  return slot + PartyFollow::kSceneRoom <= PartyFollow::kLastPeopleSlot ? slot : 0;
+}
+
 bool walk_animation(const std::string& name) {
   return std::any_of(PartyFollow::kWalks.begin(), PartyFollow::kWalks.end(),
                      [&name](const char* walk) { return name == walk; });
@@ -243,17 +251,15 @@ void PartyFollow::before(runtime::Machine& machine) {
 bool PartyFollow::make(runtime::Machine& machine, std::uint32_t leader, std::uint32_t actor, Companion& companion,
                        int place) {
   runtime::Bus& bus = machine.bus();
-  std::uint32_t slot = 0;
-  for (std::uint32_t s = kLastPeopleSlot; s >= kFirstPeopleSlot; --s) {
-    if (bus.read32(kPeople + 4 * s) == 0) {
-      slot = s;
-      break;
-    }
-  }
+  std::array<std::uint32_t, kLastPeopleSlot + 1> slots{};
+  for (std::uint32_t s = kFirstPeopleSlot; s <= kLastPeopleSlot; ++s) slots[s] = bus.read32(kPeople + 4 * s);
+  const std::uint32_t slot = companion_slot(slots);
   if (slot == 0) return false;
   std::uint32_t scene = 0, lead_actor = 0;
   if (!on_field(bus, scene, lead_actor) || lead_actor != leader) return false;
   machine.call_guest(kPlace, {scene, slot, actor, 0xFFFFFFFFu});
+  // No name for scripts: kPlace keeps the one of the person the slot had.
+  write16(bus, kPeopleIds + 2 * slot, kNoId);
   // Where the leader is, facing its way: behind it there may be no ground
   // (a door in a wall, the edge of a cliff). It comes out of the leader
   // once the leader walks, along its way.
@@ -312,7 +318,7 @@ void PartyFollow::made(runtime::Machine& machine, std::size_t k, std::uint32_t a
     return;
   }
   if (!make(machine, leader_, actor, c, static_cast<int>(k))) {
-    log::warning("party", "companion " + std::to_string(c.character) + " made, but there is no free slot: not placed");
+    log::warning("party", "companion " + std::to_string(c.character) + " made, but there is no room: not placed");
     c = Companion{};
     return;
   }
@@ -432,6 +438,12 @@ bool PartyFollow::play(runtime::Machine& machine, Companion& companion, const ch
   return false;
 }
 
+bool PartyFollow::room(runtime::Bus& bus) const {
+  std::array<std::uint32_t, kLastPeopleSlot + 1> slots{};
+  for (std::uint32_t s = kFirstPeopleSlot; s <= kLastPeopleSlot; ++s) slots[s] = bus.read32(kPeople + 4 * s);
+  return companion_slot(slots) != 0;
+}
+
 bool PartyFollow::present(runtime::Bus& bus, const Companion& c) const {
   return c.actor != 0 && bus.read32(kPeople + 4 * c.slot) == c.actor;
 }
@@ -474,6 +486,26 @@ void PartyFollow::after(runtime::Machine& machine) {
     return;
   }
 
+  // The game's people (not the companions): while they change, the game is
+  // still putting them in (two a frame), and a companion made meanwhile
+  // could take the slot one of them is to have.
+  {
+    std::array<std::uint32_t, kLastPeopleSlot + 1> people{};
+    for (std::uint32_t s = 0; s <= kLastPeopleSlot; ++s) {
+      const std::uint32_t a = bus.read32((s < kFirstPeopleSlot ? kCharacters : kPeople) + 4 * s);
+      const bool ours = std::any_of(companions_.begin(), companions_.end(),
+                                    [a](const Companion& c) { return c.actor != 0 && c.actor == a; }) ||
+                        std::find(left_.begin(), left_.end(), a) != left_.end();
+      people[s] = ours ? 0 : a;
+    }
+    if (people != people_) {
+      people_ = people;
+      settled_ = 0;
+    } else if (settled_ < kSettleFrames) {
+      ++settled_;
+    }
+  }
+
   const FieldPoint lead = place_of(bus, leader);
   if (battle_ended_.exchange(false) && leader == leader_) {
     // Back from a battle: the field was made again without them.
@@ -488,7 +520,6 @@ void PartyFollow::after(runtime::Machine& machine) {
       }
       c = Companion{};
     }
-    taken_.fill(false);
     ask_ = -1;
   }
   if (leader != leader_) {
@@ -497,7 +528,6 @@ void PartyFollow::after(runtime::Machine& machine) {
                            std::to_string(flag_set(bus, kSixthCharacterFlag) ? kSixthCharacter
                                                                              : read16(bus, kState + kCharacterOffset)));
     for (Companion& c : companions_) c = Companion{};
-    taken_.fill(false);
     left_.clear();
     trail_.clear();
     moves_.clear();
@@ -608,14 +638,11 @@ void PartyFollow::after(runtime::Machine& machine) {
       else continue;
     }
     const bool there = present(bus, c);
-    if (c.actor != 0 && c.character == wanted[k] && !there) {
-      // The game took its slot in this area (a scene of the story puts its
-      // own person there): it is not made again before the next area, as a
-      // scene may put more people into the free slots and find it there.
-      taken_[c.character & 7] = true;
+    if (c.actor != 0 && c.character == wanted[k] && !there)
+      // The game put a person of its own into its slot (and deleted it): it
+      // is made again once the game's people are in.
       log::info("party", "companion " + std::to_string(c.character) + " taken from slot " +
-                             std::to_string(c.slot) + " by the game; back in the next area");
-    }
+                             std::to_string(c.slot) + " by the game; made again after its people");
     if (c.character != wanted[k] || !there) {
       // Another character now (or none), or gone: one still there is no
       // longer drawn, and goes with the area.
@@ -624,14 +651,16 @@ void PartyFollow::after(runtime::Machine& machine) {
         left_.push_back(c.actor);
       }
       c = Companion{};
-      if (wanted[k] == 0xFF || taken_[wanted[k] & 7]) continue;
+      if (wanted[k] == 0xFF) continue;
       c.character = wanted[k];
       // Asked for, one at a time: the game makes it before its next field
       // frame (before), and it is placed then (made). Only while the field
       // itself is the scene: not under another one (the file chosen at the
       // start, whose party is read in while the title's field is still
-      // there, behind the loading screen).
-      if (ask_ < 0 && !machine.guest_first_waiting() && in_front) {
+      // there, behind the loading screen); once the game's people are in,
+      // and while there is room for it (companion_slot).
+      if (ask_ < 0 && !machine.guest_first_waiting() && in_front && settled_ >= kSettleFrames &&
+          room(bus)) {
         c.making = true;
         ask_ = static_cast<int>(k);
       } else {
