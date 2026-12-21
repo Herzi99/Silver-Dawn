@@ -653,7 +653,15 @@ screen. The title is known by what the screens show, not by the game's
 code or memory (`nds::TitleCheck`): the main engine on the other screen
 than in the frame before, for 8 frames in a row, and the logo's polygons
 (after a polygon with perspective as large as the screen, the sky) in the
-scene whose capture the top screen shows in the next frames. The file
+scene whose capture the top screen shows in the next frames. Every frame
+the game runs is looked at, whether its picture is shown or not
+(`GameScreen::update_title`): the logo is in every other frame's scene, and
+a window that looked only at the pictures it showed and showed every second
+frame (a slow computer, or one whose pictures fell in step with the
+game's) never saw it, so the title went half a second after it was found
+and came again, and the logo on the touch screen flickered with it. The
+logo is looked for whether it is shown on the touch screen or not, as the
+title is known by it (the side column shows no party there). The file
 select, which shows the logo too, keeps its 3D on one screen, so it is not
 taken for the title. The logo needs the graphics hardware's 3D (the
 default); with the processor's, it is not shown. Only drawn over the

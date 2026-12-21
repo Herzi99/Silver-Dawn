@@ -1,6 +1,7 @@
 #include "audio/rate_control.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace bd::audio {
 
@@ -49,6 +50,12 @@ double RateControl::frame(std::size_t queued, std::size_t added, double seconds)
   const double smoothing = wanted > speed_ ? kSmoothing / 2 : kSmoothing;
   const double step = seconds <= 0 ? 0.0 : seconds > kStall ? 1.0 : std::min(seconds / smoothing, 1.0);
   speed_ += (wanted - speed_) * step;
+  // The stretch's part, smoothed alike; at its value once within a tenth
+  // of a percent, so that a stretch that ended ends.
+  const double stretch_step = seconds <= 0 ? 0.0 : seconds > kStall ? 1.0
+                              : std::min(seconds / (stretch_ > stretched_ ? kSmoothing / 2 : kSmoothing), 1.0);
+  stretched_ += (stretch_ - stretched_) * stretch_step;
+  if (std::abs(stretched_ - stretch_) < 1e-3) stretched_ = stretch_;
   return speed_;
 }
 

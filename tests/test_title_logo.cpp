@@ -258,6 +258,31 @@ TEST(title_check_stays_through_frames_missed) {
   CHECK(!gaps.turning());
 }
 
+TEST(title_check_needs_the_frames_of_the_top_screen_s_scene) {
+  // The logo is in the top screen's scene only, in every other frame. A
+  // window that looks only at the frames it shows, and shows every second
+  // one (the main engine always on the touch screen in them), sees the 3D
+  // in turn but never the logo: the title goes once the logo last seen no
+  // longer counts. So the window looks at every frame run (GameScreen::
+  // update_title), and the title stays.
+  const auto run = [](bool every_frame) {
+    TitleCheck title;
+    int shown = 0;
+    for (std::uint64_t number = 1; number <= 600; ++number) {
+      const int main = static_cast<int>(number % 2);  // 1: the touch screen's scene, 0: the top's, with the logo.
+      const std::uint64_t top = number <= 1 ? 0 : (main == 0 ? number - 2 : number - 1);
+      // Until the title is found, every frame (as the window's first
+      // pictures); then, unless every frame, only the touch screen's.
+      if (!every_frame && number > 60 && main == 0) continue;
+      title.frame(main, number, main == 0, top, number);
+      if (number > 120) shown += title.title() ? 1 : 0;
+    }
+    return shown;
+  };
+  CHECK(run(true) == 480);
+  CHECK(run(false) == 0);
+}
+
 TEST(layout_makes_both_screens_wide_with_touches_in_the_middle) {
   using namespace bd::gfx;
   // Both wide (the layout can; the game shows only the touch screen wide),

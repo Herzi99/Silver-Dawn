@@ -5,7 +5,8 @@
 // converts it to the device's format and rate where they differ. The stream
 // is played a little faster or slower as its queue grows or shrinks, so
 // sound stays in step with the frame clock, and stretched when the game
-// runs much slower than the console (audio/rate_control.h). The device
+// runs much slower than the console (audio/rate_control.h): made longer at
+// the same pitch (audio/time_stretch.h), not played lower. The device
 // starts once the queue holds its target (Mixer::kTargetQueued), and again
 // so after it ran empty, so that it never starts on a nearly empty queue.
 #pragma once
@@ -17,6 +18,7 @@
 
 #include "audio/mixer.h"
 #include "audio/rate_control.h"
+#include "audio/time_stretch.h"
 
 namespace bd::app {
 
@@ -44,6 +46,8 @@ class AudioOut {
   bool on_ = false;
   bool playing_ = false;  // The device is running (it waits for the queue to fill first).
   audio::RateControl rate_{audio::Mixer::kTargetQueued};
+  audio::TimeStretch stretch_;
+  std::vector<float> stretched_;  // The frame's sound as played, made again each frame.
   std::uint64_t last_ns_ = 0;  // When the frame before came (SDL_GetTicksNS), 0 before any.
   bool told_stretching_ = false;
   int stretch_notes_ = 0;

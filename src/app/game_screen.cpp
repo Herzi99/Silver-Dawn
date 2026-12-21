@@ -686,6 +686,7 @@ bool GameScreen::frame() {
   update_music();
   play_sound();
   keep_capture();
+  update_title();
   if (!handle_events()) return false;
   if (menu_open_ && !run_menu()) return false;
   if (settings_stale()) apply_settings(false);
@@ -852,6 +853,7 @@ bool GameScreen::emulation_frame() {
   if (held) {
     emulation_clock_.restart(SDL_GetTicksNS());
     audio_.restart();  // Its sound starts again cleanly, not stretched.
+    emulation_woke_ns_ = SDL_GetTicksNS();  // The time held is not work.
   }
   emulation_clock_.set_speed(speed_now());
   ++frames_run_;
@@ -905,7 +907,12 @@ bool GameScreen::emulation_frame() {
     s.counts.anti_aliasing = kept.anti_aliasing;
     s.counts.fog = kept.fog;
   }
+  const std::uint64_t handed_ns = SDL_GetTicksNS();
+  if (emulation_woke_ns_ != 0 && handed_ns > emulation_woke_ns_)
+    emulation_busy_ns_.fetch_add(handed_ns - emulation_woke_ns_, std::memory_order_relaxed);
   if (!pipe_->push(p)) return false;
+  emulation_woke_ns_ = SDL_GetTicksNS();
+  emulation_full_ns_.fetch_add(emulation_woke_ns_ - handed_ns, std::memory_order_relaxed);
   if (app_.options.unthrottled) return true;
   // The console's pace: asleep until the next frame is due.
   frame_log::Scope frame_log_scope(frame_log::kPaceWait);
@@ -914,6 +921,7 @@ bool GameScreen::emulation_frame() {
     if (emulation_clock_.step_due()) break;
     SDL_DelayPrecise(emulation_clock_.until_due());
   }
+  emulation_woke_ns_ = SDL_GetTicksNS();
   return true;
 }
 
@@ -965,6 +973,7 @@ void GameScreen::run_pipelined() {
       } else {
         view_ = FrameView::of(*p);
         keep_capture();
+        update_title();
       }
     }
     if (end_ != GameEnd::Running) break;
@@ -2381,10 +2390,7 @@ void GameScreen::draw_rim(SDL_Texture* picture, const SDL_FRect& from, const gfx
 void GameScreen::draw() {
   int width = 0, height = 0;
   SDL_GetCurrentRenderOutputSize(app_.renderer, &width, &height);
-  if (view_.frame != title_frame_) {
-    title_frame_ = view_.frame;
-    update_title();
-  }
+  update_title();
   // With widescreen, the touch screen is the wide one, always (apply_settings).
   // The touch screen without the field or a battle (the name entry, the
   // menus, the story's pages, as the game's own scene tells) for half a
@@ -2678,11 +2684,20 @@ void GameScreen::draw_panel() {
 static_assert(Hardware3D::kConsoleKept == nds::Display::kKept, "the graphics hardware keeps the console's captures");
 
 void GameScreen::update_title() {
+  if (view_.frame == title_frame_) return;
+  title_frame_ = view_.frame;
   // Only while the 3D goes to the other screen in each frame: the title's
-  // way (nds::TitleCheck), not the field's, which stays on one.
+  // way (nds::TitleCheck), not the field's, which stays on one. Each frame
+  // is looked at, shown or not: the logo is in the top screen's scene only,
+  // every other frame, and where only the frames shown were looked at, a
+  // window that showed every second frame (a slow computer, or one whose
+  // pictures fell in step with the game's) saw only the touch screen's,
+  // and the title went after half a second, and came again, its logo on
+  // the touch screen with it. The logo is looked for whatever is shown, as
+  // the title is known by it (and the side column shows no party there).
   const int main = main_screen();
   bool has_logo = false;
-  if (title_check_.turning() && view_.scene != nullptr && (title_logo_ || wide_)) {
+  if (title_check_.turning() && view_.scene != nullptr) {
     // Put together again only where its polygons or textures changed.
     has_logo = nds::find_title_logo(*view_.scene, found_logo_);
     if (has_logo) {
@@ -2839,8 +2854,28 @@ void GameScreen::count_rates(bool new_frame, bool shown) {
   std::snprintf(text, sizeof text, " - game %.1f frames/s, %.1f pictures/s", frames, pictures);
   SDL_SetWindowTitle(app_.window, (title_ + text).c_str());
   ++rates_logged_;
-  const log::Level level = rates_logged_ % 60 == 0 ? log::Level::Info : log::Level::Debug;
-  log::writef(level, "game", "frame %" PRIu64 ": %.1f frames/s, %.1f pictures/s", view_.frame, frames, pictures);
+  // Pipelined: how much of the second the game's thread worked, and waited
+  // for the window's thread (which draws and shows): at 60 frames a second
+  // with a share near 100 %, the game's own work is too much for this
+  // processor; with a long wait, the drawing (or the graphics hardware) is.
+  std::string threads;
+  if (pipelined_) {
+    const std::uint64_t busy = emulation_busy_ns_.load(std::memory_order_relaxed);
+    const std::uint64_t full = emulation_full_ns_.load(std::memory_order_relaxed);
+    char share[96];
+    std::snprintf(share, sizeof share, " (the game's thread busy %.0f %%, waiting for the window's %.0f %%)",
+                  100.0 * static_cast<double>(busy - busy_seen_ns_) / (seconds * 1e9),
+                  100.0 * static_cast<double>(full - full_seen_ns_) / (seconds * 1e9));
+    threads = share;
+    busy_seen_ns_ = busy;
+    full_seen_ns_ = full;
+  }
+  const bool slow_now = !app_.options.unthrottled && frames > 1 && frames < kSlowFrames;
+  // Each minute; while slow, each ten seconds.
+  const log::Level level =
+      rates_logged_ % 60 == 0 || (slow_now && rates_logged_ % 10 == 0) ? log::Level::Info : log::Level::Debug;
+  log::writef(level, "game", "frame %" PRIu64 ": %.1f frames/s, %.1f pictures/s%s", view_.frame, frames, pictures,
+              threads.c_str());
   // Slower than the console for kSlowSeconds seconds in a row (not after a
   // pause, a menu, or while fast or unthrottled): told once, with the
   // settings that cost most.
