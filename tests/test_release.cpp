@@ -192,6 +192,11 @@ TEST(release_field_and_menu_of_the_american_release) {
   CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Page);
   m.words[kControl] = MenuWheel::kUsa.row_tables[0];
   CHECK(MenuWheel::next_button(m) == MenuWheel::kRight);
+  // A click in the menu's bar is A there.
+  m.words[kControl] = MenuWheel::kUsa.page_tables[0];
+  MenuWheel wheel;
+  CHECK(wheel.frame(m, 0, 0, true, false, MenuWheel::clicks(true, true, false, MenuWheel::Mouse::Left)) == MenuWheel::kA);
+  CHECK(wheel.menu_shown());
   m.words[kControl] = MenuWheel::kEurope.page_tables[3];  // The European table means nothing here.
   CHECK(MenuWheel::shown(m) == MenuWheel::Shown::Other);
   m.words[bd::game::kGameCodeAddress] = 0;
