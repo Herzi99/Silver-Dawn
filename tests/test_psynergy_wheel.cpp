@@ -51,6 +51,7 @@ void put_member(Memory& m, int slot, int who, int hp, int pp, std::initializer_l
 Memory a_party() {
   Memory m;
   m.write32(QuickHeal::kGameCodeAddress, QuickHeal::kGameCode);
+  m.write32(PsynergyWheel::kActiveCount, 4);
   put_ability(m, 0xD8, 0, 0x489, 1, 0);   // Move: Venus, on the field.
   put_ability(m, 0x5A, 2, 0x448, 2, 5);   // A Mars one, 5 PP.
   put_ability(m, 0xC6, 0, 0x434, 0, 3);   // Cure: healing, not on the field's list here.
@@ -75,6 +76,27 @@ TEST(psynergy_wheel_lists_the_field_psynergy_without_healing) {
   // shown with the one who has the most PP.
   CHECK(list[1].id == 0x5A && list[1].element == 2 && !list[1].usable && list[1].caster == 3 && list[1].caster_pp == 30);
   CHECK(list[2].id == 0x30 && list[2].element == 3 && !list[2].usable && list[2].caster == 3);
+}
+
+TEST(psynergy_wheel_lists_nothing_of_those_in_reserve) {
+  Memory m = a_party();
+  // Two more in the party's order, behind the four who fight: one knows a
+  // Psynergy nobody in front knows, the other more PP for Move.
+  put_ability(m, 0x86, 3, 0x460, 4, 5);
+  put_member(m, 3, 1, 40, 30, {0xD8});
+  put_member(m, 4, 5, 40, 90, {0x86, 0xD8});
+  auto list = PsynergyWheel::read(m);
+  CHECK(list.size() == 3);
+  for (const auto& p : list) CHECK(p.id != 0x86 && p.caster != 5);
+  // Fewer in front: the fourth too is in reserve.
+  m.write32(PsynergyWheel::kActiveCount, 3);
+  list = PsynergyWheel::read(m);
+  CHECK(list.size() == 3 && list[0].id == 0xD8 && list[0].caster == 0);
+  // Moved to the front, its Psynergy is there.
+  m.write32(PsynergyWheel::kActiveCount, 5);
+  list = PsynergyWheel::read(m);
+  CHECK(list.size() == 4);
+  if (list.size() == 4) CHECK(list[0].id == 0xD8 && list[0].caster == 5 && list[3].id == 0x86 && list[3].caster == 5);
 }
 
 TEST(psynergy_wheel_another_game_lists_nothing) {

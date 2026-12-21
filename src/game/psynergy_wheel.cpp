@@ -28,8 +28,11 @@ int element_rank(int element) {
 std::vector<WheelPsynergy> PsynergyWheel::read(const GuestMemory& memory) {
   std::vector<WheelPsynergy> out;
   if (!QuickHeal::known_game(memory)) return out;
+  // Those in reserve cast nothing on the field.
+  const std::uint32_t active = memory.read32(kActiveCount);
+  if (active == 0 || active > 8) return out;
   bool seen[8] = {};
-  for (std::uint32_t i = 0; i < 8; ++i) {
+  for (std::uint32_t i = 0; i < active; ++i) {
     const std::uint8_t who = read8(memory, QuickHeal::kPartyOrder + i);
     if (who == 0xFF) break;
     if (who >= 8 || seen[who]) return {};
