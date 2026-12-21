@@ -81,7 +81,7 @@ void Cartridge::start() {
     ++statistics_.data_reads;
     // Trace (throwaway): every data read's address, with SD_CARDLOG=file.
     static std::FILE* trace = [] { const char* p = std::getenv("SD_CARDLOG"); return p ? std::fopen(p, "w") : nullptr; }();
-    if (trace) { const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count(); std::fprintf(trace, "%lld %08x %u\n", ms, address_, bytes); std::fflush(trace); }
+    if (trace) { const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count(); std::fprintf(trace, "%lld %08x %u", ms, address_, bytes); if (on_trace) on_trace(trace); std::fprintf(trace, "\n"); std::fflush(trace); }
     if (!inserted()) ++statistics_.reads_without_cartridge;
   } else if (command_[0] == 0xB8) {
     reply_ = Reply::ChipId;

@@ -12,6 +12,7 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
 #include <functional>
 #include <map>
 #include <vector>
@@ -51,6 +52,8 @@ class Cartridge {
   // Called when a word has become ready to be read. DMA channels that are
   // waiting for the cartridge move it; returns whether one did.
   std::function<bool()> on_word_ready;
+  // Trace (throwaway): writes the processor's state when a read starts.
+  std::function<void(std::FILE*)> on_trace;
   // Offers the word that is ready, if any, to on_word_ready, and goes on
   // doing so for as long as words are taken.
   void pump();

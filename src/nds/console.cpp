@@ -60,6 +60,14 @@ Console::Console(const Program& program, const TranslatedEntry* translated)
   keypad_.on_change = [this] { second_processor_.report_buttons(keypad_.second_processor_register(touched_)); };
   // A DMA channel can be set to take each word the cartridge delivers.
   cartridge_.on_word_ready = [this] { return dma_.trigger(Dma::kStartCartridge); };
+  cartridge_.on_trace = [this](std::FILE* f) {
+    const auto& c = machine_.cpu();
+    std::fprintf(f, " r0 %08x r1 %08x r2 %08x r3 %08x r4 %08x r5 %08x r6 %08x r7 %08x lr %08x sp %08x stack", c.r[0], c.r[1], c.r[2], c.r[3], c.r[4], c.r[5], c.r[6], c.r[7], c.r[14], c.r[13]);
+    for (std::uint32_t i = 0; i < 64; ++i) {
+      const std::uint32_t w = bus_.read32(c.r[13] + 4 * i);
+      if (w >= 0x01FF8000 && w < 0x02200000) std::fprintf(f, " %08x", w);
+    }
+  };
   dma_.on_waiting = [this](unsigned mode) {
     if (mode == Dma::kStartCartridge) cartridge_.pump();
     if (mode == Dma::kStartHBlank) video_timing_.watch_horizontal_blank(true);
