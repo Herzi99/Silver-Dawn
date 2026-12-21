@@ -40,9 +40,13 @@ struct HudPlan {
   // An area of the backgrounds `layers` (a bit each): its pixels from x0 up
   // to x1, y0 up to y1, are drawn dx further across, and none are left
   // where they were.
+  // With `repeat`: its pixels from x0 up to x1 are column dx's, on each of
+  // its lines (a straight bar of a frame going on where its end moved
+  // away); nothing moves away from there.
   struct Area {
     std::int16_t x0 = 0, y0 = 0, x1 = 0, y1 = 0, dx = 0;
     std::uint8_t layers = 0;
+    bool repeat = false;
   };
   // A moved element's place on the wide screen, x0 up to x1 (DS pixels from
   // the DS screen's left edge: less than 0 at the left side), and how far it
@@ -76,7 +80,8 @@ struct HudPlan {
   // For the graphics hardware (engine2d.frag reads them after the lines):
   // word 0, 1 << 31 if on and the number of areas; words 1 to 32, the
   // sprites' dx, a byte each; then three words an area: x0 and x1, y0 and
-  // y1, dx and layers (16 bits each, x0 or y0 or dx the lower); from word
+  // y1, dx and layers (16 bits each, x0 or y0 or dx the lower; the top bit
+  // of the word for `repeat`, dx then the column); from word
   // kMovedSpritesAt, four words: a bit for each sprite moved (so that a
   // picture with none moved does not look for them).
   static constexpr std::size_t kWords = 64;
@@ -85,6 +90,7 @@ struct HudPlan {
 
   void clear() { *this = HudPlan{}; }
   void add_area(int x0, int y0, int x1, int y1, int dx, unsigned layers);
+  void add_repeat(int x0, int y0, int x1, int y1, int column, unsigned layers);
   void add_touch(int x0, int y0, int x1, int y1, int dx);
 };
 
@@ -115,6 +121,8 @@ class WideHud {
     // The text layer: the background that holds the HUD's words and numbers
     // (background 1 over the 3D layer), or -1 if none.
     int text_layer = -1;
+    // The backgrounds shown that are not the 3D layer (a bit each).
+    unsigned layers = 0;
     // Whether background `layer` has a pixel in x0..x1, y0..y1 (not
     // including x1 and y1).
     std::function<bool(unsigned layer, int x0, int y0, int x1, int y1)> has_pixels;

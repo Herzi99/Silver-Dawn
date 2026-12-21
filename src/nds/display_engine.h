@@ -360,6 +360,12 @@ class DisplayEngine {
   // Pixel `x` (of the screen; any) of tiled background `background` on
   // `line`: false where it has none.
   bool tile_pixel(unsigned background, int line, int x, std::uint32_t& colour);
+  // One step along a matrix background's line, to pixel `i` of it (from
+  // matrix_start()): where it is on the background, x and y; false where
+  // the widescreen HUD moved it away (else it takes the column the HUD
+  // says).
+  bool matrix_step(unsigned background, int line, int i, std::int32_t& at_x, std::int32_t& at_y, std::int32_t step_x,
+                   std::int32_t step_y, int& x, int& y) const;
   // Where matrix background `n` starts (one step before the first pixel)
   // for the columns being drawn, and its step across (at a side, past the
   // screen's edge: see set_sides).

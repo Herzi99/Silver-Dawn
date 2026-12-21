@@ -978,6 +978,7 @@ void GeometryEngine::hand_over_frame() {
   statistics_.most_polygons = std::max<std::uint64_t>(statistics_.most_polygons, building_.polygons.size());
   building_.swap_parameter = swap_parameter_;
   left_out_last_ = leave_out(building_);
+  widen_layers();
   leave_out(wide_building_);
   std::swap(building_, finished_);
   building_.vertices.clear();
@@ -1338,6 +1339,40 @@ void GeometryEngine::add_polygon() {
   ++statistics_.polygons;
 }
 
+// The see-through layers of the wide frame that go on past both sides of
+// the DS's screen (each its pieces of one texture, palette and polygon
+// number: the tinted lens of Reveal is a fan of pieces from the screen's
+// middle out to a ring past its corners, each reaching one side), over a
+// scene that goes on at the sides: drawn as far as the wide view, as the
+// game made them past the DS's edges (not stretched, nothing repeated).
+// Others stay cut at the DS's view.
+void GeometryEngine::widen_layers() {
+  if (wide_layer_pieces_.empty()) return;
+  if (scene_at_sides_) {
+    std::vector<std::pair<std::uint64_t, int>> reach;  // Key, and a bit for each side reached.
+    for (const WideLayerPiece& piece : wide_layer_pieces_) {
+      auto it = std::find_if(reach.begin(), reach.end(), [&](const auto& r) { return r.first == piece.key; });
+      if (it == reach.end()) it = reach.insert(reach.end(), {piece.key, 0});
+      it->second |= (piece.left ? 1 : 0) | (piece.right ? 2 : 0);
+    }
+    std::vector<Polygon>& polygons = wide_building_.polygons;
+    for (const WideLayerPiece& piece : wide_layer_pieces_) {
+      const auto it = std::find_if(reach.begin(), reach.end(), [&](const auto& r) { return r.first == piece.key; });
+      if (it->second != 3 || piece.polygon >= polygons.size()) continue;
+      Polygon& p = polygons[piece.polygon];
+      // The HUD's copy past the DS's view (Polygon::beyond) is this one now.
+      if (piece.polygon + 1 < polygons.size() && polygons[piece.polygon + 1].beyond &&
+          (p.has_beyond || p.size == 0))
+        polygons[piece.polygon + 1].size = 0;
+      p.first = piece.first;
+      p.size = piece.size;
+      p.has_beyond = false;
+    }
+  }
+  wide_layer_pieces_.clear();
+  scene_at_sides_ = false;
+}
+
 void GeometryEngine::add_wide_polygon(const Polygon& polygon, const Vertex* corners, std::size_t count) {
   Vertex corner[10];
   std::copy(corners, corners + count, corner);
@@ -1360,12 +1395,27 @@ void GeometryEngine::add_wide_polygon(const Polygon& polygon, const Vertex* corn
   if (shape && out_of_view(corners, count)) return;
   const bool cut = polygon.flat && !shape ? cut_to_view(corner, size, false)
                                           : cut_to_view(corner, size, true, aspect_.box_times(), aspect_.box_over());
+  // A scene with perspective that goes on at the sides: what a see-through
+  // layer over it can be seen over there (widen_layers()).
+  if (!polygon.flat && size >= 3 &&
+      std::any_of(corner, corner + size, [](const Vertex& v) { return v.x < -std::abs(v.w) || v.x > std::abs(v.w); }))
+    scene_at_sides_ = true;
   // A see-through textured layer across the screen (a glow or sparkle over
   // a picture, as in the story) stays as on the DS: past its sides there is
   // nothing for it to be seen over, and alone on the dark sides it shows
-  // as blotches.
+  // as blotches. Over a scene that goes on at the sides it goes on too, as
+  // far as the game made it (widen_layers()).
   const unsigned alpha = (polygon.attributes >> 16) & 31;
   const bool see_through_texture = !shape && alpha != 0 && alpha != 31;
+  // Its corners cut at the wide view too, for widen_layers().
+  Vertex wider[10];
+  std::size_t wider_size = 0;
+  if (see_through_texture && polygon.flat && cut && count >= 3) {
+    std::copy(corners, corners + count, wider);
+    wider_size = count;
+    cut_to_view(wider, wider_size, true, aspect_.box_times(), aspect_.box_over());
+    if (wider_size < 3) wider_size = 0;
+  }
   if (polygon.flat && size >= 3 && !see_through_texture)
     widen_across(corner, size, polygon.texture, aspect_.view_times(), aspect_.view_over());
   // For the widescreen HUD: a flat polygon the DS's view cuts, as far as the
@@ -1391,8 +1441,34 @@ void GeometryEngine::add_wide_polygon(const Polygon& polygon, const Vertex* corn
     wide_building_.vertices.insert(wide_building_.vertices.end(), v, v + n);
     wide_building_.polygons.push_back(wide);
   };
+  const std::size_t at = wide_building_.polygons.size();
+  if (wider_size != 0 && size == 0 && at < 2 * most_polygons_) {
+    // Wholly past the DS's view: a polygon of no corners in its place.
+    Polygon none = polygon;
+    none.first = static_cast<std::uint16_t>(wide_building_.vertices.size());
+    none.size = 0;
+    none.strip_order = false;
+    none.beyond = none.has_beyond = false;
+    wide_building_.polygons.push_back(none);
+  }
   add(corner, size, false, beyond_size >= 3 && size != 0);
   if (beyond_size >= 3) add(beyond, beyond_size, true, false);
+  if (wider_size != 0 && wide_building_.polygons.size() > at &&
+      wide_building_.vertices.size() + wider_size <= 2 * most_vertices_) {
+    WideLayerPiece piece;
+    piece.polygon = at;
+    piece.first = static_cast<std::uint16_t>(wide_building_.vertices.size());
+    piece.size = static_cast<std::uint8_t>(wider_size);
+    piece.key = static_cast<std::uint64_t>(polygon.texture) << 32 ^ polygon.palette ^
+                static_cast<std::uint64_t>((polygon.attributes >> 24) & 63) << 26;
+    for (std::size_t i = 0; i < wider_size; ++i) {
+      const i64 w = std::abs(static_cast<i64>(wider[i].w));
+      piece.left = piece.left || wider[i].x < -w;
+      piece.right = piece.right || wider[i].x > w;
+    }
+    wide_building_.vertices.insert(wide_building_.vertices.end(), wider, wider + wider_size);
+    wide_layer_pieces_.push_back(piece);
+  }
 }
 
 }  // namespace bd::nds

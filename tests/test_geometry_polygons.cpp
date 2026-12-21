@@ -957,6 +957,79 @@ TEST(polygons_a_flat_picture_across_the_screen_goes_on_only_where_its_texture_do
   CHECK(least == 0 && most == 256);
 }
 
+TEST(polygons_a_see_through_layer_past_both_sides_goes_on_over_a_scene_at_the_sides) {
+  // A see-through textured layer the game makes past the screen's edges, in
+  // pieces of one texture that each reach one side (the tinted lens of
+  // Reveal: a fan from the middle out past the corners): over a scene with
+  // perspective that goes on at the sides, the wide frame draws its pieces
+  // as far as the wide view, as the game made them; without one (a picture
+  // in the story), and for a layer past one side only (a box sliding in),
+  // they stay cut at the DS's edges.
+  const std::uint32_t lens = 6u << 26 | 2u << 20 | 2u << 23 | 3u << 16;
+  const std::uint32_t see_through = kBoth | 29u << 16 | 62u << 24;
+  const auto run = [&](bool scene, bool both_sides, int& least, int& most, std::size_t& pieces) {
+    Fixture f;
+    f.g.set_wide(bd::nds::kWide16x9);
+    f.send(GeometryEngine::kViewport, {kWholeScreen});
+    if (scene) {
+      // With perspective (w = -z), past both of the DS's sides.
+      f.send(GeometryEngine::kMatrixMode, {0});
+      GeometryEngine::Matrix projection = GeometryEngine::kIdentity;
+      projection[11] = -W;
+      projection[15] = 0;
+      for (std::int32_t value : projection) f.send(GeometryEngine::kMatrixLoad4x4, {static_cast<std::uint32_t>(value)});
+      f.send(GeometryEngine::kMatrixMode, {1});
+      f.begin(GeometryEngine::kTriangles, kBoth);
+      f.v(-2 * W, -W, -W);
+      f.v(2 * W, -W, -W);
+      f.v(0, W, -W);
+      f.send(GeometryEngine::kMatrixMode, {0});
+      f.send(GeometryEngine::kMatrixIdentity);
+      f.send(GeometryEngine::kMatrixMode, {1});
+    }
+    f.send(GeometryEngine::kTextureParameters, {lens});
+    // The left piece, from the middle to past the left edge; the right one
+    // to past the right edge (or, for one side only, to the middle again).
+    f.begin(GeometryEngine::kTriangles, see_through);
+    f.texture_coordinates(165, 412);
+    f.v(0, 0);
+    f.texture_coordinates(502, 412);
+    f.v(-2 * W, -W);
+    f.v(-2 * W, W);
+    f.begin(GeometryEngine::kTriangles, see_through);
+    f.texture_coordinates(165, 412);
+    f.v(0, 0);
+    f.texture_coordinates(502, 412);
+    f.v(both_sides ? 2 * W : W / 2, W);
+    f.v(both_sides ? 2 * W : W / 2, -W);
+    f.send(GeometryEngine::kTextureParameters, {0});
+    f.swap();
+    const GeometryEngine::Frame& wide = f.g.wide_finished();
+    least = 1000, most = -1000, pieces = 0;
+    for (const Polygon& p : wide.polygons) {
+      if (!p.flat || p.size == 0) continue;
+      ++pieces;
+      for (unsigned i = 0; i < p.size; ++i) {
+        least = std::min(least, wide.vertices[p.first + i].x);
+        most = std::max(most, wide.vertices[p.first + i].x);
+      }
+    }
+    // The DS's own frame is cut at its edges, as before.
+    for (const Polygon& p : f.g.finished().polygons)
+      for (unsigned i = 0; i < p.size; ++i) CHECK(f.g.finished().vertices[p.first + i].x >= 0 && f.g.finished().vertices[p.first + i].x <= 256);
+  };
+  int least = 0, most = 0;
+  std::size_t pieces = 0;
+  run(true, true, least, most, pieces);
+  // Past the wide picture's edges (42.75 DS pixels past each of the DS's),
+  // cut at the box test's view.
+  CHECK(pieces == 2 && least <= -43 && most >= 299);
+  run(false, true, least, most, pieces);
+  CHECK(pieces == 2 && least == 0 && most == 256);
+  run(true, false, least, most, pieces);
+  CHECK(pieces == 2 && least == 0 && most <= 256);
+}
+
 TEST(geometry_room_for_more_polygons_than_the_ds_counts_as_full) {
   Fixture f;
   f.begin(GeometryEngine::kTriangles, kFront);

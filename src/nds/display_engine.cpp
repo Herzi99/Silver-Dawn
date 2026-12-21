@@ -971,6 +971,36 @@ bool DisplayEngine::tile_pixel(unsigned background, int line, int x, std::uint32
 
 bool DisplayEngine::has_pixels(unsigned layer, int x0, int y0, int x1, int y1) {
   u32 colour = 0;
+  const unsigned mode = control_ & 7;
+  if (layer >= 2 && mode != 0 && !(layer == 2 && (mode == 1 || mode == 3))) {
+    // Through a matrix: only tiles with map entries of 16 bits (an extended
+    // background), neither turned nor made larger or smaller (a picture
+    // fixed to the screen, as a frame around it); as the frame begins.
+    const unsigned n = layer - 2;
+    const u32 bg_control = background_control_[layer];
+    if (mode < 3 || mode > 5 || (bg_control & (1u << 7)) != 0 || pa_[n] != 0x100 || pb_[n] != 0 || pc_[n] != 0 ||
+        pd_[n] != 0x100)
+      return false;
+    const u32 map = vram_ + ((bg_control << 3) & 0x0F800) + ((control_ >> 11) & 0x70000);
+    const u32 pixels = vram_ + ((bg_control << 12) & 0x3C000) + ((control_ >> 8) & 0x70000);
+    const int size = 128 << ((bg_control >> 14) & 3);
+    const bool repeated = (bg_control & (1u << 13)) != 0;
+    for (int y = std::max(y0, 0); y < std::min(y1, kHeight); ++y)
+      for (int x = std::max(x0, 0); x < std::min(x1, kWidth); ++x) {
+        int px = (line_x_[n] >> 8) + x, py = (line_y_[n] >> 8) + y;
+        if (repeated) {
+          px &= size - 1;
+          py &= size - 1;
+        } else if (px < 0 || px >= size || py < 0 || py >= size) {
+          continue;
+        }
+        const u32 entry = read(map + static_cast<u32>((py / 8) * (size / 8) + px / 8) * 2, 2);
+        const int row = ((entry & (1u << 11)) != 0 ? 7 - py : py) & 7;
+        const int column = ((entry & (1u << 10)) != 0 ? 7 - px : px) & 7;
+        if (read(pixels + (entry & 0x3FF) * 64 + static_cast<u32>(row * 8 + column), 1) != 0) return true;
+      }
+    return false;
+  }
   for (int y = std::max(y0, 0); y < std::min(y1, kHeight); ++y)
     for (int x = std::max(x0, 0); x < std::min(x1, kWidth); ++x)
       if (tile_pixel(layer, y, x, colour)) return true;
@@ -1076,8 +1106,25 @@ void DisplayEngine::draw_tiles(unsigned background, int line) {
   }
 }
 
+bool DisplayEngine::matrix_step(unsigned background, int line, int i, std::int32_t& at_x, std::int32_t& at_y,
+                                std::int32_t step_x, std::int32_t step_y, int& x, int& y) const {
+  at_x += step_x;
+  at_y += step_y;
+  if (hud_ == nullptr || !hud_->moves(background, line)) {
+    x = at_x >> 8;
+    y = at_y >> 8;
+    return true;
+  }
+  // Where the widescreen HUD takes the pixel from (as draw_tiles_moved()).
+  const unsigned n = background - 2;
+  const int from = hud_->source_x(background, line, origin_ + i);
+  if (from == HudPlan::kEmpty) return false;
+  x = (line_x_[n] + pa_[n] * from) >> 8;
+  y = (line_y_[n] + pc_[n] * from) >> 8;
+  return true;
+}
+
 void DisplayEngine::draw_matrix_tiles(unsigned background, int line) {
-  (void)line;
   const unsigned n = background - 2;
   const u32 bg_control = background_control_[background];
   const u32 map = vram_ + ((bg_control << 3) & 0x0F800) + ((control_ >> 11) & 0x70000);
@@ -1087,8 +1134,8 @@ void DisplayEngine::draw_matrix_tiles(unsigned background, int line) {
   i32 at_x, at_y, step_x, step_y;
   matrix_start(n, at_x, at_y, step_x, step_y);
   for (int i = 0; i < columns_; ++i) {
-    int x = (at_x += step_x) >> 8;
-    int y = (at_y += step_y) >> 8;
+    int x, y;
+    if (!matrix_step(background, line, i, at_x, at_y, step_x, step_y, x, y)) continue;
     // Outside the background: repeated, or nothing.
     if ((bg_control & (1u << 13)) != 0) {
       x &= size - 1;
@@ -1114,9 +1161,8 @@ void DisplayEngine::draw_extended(unsigned background, int line) {
   i32 at_x, at_y, step_x, step_y;
   matrix_start(n, at_x, at_y, step_x, step_y);
   // Where on the background pixel `i` of the line is; false if nowhere.
-  const auto next = [&](int size_x, int size_y, int& x, int& y) {
-    x = (at_x += step_x) >> 8;
-    y = (at_y += step_y) >> 8;
+  const auto next = [&](int i, int size_x, int size_y, int& x, int& y) {
+    if (!matrix_step(background, line, i, at_x, at_y, step_x, step_y, x, y)) return false;
     if (repeated) {
       x &= size_x - 1;
       y &= size_y - 1;
@@ -1141,7 +1187,7 @@ void DisplayEngine::draw_extended(unsigned background, int line) {
                          wide.data == data && wide.pixels->size() == static_cast<std::size_t>(256) * 2 * kSideColumns;
     for (int i = 0; i < columns_; ++i) {
       int x, y;
-      if (!next(size_x, size_y, x, y)) {
+      if (!next(i, size_x, size_y, x, y)) {
         if (!goes_on) continue;
         // The column of the capture's sides, and its row.
         int column = -1, row = 0;
@@ -1177,7 +1223,7 @@ void DisplayEngine::draw_extended(unsigned background, int line) {
     for (int i = 0; i < columns_; ++i) {
       const int picture_x = (at_x + step_x) >> 8;
       int x, y;
-      if (!next(size, size, x, y)) continue;
+      if (!next(i, size, size, x, y)) continue;
       const u32 entry = read(map + static_cast<u32>((y / 8) * (size / 8) + x / 8) * 2, 2);
       if (extended && !slot_there) continue;
       u32 number;

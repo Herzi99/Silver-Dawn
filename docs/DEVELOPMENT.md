@@ -1040,7 +1040,24 @@ picture is the DS's, pixel for pixel (`bd_gpu_tests` compares them).
   edge texels are not drawn out into streaks. One stretched further (a
   band's shading) goes on. A see-through textured one (a glow or sparkle
   over a picture, as in the story) stays as on the DS: alone on the dark
-  sides it showed as coloured blotches.
+  sides it showed as coloured blotches. But one the game made past both of
+  the DS's sides, over a scene with perspective that goes on at the sides
+  (`GeometryEngine::widen_layers`: the frame's see-through pieces of one
+  texture, palette and polygon number, together past the left and the
+  right edge), is drawn as far as the wide view, as the game made it: the
+  tinted lens of Reveal (Suche in German) is a fan of such pieces from the
+  screen's middle out to a ring past its corners, and stopped at the DS's
+  edges.
+- *A frame around the screen* (`WideHud::plan_2d`, with *Widescreen HUD:
+  Wide*): a background with a pixel all along the screen's four edges and
+  none in its middle (the mirror's frame that a field Psynergy, the game's
+  ability 220, Offenbarung in German, shows over the field, background 2
+  through its matrix) has its left and right parts moved to the sides; its
+  top and bottom bars go on between as the bar's column next to each part
+  (`HudPlan::add_repeat`: a straight moulding, the same down each column),
+  and the field shows through the middle and the sides. The HUD's moves
+  work on backgrounds through a matrix too (`DisplayEngine::matrix_step`,
+  `through_matrix` in `engine2d.frag`).
 - *Texels of flat polygons where the DS takes them* (`scene.frag`,
   `HardwareScene::kFlat`): the DS takes a pixel's texel at the pixel's top
   left corner; the graphics hardware above 1x at points inside it. For a
