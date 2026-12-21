@@ -171,6 +171,16 @@ bool QuickHealSlot::find(const GuestMemory& video, Found& found) const {
   return false;
 }
 
+bool QuickHealSlot::element(const GuestMemory& video, int& x0, int& y0, int& x1, int& y1) const {
+  Found found;
+  if (!find(video, found)) return false;
+  x0 = std::max(0, found.x);
+  y0 = std::max(0, found.y);
+  x1 = std::min(256, found.x + kFrameWidth);
+  y1 = std::min(192, found.y + kFrameHeight);
+  return x0 < x1 && y0 < y1;
+}
+
 bool QuickHealSlot::palette_free(const GuestMemory& video) const {
   for (unsigned k = 0; k < kMostIconColours; ++k) {
     const std::uint16_t c = half(video, kSpritePalette + 2 * (kFirstColour + k));
