@@ -151,7 +151,8 @@ std::filesystem::path release_library_path(const std::filesystem::path& user_dat
 }
 
 std::filesystem::path release_code_path(const std::filesystem::path& user_data, std::string_view game_code) {
-  // The European release's keeps the name it always had.
+  // both-releases: each release has its own file; the European one keeps
+  // the name it always had, the American one's is named by its game code.
   if (game_code == "BO5P") return user_data / "game" / "release-code.bin";
   return user_data / "game" / ("release-code-" + std::string(game_code) + ".bin");
 }
