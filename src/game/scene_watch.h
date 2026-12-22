@@ -11,10 +11,11 @@
 // only file (the scene test leaves only it), so each A goes on with it.
 //
 // The scene: the recording begins once the field, with the party's
-// character and a saved game loaded (the first character's name in the
-// game's state, cleared at the start: the title's 3D backdrop is a field
-// with the party's characters too), has been the game's scene for
-// kFieldFrames in a row. Whether
+// character, has been the game's scene for kFieldFrames in a row; going
+// through the title, only after the title was seen (the state's place,
+// kAreaOffset, is 0 there) from kTitleFrom on: the company's logo and the
+// opening before it run as a field too (in place 1, with the state's
+// defaults). Whether
 // the player has control is told by the field's control function, which
 // only runs then (ControlProbe below; the same sign as game/stick_walk.h
 // uses). Once it has not run for kSceneFrames (the scene runs), it running
@@ -47,6 +48,7 @@ class ControlProbe {
  public:
   struct Seen {
     bool on_field = false;  // The field is the game's scene, with the party's character.
+    bool no_game = false;   // The state's place is 0 (the title).
     bool control_ran = false;
   };
   // Once a frame, before the game's next.
@@ -63,6 +65,8 @@ class SceneWatch {
   static constexpr std::uint64_t kTitleFrom = 520, kTitleEvery = 100;
   static constexpr int kPressFrames = 4;
   static constexpr int kFieldFrames = 4;
+  // In the game's state: its place (area; 16-bit).
+  static constexpr std::uint32_t kAreaOffset = 0x2C00;
   static constexpr int kSceneFrames = 30, kControlFrames = 20, kTailFrames = 40;
   static constexpr int kNoSceneFrames = 600;
   static constexpr int kQuietFrames = 12;
@@ -81,6 +85,7 @@ class SceneWatch {
     bool on_field = false;
     bool control_ran = false;
     bool text_changed = false;
+    bool no_game = false;  // The title (ControlProbe::Seen).
   };
 
   enum class End {
@@ -114,6 +119,7 @@ class SceneWatch {
   bool scene_seen_ = false;
   int without_control_ = 0, with_control_ = 0;
   int title_presses_ = 0;
+  bool title_seen_ = false;
   int field_frames_ = 0;  // Frames of the field in a row, before the start.
   // Text: the press held (until this frame), the last change, the first
   // change of the typing, whether something changed since the last press.

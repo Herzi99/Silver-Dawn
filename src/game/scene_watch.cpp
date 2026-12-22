@@ -20,12 +20,14 @@ ControlProbe::Seen ControlProbe::frame(GuestMemory& memory) {
     if (in_main(scene) && game->is_field_table(memory.read32(scene))) {
       const std::uint32_t at = game->state + StickWalk::kCharacterOffset;
       const std::uint32_t number = (memory.read32(at & ~3u) >> ((at & 2) * 8)) & 0xFFFF;
-      // And a saved game is loaded: the game's state (cleared at the start)
-      // holds the first character's name. The title's 3D backdrop is a
-      // field with the party's characters too.
-      seen.on_field = number < StickWalk::kCharacterCount && in_main(memory.read32(game->characters + 4 * number)) &&
-                      memory.read32(game->first_name()) != 0;
+      seen.on_field = number < StickWalk::kCharacterCount && in_main(memory.read32(game->characters + 4 * number));
     }
+  }
+  // No game: the state's place is 0 at the title (1 in the company's logo
+  // and the opening, which run as a field).
+  if (const GameAddresses* game = game_addresses(memory)) {
+    const std::uint32_t at = game->state + SceneWatch::kAreaOffset;
+    seen.no_game = ((memory.read32(at & ~3u) >> ((at & 2) * 8)) & 0xFFFF) == 0;
   }
   const std::uint32_t control = seen.on_field ? StickWalk::field_control(memory) : 0;
   if (control == 0) {
@@ -52,8 +54,9 @@ std::uint32_t SceneWatch::frame(const Frame& f) {
   std::uint32_t buttons = now < pressed_until_ ? pressed_button_ : 0;
 
   if (started_ == 0) {
+    if (f.no_game && now >= kTitleFrom) title_seen_ = true;
     field_frames_ = f.on_field ? field_frames_ + 1 : 0;
-    if (field_frames_ < kFieldFrames) {
+    if (field_frames_ < kFieldFrames || (options_.through_title && !title_seen_)) {
       if (options_.through_title && buttons == 0 && now >= kTitleFrom && (now - kTitleFrom) % kTitleEvery == 0)
         buttons = press(now, title_presses_++ == 0 ? kStart : kA);
       return buttons;

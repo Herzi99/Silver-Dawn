@@ -111,7 +111,7 @@ std::uint32_t SceneRecorder::frame(nds::Console& console, game::GuestMemory& mem
     const bool changed = layers != layers_;
     layers_ = layers;
     const bool was = watch_.recording();
-    buttons = watch_.frame({number, seen.on_field, seen.control_ran, changed});
+    buttons = watch_.frame({number, seen.on_field, seen.control_ran, changed, seen.no_game});
     recording_ = watch_.recording();
     if (recording_ && !was) log::info("record", "the field is up: recording from frame " + std::to_string(number));
     if (watch_.end() != game::SceneWatch::End::None) done_ = true;
