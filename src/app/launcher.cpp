@@ -1382,27 +1382,33 @@ void Launcher::draw_update_popup() {
   const float width = std::min(view->Size.x * 0.84f, std::max(em * 34, row + padding.x * 2 + em * 0.5f));
   ImGui::SetNextWindowPos(view->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, view->Size.y * 0.9f));
+  // A scrollbar only where what it holds did not fit the last frame (a very
+  // small window). ImGui would otherwise keep the one it gives the popup's
+  // first frame, before its height is known, and the buttons and the text
+  // would wrap short of the right edge.
+  const ImGuiWindow* last = ImGui::FindWindowByName("newer version");
+  const bool fits = last != nullptr && last->ContentSize.y + padding.y * 2 <= view->Size.y * 0.9f;
   ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0.0f, 0.0f, 0.0f, 0.45f));
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, padding);
+  if (look() != nullptr) {
+    // A card of parchment in its brown frame, as the pages' are: the
+    // popup's own background, so that a scrollbar is drawn on it.
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, menu::colour::kPaper);
+    ImGui::PushStyleColor(ImGuiCol_Border, menu::colour::kPaperEdge);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, em * 0.8f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, std::max(2.0f, std::floor(em / 6)));
+  }
   const bool open = ImGui::BeginPopupModal("newer version", nullptr,
                                            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
                                                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
-                                               (look() != nullptr ? ImGuiWindowFlags_NoBackground : 0));
+                                               (fits ? ImGuiWindowFlags_NoScrollbar : 0));
+  if (look() != nullptr) {
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(2);
+  }
   ImGui::PopStyleVar();
   ImGui::PopStyleColor();
   if (!open) return;
-  if (look() != nullptr) {
-    // A card of parchment in its brown frame, as the pages' are.
-    const ImVec2 min = ImGui::GetWindowPos();
-    const ImVec2 max(min.x + ImGui::GetWindowSize().x, min.y + ImGui::GetWindowSize().y);
-    ImDrawList* list = ImGui::GetWindowDrawList();
-    const float edge = std::max(2.0f, std::floor(em / 6));
-    list->PushClipRectFullScreen();
-    list->AddRectFilled(min, max, ImGui::GetColorU32(menu::colour::kPaper), em * 0.8f);
-    list->AddRect(ImVec2(min.x + edge / 2, min.y + edge / 2), ImVec2(max.x - edge / 2, max.y - edge / 2),
-                  ImGui::GetColorU32(menu::colour::kPaperEdge), em * 0.8f, 0, edge);
-    list->PopClipRect();
-  }
   // What is in it lies on that parchment: dark text, as on the pages' cards.
   menu::begin_card(look(), menu::Card::Inside);
   menu::title(look(), "NEW VERSION");
