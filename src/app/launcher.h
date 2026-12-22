@@ -58,6 +58,7 @@
 #include "app/settings_book.h"
 #include "app/update_check.h"
 #include "app/mod_install.h"
+#include "app/patch_rom_search.h"
 #include "rom/rom.h"
 #include "ui/build_progress.h"
 #include "ui/save_summary.h"
@@ -100,14 +101,39 @@ class Launcher {
   // a ROM is chosen and its game built if it is not yet; a patch (.xdelta) is
   // applied to the chosen ROM first.
   void take_file(const std::filesystem::path& path);
-  void apply_patch(const std::filesystem::path& patch);
+  // A patch applied to the chosen ROM, or, where it does not fit, to the
+  // ROM it was made from, looked for among the player's ROMs (patch_rom_search.h);
+  // `rom` is the one the player chose for it (the button under a patch that
+  // fit none). Where none fits, the result says what it needs, with that
+  // button (pending_patch_).
+  void apply_patch(const std::filesystem::path& patch, const std::optional<std::filesystem::path>& rom = {});
   // A mod package of Silver Dusk (app/mod_install.h): the patch for the
   // player's release applied to their clean ROM, the mod remembered with its
-  // release (mods.txt), chosen and set up as a patch is.
-  void install_package(const std::filesystem::path& path);
+  // release (mods.txt), chosen and set up as a patch is. The clean ROM is
+  // looked for as a patch's ROM is, of the other release too where the mod
+  // has no patch for the player's; `rom` as above.
+  void install_package(const std::filesystem::path& path, const std::optional<std::filesystem::path>& rom = {});
   // The player's unchanged ROM of a release ("EU", "US"): the chosen one or
   // one of the games known, checked by its SHA-1. Nothing if there is none.
   std::optional<std::filesystem::path> clean_rom_of(const std::string& release);
+  // The ROMs a patch from `patch_folder` may have been made from
+  // (patch_rom_candidates): the one the chosen ROM was made from, the games
+  // known, the ROMs mods were made from before, and the ROMs in the chosen
+  // ROM's folder and the patch's.
+  std::vector<std::filesystem::path> rom_candidates(const std::filesystem::path& patch_folder,
+                                                    const std::filesystem::path& except);
+  // `patched` was made from `source`: kept in rom_sources.txt.
+  void remember_source(const std::filesystem::path& patched, const std::filesystem::path& source);
+  // Whether the chosen ROM is already changed (not an unchanged dump).
+  bool chosen_rom_changed();
+  // "the unchanged European ROM (BO5P)", in the player's language.
+  static std::string unchanged_rom_text(std::string_view release);
+  // "The ROM set up (...) is already changed ..." or which release it is,
+  // when that is why a patch does not fit; empty otherwise.
+  std::string chosen_rom_text(std::string_view needed_release);
+  // The button under a patch that fit none of the player's ROMs: a ROM
+  // chosen for it.
+  void draw_patch_rom_button();
   // The mod installed or updated: remembered, chosen and set up.
   void installed_mod(const ui::InstalledMod& mod);
   // Update of an installed mod: its newer patch downloaded (after the click),
@@ -354,7 +380,12 @@ class Launcher {
   std::uint64_t town_checked_at_ = 0;
   std::string patch_result_;  // What became of the last patch given.
   std::vector<ui::InstalledMod> installed_mods_;           // mods.txt.
-  std::map<std::filesystem::path, std::string> clean_sha1_;  // ROMs checked in this run, by path.
+  RomHashes rom_hashes_;                                     // SHA-1 of ROMs read in this run.
+  RomSources rom_sources_;                                   // rom_sources.txt.
+  // A patch or mod package that fit none of the player's ROMs: the next ROM
+  // chosen with the button under it is the one it is applied to.
+  std::optional<std::filesystem::path> pending_patch_;
+  bool dialog_for_patch_ = false;  // The file dialog open is for pending_patch_.
   std::optional<ui::ModUpdateFound> mod_updating_;          // The update being downloaded.
   std::string mod_update_result_;
   bool mod_update_failed_ = false;

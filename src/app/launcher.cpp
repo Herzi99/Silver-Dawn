@@ -50,6 +50,7 @@ Launcher::Launcher(App& app) : app_(app) {
   if (Result<std::filesystem::path> self = platform::executable_path(); self) program_ = self.value();
   // Read before a ROM is chosen, which puts it first in the list.
   games_ = read_known_games(known_games_file(app_.user_data));
+  rom_sources_ = read_rom_sources(rom_sources_file(app_.user_data));
   const std::string remembered = app_.settings.value(ui::key::kRom);
   if (!remembered.empty()) choose_rom(from_utf8(remembered));
   builder_ = find_builder();
@@ -108,6 +109,7 @@ Launcher::Launcher(App& app) : app_(app) {
             : wanted == "debug"    ? Page::Debug
             : wanted == "news"     ? Page::WhatsNew
                                    : Page::Play;
+    if (!app_.options.launcher_file.empty()) rom_asked_ = from_utf8(app_.options.launcher_file);
     // For looking at it: as after an update, with this version's changes.
     if (page_ == Page::WhatsNew && !app_.whats_new.plan.show) {
       app_.whats_new.plan = whats_new_view();
@@ -249,6 +251,7 @@ void Launcher::take_file(const std::filesystem::path& path) {
     return;
   }
   patch_result_.clear();
+  pending_patch_.reset();
   choose_rom(path);
   build_if_needed();
 }
@@ -268,58 +271,161 @@ void Launcher::build_if_needed() {
   start_build();
 }
 
-void Launcher::apply_patch(const std::filesystem::path& patch) {
+void Launcher::apply_patch(const std::filesystem::path& patch, const std::optional<std::filesystem::path>& rom) {
   patch_failed_ = true;
-  if (!rom_check_.ok) {
-    constexpr const char* kText = "Choose the ROM first: the patch {0} is applied to it.";
-    patch_result_ = i18n::trf(kText, {utf8(patch.filename())});
-    log::warning("launcher", i18n::fill(kText, {utf8(patch.filename())}));
-    return;
-  }
-  if (const std::string problem = patch_base_problem(game_code_, code_id_); !problem.empty()) {
-    constexpr const char* kText = "The patch {0} was not applied: {1}.";
-    patch_result_ = i18n::trf(kText, {utf8(patch.filename()), problem});
-    log::warning("launcher", i18n::fill(kText, {utf8(patch.filename()), problem}));
-    return;
-  }
+  pending_patch_.reset();
+  const std::string file = utf8(patch.filename());
+  const auto failed = [&](const char* text, std::initializer_list<std::string_view> arguments) {
+    patch_result_ = i18n::trf(text, arguments);
+    log::warning("launcher", i18n::fill(text, arguments));
+  };
+  const auto applied = [&](const std::filesystem::path& source, const std::filesystem::path& written) {
+    patch_failed_ = false;
+    remember_source(written, source);
+    choose_rom(written);
+    build_if_needed();
+  };
   std::filesystem::path written;
   std::string error;
-  if (!write_patched_rom(rom_, patch, written, error)) {
-    constexpr const char* kText = "The patch {0} could not be applied: {1}.";
-    patch_result_ = i18n::trf(kText, {utf8(patch.filename()), error});
-    log::warning("launcher", i18n::fill(kText, {utf8(patch.filename()), error}));
+  // A ROM the player chose for this patch: applied to it, or why not.
+  if (rom) {
+    if (!write_patched_rom(*rom, patch, written, error)) {
+      failed("The patch {0} could not be applied: {1}.", {file, error});
+      pending_patch_ = patch;
+      return;
+    }
+    constexpr const char* kApplied = "The patch {0} is applied: {1}.";
+    patch_result_ = i18n::trf(kApplied, {file, utf8(written.filename())});
+    log::info("launcher", i18n::fill(kApplied, {file, utf8(written.filename())}));
+    applied(*rom, written);
     return;
   }
-  patch_failed_ = false;
-  constexpr const char* kApplied = "The patch {0} is applied: {1}.";
-  patch_result_ = i18n::trf(kApplied, {utf8(patch.filename()), utf8(written.filename())});
-  log::info("launcher", i18n::fill(kApplied, {utf8(patch.filename()), utf8(written.filename())}));
-  choose_rom(written);
-  build_if_needed();
+  // The chosen ROM first, as the player meant it.
+  bool tried = false;
+  if (rom_check_.ok && patch_base_problem(game_code_, code_id_).empty()) {
+    tried = true;
+    if (write_patched_rom(rom_, patch, written, error)) {
+      constexpr const char* kApplied = "The patch {0} is applied: {1}.";
+      patch_result_ = i18n::trf(kApplied, {file, utf8(written.filename())});
+      log::info("launcher", i18n::fill(kApplied, {file, utf8(written.filename())}));
+      applied(rom_, written);
+      return;
+    }
+    log::info("launcher", "the patch " + file + " does not fit the chosen ROM (" + error +
+                              "): looking for the ROM it was made from");
+  }
+  // It fits only the ROM it was made from: one of the player's others,
+  // often the unchanged ROM next to a mod's.
+  std::vector<std::uint8_t> delta, patched;
+  {
+    std::ifstream in(patch, std::ios::binary);
+    delta.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  }
+  const std::vector<std::filesystem::path> candidates = rom_candidates(patch.parent_path(), tried ? rom_ : std::filesystem::path());
+  log::info("launcher", "the patch " + file + " is tried on " + std::to_string(candidates.size()) + " other ROMs");
+  if (const std::optional<std::filesystem::path> source = rom_for_vcdiff(candidates, delta, patched)) {
+    if (!write_patched_rom_bytes(*source, patch, patched, written, error)) {
+      failed("The patch {0} could not be applied: {1}.", {file, error});
+      return;
+    }
+    constexpr const char* kFound = "The patch {0} was not made from the ROM set up but from {1}, found among your "
+                                   "ROMs: the mod is made from it, and it stays unchanged: {2}.";
+    patch_result_ = i18n::trf(kFound, {file, utf8(source->filename()), utf8(written.filename())});
+    log::info("launcher", i18n::fill(kFound, {file, utf8(source->filename()), utf8(written.filename())}) + " (" +
+                              utf8(*source) + ")");
+    applied(*source, written);
+    return;
+  }
+  // None fits: what it needs, in words, and a button to choose that ROM.
+  const std::string named = release_named_by(patch);
+  std::string text = named.empty()
+                         ? i18n::trf("The patch {0} fits none of your ROMs: it needs the ROM it was made from, "
+                                     "unchanged or changed as it was then.",
+                                     {file})
+                         : i18n::trf("The patch {0} fits none of your ROMs: it needs the ROM it was made from, most "
+                                     "likely {1}.",
+                                     {file, unchanged_rom_text(named)});
+  std::string log_text = named.empty() ? i18n::fill("The patch {0} fits none of your ROMs: it needs the ROM it was "
+                                                    "made from, unchanged or changed as it was then.",
+                                                    {file})
+                                       : i18n::fill("The patch {0} fits none of your ROMs: it needs the ROM it was "
+                                                    "made from, most likely {1}.",
+                                                    {file, "the unchanged " + named + " ROM"});
+  if (const std::string chosen = chosen_rom_text(named); !chosen.empty()) text += " " + chosen;
+  text += " ";
+  text += i18n::tr("Choose that ROM with the button below; it stays unchanged.");
+  patch_result_ = text;
+  log::warning("launcher", log_text + " (tried " + std::to_string(candidates.size() + (tried ? 1 : 0)) + " ROMs)");
+  pending_patch_ = patch;
+}
+
+std::vector<std::filesystem::path> Launcher::rom_candidates(const std::filesystem::path& patch_folder,
+                                                            const std::filesystem::path& except) {
+  std::vector<std::filesystem::path> first;
+  if (rom_check_.ok) {
+    if (const std::optional<std::filesystem::path> source = source_of(rom_sources_, rom_)) first.push_back(*source);
+    first.push_back(rom_);
+  }
+  // The ROMs mods were made from before, and the unchanged ROMs known:
+  // most patches are made from one of them.
+  for (const auto& [patched, source] : rom_sources_) first.push_back(source);
+  for (const KnownGame& game : games_)
+    if (game.code_id == kReleaseCode || game.code_id == kAmericanReleaseCode) first.push_back(game.rom);
+  for (const KnownGame& game : games_) first.push_back(game.rom);
+  std::vector<std::filesystem::path> folders;
+  if (!rom_.empty()) folders.push_back(rom_.parent_path());
+  folders.push_back(patch_folder);
+  return patch_rom_candidates(first, folders, except);
+}
+
+void Launcher::remember_source(const std::filesystem::path& patched, const std::filesystem::path& source) {
+  if (patched == source) return;
+  rom_sources_ = with_rom_source(rom_sources_, patched, source);
+  if (!app_.user_data.empty() && !write_rom_sources(rom_sources_file(app_.user_data), rom_sources_))
+    log::warning("launcher", "the list of the ROMs mods were made from could not be written");
+}
+
+bool Launcher::chosen_rom_changed() {
+  if (!rom_check_.ok) return false;
+  if (mod_ || (code_id_ != kReleaseCode && code_id_ != kAmericanReleaseCode)) return true;
+  return ui::release_of_clean_sha1(rom_hashes_.sha1(rom_)).empty();
+}
+
+std::string Launcher::unchanged_rom_text(std::string_view release) {
+  return release == "US" ? i18n::tr("the unchanged American ROM (BO5E)") : i18n::tr("the unchanged European ROM (BO5P)");
+}
+
+std::string Launcher::chosen_rom_text(std::string_view needed_release) {
+  if (!rom_check_.ok) return {};
+  const std::string name = utf8(rom_.filename());
+  const std::string release = ui::release_of_game(game_code_);
+  if (!needed_release.empty() && release != needed_release)
+    return release == "US" ? i18n::trf("The ROM set up ({0}) is the American release (BO5E).", {name})
+                           : i18n::trf("The ROM set up ({0}) is the European release (BO5P).", {name});
+  if (chosen_rom_changed()) return i18n::trf("The ROM set up ({0}) is already changed: it is a mod's ROM.", {name});
+  return {};
+}
+
+void Launcher::draw_patch_rom_button() {
+  if (!pending_patch_) return;
+  ImGui::BeginDisabled(dialog_open() || building() || rebuilding());
+  if (button("Choose the ROM for this patch...")) {
+    dialog_for_patch_ = true;
+    choose_file(false);
+  }
+  explain("Choose the ROM the patch was made from: the mod is made from it, and it stays unchanged.");
+  ImGui::EndDisabled();
 }
 
 std::optional<std::filesystem::path> Launcher::clean_rom_of(const std::string& release) {
-  std::vector<std::filesystem::path> candidates;
-  if (rom_check_.ok && ui::release_of_game(game_code_) == release) candidates.push_back(rom_);
-  for (const KnownGame& game : games_)
-    if (ui::release_of_game(game.game_code) == release &&
-        (game.code_id == kReleaseCode || game.code_id == kAmericanReleaseCode))
-      candidates.push_back(game.rom);
-  for (const std::filesystem::path& rom : candidates) {
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(rom, ec)) continue;
-    auto known = clean_sha1_.find(rom);
-    if (known == clean_sha1_.end()) {
-      const std::optional<std::string> sha1 = sha1_of_file(rom);
-      known = clean_sha1_.emplace(rom, sha1.value_or(std::string())).first;
-    }
-    if (ui::release_of_clean_sha1(known->second) == release) return rom;
-  }
-  return std::nullopt;
+  if (release != "EU" && release != "US") return std::nullopt;
+  const std::string_view sha1 = release == "US" ? ui::kCleanAmericaSha1 : ui::kCleanEuropeSha1;
+  return rom_with_sha1(rom_candidates({}, {}), sha1, release == "US" ? "BO5E" : "BO5P", rom_hashes_);
 }
 
-void Launcher::install_package(const std::filesystem::path& path) {
+void Launcher::install_package(const std::filesystem::path& path, const std::optional<std::filesystem::path>& rom) {
   patch_failed_ = true;
+  pending_patch_.reset();
   const std::string file = utf8(path.filename());
   const auto failed = [&](const char* text, std::initializer_list<std::string_view> arguments) {
     patch_result_ = i18n::trf(text, arguments);
@@ -336,38 +442,108 @@ void Launcher::install_package(const std::filesystem::path& path) {
   std::string release = rom_check_.ok ? ui::release_of_game(game_code_) : std::string();
   for (const KnownGame& game : games_)
     if (release.empty()) release = ui::release_of_game(game.game_code);
-  if (release.empty()) {
-    failed("Choose your ROM first: the mod {0} is made from it.", {mod.name});
-    return;
-  }
-  const ui::ModPatch* patch = ui::patch_for_release(mod, release);
-  if (patch == nullptr) {
-    failed("The mod {0} has no patch for your ROM ({1}): it was made for {2} only.",
-           {mod.name, release, ui::releases_text(mod)});
-    return;
+  const ui::ModPatch* patch = nullptr;
+  std::optional<std::filesystem::path> clean;
+  if (rom) {
+    // The ROM the player chose for it: the patch of its release, if it is
+    // the ROM that patch is made from.
+    const std::string chosen_release = ui::release_of_game(dark_dawn_rom_code(*rom));
+    patch = ui::patch_for_release(mod, chosen_release);
+    if (patch == nullptr) {
+      failed("The mod {0} has no patch for your ROM ({1}): it was made for {2} only.",
+             {mod.name, chosen_release.empty() ? utf8(rom->filename()) : chosen_release, ui::releases_text(mod)});
+      pending_patch_ = path;
+      return;
+    }
+    if (rom_hashes_.sha1(*rom) != patch->source) {
+      constexpr const char* kText = "{0} is not the ROM the mod {1} is made from: it needs {2}.";
+      patch_result_ = i18n::trf(kText, {utf8(rom->filename()), mod.name, unchanged_rom_text(patch->release)});
+      log::warning("launcher", i18n::fill(kText, {utf8(rom->filename()), mod.name, "the unchanged " + patch->release + " ROM"}));
+      pending_patch_ = path;
+      return;
+    }
+    clean = rom;
+  } else {
+    // The patch of the player's release first, then the others the mod
+    // has: each from the ROM its manifest names (its SHA-1), looked for
+    // among the player's ROMs.
+    std::vector<const ui::ModPatch*> order;
+    if (const ui::ModPatch* mine = ui::patch_for_release(mod, release)) order.push_back(mine);
+    for (const ui::ModPatch& p : mod.patches)
+      if (std::find(order.begin(), order.end(), &p) == order.end()) order.push_back(&p);
+    const std::vector<std::filesystem::path> candidates = rom_candidates(path.parent_path(), {});
+    for (const ui::ModPatch* p : order) {
+      if ((clean = rom_with_sha1(candidates, p->source, p->game, rom_hashes_))) {
+        patch = p;
+        break;
+      }
+    }
+    if (!clean) {
+      const ui::ModPatch* mine = ui::patch_for_release(mod, release);
+      const ui::ModPatch* needed = mine != nullptr ? mine : mod.patches.empty() ? nullptr : &mod.patches.front();
+      if (needed == nullptr) {
+        failed("The mod {0} has no patch for your ROM ({1}): it was made for {2} only.",
+               {mod.name, release, ui::releases_text(mod)});
+        return;
+      }
+      std::string text, log_text;
+      if (mine != nullptr || release.empty()) {
+        constexpr const char* kText = "The mod {0} is made from {1}, and none of your ROMs is that one.";
+        text = i18n::trf(kText, {mod.name, unchanged_rom_text(needed->release)});
+        log_text = i18n::fill(kText, {mod.name, "the unchanged " + needed->release + " ROM"});
+      } else {
+        constexpr const char* kText = "The mod {0} has a patch for {1} only: it needs {2}.";
+        text = i18n::trf(kText, {mod.name, ui::releases_text(mod), unchanged_rom_text(needed->release)});
+        log_text = i18n::fill(kText, {mod.name, ui::releases_text(mod), "the unchanged " + needed->release + " ROM"});
+      }
+      if (const std::string chosen = chosen_rom_text(needed->release); !chosen.empty()) text += " " + chosen;
+      text += " ";
+      text += i18n::tr("Choose that ROM with the button below; it stays unchanged.");
+      patch_result_ = text;
+      log::warning("launcher", log_text);
+      pending_patch_ = path;
+      return;
+    }
   }
   const auto bytes = package.files.find(patch->file);
   if (bytes == package.files.end()) {
     failed("The package of {0} lacks its patch for your ROM ({1}).", {mod.name, patch->file});
     return;
   }
-  const std::optional<std::filesystem::path> clean = clean_rom_of(release);
-  if (!clean) {
-    failed("The mod {0} is made from the unchanged ROM ({1}), which is not among your games: choose it on the Play "
-           "page, then the mod again.",
-           {mod.name, patch->game});
-    return;
+  // Next to the unchanged ROM, named after the patch; a ROM of that name
+  // that is not this mod's (another mod's, or one built in Silver Dusk) is
+  // left as it is, the mod's written beside it.
+  std::filesystem::path out = mod_rom_path(*clean, *patch);
+  {
+    const auto ours = [&](const std::filesystem::path& p) {
+      for (const ui::InstalledMod& m : installed_mods_)
+        if (m.id == mod.id && m.rom == p) return true;
+      return false;
+    };
+    std::error_code ec;
+    const std::filesystem::path first = out;
+    for (int n = 2; n < 100 && std::filesystem::exists(out, ec) && !ours(out) && rom_hashes_.sha1(out) != patch->target; ++n)
+      out = first.parent_path() / from_utf8(utf8(first.stem()) + " (" + std::to_string(n) + ").nds");
   }
-  const std::filesystem::path out = mod_rom_path(*clean, *patch);
   if (!install_mod_patch(*clean, *patch, bytes->second, out, error)) {
     failed("The mod {0} could not be installed: {1}.", {mod.name, error});
     return;
   }
   patch_failed_ = false;
-  constexpr const char* kInstalled = "The mod {0} {1} is installed for your ROM ({2}): {3}.";
-  patch_result_ = i18n::trf(kInstalled, {mod.name, mod.version, release, utf8(out.filename())});
-  log::info("launcher", i18n::fill(kInstalled, {mod.name, mod.version, release, utf8(out.filename())}));
-  installed_mod(ui::InstalledMod{mod.id, mod.version, release, mod.update, mod.name, out, mod.kind});
+  remember_source(out, *clean);
+  const bool elsewhere = !rom_check_.ok || *clean != rom_;
+  if (elsewhere && !rom) {
+    constexpr const char* kFound = "The mod {0} {1} is installed, made from {2}, found among your ROMs (it stays "
+                                   "unchanged): {3}.";
+    patch_result_ = i18n::trf(kFound, {mod.name, mod.version, utf8(clean->filename()), utf8(out.filename())});
+    log::info("launcher", i18n::fill(kFound, {mod.name, mod.version, utf8(clean->filename()), utf8(out.filename())}) +
+                              " (" + utf8(*clean) + ")");
+  } else {
+    constexpr const char* kInstalled = "The mod {0} {1} is installed for your ROM ({2}): {3}.";
+    patch_result_ = i18n::trf(kInstalled, {mod.name, mod.version, patch->release, utf8(out.filename())});
+    log::info("launcher", i18n::fill(kInstalled, {mod.name, mod.version, patch->release, utf8(out.filename())}));
+  }
+  installed_mod(ui::InstalledMod{mod.id, mod.version, patch->release, mod.update, mod.name, out, mod.kind});
   if (mod.kind == "story") page_ = Page::Mods;  // Where it offers to go on from the original's save.
 }
 
@@ -733,7 +909,17 @@ LauncherChoice Launcher::run() {
       chosen.swap(dialog_->path);
       dialog_error.swap(dialog_->error);
     }
-    if (chosen) take_file(from_utf8(*chosen));
+    if (chosen) {
+      // The ROM chosen for a patch that fit none of the player's ROMs.
+      if (dialog_for_patch_ && pending_patch_) {
+        const std::filesystem::path patch = *pending_patch_;
+        if (is_mod_package(patch)) install_package(patch, from_utf8(*chosen));
+        else apply_patch(patch, from_utf8(*chosen));
+      } else {
+        take_file(from_utf8(*chosen));
+      }
+    }
+    if (!dialog_open()) dialog_for_patch_ = false;
     if (!dialog_error.empty()) log::warning("launcher", "the file dialog: " + dialog_error);
     if (rom_asked_) {
       const std::filesystem::path asked = *rom_asked_;
@@ -1169,6 +1355,7 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
   }
   menu::end_card(look());
   if (!patch_result_.empty()) menu::result(look(), !patch_failed_, patch_result_);
+  draw_patch_rom_button();
   if (!save_result_.empty()) menu::result(look(), !save_failed_, save_result_);
   draw_status();
   ImGui::EndChild();
@@ -1601,6 +1788,7 @@ void Launcher::draw_rom_chooser() {
   note("Your own copy of Golden Sun: Dark Dawn, a .nds file. Drop it on this window, or a patch (.xdelta) for it "
        "after it: the patched game is made, set up and played.");
   if (!patch_result_.empty()) coloured(!patch_failed_, patch_result_);
+  draw_patch_rom_button();
   if (!save_result_.empty()) coloured(!save_failed_, save_result_);
   // A game with no save yet can take over the one of the game played before
   // (a mod changed again, a newer version of a mod).
@@ -2003,6 +2191,7 @@ void Launcher::draw_mods() {
   explain("Choose a mod's patch (.xdelta) or its package (.sdmod, with the patches for the European and the American "
           "ROM): the one for your ROM is taken.");
   if (!patch_result_.empty()) menu::result(look(), !patch_failed_, patch_result_);
+  draw_patch_rom_button();
   menu::end_card(look());
   ImGui::EndChild();
   if (beside) ImGui::SameLine(0.0f, em);
