@@ -366,12 +366,12 @@ std::vector<std::filesystem::path> Launcher::rom_candidates(const std::filesyste
     if (const std::optional<std::filesystem::path> source = source_of(rom_sources_, rom_)) first.push_back(*source);
     first.push_back(rom_);
   }
-  // The unchanged ROMs first: most patches are made from one.
+  // The ROMs mods were made from before, and the unchanged ROMs known:
+  // most patches are made from one of them.
+  for (const auto& [patched, source] : rom_sources_) first.push_back(source);
   for (const KnownGame& game : games_)
     if (game.code_id == kReleaseCode || game.code_id == kAmericanReleaseCode) first.push_back(game.rom);
   for (const KnownGame& game : games_) first.push_back(game.rom);
-  // And the ROMs the launcher made mods from before.
-  for (const auto& [patched, source] : rom_sources_) first.push_back(source);
   std::vector<std::filesystem::path> folders;
   if (!rom_.empty()) folders.push_back(rom_.parent_path());
   folders.push_back(patch_folder);
