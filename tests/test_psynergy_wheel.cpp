@@ -129,6 +129,9 @@ TEST(psynergy_wheel_says_why_it_waits) {
   PsynergyWheel::Readiness battle = r;
   battle.battle = true;
   CHECK(PsynergyWheel::waits(battle) != nullptr);
+  PsynergyWheel::Readiness menu = r;
+  menu.menu = true;
+  CHECK(PsynergyWheel::waits(menu) != nullptr);
   PsynergyWheel::Readiness scene = r;
   scene.field = false;
   CHECK(PsynergyWheel::waits(scene) != nullptr);
