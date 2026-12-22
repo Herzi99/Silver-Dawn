@@ -1396,6 +1396,26 @@ struct SwitchedState {
 
 }  // namespace
 
+ImRect glide_rect(const char* id, const ImRect& target) {
+  struct RectState {
+    motion::Tween x0, y0, x1, y1;
+    bool placed = false;
+  };
+  static motion::States<RectState> states;
+  float dt = 0.0f;
+  bool fresh = false;
+  RectState& st = state_of(states, ImGui::GetID(id), dt, fresh);
+  if (!st.placed) {
+    st.x0.snap(target.Min.x), st.y0.snap(target.Min.y), st.x1.snap(target.Max.x), st.y1.snap(target.Max.y);
+    st.placed = true;
+  } else {
+    const float time = motion::travel(motion::kGlide);
+    st.x0.go(target.Min.x, time), st.y0.go(target.Min.y, time), st.x1.go(target.Max.x, time), st.y1.go(target.Max.y, time);
+  }
+  st.x0.step(dt), st.y0.step(dt), st.x1.step(dt), st.y1.step(dt);
+  return ImRect(st.x0.value(), st.y0.value(), st.x1.value(), st.y1.value());
+}
+
 float switched(const char* id, int value, int order, int* from) {
   static motion::States<SwitchedState> states;
   float dt = 0.0f;
