@@ -370,6 +370,8 @@ std::vector<std::filesystem::path> Launcher::rom_candidates(const std::filesyste
   for (const KnownGame& game : games_)
     if (game.code_id == kReleaseCode || game.code_id == kAmericanReleaseCode) first.push_back(game.rom);
   for (const KnownGame& game : games_) first.push_back(game.rom);
+  // And the ROMs the launcher made mods from before.
+  for (const auto& [patched, source] : rom_sources_) first.push_back(source);
   std::vector<std::filesystem::path> folders;
   if (!rom_.empty()) folders.push_back(rom_.parent_path());
   folders.push_back(patch_folder);

@@ -118,7 +118,8 @@ class Launcher {
   std::optional<std::filesystem::path> clean_rom_of(const std::string& release);
   // The ROMs a patch from `patch_folder` may have been made from
   // (patch_rom_candidates): the one the chosen ROM was made from, the games
-  // known, and the ROMs in the chosen ROM's folder and the patch's.
+  // known, the ROMs mods were made from before, and the ROMs in the chosen
+  // ROM's folder and the patch's.
   std::vector<std::filesystem::path> rom_candidates(const std::filesystem::path& patch_folder,
                                                     const std::filesystem::path& except);
   // `patched` was made from `source`: kept in rom_sources.txt.
