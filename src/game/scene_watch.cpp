@@ -18,6 +18,8 @@ ControlProbe::Seen ControlProbe::frame(GuestMemory& memory) {
     const auto in_main = [](std::uint32_t a) {
       return ((a >= 0x02000000u && a < 0x02400000u) || (a >= 0x02800000u && a < 0x02E00000u)) && (a & 3) == 0;
     };
+    const std::uint32_t area = game->state + kAreaOffset;
+    seen.area = static_cast<int>((memory.read32(area & ~3u) >> ((area & 2) * 8)) & 0xFFFF);
     const std::uint32_t scene = memory.read32(game->scene_pointer);
     if (in_main(scene) && game->is_field_table(memory.read32(scene))) {
       const std::uint32_t at = game->state + StickWalk::kCharacterOffset;
@@ -51,8 +53,9 @@ std::uint32_t SceneWatch::frame(const Frame& f) {
 
   if (started_ == 0) {
     if (f.title || now >= kTitleFallback) title_seen_ = true;
-    field_frames_ = f.on_field ? field_frames_ + 1 : 0;
-    if (field_frames_ < kFieldFrames || (options_.through_title && !title_seen_)) {
+    const bool here = options_.area >= 0 ? f.area == options_.area : !options_.through_title || title_seen_;
+    field_frames_ = f.on_field && here ? field_frames_ + 1 : 0;
+    if (field_frames_ < kFieldFrames) {
       if (options_.through_title && buttons == 0 && now >= kTitleFrom && (now - kTitleFrom) % kTitleEvery == 0)
         buttons = press(now, title_presses_++ == 0 ? kStart : kA);
       return buttons;

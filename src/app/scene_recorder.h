@@ -46,6 +46,7 @@ struct RecordOptions {
   bool until_scene_end = false;
   bool advance_text = false;  // Also goes through the title.
   double most_seconds = 0;    // 0: no limit.
+  int area = -1;              // --record-area: the scene's place (-1: any).
 };
 
 class SceneRecorder {

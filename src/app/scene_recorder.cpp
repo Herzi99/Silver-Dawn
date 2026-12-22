@@ -26,6 +26,7 @@ game::SceneWatch::Options watch_options(const RecordOptions& o) {
   w.through_title = o.advance_text;
   w.until_scene_end = o.until_scene_end;
   w.advance_text = o.advance_text;
+  w.area = o.area;
   w.most_frames = o.most_seconds > 0 ? static_cast<std::uint64_t>(o.most_seconds * SceneRecorder::kGameRate) : 0;
   return w;
 }
@@ -112,7 +113,7 @@ std::uint32_t SceneRecorder::frame(nds::Console& console, game::GuestMemory& mem
     const bool changed = layers != layers_;
     layers_ = layers;
     const bool was = watch_.recording();
-    buttons = watch_.frame({number, seen.on_field, seen.control_ran || (free && seen.on_field), changed, title});
+    buttons = watch_.frame({number, seen.on_field, seen.control_ran || (free && seen.on_field), changed, title, seen.area});
     recording_ = watch_.recording();
     if (recording_ && !was) log::info("record", "the field is up: recording from frame " + std::to_string(number));
     if (watch_.end() != game::SceneWatch::End::None) done_ = true;

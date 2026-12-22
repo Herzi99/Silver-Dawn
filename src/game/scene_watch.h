@@ -12,9 +12,10 @@
 //
 // The scene: the recording begins once the field, with the party's
 // character, has been the game's scene for kFieldFrames in a row; going
-// through the title, only after the title was shown (`title`, as the
-// program tells it by the title's logo; or from kTitleFallback on, where
-// it is not told): the company's logo and the opening before it, and the
+// through the title, only in the scene's place where it is given (the
+// game's state names it: Options::area), else only after the title was
+// shown (`title`, as the program tells it by the title's logo; or from
+// kTitleFallback on, where it is not told): the company's logo and the opening before it, and the
 // title's 3D backdrop, run as a field too, with the party's character and
 // the state's defaults. Whether
 // the player has control is told by the field's control function, which
@@ -53,7 +54,11 @@ class ControlProbe {
   struct Seen {
     bool on_field = false;  // The field is the game's scene, with the party's character.
     bool control_ran = false;
+    int area = -1;  // The game's place (the state's, kAreaOffset), -1 unknown.
   };
+  // In the game's state: its place (16-bit; 0 at the title, 1 in the
+  // company's logo and the opening, which run as a field too).
+  static constexpr std::uint32_t kAreaOffset = 0x2C00;
   // Once a frame, before the game's next.
   Seen frame(GuestMemory& memory);
 
@@ -80,6 +85,10 @@ class SceneWatch {
     bool until_scene_end = true;  // End with the scene.
     bool advance_text = true;     // Press A at text boxes.
     std::uint64_t most_frames = 0;  // Recorded frames at most (0: no limit).
+    // The place the scene plays in (the saved game's), or -1: the field
+    // counts only there. Surer than the title (which the program tells only
+    // with Settings, Title logo on the touch screen on).
+    int area = -1;
   };
 
   struct Frame {
@@ -88,6 +97,7 @@ class SceneWatch {
     bool control_ran = false;
     bool text_changed = false;
     bool title = false;  // The title is shown.
+    int area = -1;       // ControlProbe::Seen::area.
   };
 
   enum class End {
