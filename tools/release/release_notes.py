@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Writes the description of a pre-release.
 
-The description is, in this order:
+The description is, in this order (what is new first, because the
+launcher's update popup shows the start of it):
 
-1. The state of the project (.github/release-state.md): whether the game is
-   playable, and what does not work yet.
-2. The big changes and additions since the last pre-release: the curated
+1. The big changes and additions since the last pre-release: the curated
    notes (.github/release-notes-next.md, written for players before a
    release) where that file has text, with the link to every commit; else
    read from the commits between that pre-release's tag and the commit being released:
@@ -18,6 +17,8 @@ The description is, in this order:
    - an entry may start with the kind of change it is, "New:", "Better:" or
      "Fixed:", for the launcher's list of what is new (whats_new.py), which
      groups the entries by it; the description leaves that word out.
+2. The state of the project (.github/release-state.md): whether the game is
+   playable, and what does not work yet.
 3. How to download and start it (.github/prerelease-notes.md).
 
 Only the standard library and git are used.
@@ -133,7 +134,7 @@ def changes(repo: Path, since: str | None, head: str) -> list[str]:
 
 def compose(state: str, body: str, tag: str, since: Previous | None,
             entries: list[str], repository: str | None, curated: str = "") -> str:
-    parts = [state.strip()]
+    parts = []
     if curated.strip():
         lines = [curated.strip()]
         if since and repository:
@@ -145,7 +146,10 @@ def compose(state: str, body: str, tag: str, since: Previous | None,
             lines += ["", f"Every commit: https://github.com/{repository}/compare/{since.commit}...{tag}"]
     else:
         lines = ["## Changes", "", "- The first pre-release."]
+    # What is new first: the launcher's update popup shows the start of the
+    # description, so the state of the project comes after the changes.
     parts.append("\n".join(lines))
+    parts.append(state.strip())
     parts.append(body.strip())
     return "\n\n".join(parts) + "\n"
 

@@ -51,7 +51,7 @@ inline constexpr const char* kPackageSystem =
 // Files of older packages that the new one may no longer have where they
 // were: put aside when it does not.
 inline constexpr const char* kRetiredFiles[] = {"bright-dawn.exe", "bright-dawn", "SilverDusk.exe",
-                                                "SilverDusk_Baukasten.html", "silverdusk"};
+                                                "SilverDusk_Baukasten.html", "silverdusk", "licenses/xBR.txt"};
 
 // The folder of an unpacked package that holds the program (the package's
 // own folder, or the one unpacked into); nothing if there is none within

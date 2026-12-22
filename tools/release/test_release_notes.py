@@ -92,10 +92,11 @@ class ReleaseNotesTest(unittest.TestCase):
         self.repo.tag("v0.1.0-pre.2-fix")
         self.assertEqual(rn.previous_release(self.repo.root, "HEAD", "v0.1.0-pre.5").tag, "v0.1.0-pre.2")
 
-    def test_order_state_then_changes_then_body(self) -> None:
+    def test_order_changes_then_state_then_body(self) -> None:
         text = rn.compose("STATE\n", "\nBODY", "v1-pre.2", rn.Previous("v1-pre.1", "abc123"), ["A", "B"], "o/r")
-        self.assertLess(text.index("STATE"), text.index("## Changes since v1-pre.1"))
-        self.assertLess(text.index("- B"), text.index("BODY"))
+        self.assertTrue(text.startswith("## Changes since v1-pre.1"))
+        self.assertLess(text.index("- B"), text.index("STATE"))
+        self.assertLess(text.index("STATE"), text.index("BODY"))
         self.assertIn("https://github.com/o/r/compare/abc123...v1-pre.2", text)
 
     def test_curated_notes_take_the_place_of_the_commits(self) -> None:
@@ -103,8 +104,8 @@ class ReleaseNotesTest(unittest.TestCase):
                                      "## What's new\n\n- Written for players")
         self.assertIn("Written for players", text)
         self.assertNotIn("From a commit", text)
-        self.assertLess(text.index("State"), text.index("Written for players"))
-        self.assertLess(text.index("Written for players"), text.index("Body"))
+        self.assertLess(text.index("Written for players"), text.index("State"))
+        self.assertLess(text.index("State"), text.index("Body"))
 
     def test_nothing_new_is_said_so(self) -> None:
         self.repo.commit("One")
