@@ -191,23 +191,39 @@ TEST(motion_states_are_kept_by_id_and_forgotten_when_not_drawn) {
   motion::States<motion::Tween> states;
   float dt = 0.0f;
   bool fresh = false;
-  motion::Tween& a = states.at(1, 10.0, dt, fresh);
+  motion::Tween& a = states.at(1, 10.0, 600, dt, fresh);
   CHECK(fresh);
   CHECK(near(dt, 0.0f));
   a.snap(5.0f);
-  motion::Tween& again = states.at(1, 10.016, dt, fresh);
+  motion::Tween& again = states.at(1, 10.016, 601, dt, fresh);
   CHECK(!fresh);
   CHECK(near(dt, 0.016f, 1e-3f));
   CHECK(near(again.value(), 5.0f));
   // A long gap between two frames steps at most kLongestStep.
-  states.at(1, 10.5, dt, fresh);
+  states.at(1, 10.5, 602, dt, fresh);
   CHECK(!fresh);
   CHECK(near(dt, motion::kLongestStep));
-  states.at(2, 10.5, dt, fresh);
+  states.at(2, 10.5, 602, dt, fresh);
   CHECK(states.size() == 2);
-  // Not drawn for longer than kForgetAfter: new again, the other one gone.
-  motion::Tween& later = states.at(1, 12.0, dt, fresh);
+  // Not drawn for longer than kForgetAfter and kForgetFrames: new again,
+  // the other one gone.
+  motion::Tween& later = states.at(1, 12.0, 700, dt, fresh);
   CHECK(fresh);
   CHECK(near(later.value(), 0.0f));
   CHECK(states.size() == 1);
+}
+
+TEST(motion_one_slow_frame_does_not_forget_a_state) {
+  // A page whose first picture takes two seconds to make: the pill on its
+  // way to it is still on its way after it, a little further.
+  motion::States<motion::Tween> states;
+  float dt = 0.0f;
+  bool fresh = false;
+  states.at(7, 3.0, 100, dt, fresh).snap(0.0f);
+  states.at(7, 3.016, 101, dt, fresh).go(1.0f, motion::kGlide);
+  motion::Tween& t = states.at(7, 5.1, 102, dt, fresh);
+  CHECK(!fresh);
+  t.step(dt);
+  CHECK(t.moving());
+  CHECK(t.value() > 0.0f && t.value() < 1.0f);
 }

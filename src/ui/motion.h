@@ -35,12 +35,17 @@ inline constexpr float kSearch = 0.18f;      // A search field widening when it 
 inline constexpr float kSuccess = 1.1f;      // The tick after something long went well,
 inline constexpr float kShake = 0.42f;       // the shake when it failed.
 inline constexpr float kShimmer = 1.3f;      // One sweep of the light over a placeholder.
-// The longest step a state takes at once: after a pause (the window
-// dragged, a file dialog), a movement goes on where it was.
-inline constexpr float kLongestStep = 0.1f;
-// A state not drawn for this long is forgotten: shown again, it starts at
-// rest where it is.
+inline constexpr float kHover = 0.12f;       // A button lighting up under the pointer, and back.
+inline constexpr float kPress = 0.09f;       // A button pressed in, and out again.
+// The longest step a state takes at once: after a pause (a page whose first
+// picture took long to make, the window dragged, a file dialog), a movement
+// goes on from about where it was, so that it is still seen.
+inline constexpr float kLongestStep = 0.05f;
+// A state not drawn for this long, and for so many frames, is forgotten:
+// shown again, it starts at rest where it is. Both, so that a single slow
+// frame (a page opened that first looks for what it needs) does not.
 inline constexpr float kForgetAfter = 1.0f;
+inline constexpr int kForgetFrames = 30;
 
 // How a movement goes over its time, `t` from 0 to 1 (clamped).
 // Standard: quick at first, settling gently (a cubic ease-out).
@@ -147,18 +152,19 @@ class States {
   struct Entry {
     State state{};
     double seen = 0.0;
+    int frame = 0;
   };
-  // The state of `id` at the time `now` (seconds), and the time passed
-  // since it was last drawn (0 for a new one, kLongestStep at most).
-  // `fresh`: it is new, to be put at rest where it is.
-  State& at(std::uint32_t id, double now, float& dt, bool& fresh) {
+  // The state of `id` at the time `now` (seconds) in the frame `frame`,
+  // and the time passed since it was last drawn (0 for a new one,
+  // kLongestStep at most). `fresh`: it is new, to be put at rest where it is.
+  State& at(std::uint32_t id, double now, int frame, float& dt, bool& fresh) {
+    const auto stale = [&](const Entry& e) { return now - e.seen > kForgetAfter && frame - e.frame > kForgetFrames; };
     if (now - last_sweep_ > kForgetAfter) {
-      for (auto i = entries_.begin(); i != entries_.end();)
-        i = now - i->second.seen > kForgetAfter ? entries_.erase(i) : std::next(i);
+      for (auto i = entries_.begin(); i != entries_.end();) i = stale(i->second) ? entries_.erase(i) : std::next(i);
       last_sweep_ = now;
     }
     auto found = entries_.find(id);
-    fresh = found == entries_.end() || now - found->second.seen > kForgetAfter;
+    fresh = found == entries_.end() || stale(found->second);
     if (found == entries_.end()) found = entries_.emplace(id, Entry{}).first;
     Entry& e = found->second;
     if (fresh) e.state = State{};
@@ -166,6 +172,7 @@ class States {
     if (dt > kLongestStep) dt = kLongestStep;
     if (dt < 0.0f) dt = 0.0f;
     e.seen = now;
+    e.frame = frame;
     return e.state;
   }
   std::size_t size() const { return entries_.size(); }

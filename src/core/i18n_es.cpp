@@ -1775,8 +1775,8 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "Mantén pulsado para confirmar"},
       {"Reduce animations",
        "Reducir animaciones"},
-      {"Shows the launcher and the menus without movement: switches, pages and menus change at once, or fade, instead of sliding and growing. Also on by itself when the computer is set to show fewer animations.",
-       "Muestra el lanzador y los menús sin movimiento: interruptores, páginas y menús cambian al instante, o con un fundido, en lugar de deslizarse y crecer. También se activa solo cuando el ordenador está configurado para mostrar menos animaciones."},
+      {"Shows the launcher and the menus without movement: switches, pages and menus change at once, or fade, instead of sliding and growing. Automatic: as Windows is set (Animation effects); elsewhere off.",
+       "Muestra el lanzador y los menús sin movimiento: interruptores, páginas y menús cambian al instante, o con un fundido, en lugar de deslizarse y crecer. Automático: según la configuración de Windows (Efectos de animación); en otros sistemas, desactivado."},
   };
   return table;
 }

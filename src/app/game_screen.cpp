@@ -3977,11 +3977,17 @@ void GameScreen::draw_djinn_page() {
 
   // Right: a tab for each element, and its Djinn, two to a line.
   const float tab = (404.0f - 18) / 4;
+  {
+    // The chosen element's fill glides to the one chosen next (app/menu_widgets.h).
+    const float x = 326 + static_cast<float>(djinn_element_) * (tab + 6);
+    const ImRect at = menu::glide_rect("element pill", ImRect(look.at(x, 38), look.at(x + tab, 74)));
+    draw->AddRectFilled(at.Min, at.Max, seal::kElements[djinn_element_], at.GetHeight() / 2);
+  }
   for (int e = 0; e < 4; ++e) {
     const float x = 326 + static_cast<float>(e) * (tab + 6);
     const bool on = e == djinn_element_;
     if (seal::pill(look, ("##element" + std::to_string(e)).c_str(), look.at(x, 38), look.at(x + tab, 74), i18n::tr(kElementNames[e]),
-                   14, seal::kElements[e], on ? seal::kElements[e] : 0, on ? IM_COL32_WHITE : seal::kElements[e]) &&
+                   14, seal::kElements[e], 0, on ? IM_COL32_WHITE : seal::kElements[e]) &&
         e != djinn_element_) {
       // Another element: its first Djinn is the chosen one.
       djinn_element_ = e;

@@ -1795,8 +1795,8 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Gedrückt halten zum Bestätigen"},
       {"Reduce animations",
        "Animationen verringern"},
-      {"Shows the launcher and the menus without movement: switches, pages and menus change at once, or fade, instead of sliding and growing. Also on by itself when the computer is set to show fewer animations.",
-       "Zeigt das Startfenster und die Menüs ohne Bewegung: Schalter, Seiten und Menüs wechseln sofort oder blenden über, statt zu gleiten und zu wachsen. Auch von selbst an, wenn der Computer auf weniger Animationen eingestellt ist."},
+      {"Shows the launcher and the menus without movement: switches, pages and menus change at once, or fade, instead of sliding and growing. Automatic: as Windows is set (Animation effects); elsewhere off.",
+       "Zeigt das Startfenster und die Menüs ohne Bewegung: Schalter, Seiten und Menüs wechseln sofort oder blenden über, statt zu gleiten und zu wachsen. Automatisch: wie Windows eingestellt ist (Animationseffekte); sonst aus."},
   };
   return table;
 }

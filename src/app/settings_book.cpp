@@ -233,6 +233,11 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
   }
   menu::end_glide();
   ImGui::Dummy(ImVec2(0, em * 0.2f));
+  // A chapter just chosen fades in, rising a little to its place.
+  float rise = 0.0f;
+  const float shown = menu::switched("chapter shown", static_cast<int>(chapter_), &rise);
+  ImGui::SetCursorPosY(ImGui::GetCursorPosY() + rise);
+  ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * shown);
   ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened);
   const std::string& chapter = chapters[chapter_];
   if (chapter == "Picture") draw_recommended(settings, changed);
@@ -256,6 +261,7 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
     if (!controls_.hovered_help().empty()) hovered_help_ = controls_.hovered_help();
   }
   ImGui::EndChild();
+  ImGui::PopStyleVar();
   ImGui::EndChild();
 }
 

@@ -182,6 +182,17 @@ void grow_window(ImVec2 origin);
 // Begin, for the window `key` (1 when shown for a while).
 float appear(const char* key);
 
+// For a row of tabs drawn by other means (the trackers' elements): where
+// the chosen one's pill is now, on its way to `target` (motion::kGlide);
+// there at once the first time.
+ImRect glide_rect(const char* id, const ImRect& target);
+
+// What a part of a window shows, `value` (a page, a chapter): how far it has
+// come in since it changed, 0 to 1, for it to fade in (motion::kFade) and
+// rise a little (`rise`, in pixels, gives how far below its place it is
+// now: none with fewer animations).
+float switched(const char* id, int value, float* rise = nullptr);
+
 // A setting that is on or off, in ImGui's own look: a switch whose knob
 // squashes as it slides. As ImGui::Checkbox: true when clicked, `on` turned.
 bool toggle_switch(const char* label, bool* on);

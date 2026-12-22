@@ -24,13 +24,18 @@ void App::settings_changed(const std::vector<std::string>& keys, bool by_player)
 }
 
 void apply_motion_setting(const platform::Settings& settings) {
-  // The computer's own wish is asked once: it does not change while the
-  // program runs, as a rule.
-  static const bool system_less = system_prefers_less_motion();
-  const bool reduced = settings.toggle(ui::key::kReduceAnimations) || system_less;
-  if (reduced != ui::motion::reduced() || system_less)
-    log::info("settings", std::string("animations ") + (reduced ? "reduced" : "shown") +
-                              (system_less ? " (the computer is set to show fewer)" : ""));
+  // Off (the default): all movements, whatever the computer is set to. The
+  // computer's own wish is asked only for Automatic, once: it does not
+  // change while the program runs, as a rule.
+  const std::string& chosen = settings.choice(ui::key::kReduceAnimations);
+  bool reduced = chosen == "on";
+  std::string why = reduced ? "reduced (setting)" : "full";
+  if (chosen == "auto") {
+    static const bool system_less = system_prefers_less_motion();
+    reduced = system_less;
+    why = system_less ? "reduced (Windows: Animation effects off)" : "full (automatic: the computer shows animations)";
+  }
+  log::info("settings", "animations: " + why);
   ui::motion::set_reduced(reduced);
 }
 

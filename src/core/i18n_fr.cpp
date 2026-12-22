@@ -1787,8 +1787,8 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "Maintenir pour confirmer"},
       {"Reduce animations",
        "Réduire les animations"},
-      {"Shows the launcher and the menus without movement: switches, pages and menus change at once, or fade, instead of sliding and growing. Also on by itself when the computer is set to show fewer animations.",
-       "Affiche le lanceur et les menus sans mouvement : interrupteurs, pages et menus changent aussitôt, ou en fondu, au lieu de glisser et de grandir. Activé aussi de lui-même quand l'ordinateur est réglé pour moins d'animations."},
+      {"Shows the launcher and the menus without movement: switches, pages and menus change at once, or fade, instead of sliding and growing. Automatic: as Windows is set (Animation effects); elsewhere off.",
+       "Affiche le lanceur et les menus sans mouvement : interrupteurs, pages et menus changent aussitôt, ou en fondu, au lieu de glisser et de grandir. Automatique : comme Windows est réglé (Effets d'animation) ; ailleurs désactivé."},
   };
   return table;
 }
