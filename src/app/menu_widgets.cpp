@@ -812,6 +812,14 @@ bool hold_button(const Look* look, const char* label, ImVec2 size) {
                                          : with_alpha(ImGui::GetColorU32(ImGuiCol_PlotHistogram), 0.6f);
     const float in = look != nullptr ? edge_width() : 0.0f;
     list->AddRectFilled(ImVec2(min.x + in, min.y + in), ImVec2(max.x - in, max.y - in), colour, (max.y - min.y) / 2 - in);
+    // Its words again, light, over the fill.
+    const char* words = st.hint > 0.0f ? hint : shown;
+    const char* end = ImGui::FindRenderedTextEnd(words);
+    ImFont* font = look != nullptr ? look->gui->outlined_font() : ImGui::GetFont();
+    const ImVec2 t = font->CalcTextSizeA(ImGui::GetFontSize(), FLT_MAX, 0.0f, words, end);
+    list->AddText(font, ImGui::GetFontSize(),
+                  ImVec2(std::floor((min.x + max.x - t.x) / 2), std::floor((min.y + max.y - t.y) / 2)),
+                  IM_COL32(255, 255, 255, 255), words, end);
     list->PopClipRect();
   }
   return fires;
