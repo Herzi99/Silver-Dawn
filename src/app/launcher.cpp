@@ -1376,9 +1376,10 @@ void Launcher::draw_update_popup() {
   offer(Answer::Skip, "Skip this version", "Does not show this again for this version; a newer one is shown.", false);
   float row = 0.0f;
   for (const Choice& c : choices) row += c.width + (row > 0.0f ? ImGui::GetStyle().ItemSpacing.x : 0.0f);
-  // As wide as the buttons in one row, and at least 34 em, where the window
-  // has room for it; in a narrower one the buttons go onto more lines.
-  const float width = std::min(view->Size.x * 0.84f, std::max(em * 34, row + padding.x * 2));
+  // As wide as the buttons in one row (and half an em, for the widths'
+  // rounding and the frame), and at least 34 em, where the window has room
+  // for it; in a narrower one the buttons go onto more lines.
+  const float width = std::min(view->Size.x * 0.84f, std::max(em * 34, row + padding.x * 2 + em * 0.5f));
   ImGui::SetNextWindowPos(view->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, view->Size.y * 0.9f));
   ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0.0f, 0.0f, 0.0f, 0.45f));
