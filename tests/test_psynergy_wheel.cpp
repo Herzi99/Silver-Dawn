@@ -118,3 +118,24 @@ TEST(psynergy_wheel_puts_its_caster_on_l) {
   wheel.frame(m, 0, 0x77);
   CHECK(m.read32(bd::game::kEuropeGame.shortcut_l()) == (0x00020000u | PsynergyWheel::kShortcutSet | 0x77));
 }
+
+TEST(psynergy_wheel_says_why_it_waits) {
+  PsynergyWheel::Readiness r;
+  r.on = r.known = r.field = r.shortcuts = true;
+  CHECK(PsynergyWheel::waits(r) == nullptr);
+  PsynergyWheel::Readiness off = r;
+  off.on = false;
+  CHECK(PsynergyWheel::waits(off) != nullptr);
+  PsynergyWheel::Readiness battle = r;
+  battle.battle = true;
+  CHECK(PsynergyWheel::waits(battle) != nullptr);
+  PsynergyWheel::Readiness menu = r;
+  menu.menu = true;
+  CHECK(PsynergyWheel::waits(menu) != nullptr);
+  PsynergyWheel::Readiness scene = r;
+  scene.field = false;
+  CHECK(PsynergyWheel::waits(scene) != nullptr);
+  PsynergyWheel::Readiness hidden = r;
+  hidden.shortcuts = false;
+  CHECK(PsynergyWheel::waits(hidden) != nullptr);
+}
