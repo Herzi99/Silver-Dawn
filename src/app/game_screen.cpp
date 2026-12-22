@@ -4185,6 +4185,26 @@ void GameScreen::draw_overlay() {
 }
 
 void GameScreen::draw_psynergy_wheel() {
+  // A script's hold (--psynergy-wheel): opened at the window's middle as it
+  // begins, let go when it ends.
+  const Options::WheelHold* held = nullptr;
+  for (const Options::WheelHold& hold : app_.options.psynergy_wheel)
+    if (frames_run_ >= hold.first && frames_run_ <= hold.last) held = &hold;
+  if (held != nullptr && !wheel_view_.is_open() && !wheel_scripted_ && wheel_ready_.load() && !menu_open_) {
+    int ww = 0, wh = 0;
+    SDL_GetWindowSize(app_.window, &ww, &wh);
+    wheel_view_.open(ImVec2(static_cast<float>(ww) / 2, static_cast<float>(wh) / 2));
+    wheel_open_.store(true);
+    wheel_scripted_ = true;
+  }
+  if (held == nullptr && wheel_scripted_) {
+    wheel_scripted_ = false;
+    if (wheel_view_.is_open()) {
+      if (const std::uint16_t chosen = wheel_view_.chosen(); chosen != 0) wheel_cast_.store(chosen);
+      wheel_view_.close();
+      wheel_open_.store(false);
+    }
+  }
   if (!wheel_view_.is_open()) {
     // Let go of: it shrinks away for a moment.
     if (wheel_view_.closing() && !menu_open_) {
@@ -4217,6 +4237,10 @@ void GameScreen::draw_psynergy_wheel() {
   // The mouse from SDL: ImGui is not given the window's events while the game runs.
   float mx = 0, my = 0;
   SDL_GetMouseState(&mx, &my);
+  if (held != nullptr) {
+    mx = static_cast<float>(held->x);
+    my = static_cast<float>(held->y);
+  }
   wheel_view_.draw(app_.renderer, app_.gui.plain_font(), list, spells, members, ImVec2(mx, my),
                    static_cast<float>(h));
   app_.gui.end_frame();

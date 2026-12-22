@@ -139,3 +139,20 @@ TEST(psynergy_wheel_says_why_it_waits) {
   hidden.shortcuts = false;
   CHECK(PsynergyWheel::waits(hidden) != nullptr);
 }
+
+TEST(psynergy_wheel_lists_psynergy_from_equipped_items) {
+  // An equipped item's Psynergy is in its wearer's list with 0x4000 (the
+  // game's mark for those from items): the wheel shows and casts it as any
+  // other, under the one who wears it.
+  Memory m = a_party();
+  put_ability(m, 0x136, 3, 0x4EF, 8, 6);  // A Psynergy only an item gives, on the field.
+  put_member(m, 0, 0, 50, 20, {0xD8, 0xC6, 0x4000 | 0x136});
+  const auto list = PsynergyWheel::read(m);
+  bool found = false;
+  for (const auto& p : list)
+    if (p.id == 0x136) found = p.caster == 0 && p.usable && p.icon == 0x4EF + PsynergyWheel::kIconFileBase;
+  CHECK(found);
+  PsynergyWheel wheel;
+  wheel.frame(m, 0, 0x136);
+  CHECK(bd::game::read16(m, bd::game::kEuropeGame.shortcut_l()) == (PsynergyWheel::kShortcutSet | 0x136));
+}

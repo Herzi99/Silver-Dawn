@@ -646,6 +646,7 @@ class GameScreen {
   game::PsynergyWheel psynergy_wheel_;
   PsynergyWheelView wheel_view_;
   std::atomic<bool> wheel_ready_{false}, wheel_open_{false};
+  bool wheel_scripted_ = false;  // Opened by a script's hold (--psynergy-wheel).
   std::atomic<std::uint16_t> wheel_cast_{0};
   // Why it may not open now (game::PsynergyWheel::waits(); nullptr where it
   // may), for the log: as it changes (emulation thread), and when the right

@@ -178,6 +178,9 @@ constexpr const char* kUsage =
     "                        -100 to 100, down positive) from frame F to frame L\n"
     "  --wheel N@F           turn the mouse wheel N notches in frame F (down positive,\n"
     "                        -9 to 9); may be given more than once\n"
+    "  --psynergy-wheel X,Y@F-L  hold the Psynergy wheel open from frame F to frame L,\n"
+    "                        as if the right button were pressed at the window's middle,\n"
+    "                        the pointer at X,Y (window pixels); let go after L\n"
     "  --capture FILE        with --frames, write the window's last frame to FILE (BMP)\n"
     "  --capture-every N     with --capture, also write every Nth frame, to FILE-N.bmp\n"
     "  --capture-from F      with --capture-every, from frame F on\n"
@@ -1234,6 +1237,18 @@ int main(int argc, char** argv) {
         return 1;
       }
       options.sticks.push_back(*stick);
+      ++i;
+    } else if (arg == "--psynergy-wheel" && has_value) {
+      bd::app::Options::WheelHold hold;
+      unsigned long long first = 0, last = 0;
+      if (std::sscanf(argv[i + 1], "%d,%d@%llu-%llu", &hold.x, &hold.y, &first, &last) != 4 || first == 0 ||
+          last < first) {
+        complain(nullptr, std::string("Not a pointer and frames: ") + argv[i + 1] + "\n\n" + kUsage);
+        return 1;
+      }
+      hold.first = first;
+      hold.last = last;
+      options.psynergy_wheel.push_back(hold);
       ++i;
     } else if (arg == "--wheel" && has_value) {
       const auto turn = input::parse_scripted_wheel(argv[i + 1]);
