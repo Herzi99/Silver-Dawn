@@ -96,4 +96,14 @@ std::uint32_t PsynergyWheel::frame(GuestMemory& memory, std::uint32_t held, std:
   return held;
 }
 
+const char* PsynergyWheel::waits(const Readiness& r) {
+  if (!r.on) return "it is off (Settings)";
+  if (!r.known) return "the game is not one it knows";
+  if (r.battle) return "a battle's enemies are in memory";
+  if (r.menu) return "the game's menu is open (a right click is B there)";
+  if (!r.field) return "the game's scene is not the field";
+  if (!r.shortcuts) return "the field's shortcuts are not on the touch screen";
+  return nullptr;
+}
+
 }  // namespace bd::game

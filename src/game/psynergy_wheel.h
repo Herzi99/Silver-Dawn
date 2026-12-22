@@ -64,6 +64,17 @@ class PsynergyWheel {
   // 0 for none) puts it on L, with the caster read() picks for it, and
   // presses L; returns the buttons to hold.
   std::uint32_t frame(GuestMemory& memory, std::uint32_t held, std::uint16_t cast);
+
+  // What the wheel needs to open, each frame: the setting on, the game
+  // known, no battle, the game's menu (or a shop, or a question) not open
+  // (there a right click is B: game/menu_wheel.h), the field the game's
+  // scene, and the field's shortcuts shown on the touch screen (the player
+  // free to act).
+  struct Readiness {
+    bool on = false, known = false, battle = false, menu = false, field = false, shortcuts = false;
+  };
+  // Why the wheel waits (for the log), or nullptr where it may open.
+  static const char* waits(const Readiness& r);
   bool casting() const { return press_ > 0; }
 
  private:
