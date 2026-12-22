@@ -200,8 +200,8 @@ class Ghost {
   void capture(const ImDrawList* list, Mark from, ImVec2 anchor);
   // From now on it goes.
   void start();
-  // Draws it into `to` as it is `dt` seconds later; false once it is gone.
-  bool draw(ImDrawList* to, float dt);
+  // Draws it into `to` as it is now; false once it is gone.
+  bool draw(ImDrawList* to);
   bool active() const { return going_; }
 
  private:
@@ -213,6 +213,7 @@ class Ghost {
   std::vector<Part> parts_;
   ImVec2 anchor_{};
   float time_ = 0.0f;
+  double drawn_at_ = -1.0;  // ImGui's time when it was drawn last (below 0: not yet).
   bool going_ = false;
 };
 // What was drawn into `list` from `from` on, `scale` times as large around

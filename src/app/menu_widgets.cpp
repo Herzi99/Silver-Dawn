@@ -82,7 +82,10 @@ OpenGlide* glide_here() {
 struct GlideState {
   motion::Tween x0, y0, x1, y1;
   bool placed = false;
-  ImGuiID chosen = 0;  // Which one it stands at.
+  ImGuiID chosen = 0;  // Which one it stands at,
+  ImU32 fill = 0, border = 0;  // and its pill, as last drawn.
+  float rounding = 0.0f, inset = 0.0f, thick = 0.0f;
+  int missing = 0;  // Frames in a row without one chosen.
 };
 motion::States<GlideState>& glide_states() {
   static motion::States<GlideState> states;
@@ -716,21 +719,30 @@ void end_glide() {
   float dt = 0.0f;
   bool fresh = false;
   GlideState& st = state_of(glide_states(), g.id, dt, fresh);
+  if (fresh) st.placed = false;
   if (g.found) {
     // Kept from where the glide begins, so that it scrolls with the page.
     const float x0 = g.chosen.Min.x - g.origin.x, y0 = g.chosen.Min.y - g.origin.y;
     const float x1 = g.chosen.Max.x - g.origin.x, y1 = g.chosen.Max.y - g.origin.y;
     // Only a new choice glides; the same one moved (a longer translation,
     // the window's width) is where it is at once.
-    if (fresh || !st.placed || (g.chosen_id == st.chosen && !st.x0.moving())) {
+    if (!st.placed || (g.chosen_id == st.chosen && !st.x0.moving())) {
       st.x0.snap(x0), st.y0.snap(y0), st.x1.snap(x1), st.y1.snap(y1);
-      st.placed = true;
     } else {
       const float time = motion::travel(g.toggle ? motion::kToggle : motion::kGlide);
-      const motion::Curve curve = g.toggle ? motion::Curve::Standard : motion::Curve::Spring;
-      st.x0.go(x0, time, curve), st.y0.go(y0, time, curve), st.x1.go(x1, time, curve), st.y1.go(y1, time, curve);
+      st.x0.go(x0, time), st.y0.go(y0, time), st.x1.go(x1, time), st.y1.go(y1, time);
     }
+    st.placed = true;
+    st.missing = 0;
     st.chosen = g.chosen_id;
+    st.fill = g.fill, st.border = g.border;
+    st.rounding = g.rounding, st.inset = g.inset, st.thick = g.thick;
+  }
+  // None chosen this frame (the choice changed while the glide was drawn:
+  // the one chosen before was drawn as chosen, the new one not yet): the
+  // pill goes on where it is. None chosen for longer: none shown.
+  if (!g.found && ++st.missing > 2) st.placed = false;
+  if (st.placed) {
     st.x0.step(dt), st.y0.step(dt), st.x1.step(dt), st.y1.step(dt);
     float a = st.x0.value() + g.origin.x, b = st.y0.value() + g.origin.y;
     float c = st.x1.value() + g.origin.x, d = st.y1.value() + g.origin.y;
@@ -742,12 +754,9 @@ void end_glide() {
       a = cx - w, c = cx + w, b = cy - h, d = cy + h;
     }
     g.splitter->SetCurrentChannel(g.list, 1);
-    const float rounding = std::min(g.rounding, (d - b) / 2);
-    g.list->AddRectFilled(ImVec2(a, b), ImVec2(c, d), g.fill, rounding);
-    g.list->AddRect(ImVec2(a + g.inset, b + g.inset), ImVec2(c - g.inset, d - g.inset), g.border, rounding, 0, g.thick);
-  } else {
-    // None chosen to be seen: shown again, it is there at once.
-    st.placed = false;
+    const float rounding = std::min(st.rounding, (d - b) / 2);
+    g.list->AddRectFilled(ImVec2(a, b), ImVec2(c, d), st.fill, rounding);
+    g.list->AddRect(ImVec2(a + st.inset, b + st.inset), ImVec2(c - st.inset, d - st.inset), st.border, rounding, 0, st.thick);
   }
   g.splitter->Merge(g.list);
 }
@@ -785,7 +794,12 @@ bool hold_button(const Look* look, const char* label, ImVec2 size) {
   const std::string text = std::string(st.hint > 0.0f ? hint : shown) + "###" + label;
   if (look != nullptr) action_button(look, text.c_str(), size);
   else ImGui::Button(text.c_str(), size);
-  const bool fires = st.hold.step(ImGui::IsItemActive(), dt);
+  // Held: by the mouse, Space or a controller's A (ImGui keeps the button
+  // active while they are down), or by Enter while it has the keys' focus
+  // (ImGui only presses on Enter, it does not hold).
+  const bool entered = ImGui::IsItemFocused() && GImGui->NavCursorVisible &&
+                       (ImGui::IsKeyDown(ImGuiKey_Enter) || ImGui::IsKeyDown(ImGuiKey_KeypadEnter));
+  const bool fires = st.hold.step(ImGui::IsItemActive() || entered, dt);
   if (st.hold.let_go_early()) st.hint = motion::kHoldHint;
   if (st.hint > 0.0f) motion::note_moving();
   const float fill = st.hold.fill();
@@ -793,9 +807,11 @@ bool hold_button(const Look* look, const char* label, ImVec2 size) {
     const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
     ImDrawList* list = ImGui::GetWindowDrawList();
     list->PushClipRect(min, ImVec2(min.x + (max.x - min.x) * fill, max.y), true);
-    const ImU32 colour = look != nullptr ? with_alpha(u32(colour::kBrightGold), 0.55f)
+    // Red, as what it does cannot be undone, inside the button's frame.
+    const ImU32 colour = look != nullptr ? with_alpha(u32(colour::kBadEdge), 0.92f)
                                          : with_alpha(ImGui::GetColorU32(ImGuiCol_PlotHistogram), 0.6f);
-    list->AddRectFilled(min, max, colour, (max.y - min.y) / 2);
+    const float in = look != nullptr ? edge_width() : 0.0f;
+    list->AddRectFilled(ImVec2(min.x + in, min.y + in), ImVec2(max.x - in, max.y - in), colour, (max.y - min.y) / 2 - in);
     list->PopClipRect();
   }
   return fires;
@@ -916,10 +932,13 @@ bool progress_button(const Look* look, const char* label, ImVec2 size, const Run
     const ImVec2 t = font->CalcTextSizeA(text_size, FLT_MAX, 0.0f, shown, end);
     list->PushClipRect(min, max, true);
     list->AddText(font, text_size, ImVec2(std::floor((min.x + max.x - t.x) / 2), std::floor((min.y + max.y - t.y) / 2)),
-                  with_alpha(button_text, 1.0f - morph), shown, end);
+                  with_alpha(button_text, std::max(0.0f, 1.0f - morph * 2.0f)), shown, end);
     list->PopClipRect();
   }
   const ImVec2 centre((min.x + max.x) / 2, (min.y + max.y) / 2);
+  // The button's words go in the first half of the change, the bar's come in
+  // the second, so that the two are never read over each other.
+  const float words_alpha = std::clamp(morph * 2.0f - 1.0f, 0.0f, 1.0f);
   if (state == Shown::Running) {
     std::string words = run.text;
     if (words.empty() && run.fraction >= 0.0f) words = std::to_string(static_cast<int>(run.fraction * 100.0f + 0.5f)) + " %";
@@ -928,19 +947,19 @@ bool progress_button(const Look* look, const char* label, ImVec2 size, const Run
       const ImVec2 at(std::floor(centre.x - t.x / 2), std::floor(centre.y - t.y / 2));
       list->PushClipRect(min, max, true);
       if (look != nullptr)
-        outlined_text(list, font, text_size, at, with_alpha(IM_COL32(255, 255, 255, 255), morph),
-                      with_alpha(IM_COL32(13, 42, 82, 255), morph), words.c_str());
+        outlined_text(list, font, text_size, at, with_alpha(IM_COL32(255, 255, 255, 255), words_alpha),
+                      with_alpha(IM_COL32(13, 42, 82, 255), words_alpha), words.c_str());
       else
-        list->AddText(font, text_size, at, with_alpha(ImGui::GetColorU32(ImGuiCol_Text), morph), words.c_str());
+        list->AddText(font, text_size, at, with_alpha(ImGui::GetColorU32(ImGuiCol_Text), words_alpha), words.c_str());
       list->PopClipRect();
     }
   } else if (state == Shown::Success || (state == Shown::Idle && !run.failed)) {
     // The tick springs up, then stays until the button comes back.
     const float pop = motion::reduced() || state == Shown::Idle ? 1.0f : motion::spring(std::min(1.0f, st.outcome.progress() * 3.0f));
-    tick(list, centre, height * 0.28f * pop, with_alpha(IM_COL32(255, 255, 255, 255), morph), std::max(2.0f, em / 6));
+    tick(list, centre, height * 0.28f * pop, with_alpha(IM_COL32(255, 255, 255, 255), words_alpha), std::max(2.0f, em / 6));
   } else {
     const float s = height * 0.22f, thick = std::max(2.0f, em / 6);
-    const ImU32 white = with_alpha(IM_COL32(255, 255, 255, 255), morph);
+    const ImU32 white = with_alpha(IM_COL32(255, 255, 255, 255), words_alpha);
     list->AddLine(ImVec2(centre.x - s, centre.y - s), ImVec2(centre.x + s, centre.y + s), white, thick);
     list->AddLine(ImVec2(centre.x - s, centre.y + s), ImVec2(centre.x + s, centre.y - s), white, thick);
   }
@@ -1074,11 +1093,16 @@ void Ghost::capture(const ImDrawList* list, Mark from, ImVec2 anchor) {
 void Ghost::start() {
   going_ = !parts_.empty();
   time_ = 0.0f;
+  drawn_at_ = -1.0;
 }
 
-bool Ghost::draw(ImDrawList* to, float dt) {
+bool Ghost::draw(ImDrawList* to) {
   if (!going_) return false;
-  time_ += std::max(0.0f, dt);
+  // By ImGui's time, which counts every frame begun: the game begins more
+  // than one a picture.
+  const double when = now();
+  if (drawn_at_ >= 0.0) time_ += static_cast<float>(std::clamp(when - drawn_at_, 0.0, static_cast<double>(motion::kLongestStep)));
+  drawn_at_ = when;
   const float duration = motion::fade(motion::kMenuClose);
   if (time_ >= duration) {
     going_ = false;
@@ -1124,6 +1148,7 @@ struct PopupState {
   bool has_origin = false;
   ImRect origin;
   motion::Tween grown{1.0f};
+  double grown_at = -1.0;  // ImGui's time when it was drawn last.
   bool open = false;  // Drawn last frame.
   Ghost ghost;
 };
@@ -1161,6 +1186,7 @@ bool popup_begun(PopupState& st, bool open) {
     if (ImGui::IsWindowAppearing() || !st.open) {
       st.grown.snap(0.0f);
       st.grown.go(1.0f, motion::fade(motion::kMenuOpen));
+      st.grown_at = -1.0;
     }
     st.open = true;
     open_popups().push_back({&st});
@@ -1168,7 +1194,7 @@ bool popup_begun(PopupState& st, bool open) {
   }
   if (st.open) st.ghost.start();
   st.open = false;
-  if (st.ghost.active()) st.ghost.draw(ImGui::GetForegroundDrawList(), ImGui::GetIO().DeltaTime);
+  if (st.ghost.active()) st.ghost.draw(ImGui::GetForegroundDrawList());
   return false;
 }
 
@@ -1204,7 +1230,9 @@ void end_popup() {
     const ImVec2 anchor = anchor_in(window, st);
     // Kept as it is, to shrink away when it closes; then grown as far as it is.
     st.ghost.capture(window->DrawList, Ghost::Mark{}, anchor);
-    st.grown.step(ImGui::GetIO().DeltaTime);
+    const double t_now = now();
+    if (st.grown_at >= 0.0) st.grown.step(static_cast<float>(std::min(t_now - st.grown_at, static_cast<double>(motion::kLongestStep))));
+    st.grown_at = t_now;
     const float t = st.grown.value();
     transform(window->DrawList, Ghost::Mark{}, anchor, motion::reduced() ? 1.0f : motion::mix(0.88f, 1.0f, t), t);
   }

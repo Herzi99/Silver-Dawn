@@ -122,7 +122,7 @@ void PsynergyWheelView::draw(SDL_Renderer* renderer, ImFont* font, const std::ve
 
 void PsynergyWheelView::draw_closing() {
   if (!ghost_.active()) return;
-  ghost_.draw(ImGui::GetForegroundDrawList(), ImGui::GetIO().DeltaTime);
+  ghost_.draw(ImGui::GetForegroundDrawList());
 }
 
 void PsynergyWheelView::draw_wheel(SDL_Renderer* renderer, ImFont* font, const std::vector<game::WheelPsynergy>& list,
