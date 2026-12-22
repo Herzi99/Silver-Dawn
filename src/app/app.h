@@ -52,6 +52,10 @@ struct Options {
   // usual one (platform::user_data_dir): for a recording that leaves the
   // player's settings and saves alone.
   std::filesystem::path user_data;
+  // --music-dir: the replacement music's folder for this run (only read),
+  // in place of the user data folder's "music": a recording with
+  // --user-data plays the player's own pack.
+  std::filesystem::path music_dir;
   // Write a hash of the emulated state at each frame's end here
   // (nds::Console::state_hash), a line a frame: for the Worker threads'
   // tests, that every thread count leaves the game as Off does.
@@ -89,7 +93,11 @@ struct Options {
 struct App {
   Options options;
   platform::Settings settings;
-  std::filesystem::path user_data;     // Empty if there is none.
+  std::filesystem::path user_data;
+  // --music-dir: the replacement music's folder for this run (only read),
+  // in place of the user data folder's "music": a recording with
+  // --user-data plays the player's own pack.
+  std::filesystem::path music_dir;     // Empty if there is none.
   std::filesystem::path settings_path;  // Empty: not saved.
   SDL_Window* window = nullptr;
   SDL_Renderer* renderer = nullptr;

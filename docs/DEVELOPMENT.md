@@ -451,7 +451,9 @@ widescreen), for both screens `--stacked --scale 2`. Recording keeps
 everything on one thread (Worker threads off); `--unthrottled` makes it as
 fast as the computer allows, with the same video. `--user-data DIR` keeps
 the run's settings, saves and logs in `DIR`, so that a recording leaves the
-player's own alone.
+player's own alone; `--music-dir DIR` takes the replacement music from `DIR`
+(only read), so that such a run plays the player's own pack (whether it
+plays, and how loud, is the settings' *Music pack* and *Music volume*).
 
 For Silver Dusk's video preview of a story scene (its scene test: a test
 ROM and a saved game standing in the scene's place, where the scene plays

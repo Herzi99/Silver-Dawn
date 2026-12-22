@@ -208,6 +208,8 @@ constexpr const char* kUsage =
     "                        and press A at each text box at a reading pace\n"
     "  --user-data DIR       keep the settings, saves and logs in DIR for this run,\n"
     "                        not in the user data directory\n"
+    "  --music-dir DIR       the replacement music from DIR (only read), not from the\n"
+    "                        user data directory's music folder\n"
     "  --record-sound FILE   keep the program's sound in FILE (WAV, 16-bit stereo,\n"
     "                        48,000 samples a second)\n"
     "  --launcher-page PAGE  without a ROM, show this page of the launcher, past the\n"
@@ -448,12 +450,12 @@ struct Played {
 };
 
 // The replacement music (audio/music_replacer.h): the sequences of the
-// ROM's sound archive, by name, and the pack in the user data folder's
-// "music" folder (which may be empty: the log still names the music the
-// game plays, for whoever makes a pack). Nothing without named sequences.
-std::unique_ptr<audio::MusicReplacer> replacement_music(const rom::Rom& rom, const std::filesystem::path& user_data) {
-  if (user_data.empty()) return nullptr;
-  const std::filesystem::path folder = app::music_folder(user_data);
+// ROM's sound archive, by name, and the pack in `folder`, the user data
+// folder's "music" folder or --music-dir's (which may be empty: the log
+// still names the music the game plays, for whoever makes a pack). Nothing
+// without named sequences.
+std::unique_ptr<audio::MusicReplacer> replacement_music(const rom::Rom& rom, const std::filesystem::path& folder) {
+  if (folder.empty()) return nullptr;
   std::vector<std::string> problems;
   audio::MusicPack pack = audio::MusicPack::scan(folder, problems);
   for (const std::string& p : problems) log::warning("music", p);
@@ -644,7 +646,9 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
         played.status = 1;
         return played;
       }
-      if (rom) screen->set_music(replacement_music(rom.value(), a.user_data));
+      if (rom)
+        screen->set_music(replacement_music(
+            rom.value(), a.options.music_dir.empty() ? app::music_folder(a.user_data) : a.options.music_dir));
       // The kernel text in the game's language: the Djinn's names for the
       // in-game menu.
       if (rom)
@@ -1297,6 +1301,8 @@ int main(int argc, char** argv) {
       options.record.until_scene_end = true;
     } else if (arg == "--auto-advance-text") {
       options.record.advance_text = true;
+    } else if (arg == "--music-dir" && has_value) {
+      options.music_dir = app::from_utf8(argv[++i]);
     } else if (arg == "--user-data" && has_value) {
       options.user_data = app::from_utf8(argv[++i]);
     } else if (arg == "--pause-at" && has_value && parse_number(argv[i + 1], 1, 1LL << 40, number)) {
