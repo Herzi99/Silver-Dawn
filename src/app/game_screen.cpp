@@ -2130,7 +2130,13 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   if (opening_skip_.skipping() && !was_skipping_) log::info("game", "the opening is skipped (Start), up to the title");
   was_skipping_ = opening_skip_.skipping();
   // --record: the title gone through and the text boxes read (app/scene_recorder.h).
-  if (recorder_) held |= recorder_->frame(*console_, memory, frames_run_, title_shown_);
+  if (recorder_) {
+    // The field's shortcuts shown: the player is free to act (after a scene
+    // that began with the party standing, the game's control is of another
+    // kind until the party moves, and its function does not run).
+    const bool free = game::QuickHeal::known_game(memory) && heal_slot_.shortcuts_shown(ConsoleVideo(*console_));
+    held |= recorder_->frame(*console_, memory, frames_run_, title_shown_, free);
+  }
   if (held != console_->keypad().held()) console_->keypad().set_held(held);
 
   if (touching != touching_ || (touching && (at.x != touch_at_.x || at.y != touch_at_.y))) {

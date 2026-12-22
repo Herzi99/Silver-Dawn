@@ -59,8 +59,10 @@ class SceneRecorder {
 
   // Once a frame on the emulation side, before the game's next: `number`
   // the frame that ended (from 1); `title` whether the game's title is
-  // shown (GameScreen's title check). Returns the buttons to press.
-  std::uint32_t frame(nds::Console& console, game::GuestMemory& memory, std::uint64_t number, bool title);
+  // shown (GameScreen's title check), `free` whether the field's shortcuts
+  // are shown (game/quick_heal_slot.h: the player is free to act). Returns
+  // the buttons to press.
+  std::uint32_t frame(nds::Console& console, game::GuestMemory& memory, std::uint64_t number, bool title, bool free);
   // After frame(): whether this frame's picture is to be taken.
   bool wants_picture() const { return wants_; }
   // The window as drawn now (main thread).

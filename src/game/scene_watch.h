@@ -19,7 +19,10 @@
 // the state's defaults. Whether
 // the player has control is told by the field's control function, which
 // only runs then (ControlProbe below; the same sign as game/stick_walk.h
-// uses). Once it has not run for kSceneFrames (the scene runs), it running
+// uses), or by the field's shortcuts shown (the program tells it: after a
+// scene that began with the party standing, the game shows „Onward!“ and
+// keeps a control of another kind, whose function does not run, until the
+// party moves). Once it has not run for kSceneFrames (the scene runs), it running
 // for kControlFrames in a row is the scene's end: kTailFrames later the
 // recording ends. Where no scene starts within kNoSceneFrames, it ends
 // too, as one without a scene.

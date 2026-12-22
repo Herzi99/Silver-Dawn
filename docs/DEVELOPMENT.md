@@ -462,8 +462,10 @@ the field with the party's character is up after the title was shown (the
 company's logo, the opening and the title's backdrop run as a field too), A at each text box once it is typed and has been
 shown for a time by its length (the typing's time, read from the text
 layers of the field's screen), and the end 40 frames after the player has
-control again (the field's control function runs again: the sign the left
-stick's walk uses), or when no scene began within ten seconds, or at
+control again (the field's control function runs again, the sign the left
+stick's walk uses, or the field's shortcuts show: after a scene that began
+with the party standing the game says „Onward!“ and keeps a control of
+another kind until the party moves), or when no scene began within ten seconds, or at
 `--record-seconds`. It prints `record: N s` as the video grows and
 `record: done REASON ...` at the end (`scene-ended`, `no-scene`,
 `time-limit`, `error`), and ends with status 1 if no video was written.
