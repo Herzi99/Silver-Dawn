@@ -1116,10 +1116,14 @@ void Launcher::draw_dressed(LauncherChoice& choice, bool& done) {
   const float bar_height = bar ? std::floor(em * 2.7f) : 0.0f;
   const ImVec2 page_min(top.x + column + margin.x, top.y + margin.y);
   const ImVec2 page_max(bottom.x - margin.x, bottom.y - margin.y - (bar ? bar_height + em * 0.6f : 0.0f));
-  // A page just chosen fades in, rising a little to its place.
-  float rise = 0.0f;
-  const float shown = menu::switched("page shown", static_cast<int>(page_), &rise);
-  ImGui::SetCursorScreenPos(ImVec2(page_min.x, page_min.y + rise));
+  // A page just chosen fades in, coming from the column and from the side
+  // of its ribbon there: from below when it is further down than the page
+  // before, from above when further up (What's new is at the top).
+  int from = 0;
+  const float shown = menu::switched("page shown", static_cast<int>(page_),
+                                     page_ == Page::WhatsNew ? -1 : static_cast<int>(listed(page_)), &from);
+  const ImVec2 offset = menu::switched_offset(shown, from, ImVec2(0, 1), ImVec2(1, 0));
+  ImGui::SetCursorScreenPos(ImVec2(page_min.x + offset.x, page_min.y + offset.y));
   ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * shown);
   ImGui::BeginChild("page area", ImVec2(std::max(1.0f, page_max.x - page_min.x), std::max(1.0f, page_max.y - page_min.y)),
                     ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);

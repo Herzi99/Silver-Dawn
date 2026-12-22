@@ -189,9 +189,15 @@ ImRect glide_rect(const char* id, const ImRect& target);
 
 // What a part of a window shows, `value` (a page, a chapter): how far it has
 // come in since it changed, 0 to 1, for it to fade in (motion::kFade) and
-// rise a little (`rise`, in pixels, gives how far below its place it is
-// now: none with fewer animations).
-float switched(const char* id, int value, float* rise = nullptr);
+// come from the side of what was chosen. `order`: where what was chosen
+// stands among the others (a page's place in the column); `from` is then
+// -1 when it stands before the one shown before, 1 after, 0 the same.
+float switched(const char* id, int value, int order, int* from = nullptr);
+// How far from its place, in pixels, what switched() gives `shown` and
+// `from` for is drawn now: along `along` (the way the choices are lined up,
+// 0 or 1 each), and a little in from `in` (towards the content, likewise):
+// none with fewer animations.
+ImVec2 switched_offset(float shown, int from, ImVec2 along, ImVec2 in);
 
 // A setting that is on or off, in ImGui's own look: a switch whose knob
 // squashes as it slides. As ImGui::Checkbox: true when clicked, `on` turned.

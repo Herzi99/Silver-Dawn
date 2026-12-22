@@ -54,7 +54,8 @@ double now() { return ImGui::GetTime(); }
 
 // A glide begun and not ended yet (begin_glide): its widgets draw their
 // pills in channel 0 of its splitter and their text in channel 2; the
-// chosen one's pill, where it is on its way, goes between, in channel 1.
+// chosen one's pill, where it is on its way, goes between, in channel 1,
+// and its ◆, if it has one, above all, in channel 3.
 struct OpenGlide {
   bool active = false;
   bool toggle = false;
@@ -68,6 +69,8 @@ struct OpenGlide {
   ImRect chosen;
   ImU32 fill = 0, border = 0;
   float rounding = 0.0f, inset = 0.0f, thick = 0.0f;
+  bool mark = false;              // A ◆ on it (a page's ribbon),
+  float mark_dx = 0.0f, mark_r = 0.0f;  // so far from its left, so large.
 };
 std::vector<OpenGlide>& open_glides() {
   static std::vector<OpenGlide> glides;
@@ -85,6 +88,8 @@ struct GlideState {
   ImGuiID chosen = 0;  // Which one it stands at,
   ImU32 fill = 0, border = 0;  // and its pill, as last drawn.
   float rounding = 0.0f, inset = 0.0f, thick = 0.0f;
+  bool mark = false;
+  float mark_dx = 0.0f, mark_r = 0.0f;
   int missing = 0;  // Frames in a row without one chosen.
 };
 motion::States<GlideState>& glide_states() {
@@ -109,7 +114,7 @@ struct Touch {
     state->press.step(dt);
   }
   // How large it is drawn while pressed in.
-  float scale() const { return motion::mix(1.0f, 0.95f, press); }
+  float scale() const { return motion::mix(1.0f, 0.97f, press); }
 };
 Touch touch_of(ImGuiID id) {
   static motion::States<TouchState> states;
@@ -144,7 +149,7 @@ struct GlideItem {
 
 // A rounded button in ImGui's own way (keys, controller and mouse), in the
 // look's colours.
-ImVec4 hovered_fill(const ImVec4& fill) { return fill.w == 0.0f ? ImVec4(1, 1, 1, 0.10f) : lighter(fill, 0.06f); }
+ImVec4 hovered_fill(const ImVec4& fill) { return fill.w == 0.0f ? ImVec4(1, 1, 1, 0.14f) : lighter(fill, 0.09f); }
 ImVec4 active_fill(const ImVec4& fill) { return fill.w == 0.0f ? ImVec4(1, 1, 1, 0.16f) : lighter(fill, -0.05f); }
 
 // A pill of a glide, just drawn as ImGui's button with only its text: its
@@ -332,21 +337,30 @@ bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size
     }
   }
   if (size.y <= 0.0f) size.y = em * 2.2f;
-  const ImVec2 min = ImGui::GetCursorScreenPos();
+  ImVec2 min = ImGui::GetCursorScreenPos();
   const bool clicked = ImGui::InvisibleButton(label, size, ImGuiButtonFlags_EnableNav);
   const bool hovered = ImGui::IsItemHovered();
   Touch touch = touch_of(ImGui::GetItemID());
   touch.follow(hovered, ImGui::IsItemActive());
-  const float lit = touch.hover * 0.05f;  // Lighter under the pointer, by degrees.
-  const Ghost::Mark mark_at = Ghost::mark(ImGui::GetWindowDrawList());
+  // Lighter under the pointer, by degrees, its ◆ a little to the right;
+  // pressed in while held: drawn smaller about its middle.
+  const float lit = touch.hover * 0.10f;
+  const float nudge = std::round(touch.hover * std::max(2.0f, em * 0.18f));
+  {
+    const float s = touch.scale();
+    const ImVec2 c(min.x + size.x / 2, min.y + size.y / 2);
+    min.x = c.x - size.x * s / 2, min.y = c.y - size.y * s / 2;
+    size.x *= s, size.y *= s;
+  }
   const ImVec2 max(min.x + size.x, min.y + size.y);
   ImDrawList* list = ImGui::GetWindowDrawList();
   const float edge = edge_width();
   const ImVec4 fill = chosen ? colour::kBlue : colour::kNavy;
+  const float mark_dx = em * 1.05f + nudge, mark_r = em * 0.32f;
   OpenGlide* g = glide_here();
   if (g != nullptr) {
-    // In a glide: every ribbon as one not chosen, the chosen one's blue and
-    // gold on the gliding pill above them.
+    // In a glide: every ribbon as one not chosen; the chosen one's blue,
+    // gold frame and gold ◆ are the gliding pill, one layer above them.
     g->splitter->SetCurrentChannel(list, 0);
     list->AddRectFilled(min, max, u32(lighter(colour::kNavy, lit)), size.y / 2);
     list->AddRect(ImVec2(min.x + edge / 2, min.y + edge / 2), ImVec2(max.x - edge / 2, max.y - edge / 2),
@@ -361,6 +375,9 @@ bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size
       g->rounding = size.y / 2;
       g->inset = edge / 2;
       g->thick = edge;
+      g->mark = mark;
+      g->mark_dx = mark_dx;
+      g->mark_r = mark_r;
     }
   } else {
     list->AddRectFilled(min, max, u32(lighter(fill, lit)), size.y / 2);
@@ -370,8 +387,8 @@ bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size
   const float y = std::floor(min.y + (size.y - text.y) / 2);
   float x = std::floor(min.x + (size.x - text.x) / 2);
   if (mark) {
-    diamond(list, ImVec2(min.x + em * 1.05f, min.y + size.y / 2), em * 0.32f,
-            u32(chosen ? colour::kBrightGold : colour::kNavyText));
+    diamond(list, ImVec2(min.x + mark_dx, min.y + size.y / 2), mark_r,
+            u32(chosen && g == nullptr ? colour::kBrightGold : colour::kNavyText));
     x = std::floor(min.x + em * 0.75f + mark_room);
   }
   float right = max.x;
@@ -386,8 +403,7 @@ bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size
   list->PushClipRect(min, ImVec2(std::max(min.x, right), max.y), true);
   outlined_text(list, font, text_size, ImVec2(x, y), IM_COL32(255, 255, 255, 255), IM_COL32(13, 42, 82, 255), label);
   list->PopClipRect();
-  ImGui::RenderNavCursor(ImRect(min, max), ImGui::GetItemID());
-  if (g == nullptr) press_in(list, mark_at, touch.scale());
+  ImGui::RenderNavCursor(ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()), ImGui::GetItemID());
   return clicked;
 }
 
@@ -775,7 +791,7 @@ void begin_glide(const Look* look, const char* id, bool toggle) {
     g.list = ImGui::GetWindowDrawList();
     g.origin = ImGui::GetCursorScreenPos();
     g.splitter = std::make_unique<ImDrawListSplitter>();
-    g.splitter->Split(g.list, 3);
+    g.splitter->Split(g.list, 4);
     g.splitter->SetCurrentChannel(g.list, 2);
   }
   glides.push_back(std::move(g));
@@ -808,6 +824,7 @@ void end_glide() {
     st.chosen = g.chosen_id;
     st.fill = g.fill, st.border = g.border;
     st.rounding = g.rounding, st.inset = g.inset, st.thick = g.thick;
+    st.mark = g.mark, st.mark_dx = g.mark_dx, st.mark_r = g.mark_r;
   }
   // None chosen this frame (the choice changed while the glide was drawn:
   // the one chosen before was drawn as chosen, the new one not yet): the
@@ -828,6 +845,11 @@ void end_glide() {
     const float rounding = std::min(st.rounding, (d - b) / 2);
     g.list->AddRectFilled(ImVec2(a, b), ImVec2(c, d), st.fill, rounding);
     g.list->AddRect(ImVec2(a + st.inset, b + st.inset), ImVec2(c - st.inset, d - st.inset), st.border, rounding, 0, st.thick);
+    // Its gold ◆ goes with it, above the ribbons' own.
+    if (st.mark) {
+      g.splitter->SetCurrentChannel(g.list, 3);
+      diamond(g.list, ImVec2(a + st.mark_dx, (b + d) / 2), st.mark_r, u32(colour::kBrightGold));
+    }
   }
   g.splitter->Merge(g.list);
 }
@@ -1367,34 +1389,14 @@ float appear(const char* key) {
 namespace {
 
 struct SwitchedState {
-  int value = 0;
+  int value = 0, order = 0, from = 0;
   bool known = false;
   motion::Tween shown{1.0f};
 };
 
 }  // namespace
 
-ImRect glide_rect(const char* id, const ImRect& target) {
-  struct RectState {
-    motion::Tween x0, y0, x1, y1;
-    bool placed = false;
-  };
-  static motion::States<RectState> states;
-  float dt = 0.0f;
-  bool fresh = false;
-  RectState& st = state_of(states, ImGui::GetID(id), dt, fresh);
-  if (!st.placed) {
-    st.x0.snap(target.Min.x), st.y0.snap(target.Min.y), st.x1.snap(target.Max.x), st.y1.snap(target.Max.y);
-    st.placed = true;
-  } else {
-    const float time = motion::travel(motion::kGlide);
-    st.x0.go(target.Min.x, time), st.y0.go(target.Min.y, time), st.x1.go(target.Max.x, time), st.y1.go(target.Max.y, time);
-  }
-  st.x0.step(dt), st.y0.step(dt), st.x1.step(dt), st.y1.step(dt);
-  return ImRect(st.x0.value(), st.y0.value(), st.x1.value(), st.y1.value());
-}
-
-float switched(const char* id, int value, float* rise) {
+float switched(const char* id, int value, int order, int* from) {
   static motion::States<SwitchedState> states;
   float dt = 0.0f;
   bool fresh = false;
@@ -1402,16 +1404,27 @@ float switched(const char* id, int value, float* rise) {
   if (!st.known) {
     st.known = true;
     st.value = value;
+    st.order = order;
   } else if (st.value != value) {
+    st.from = order < st.order ? -1 : order > st.order ? 1 : 0;
     st.value = value;
+    st.order = order;
     st.shown.snap(0.0f);
     st.shown.go(1.0f, motion::fade(motion::kFade * 1.25f));
     dt = 0.0f;
   }
   st.shown.step(dt);
-  const float t = st.shown.value();
-  if (rise != nullptr) *rise = motion::reduced() ? 0.0f : std::floor((1.0f - t) * ImGui::GetFontSize() * 0.7f);
-  return t;
+  if (from != nullptr) *from = st.from;
+  return st.shown.value();
+}
+
+ImVec2 switched_offset(float shown, int from, ImVec2 along, ImVec2 in) {
+  if (motion::reduced() || shown >= 1.0f) return ImVec2(0.0f, 0.0f);
+  const float away = (1.0f - shown) * ImGui::GetFontSize();
+  // From the side of what was chosen: from below when it is further down
+  // (or right), from above when further up; and in from the choices' side.
+  const float f = static_cast<float>(from) * 0.8f;
+  return ImVec2(std::floor(away * (along.x * f - in.x * 1.2f)), std::floor(away * (along.y * f - in.y * 1.2f)));
 }
 
 namespace {
