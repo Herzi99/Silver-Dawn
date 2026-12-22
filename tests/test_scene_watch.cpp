@@ -35,7 +35,6 @@ Memory field(std::uint32_t code, const bd::game::GameAddresses& game) {
   m.words[game.scene_pointer] = kControl;
   m.words[kControl] = game.field_tables[0];
   m.words[game.characters] = kCharacter;
-  m.words[game.state + SceneWatch::kAreaOffset] = 23;  // A saved game is loaded (Patcher's Place).
   return m;
 }
 
@@ -56,7 +55,7 @@ struct Run {
   explicit Run(const SceneWatch::Options& o) : watch(o) {}
   void frames(int n, bool on_field, bool control, bool text) {
     for (int i = 0; i < n; ++i) {
-      // Before the field: the title (no game) unless told otherwise.
+      // Before the field: the title, unless told otherwise.
       const std::uint32_t b = watch.frame({++now, on_field, control, text, !on_field && !logo});
       if ((b & SceneWatch::kA) != 0 && (last & SceneWatch::kA) == 0) a_pressed.push_back(now);
       if ((b & SceneWatch::kStart) != 0 && (last & SceneWatch::kStart) == 0) start_pressed.push_back(now);
@@ -89,11 +88,11 @@ TEST(control_probe_sees_the_field_and_its_control_in_both_releases) {
     m.words[game.characters] = 0;
     CHECK(!probe.frame(m).on_field);
     m.words[game.characters] = kCharacter;
-    CHECK(!seen.no_game);
-    // The title: the state's place is 0.
-    m.words[game.state + SceneWatch::kAreaOffset] = 0;
-    CHECK(probe.frame(m).no_game);
-    m.words[game.state + SceneWatch::kAreaOffset] = 23;
+    // The scene object on the heap's added memory (game/heap_extension.h).
+    m.words[game.scene_pointer] = 0x02812340;
+    m.words[0x02812340] = game.field_tables[1];
+    CHECK(probe.frame(m).on_field);
+    m.words[game.scene_pointer] = kControl;
     // Another scene (the title, a battle): no field.
     m.words[kControl] = 0x02100000;
     CHECK(!probe.frame(m).on_field);
@@ -122,11 +121,20 @@ TEST(scene_watch_goes_through_the_title_with_start_then_a) {
   CHECK(r.last == 0);
 }
 
+TEST(scene_watch_takes_the_field_without_a_title_at_last) {
+  Run r{SceneWatch::Options{}};
+  r.logo = true;  // The title is never told.
+  r.frames(static_cast<int>(SceneWatch::kTitleFallback) - 1, true, false, false);
+  CHECK(!r.watch.recording());
+  r.frames(SceneWatch::kFieldFrames, true, false, false);
+  CHECK(r.watch.recording());
+}
+
 TEST(scene_watch_waits_for_the_title_before_the_field) {
   Run r{SceneWatch::Options{}};
+  r.logo = true;  // Starting: no title yet.
   r.frames(500, false, false, false);
   // The logo and the opening run as a field, before the title.
-  r.logo = true;
   r.frames(100, true, false, false);
   CHECK(!r.watch.recording());
   CHECK(!r.start_pressed.empty());  // The title's presses go on.

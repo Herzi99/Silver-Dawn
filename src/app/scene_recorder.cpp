@@ -95,7 +95,8 @@ std::uint64_t SceneRecorder::text_layers_hash(nds::Console& console) {
   return hash;
 }
 
-std::uint32_t SceneRecorder::frame(nds::Console& console, game::GuestMemory& memory, std::uint64_t number) {
+std::uint32_t SceneRecorder::frame(nds::Console& console, game::GuestMemory& memory, std::uint64_t number,
+                                   bool title) {
   wants_ = false;
   if (done_) return 0;
   std::uint32_t buttons = 0;
@@ -111,7 +112,7 @@ std::uint32_t SceneRecorder::frame(nds::Console& console, game::GuestMemory& mem
     const bool changed = layers != layers_;
     layers_ = layers;
     const bool was = watch_.recording();
-    buttons = watch_.frame({number, seen.on_field, seen.control_ran, changed, seen.no_game});
+    buttons = watch_.frame({number, seen.on_field, seen.control_ran, changed, title});
     recording_ = watch_.recording();
     if (recording_ && !was) log::info("record", "the field is up: recording from frame " + std::to_string(number));
     if (watch_.end() != game::SceneWatch::End::None) done_ = true;

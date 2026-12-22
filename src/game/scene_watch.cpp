@@ -13,8 +13,10 @@ ControlProbe::Seen ControlProbe::frame(GuestMemory& memory) {
   // character is there (in a scene of the story too, where the control is
   // of another kind and the probe below finds no object).
   if (const GameAddresses* game = game_addresses(memory)) {
+    // On the game's heap: in main memory, or in the memory added to it
+    // (game/heap_extension.h).
     const auto in_main = [](std::uint32_t a) {
-      return a >= OpeningSkip::kMainMemory && a < OpeningSkip::kMainMemory + OpeningSkip::kMainMemorySize && (a & 3) == 0;
+      return ((a >= 0x02000000u && a < 0x02400000u) || (a >= 0x02800000u && a < 0x02E00000u)) && (a & 3) == 0;
     };
     const std::uint32_t scene = memory.read32(game->scene_pointer);
     if (in_main(scene) && game->is_field_table(memory.read32(scene))) {
@@ -22,12 +24,6 @@ ControlProbe::Seen ControlProbe::frame(GuestMemory& memory) {
       const std::uint32_t number = (memory.read32(at & ~3u) >> ((at & 2) * 8)) & 0xFFFF;
       seen.on_field = number < StickWalk::kCharacterCount && in_main(memory.read32(game->characters + 4 * number));
     }
-  }
-  // No game: the state's place is 0 at the title (1 in the company's logo
-  // and the opening, which run as a field).
-  if (const GameAddresses* game = game_addresses(memory)) {
-    const std::uint32_t at = game->state + SceneWatch::kAreaOffset;
-    seen.no_game = ((memory.read32(at & ~3u) >> ((at & 2) * 8)) & 0xFFFF) == 0;
   }
   const std::uint32_t control = seen.on_field ? StickWalk::field_control(memory) : 0;
   if (control == 0) {
@@ -54,7 +50,7 @@ std::uint32_t SceneWatch::frame(const Frame& f) {
   std::uint32_t buttons = now < pressed_until_ ? pressed_button_ : 0;
 
   if (started_ == 0) {
-    if (f.no_game && now >= kTitleFrom) title_seen_ = true;
+    if (f.title || now >= kTitleFallback) title_seen_ = true;
     field_frames_ = f.on_field ? field_frames_ + 1 : 0;
     if (field_frames_ < kFieldFrames || (options_.through_title && !title_seen_)) {
       if (options_.through_title && buttons == 0 && now >= kTitleFrom && (now - kTitleFrom) % kTitleEvery == 0)
