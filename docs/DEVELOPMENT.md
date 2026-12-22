@@ -436,6 +436,46 @@ after each of its passes, so that each has its real time, and the game runs
 slower. The Debug page opens the folder the file is in
 (`src/debug/frame_log.h`).
 
+### Recording a video (`--record`)
+
+`--record FILE` keeps the window as a video: an AVI of Motion JPEG pictures
+with the game's sound beside them (16-bit stereo PCM, 48,000 a second),
+which Windows, VLC and ffmpeg play without a codec of their own
+(`src/gfx/video_file.h`, made with stb_image_write's JPEG). A picture is
+taken every second frame of the game (29.9 a second; `--record-fps` 60, 30,
+20 or 15) after the screens are drawn and before the frame overlay, at
+`--record-quality` (80). The window is as the settings make it (`--windowed`
+for a window where they say full screen): for a video
+of the field alone `--bottom-only --scale 3` (768 by 576, or wider with
+widescreen), for both screens `--stacked --scale 2`. Recording keeps
+everything on one thread (Worker threads off); `--unthrottled` makes it as
+fast as the computer allows, with the same video. `--user-data DIR` keeps
+the run's settings, saves and logs in `DIR`, so that a recording leaves the
+player's own alone.
+
+For Silver Dusk's video preview of a story scene (its scene test: a test
+ROM and a saved game standing in the scene's place, where the scene plays
+as the field comes up), `--record-until-scene-end --auto-advance-text`
+make the run go by itself (`src/game/scene_watch.h`): Start and then A
+through the title to the saved game (the only file), the video from when
+the field with the party's character is up after the title was shown (the
+company's logo, the opening and the title's backdrop run as a field too), A at each text box once it is typed and has been
+shown for a time by its length (the typing's time, read from the text
+layers of the field's screen), and the end 40 frames after the player has
+control again (the field's control function runs again, the sign the left
+stick's walk uses, or the field's shortcuts show: after a scene that began
+with the party standing the game says „Onward!“ and keeps a control of
+another kind until the party moves), or when no scene began within ten seconds, or at
+`--record-seconds`. It prints `record: N s` as the video grows and
+`record: done REASON ...` at the end (`scene-ended`, `no-scene`,
+`time-limit`, `error`), and ends with status 1 if no video was written.
+For example (with the offscreen video driver, `SDL_VIDEODRIVER=offscreen`,
+nothing shows):
+
+    silver-dawn --user-data /tmp/sd-video --windowed --bottom-only --scale 3 --unthrottled \
+      --record scene.avi --record-until-scene-end --auto-advance-text \
+      --record-seconds 90 SilverDusk_EU_Szenentest.nds
+
 The Debug page has more tools, all off by default; each starts with the
 next game. Its hotkeys are bound on the Controls page (keyboard defaults in
 brackets) and work only while their setting is on.

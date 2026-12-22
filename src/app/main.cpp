@@ -106,6 +106,7 @@ constexpr const char* kUsage =
     "  --side-by-side        the screens side by side instead of one above the other\n"
     "  --main-screen         the touch screen large, the top screen small in its corner\n"
     "  --side-column         the touch screen large at the right, the top screen in a column at its left\n"
+    "  --stacked             one above the other, both the same size\n"
     "  --stacked-main        one above the other, the top screen half the touch screen's size\n"
     "  --bottom-only         the touch screen alone\n"
     "  --gap N               N DS pixels between the screens (0 to 96)\n"
@@ -114,6 +115,7 @@ constexpr const char* kUsage =
     "  --whole               scale the screens by whole numbers instead of filling the\n"
     "                        window\n"
     "  --fullscreen          start full screen\n"
+    "  --windowed            start in a window, not full screen\n"
     "  --window-size WxH     open the window W by H pixels, not at the scale's size\n"
     "  --no-vsync            do not wait for the screen's refresh to show a picture\n"
     "  --screen-filter MODE  scaling the screens: sharp_smooth_edges (sharp pixels,\n"
@@ -191,6 +193,21 @@ constexpr const char* kUsage =
     "                        the graphics hardware's differ\n"
     "  --state-hash FILE     write a hash of the game's state (main and video memory,\n"
     "                        the ARM9's registers) at each frame's end to FILE, a line a frame\n"
+    "  --record FILE         record the window as a video in FILE (AVI: Motion JPEG\n"
+    "                        pictures and the game's sound, 16-bit stereo); the game\n"
+    "                        ends when it is done (with --frames, at the latest)\n"
+    "  --record-fps N        with --record, pictures a second: 60, 30 (the default),\n"
+    "                        20 or 15 (one of the game's frames in 1, 2, 3 or 4)\n"
+    "  --record-quality Q    with --record, the JPEG quality, 1 to 100 (80)\n"
+    "  --record-seconds S    with --record, end the video after S seconds\n"
+    "  --record-until-scene-end  with --record, record a scene of the story: from\n"
+    "                        the field's first frame until the player has control\n"
+    "                        again (Silver Dusk's scene test: the scene plays as the\n"
+    "                        saved game is loaded)\n"
+    "  --auto-advance-text   with --record, go through the title to the saved game\n"
+    "                        and press A at each text box at a reading pace\n"
+    "  --user-data DIR       keep the settings, saves and logs in DIR for this run,\n"
+    "                        not in the user data directory\n"
     "  --record-sound FILE   keep the program's sound in FILE (WAV, 16-bit stereo,\n"
     "                        48,000 samples a second)\n"
     "  --launcher-page PAGE  without a ROM, show this page of the launcher, past the\n"
@@ -836,6 +853,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
     case nds::StopReason::InstructionLimit: log::info("game", "the instructions asked for were run"); break;
   }
   if (!a.options.capture.empty() && !screen->captured()) played.status = 1;
+  if (!a.options.record.file.empty() && !screen->record_status()) played.status = 1;
   return played;
 }
 
@@ -865,7 +883,8 @@ int run(CommandLine& cl, int argc, char** argv) {
   a.translated_build = kHasTranslation;
 
   std::string data_problem;
-  if (Result<std::filesystem::path> data = platform::user_data_dir(); data) a.user_data = data.value();
+  if (!a.options.user_data.empty()) a.user_data = a.options.user_data;
+  else if (Result<std::filesystem::path> data = platform::user_data_dir(); data) a.user_data = data.value();
   else data_problem = data.error().message;
   std::vector<std::string> settings_problems;
   bool settings_existed = false;
@@ -1263,6 +1282,23 @@ int main(int argc, char** argv) {
       options.record_sound = argv[++i];
     } else if (arg == "--capture" && has_value) {
       options.capture = argv[++i];
+    } else if (arg == "--record" && has_value) {
+      options.record.file = app::from_utf8(argv[++i]);
+    } else if (arg == "--record-fps" && has_value && parse_number(argv[i + 1], 1, 60, number)) {
+      options.record.fps = static_cast<int>(number);
+      ++i;
+    } else if (arg == "--record-quality" && has_value && parse_number(argv[i + 1], 1, 100, number)) {
+      options.record.quality = static_cast<int>(number);
+      ++i;
+    } else if (arg == "--record-seconds" && has_value && parse_number(argv[i + 1], 1, 3600, number)) {
+      options.record.most_seconds = static_cast<double>(number);
+      ++i;
+    } else if (arg == "--record-until-scene-end") {
+      options.record.until_scene_end = true;
+    } else if (arg == "--auto-advance-text") {
+      options.record.advance_text = true;
+    } else if (arg == "--user-data" && has_value) {
+      options.user_data = app::from_utf8(argv[++i]);
     } else if (arg == "--pause-at" && has_value && parse_number(argv[i + 1], 1, 1LL << 40, number)) {
       options.pause_at = static_cast<std::uint64_t>(number);
       ++i;
@@ -1277,6 +1313,8 @@ int main(int argc, char** argv) {
       options.dump_3d = app::from_utf8(argv[++i]);
     } else if (arg == "--side-by-side") {
       cl.overrides.emplace_back(ui::key::kArrangement, "side_by_side");
+    } else if (arg == "--stacked") {
+      cl.overrides.emplace_back(ui::key::kArrangement, "stacked");
     } else if (arg == "--stacked-main") {
       cl.overrides.emplace_back(ui::key::kArrangement, "stacked_main");
     } else if (arg == "--side-column") {
@@ -1291,6 +1329,8 @@ int main(int argc, char** argv) {
       cl.overrides.emplace_back(ui::key::kScaling, "fill");
     } else if (arg == "--whole") {
       cl.overrides.emplace_back(ui::key::kScaling, "whole");
+    } else if (arg == "--windowed") {
+      cl.overrides.emplace_back(ui::key::kFullscreen, "off");
     } else if (arg == "--fullscreen") {
       cl.overrides.emplace_back(ui::key::kFullscreen, "on");
     } else if (arg == "--window-size" && has_value) {
@@ -1325,6 +1365,14 @@ int main(int argc, char** argv) {
   }
   if (!options.capture.empty() && options.frames == 0) {
     complain(nullptr, "--capture needs --frames: it writes the last of them.");
+    return 1;
+  }
+  if ((!options.record.file.empty() || options.record.until_scene_end || options.record.advance_text) && !cl.have_source) {
+    complain(nullptr, "--record needs a ROM: it records the game played from it.");
+    return 1;
+  }
+  if ((options.record.until_scene_end || options.record.advance_text) && options.record.file.empty()) {
+    complain(nullptr, "--record-until-scene-end and --auto-advance-text go with --record FILE.");
     return 1;
   }
   if (options.frames != 0 && !cl.have_source && options.launcher_page.empty()) {

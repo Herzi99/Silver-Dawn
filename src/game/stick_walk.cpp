@@ -81,6 +81,11 @@ bool StickWalk::find_field(const GuestMemory& memory, Field& field) {
   return true;
 }
 
+std::uint32_t StickWalk::field_control(const GuestMemory& memory) {
+  Field field;
+  return find_field(memory, field) ? field.control : 0;
+}
+
 void StickWalk::write_pace(GuestMemory& memory, std::uint32_t control, std::int32_t pace) {
   memory.write32(control + kPaceOffset, static_cast<std::uint32_t>(pace));
   control_ = control;

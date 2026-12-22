@@ -43,6 +43,7 @@
 #include "app/side_menu.h"
 #include "app/texture_pack.h"
 #include "app/frame_pipe.h"
+#include "app/scene_recorder.h"
 #include "debug/asset_dump.h"
 #include "debug/frame_log_file.h"
 #include "debug/frame_stepper.h"
@@ -110,6 +111,8 @@ class GameScreen {
   // hotkeys read, and nothing of the game runs. False if the run is to end.
   bool hold_if_paused();
   bool captured() const { return captured_; }
+  // --record: whether the video was written (an error if not, or not yet).
+  const Status& record_status() const { return record_status_; }
 
   // Worker threads (docs/DEVELOPMENT.md, "The thread model"). Pipelined:
   // the game runs on a thread of its own (main.cpp), which calls
@@ -693,6 +696,9 @@ class GameScreen {
   game::StickWalk::Mode stick_mode_ = game::StickWalk::Mode::Idle;
   // The frame log, when it is on (debug/frame_log.h).
   std::unique_ptr<frame_log::File> frame_log_;
+  // --record (app/scene_recorder.h), and how its video ended.
+  std::unique_ptr<SceneRecorder> recorder_;
+  Status record_status_ = Error{ErrorCode::Io, "not recorded yet"};
   std::uint64_t log_executed_ = 0, log_interpreted_ = 0;
   // The frame log's row of the last frame: names and values, whether or not
   // the file is written (the overlay, the capture and the report use it).

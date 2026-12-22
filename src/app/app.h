@@ -13,6 +13,7 @@
 
 #include "app/gui.h"
 #include "app/self_update.h"
+#include "app/scene_recorder.h"
 #include "app/update_check.h"
 #include "app/mod_update.h"
 #include "input/bindings.h"
@@ -45,6 +46,12 @@ struct Options {
   // Write the performance report here at the end (debug/perf_report.h).
   std::filesystem::path perf_report;
   std::filesystem::path record_sound;
+  // --record: the window as a video (app/scene_recorder.h).
+  RecordOptions record;
+  // --user-data: the user data directory for this run, in place of the
+  // usual one (platform::user_data_dir): for a recording that leaves the
+  // player's settings and saves alone.
+  std::filesystem::path user_data;
   // Write a hash of the emulated state at each frame's end here
   // (nds::Console::state_hash), a line a frame: for the Worker threads'
   // tests, that every thread count leaves the game as Off does.
