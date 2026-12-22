@@ -102,6 +102,11 @@ std::uint32_t SceneRecorder::frame(nds::Console& console, game::GuestMemory& mem
   std::uint64_t start = 1;
   if (options_.until_scene_end || options_.advance_text) {
     const game::ControlProbe::Seen seen = probe_.frame(memory);
+    if (seen.on_field != on_field_) {
+      on_field_ = seen.on_field;
+      log::debug("record", std::string(on_field_ ? "the field is the game's scene" : "the field is not the game's scene") +
+                               " from frame " + std::to_string(number));
+    }
     const std::uint64_t layers = text_layers_hash(console);
     const bool changed = layers != layers_;
     layers_ = layers;

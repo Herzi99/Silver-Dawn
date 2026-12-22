@@ -35,6 +35,7 @@ Memory field(std::uint32_t code, const bd::game::GameAddresses& game) {
   m.words[game.scene_pointer] = kControl;
   m.words[kControl] = game.field_tables[0];
   m.words[game.characters] = kCharacter;
+  m.words[game.first_name()] = 0x0074004D;  // "Mt", UTF-16: a saved game is loaded.
   return m;
 }
 
@@ -86,6 +87,11 @@ TEST(control_probe_sees_the_field_and_its_control_in_both_releases) {
     m.words[game.characters] = 0;
     CHECK(!probe.frame(m).on_field);
     m.words[game.characters] = kCharacter;
+    // The title's backdrop: a field with the party's character, but no
+    // saved game loaded (the state's names are empty).
+    m.words[game.first_name()] = 0;
+    CHECK(!probe.frame(m).on_field);
+    m.words[game.first_name()] = 0x0074004D;
     // Another scene (the title, a battle): no field.
     m.words[kControl] = 0x02100000;
     CHECK(!probe.frame(m).on_field);

@@ -10,8 +10,10 @@
 // title), then A (Continue, the file, its question). The saved game is the
 // only file (the scene test leaves only it), so each A goes on with it.
 //
-// The scene: the recording begins once the field (with the party's
-// character: a saved game is loaded) has been the game's scene for
+// The scene: the recording begins once the field, with the party's
+// character and a saved game loaded (the first character's name in the
+// game's state, cleared at the start: the title's 3D backdrop is a field
+// with the party's characters too), has been the game's scene for
 // kFieldFrames in a row. Whether
 // the player has control is told by the field's control function, which
 // only runs then (ControlProbe below; the same sign as game/stick_walk.h

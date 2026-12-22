@@ -10,10 +10,8 @@ namespace bd::game {
 ControlProbe::Seen ControlProbe::frame(GuestMemory& memory) {
   Seen seen;
   // The field: its control object is the game's scene, and the party's
-  // character is there (a saved game is loaded; in a scene of the story
-  // too, where the control is of another kind and the probe below finds no
-  // object). Before a game is loaded the scene's pointer can name the
-  // field's table by chance (seen at the company's logo).
+  // character is there (in a scene of the story too, where the control is
+  // of another kind and the probe below finds no object).
   if (const GameAddresses* game = game_addresses(memory)) {
     const auto in_main = [](std::uint32_t a) {
       return a >= OpeningSkip::kMainMemory && a < OpeningSkip::kMainMemory + OpeningSkip::kMainMemorySize && (a & 3) == 0;
@@ -22,7 +20,11 @@ ControlProbe::Seen ControlProbe::frame(GuestMemory& memory) {
     if (in_main(scene) && game->is_field_table(memory.read32(scene))) {
       const std::uint32_t at = game->state + StickWalk::kCharacterOffset;
       const std::uint32_t number = (memory.read32(at & ~3u) >> ((at & 2) * 8)) & 0xFFFF;
-      seen.on_field = number < StickWalk::kCharacterCount && in_main(memory.read32(game->characters + 4 * number));
+      // And a saved game is loaded: the game's state (cleared at the start)
+      // holds the first character's name. The title's 3D backdrop is a
+      // field with the party's characters too.
+      seen.on_field = number < StickWalk::kCharacterCount && in_main(memory.read32(game->characters + 4 * number)) &&
+                      memory.read32(game->first_name()) != 0;
     }
   }
   const std::uint32_t control = seen.on_field ? StickWalk::field_control(memory) : 0;

@@ -87,6 +87,7 @@ class SceneRecorder {
   int first_width_ = 0, first_height_ = 0;  // The video's size.
   bool wants_ = false;
   bool recording_ = false;  // The last frame given was recorded.
+  bool on_field_ = false;   // As the probe saw it last (for the log).
   bool done_ = false, finished_ = false;
   std::string failure_;
   std::uint64_t layers_ = 0;
