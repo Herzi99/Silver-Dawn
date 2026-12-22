@@ -1559,6 +1559,16 @@ bool GameScreen::handle_events() {
             break;
           }
         }
+        // The right button where the wheel may not open: why, in the log
+        // (once in a while), so that a report says it.
+        if (event.button.button == SDL_BUTTON_RIGHT && !wheel_ready_.load() && !menu_open_ &&
+            app_.settings.toggle(key::kPsynergyWheel)) {
+          const std::uint64_t now = SDL_GetTicks();
+          if (const char* waits = wheel_waits_.load(); waits != nullptr && now >= wheel_waits_told_ + kWheelWaitsEvery) {
+            wheel_waits_told_ = now;
+            log::info("input", std::string("the Psynergy wheel waits: ") + waits);
+          }
+        }
         // The right button, held on the field: the Psynergy wheel.
         if (event.button.button == SDL_BUTTON_RIGHT && wheel_ready_.load() && !menu_open_) {
           wheel_view_.open(ImVec2(event.button.x, event.button.y));
@@ -2020,9 +2030,32 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     // The Psynergy wheel (game/psynergy_wheel.h): while the field's
     // shortcuts show, the player is free to act; the list is read while the
     // wheel is open, and a Psynergy chosen is cast by L.
-    const bool ready = config.psynergy_wheel && field && game::QuickHeal::known_game(memory) &&
-                       game::BattleEnemies::read(memory).empty() && heal_slot_.shortcuts_shown(video);
+    game::PsynergyWheel::Readiness readiness;
+    readiness.on = config.psynergy_wheel;
+    readiness.known = game::QuickHeal::known_game(memory);
+    readiness.field = field;
+    const std::vector<game::BattleEnemy> enemies = game::BattleEnemies::read(memory);
+    readiness.battle = !enemies.empty();
+    readiness.shortcuts = heal_slot_.shortcuts_shown(video);
+    const char* waits = game::PsynergyWheel::waits(readiness);
+    const bool ready = waits == nullptr;
     wheel_ready_.store(ready);
+    wheel_waits_.store(waits);
+    // In the log (debug), as the reason changes: what keeps the wheel shut.
+    if (waits != wheel_waits_logged_) {
+      wheel_waits_logged_ = waits;
+      std::string detail;
+      if (readiness.battle)
+        detail = " (" + enemies.front().name + ", level " + std::to_string(enemies.front().level) + ", " +
+                 std::to_string(enemies.front().hp) + " of " + std::to_string(enemies.front().most_hp) + " HP)";
+      else if (!readiness.field) {
+        char table[32];
+        std::snprintf(table, sizeof table, " (its table %08X)", game::MenuWheel::scene_table(memory));
+        detail = table;
+      }
+      log::debug("game", std::string("frame ") + std::to_string(frames_run_) + ": the Psynergy wheel " +
+                             (waits != nullptr ? std::string("waits: ") + waits + detail : std::string("may open")));
+    }
     if (ready && (wheel_open_.load() || frames_run_ % 30 == 0)) {
       std::vector<game::WheelPsynergy> list = game::PsynergyWheel::read(memory);
       std::array<std::string, 8> members;

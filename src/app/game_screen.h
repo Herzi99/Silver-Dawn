@@ -647,6 +647,13 @@ class GameScreen {
   PsynergyWheelView wheel_view_;
   std::atomic<bool> wheel_ready_{false}, wheel_open_{false};
   std::atomic<std::uint16_t> wheel_cast_{0};
+  // Why it may not open now (game::PsynergyWheel::waits(); nullptr where it
+  // may), for the log: as it changes (emulation thread), and when the right
+  // button is pressed then (main thread, at most every kWheelWaitsEvery ms).
+  std::atomic<const char*> wheel_waits_{nullptr};
+  const char* wheel_waits_logged_ = "";
+  std::uint64_t wheel_waits_told_ = 0;
+  static constexpr std::uint64_t kWheelWaitsEvery = 2000;
   std::mutex wheel_mutex_;
   std::vector<game::WheelPsynergy> wheel_list_;
   std::size_t wheel_logged_ = static_cast<std::size_t>(-1);  // The list's size last logged.
