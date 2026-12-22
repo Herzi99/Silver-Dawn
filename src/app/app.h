@@ -56,6 +56,9 @@ struct Options {
   // settings, help, setup or debug): for looking at its pages, with
   // --frames and --capture.
   std::string launcher_page;
+  // With launcher_page: a file taken when the launcher first shows, as if
+  // dropped on its window (a ROM, a patch or a mod package): for tests.
+  std::string launcher_file;
   // For tests: mods' update sources and downloads may be http on this
   // computer (127.0.0.1, localhost) as well as https.
   bool mod_test_local = false;

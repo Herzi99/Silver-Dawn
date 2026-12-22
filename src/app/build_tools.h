@@ -130,6 +130,11 @@ std::string patch_base_hint(std::string_view game_code, std::uint64_t size, std:
 // `error` saying why not.
 bool write_patched_rom(const std::filesystem::path& rom, const std::filesystem::path& patch,
                        std::filesystem::path& written, std::string& error);
+// The same with the patched bytes already made (the patch applied to `rom`
+// elsewhere): written next to `rom`, named after `patch`, as above.
+bool write_patched_rom_bytes(const std::filesystem::path& rom, const std::filesystem::path& patch,
+                             const std::vector<std::uint8_t>& patched, std::filesystem::path& written,
+                             std::string& error);
 
 // The save `from` copied to `to` when `to` does not exist yet (the save of a
 // mod changed again, taken over); `from` is kept. False when nothing was

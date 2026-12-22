@@ -196,6 +196,8 @@ constexpr const char* kUsage =
     "  --launcher-page PAGE  without a ROM, show this page of the launcher, past the\n"
     "                        setup (play, mods, settings, help, setup, debug); with\n"
     "                        --frames and --capture, the launcher's last frame\n"
+    "  --launcher-file FILE  with --launcher-page, take FILE (a ROM, a patch or a mod\n"
+    "                        package) as if dropped on the launcher's window\n"
     "  --menu-page PAGES     with --frames and --capture, open the game's menu at the\n"
     "                        last frame and write a picture of each page, FILE-N.bmp\n"
     "                        (comma-separated: [de:|en:|it:|fr:|es:]PAGE[@WxH], PAGE\n"
@@ -1248,6 +1250,8 @@ int main(int argc, char** argv) {
       ++i;
     } else if (arg == "--launcher-page" && has_value) {
       options.launcher_page = argv[++i];
+    } else if (arg == "--launcher-file" && has_value) {
+      options.launcher_file = argv[++i];
     } else if (arg == "--menu-page" && has_value) {
       options.menu_page = argv[++i];
     } else if (arg == "--music-pack-url" && has_value) {

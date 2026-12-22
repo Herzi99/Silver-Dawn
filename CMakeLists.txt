@@ -420,6 +420,7 @@ if(BD_BUILD_APP)
     src/app/controls_page.cpp
     src/app/update_check.cpp
     src/app/mod_install.cpp
+    src/app/patch_rom_search.cpp
     src/app/mod_update.cpp
     src/app/music_download.cpp
     src/app/self_update.cpp)

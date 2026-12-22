@@ -266,6 +266,12 @@ bool write_patched_rom(const std::filesystem::path& rom, const std::filesystem::
     if (!hint.empty()) error += "; " + hint;
     return false;
   }
+  return write_patched_rom_bytes(rom, patch, patched, written, error);
+}
+
+bool write_patched_rom_bytes(const std::filesystem::path& rom, const std::filesystem::path& patch,
+                             const std::vector<std::uint8_t>& patched, std::filesystem::path& written,
+                             std::string& error) {
   const std::string stem = patch.stem().empty() ? std::string("patched") : utf8(patch.stem());
   std::filesystem::path out = rom.parent_path() / from_utf8(stem + ".nds");
   for (int n = 2;; ++n) {
