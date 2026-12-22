@@ -339,7 +339,7 @@ endif()
 add_library(bd_ui STATIC src/ui/build_progress.cpp src/ui/game_settings.cpp src/ui/problem_report.cpp
             src/ui/recommended_settings.cpp
             src/ui/save_summary.cpp src/ui/party_view.cpp src/ui/update_check.cpp src/ui/mod_package.cpp src/ui/music_download.cpp
-            src/ui/whats_new.cpp ${bd_whats_new})
+            src/ui/whats_new.cpp src/ui/motion.cpp ${bd_whats_new})
 target_link_libraries(bd_ui PUBLIC bd_platform bd_gfx bd_input bd_assets)
 if(TARGET bd_whats_new_notes)
   add_dependencies(bd_ui bd_whats_new_notes)

@@ -47,6 +47,7 @@ add_executable(bd_tests
   test_mod_package.cpp
   ${PROJECT_SOURCE_DIR}/src/app/mod_install.cpp
   test_whats_new.cpp
+  test_motion.cpp
   test_music_download.cpp
   test_asset_dump.cpp
   test_workers.cpp

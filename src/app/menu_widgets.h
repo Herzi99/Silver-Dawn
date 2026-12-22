@@ -10,6 +10,7 @@
 #include <SDL3/SDL.h>
 
 #include <string>
+#include <vector>
 
 #include "app/gui.h"
 #include "app/menu_skin.h"
@@ -112,5 +113,110 @@ void result(const Look* look, bool good, const std::string& text);
 void draw_wood(ImDrawList* list, const ImRect& where);
 // The message bar in `where`, with `text` (wrapped) on it.
 void message_bar(const Look* look, ImDrawList* list, const ImRect& where, const std::string& text);
+
+
+// Movements (ui/motion.h), the same in every widget, each kept by its ImGui
+// id. With Reduce animations, nothing slides, grows or shakes: what changes
+// does at once, or fades.
+
+// A row or column of choices or ribbons of which one is chosen (the pages,
+// the settings' chapters, a setting's values): the chosen one's pill glides
+// to the one chosen next. With `toggle` (a setting's On and Off), the pill
+// is a knob that squashes and stretches as it slides. Between begin_glide
+// and end_glide, choice_button and ribbon_button are part of it; other
+// widgets are drawn as always. Without a look, nothing changes.
+void begin_glide(const Look* look, const char* id, bool toggle = false);
+void end_glide();
+
+// For what cannot be undone (bindings back to their defaults, say): a
+// button that is held to confirm, with a fill that grows for
+// motion::kHold. Let go earlier, nothing happens and it says "Hold to
+// confirm" for a moment. The mouse, Enter and a controller's A hold it
+// alike. True the frame it fires.
+bool hold_button(const Look* look, const char* label, ImVec2 size = ImVec2(0, 0));
+
+// What a long action's button shows while it runs: how far it is (0 to 1;
+// below 0, a bar that only moves) and, if given, a few words on the bar in
+// place of the share done (already in the program's language). `failed`:
+// once it stops, whether it went wrong.
+struct Running {
+  bool running = false;
+  float fraction = -1.0f;
+  bool failed = false;
+  std::string text;
+};
+enum class ButtonKind { Action, Gold };
+// A button that becomes its own bar while what it started runs (the same
+// place; `busy_width`, if not 0, the bar's width then, as an ImGui width:
+// below 0, the room left less that), then for a moment a tick, or a shake
+// when it failed, and the button again. True when clicked (only as a
+// button).
+bool progress_button(const Look* look, const char* label, ImVec2 size, const Running& run, float busy_width = 0.0f,
+                     ButtonKind kind = ButtonKind::Action, bool refresh = false);
+
+// Placeholders for what is still being fetched: while not `ready`, `lines`
+// lines of pale bars where its text will be (false: draw nothing else);
+// once ready, what is drawn until end_handoff() fades in over them (true:
+// draw it). end_handoff() follows either way.
+bool begin_handoff(const Look* look, const char* id, bool ready, int lines);
+void end_handoff();
+
+// Popups that grow from what opened them and shrink back into it when they
+// close. open_popup opens `id` (ImGui::OpenPopup) from the item just drawn,
+// or from `origin`; begin_popup and begin_popup_modal are ImGui's, and when
+// they return true, end_popup ends it. A popup that has just closed is
+// drawn shrinking for a moment by begin_popup itself.
+void open_popup(const char* id);
+void open_popup(const char* id, const ImRect& origin);
+bool begin_popup(const char* id, ImGuiWindowFlags flags = 0);
+bool begin_popup_modal(const char* name, bool* open, ImGuiWindowFlags flags = 0);
+void end_popup();
+// For a popup whose begin_popup is not called while it is closed: what
+// begin_popup would do then (it shrinks away once).
+void popup_closed(const char* id);
+
+// The current window (between Begin and End, called just before End) grows
+// from `origin` when it appears. For windows without child windows.
+void grow_window(ImVec2 origin);
+// A window that has children fades in instead: the alpha to push before its
+// Begin, for the window `key` (1 when shown for a while).
+float appear(const char* key);
+
+// A setting that is on or off, in ImGui's own look: a switch whose knob
+// squashes as it slides. As ImGui::Checkbox: true when clicked, `on` turned.
+bool toggle_switch(const char* label, bool* on);
+
+// What was drawn in a draw list from a mark on, kept to be drawn again
+// shrinking away once it is gone (the Psynergy wheel let go of, a popup
+// closed).
+class Ghost {
+ public:
+  struct Mark {
+    int cmd = 0;
+    unsigned idx = 0, vtx = 0;
+  };
+  static Mark mark(const ImDrawList* list);
+  // What `list` holds from `from` on, to shrink towards `anchor`.
+  void capture(const ImDrawList* list, Mark from, ImVec2 anchor);
+  // From now on it goes.
+  void start();
+  // Draws it into `to` as it is `dt` seconds later; false once it is gone.
+  bool draw(ImDrawList* to, float dt);
+  bool active() const { return going_; }
+
+ private:
+  struct Part {
+    ImTextureRef texture;
+    ImVec4 clip;
+    std::vector<ImDrawVert> vertices;  // Triangles, three to each.
+  };
+  std::vector<Part> parts_;
+  ImVec2 anchor_{};
+  float time_ = 0.0f;
+  bool going_ = false;
+};
+// What was drawn into `list` from `from` on, `scale` times as large around
+// `anchor`, and `alpha` times as opaque.
+void transform(ImDrawList* list, Ghost::Mark from, ImVec2 anchor, float scale, float alpha);
 
 }  // namespace bd::app::menu

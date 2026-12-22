@@ -18,9 +18,11 @@
 
 #include <SDL3/SDL.h>
 
+#include "app/menu_widgets.h"
 #include "assets/screen_picture.h"
 #include "game/psynergy_wheel.h"
 #include "imgui.h"
+#include "ui/motion.h"
 
 namespace bd::rom {
 class Rom;
@@ -40,8 +42,13 @@ class PsynergyWheelView {
   // Before the renderer goes.
   void release();
 
+  // It grows from where the button was pressed, and shrinks back there when
+  // it closes (ui/motion.h).
   void open(ImVec2 centre);
-  void close() { open_ = false; }
+  void close() {
+    if (open_) ghost_.start();
+    open_ = false;
+  }
   bool is_open() const { return open_; }
   // The wheel turned while it is open: the next element (or the one before).
   void turn(int notches) { turns_ += notches; }
@@ -51,11 +58,18 @@ class PsynergyWheelView {
   void draw(SDL_Renderer* renderer, ImFont* font, const std::vector<game::WheelPsynergy>& list,
             const std::vector<std::string>& spell_names, const std::array<std::string, 8>& members, ImVec2 mouse,
             float window_height);
+  // Once closed: the wheel shrinking away for a moment, drawn in the current
+  // ImGui frame; false when there is nothing (more) to draw.
+  bool closing() const { return !open_ && ghost_.active(); }
+  void draw_closing();
   // The Psynergy under the mouse in the last draw() that can be cast (0 for none).
   std::uint16_t chosen() const { return chosen_; }
 
  private:
   SDL_Texture* texture(SDL_Renderer* renderer, int file);
+  void draw_wheel(SDL_Renderer* renderer, ImFont* font, const std::vector<game::WheelPsynergy>& list,
+                  const std::vector<std::string>& spell_names, const std::array<std::string, 8>& members, ImVec2 mouse,
+                  float window_height);
 
   std::unordered_map<int, assets::Picture> icons_;  // By file.
   std::unordered_map<int, SDL_Texture*> textures_;
@@ -67,6 +81,13 @@ class PsynergyWheelView {
   bool by_wheel_ = false;  // Chosen by the mouse wheel: kept until the mouse moves.
   ImVec2 last_mouse_{};
   std::uint16_t chosen_ = 0;
+  // Its growing as it opens: from where in the foreground list the wheel
+  // begins (after the dimming), and its centre as drawn.
+  ui::motion::Tween grown_{1.0f};
+  double drawn_at_ = 0.0;
+  menu::Ghost::Mark mark_;
+  ImVec2 drawn_centre_{};
+  menu::Ghost ghost_;
 };
 
 }  // namespace bd::app

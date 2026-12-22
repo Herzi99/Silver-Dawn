@@ -871,7 +871,7 @@ void Launcher::draw_setup() {
   // The music pack with the setup, where it can be had and is not here yet.
   if (!building() && !music_.busy() && music_.state() != MusicDownload::State::Done &&
       ui::download_url(music_pack_link())) {
-    ImGui::Checkbox(i18n::tr("Download the music pack too"), &music_with_build_);
+    menu::toggle_switch(i18n::tr("Download the music pack too"), &music_with_build_);
     explain("Download the music pack from Google Drive while the game is set up, into the music folder (not "
             "if it has music in it already). It can also be downloaded later, in Settings, Sound.");
   }
@@ -990,6 +990,7 @@ void Launcher::draw_page_list() {
                {Page::Help, "Help & Info", "The version and updates, reporting a problem, and the game's setup."}};
   // What's new, after an update and for that run only: above the others,
   // until it is clicked away.
+  menu::begin_glide(look(), "pages");
   if (whats_new_listed()) {
     if (menu::ribbon_button(look(), "What's new", page_ == Page::WhatsNew, ImVec2(-1.0f, std::floor(em * 2.5f)), true))
       page_ = Page::WhatsNew;
@@ -1000,6 +1001,7 @@ void Launcher::draw_page_list() {
       page_ = p.page;
     explain(p.hint);
   }
+  menu::end_glide();
   // The card of updates, always.
   ImGui::Dummy(ImVec2(0, em * 0.3f));
   draw_update_card();
@@ -1237,7 +1239,12 @@ void Launcher::draw_update_card() {
     menu::title(look(), "Updating");
     menu::label(look(), i18n::trf("Silver Dawn {0}", {latest.tag}).c_str());
     const bool unpacking = update.state() != SelfUpdate::State::Downloading;
-    menu::progress(look(), unpacking ? -1.0f : update.fraction(), std::floor(line * 0.6f));
+    // Update now, turned into its bar.
+    menu::Running run;
+    run.running = true;
+    run.fraction = unpacking ? -1.0f : update.fraction();
+    menu::progress_button(look(), "Update now###update now", ImVec2(-FLT_MIN, std::floor(line * 2.3f)), run, 0.0f,
+                          menu::ButtonKind::Gold, true);
     menu::small_text(look(), unpacking ? "Unpacking..." : "Downloading...");
   } else if (update_offered()) {
     const bool newer = result.kind == ui::UpdateResult::Newer;
@@ -1250,7 +1257,10 @@ void Launcher::draw_update_card() {
                                    : "This test build is newer than the newest release:");
     menu::label(look(), i18n::trf("Silver Dawn {0}", {latest.tag}).c_str());
     if (can_update()) {
-      if (menu::gold_button(look(), newer ? "Update now" : "Update to it", ImVec2(-FLT_MIN, std::floor(line * 2.3f)), false, true))
+      menu::Running run;
+      run.failed = update.state() == SelfUpdate::State::Failed;
+      if (menu::progress_button(look(), newer ? "Update now###update now" : "Update to it###update now",
+                                ImVec2(-FLT_MIN, std::floor(line * 2.3f)), run, 0.0f, menu::ButtonKind::Gold, true))
         start_update();
       explain("Downloads the new version from GitHub, puts it in place of this one and starts it. Your saves, settings "
               "and the game set up stay.");
@@ -1264,12 +1274,11 @@ void Launcher::draw_update_card() {
     }
   } else {
     menu::title(look(), "Updates");
-    switch (state) {
+    // While GitHub is asked: a placeholder for the answer, and the button
+    // as its bar.
+    if (menu::begin_handoff(look(), "answer", state != UpdateCheck::State::Checking, 1)) switch (state) {
       case UpdateCheck::State::Idle: menu::small_text(look(), "Not checked yet."); break;
-      case UpdateCheck::State::Checking:
-        menu::small_text(look(), "Asking GitHub...");
-        menu::progress(look(), -1.0f, std::floor(line * 0.6f));
-        break;
+      case UpdateCheck::State::Checking: break;
       case UpdateCheck::State::Failed:
         menu::small_text(look(), i18n::trf("The check failed: {0}.", {app_.update.error()}).c_str());
         break;
@@ -1281,10 +1290,13 @@ void Launcher::draw_update_card() {
         }
         break;
     }
-    if (state != UpdateCheck::State::Checking) {
-      if (button("Check for updates", wide)) app_.update.start();
-      explain("Ask GitHub now whether a newer version is out.");
-    }
+    menu::end_handoff();
+    menu::Running run;
+    run.running = state == UpdateCheck::State::Checking;
+    run.failed = state == UpdateCheck::State::Failed;
+    run.text = i18n::tr("Asking GitHub...");
+    if (menu::progress_button(look(), "Check for updates", wide, run)) app_.update.start();
+    explain("Ask GitHub now whether a newer version is out.");
   }
   if (const std::size_t mods = app_.mod_update.found().size(); mods > 0) {
     menu::small_text(look(), i18n::trf("Newer versions of mods: {0}", {std::to_string(mods)}).c_str());
@@ -1292,6 +1304,7 @@ void Launcher::draw_update_card() {
     explain("The Mods page lists the installed mods, with Update for those that have a newer version.");
   }
   menu::end_card(look());
+  update_card_ = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
   ImGui::PopFont();
   ImGui::PopID();
 }
@@ -1342,10 +1355,14 @@ void Launcher::draw_update_popup() {
   const ui::UpdateResult* found = update_found() ? &app_.update.result() : nullptr;
   if (app_.update_offer.due(found, app_.settings.value(ui::key::kSkippedVersion), page_ == Page::Play && !building())) {
     log::info("update", "the popup about " + found->latest.tag + " is shown");
-    ImGui::OpenPopup("newer version");
+    // Growing from the card of updates, which says the same.
+    menu::open_popup("newer version", update_card_);
   }
   update_popup_ = ImGui::IsPopupOpen("newer version");
-  if (!update_popup_) return;
+  if (!update_popup_) {
+    menu::popup_closed("newer version");
+    return;
+  }
   const ui::Release& latest = app_.update.result().latest;
   const float em = ImGui::GetFontSize();
   const ImGuiViewport* view = ImGui::GetMainViewport();
@@ -1398,7 +1415,7 @@ void Launcher::draw_update_popup() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, em * 0.8f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, std::max(2.0f, std::floor(em / 6)));
   }
-  const bool open = ImGui::BeginPopupModal("newer version", nullptr,
+  const bool open = menu::begin_popup_modal("newer version", nullptr,
                                            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
                                                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
                                                (fits ? ImGuiWindowFlags_NoScrollbar : 0));
@@ -1470,7 +1487,7 @@ void Launcher::draw_update_popup() {
     ImGui::CloseCurrentPopup();
     update_popup_ = false;
   }
-  ImGui::EndPopup();
+  menu::end_popup();
 }
 
 
@@ -1779,9 +1796,12 @@ void Launcher::draw_music_pack() {
   const std::filesystem::path music = music_folder(app_.user_data);
   const std::optional<std::string> url = ui::download_url(music_pack_link());
   const float em = ImGui::GetFontSize();
-  if (music_.busy()) {
-    if (button("Stop##music", ImVec2(em * 10, em * 2.2f))) music_.stop();
-    explain("Stop the music pack's download. What was downloaded is removed.");
+  // The button turns into the download's bar, with Stop beside it.
+  const bool busy = music_.busy();
+  menu::Running run;
+  run.running = busy;
+  run.failed = music_.state() == MusicDownload::State::Failed;
+  if (busy) {
     char label[96];
     const double megabytes = static_cast<double>(music_.received()) / (1024.0 * 1024.0);
     if (music_.state() == MusicDownload::State::Downloading)
@@ -1789,13 +1809,21 @@ void Launcher::draw_music_pack() {
     else
       std::snprintf(label, sizeof label, "%s", i18n::tr("Unpacking"));
     // How large the pack is, the download does not say: the bar only moves.
-    ImGui::ProgressBar(-0.3f * static_cast<float>(ImGui::GetTime()), ImVec2(-1, 0), label);
+    run.text = label;
+  }
+  const float stop_width = em * 10;
+  const bool done = music_.state() == MusicDownload::State::Done;
+  ImGui::BeginDisabled(!busy && (!url || music.empty()));
+  const bool start = menu::progress_button(look(), done ? "Download it again###music" : "Download the music pack###music",
+                                           ImVec2(std::max(em * 14, button_width("Download the music pack")), em * 2.2f), run,
+                                           -(stop_width + ImGui::GetStyle().ItemSpacing.x));
+  ImGui::EndDisabled();
+  if (start) start_music_download();
+  if (busy) {
+    ImGui::SameLine();
+    if (button("Stop##music", ImVec2(stop_width, em * 2.2f))) music_.stop();
+    explain("Stop the music pack's download. What was downloaded is removed.");
   } else {
-    ImGui::BeginDisabled(!url || music.empty());
-    const bool done = music_.state() == MusicDownload::State::Done;
-    if (button(done ? "Download it again" : "Download the music pack", ImVec2(em * 14, em * 2.2f)))
-      start_music_download();
-    ImGui::EndDisabled();
     explain(url ? "Download the music pack from Google Drive and put it in the music folder."
                 : "The music pack is not available yet.");
     if (!url) note("The music pack is not available yet: its link is still to come.");
@@ -2039,12 +2067,18 @@ void Launcher::draw_installed_mods() {
     menu::label(look(), i18n::trf("{0} {1} (for the {2} ROM)", {mod.name, mod.version, mod.release}).c_str());
     const bool updating = mod_updating_ && mod_updating_->installed.id == mod.id && mod_updating_->installed.release == mod.release;
     if (updating) {
-      menu::progress(look(), -1.0f, std::floor(ImGui::GetFontSize() * 0.6f));
-      menu::small_text(look(), "Downloading...");
+      // Its Update button, turned into the bar.
+      menu::Running run;
+      run.running = true;
+      run.text = i18n::tr("Downloading...");
+      menu::progress_button(look(), "Update", ImVec2(0, 0), run, 0.0f, menu::ButtonKind::Gold, true);
     } else if (const ui::ModUpdateFound* found = check.found_for(mod.id, mod.release)) {
       menu::small_text(look(), i18n::trf("Update for {0}: {1} to {2}", {mod.name, mod.version, found->manifest.version}).c_str());
       ImGui::BeginDisabled(app_.mod_download.busy() || building() || rebuilding());
-      if (menu::gold_button(look(), "Update", ImVec2(0, 0), false, true)) start_mod_update(*found);
+      menu::Running run;
+      run.failed = mod_update_failed_;
+      if (menu::progress_button(look(), "Update", ImVec2(0, 0), run, 0.0f, menu::ButtonKind::Gold, true))
+        start_mod_update(*found);
       ImGui::EndDisabled();
       explain("Downloads the mod's new version, applies it to your unchanged ROM and sets it up. Your save of the mod "
               "goes on with it; a copy of it is kept first.");
@@ -2073,17 +2107,20 @@ void Launcher::draw_installed_mods() {
   const bool sources = std::any_of(installed_mods_.begin(), installed_mods_.end(),
                                    [](const ui::InstalledMod& m) { return !m.update.empty(); });
   if (!sources) return;
-  if (check.state() == ModUpdateCheck::State::Checking) {
-    menu::small_text(look(), "Asking the mods' sources...");
-    return;
-  }
-  if (check.state() == ModUpdateCheck::State::Done) {
+  const bool checking = check.state() == ModUpdateCheck::State::Checking;
+  if (menu::begin_handoff(look(), "mod answers", !checking, 1) && check.state() == ModUpdateCheck::State::Done) {
     if (check.found().empty()) menu::small_text(look(), "The mods are up to date.");
     if (!check.problems().empty())
       menu::small_text(look(), i18n::trf("{0} of them could not be asked (the log says why).",
                                          {std::to_string(check.problems().size())}).c_str());
   }
-  if (button("Check the mods for updates")) app_.mod_update.start(installed_mods_, app_.options.mod_test_local);
+  menu::end_handoff();
+  menu::Running run;
+  run.running = checking;
+  run.failed = check.state() == ModUpdateCheck::State::Done && !check.problems().empty();
+  run.text = i18n::tr("Asking the mods' sources...");
+  if (menu::progress_button(look(), "Check the mods for updates", ImVec2(0, 0), run))
+    app_.mod_update.start(installed_mods_, app_.options.mod_test_local);
   explain("Ask the sources of the installed mods whether a newer version is out. Nothing is downloaded until you "
           "click Update.");
 }
@@ -2224,9 +2261,9 @@ void Launcher::draw_known_games() {
     // A game with no save yet can take one over from another of the same
     // game (a copy: that one keeps its own).
     if (!others.empty()) {
-      if (menu::choice_button(look(), "Take over a save from...", false)) ImGui::OpenPopup("take over");
+      if (menu::choice_button(look(), "Take over a save from...", false)) menu::open_popup("take over");
       explain("This game has no save yet: start it with a copy of another game's save. That game keeps its own.");
-      if (ImGui::BeginPopup("take over")) {
+      if (menu::begin_popup("take over")) {
         for (const KnownGame* other : others) {
           if (!ImGui::Selectable((game_name(*other) + ": " + save_line(*other)).c_str())) continue;
           std::string error;
@@ -2260,7 +2297,7 @@ void Launcher::draw_known_games() {
           }
           games_read_ = false;
         }
-        ImGui::EndPopup();
+        menu::end_popup();
       }
       ImGui::SameLine(0.0f, em * 0.5f);
     }
@@ -2298,12 +2335,31 @@ std::string step_shown(const std::string& name) {
 void Launcher::draw_build_controls() {
   const bool running = building();
   const bool can = can_build();
+  const float em = ImGui::GetFontSize();
+  // The button turns into the setup's bar while it runs, with Stop beside
+  // it; then a tick, or a shake when it failed.
+  menu::Running run;
+  run.running = running;
+  run.failed = build_failed_;
+  if (running) {
+    const bool fetching = fetch_ != nullptr && build_ == nullptr;
+    if (fetching) run.text = i18n::tr("Getting Python for the setup");
+    else if (progress_.steps() == 0) run.text = i18n::tr("Starting");
+    else {
+      run.fraction = static_cast<float>(progress_.fraction());
+      run.text = i18n::trf("Step {0} of {1}: {2}", {std::to_string(progress_.step()), std::to_string(progress_.steps()),
+                                                   step_shown(progress_.step_name())}) +
+                 "   " + std::to_string(static_cast<int>(run.fraction * 100.0f + 0.5f)) + " %";
+    }
+  }
+  const char* label = built_state_ != BuiltState::None ? "Set it up again###build" : "Set up the game###build";
+  const float stop_width = std::max(em * 10, button_width("Stopping..."));
+  ImGui::BeginDisabled(!running && !can);
+  const bool start = menu::progress_button(look(), label, ImVec2(std::max(em * 10, button_width(label)), em * 2.2f), run,
+                                           -(stop_width + ImGui::GetStyle().ItemSpacing.x));
+  ImGui::EndDisabled();
+  if (start) start_build();
   if (!running) {
-    ImGui::BeginDisabled(!can);
-    if (button(built_state_ != BuiltState::None ? "Set it up again" : "Set up the game",
-               ImVec2(ImGui::GetFontSize() * 10, ImGui::GetFontSize() * 2.2f)))
-      start_build();
-    ImGui::EndDisabled();
     explain(can ? "Translate the game's code to C++ and compile it for this computer: some minutes."
                 : "What the setup needs is not all here yet.");
     // What is missing, when it is not the ROM (that is said above).
@@ -2315,22 +2371,11 @@ void Launcher::draw_build_controls() {
       else coloured(false, "There is no folder for the game set up on this computer.");
     }
   } else {
+    ImGui::SameLine();
     ImGui::BeginDisabled(stopping_);
-    if (button(stopping_ ? "Stopping..." : "Stop", ImVec2(ImGui::GetFontSize() * 10, ImGui::GetFontSize() * 2.2f)))
-      stop_build();
+    if (button(stopping_ ? "Stopping..." : "Stop", ImVec2(stop_width, em * 2.2f))) stop_build();
     ImGui::EndDisabled();
     explain("Stop the setup. It starts from the beginning the next time.");
-    char label[160];
-    if (fetch_ != nullptr && build_ == nullptr)
-      std::snprintf(label, sizeof label, "%s", i18n::tr("Getting Python for the setup"));
-    else if (progress_.steps() == 0)
-      std::snprintf(label, sizeof label, "%s", i18n::tr("Starting"));
-    else
-      std::snprintf(label, sizeof label, "%s",
-                    i18n::trf("Step {0} of {1}: {2}", {std::to_string(progress_.step()), std::to_string(progress_.steps()),
-                                                       step_shown(progress_.step_name())})
-                        .c_str());
-    ImGui::ProgressBar(static_cast<float>(progress_.fraction()), ImVec2(-1, 0), label);
     const std::uint64_t seconds = (SDL_GetTicks() - build_started_at_) / 1000;
     ImGui::TextDisabled("%" PRIu64 " min %02" PRIu64 " s", seconds / 60, seconds % 60);
   }
@@ -2374,9 +2419,9 @@ void Launcher::draw_help() {
   heading("Version and updates");
   ImGui::TextWrapped(i18n::tr("This version: %s"), BD_VERSION);
   const ui::UpdateResult& result = app_.update.result();
-  switch (app_.update.state()) {
+  if (menu::begin_handoff(look(), "answer", app_.update.state() != UpdateCheck::State::Checking, 1)) switch (app_.update.state()) {
     case UpdateCheck::State::Idle: note("Not checked yet."); break;
-    case UpdateCheck::State::Checking: note("Asking GitHub..."); break;
+    case UpdateCheck::State::Checking: break;
     case UpdateCheck::State::Failed: coloured(false, i18n::trf("The check failed: {0}.", {app_.update.error()})); break;
     case UpdateCheck::State::Done:
       switch (result.kind) {
@@ -2392,6 +2437,7 @@ void Launcher::draw_help() {
       }
       break;
   }
+  menu::end_handoff();
   note("Updating: the card under the pages, on the left.");
   if (!whats_new_view().sections.empty()) {
     if (button("Changes in this version")) page_ = Page::WhatsNew;
@@ -2407,9 +2453,11 @@ void Launcher::draw_help() {
     explain("Open the release's page on GitHub, with its notes and its downloads.");
     beside("Check now");
   }
-  ImGui::BeginDisabled(app_.update.state() == UpdateCheck::State::Checking);
-  if (button("Check now")) app_.update.start();
-  ImGui::EndDisabled();
+  menu::Running check;
+  check.running = app_.update.state() == UpdateCheck::State::Checking;
+  check.failed = app_.update.state() == UpdateCheck::State::Failed;
+  check.text = i18n::tr("Asking GitHub...");
+  if (menu::progress_button(look(), "Check now", ImVec2(0, 0), check)) app_.update.start();
   explain("Ask GitHub now whether a newer version is out.");
   beside("All releases");
   if (button("All releases")) {
@@ -2572,13 +2620,15 @@ void Launcher::draw_toggle(std::string_view key, std::initializer_list<std::stri
       ImGui::NewLine();
       ImGui::SetCursorPosX(x);
     }
+    menu::begin_glide(look(), "switch", true);
     if (menu::choice_button(look(), "On", on) && !on) clicked = true;
     explain(def->help.c_str());
     ImGui::SameLine();
     if (menu::choice_button(look(), "Off", !on) && on) clicked = true;
     explain(def->help.c_str());
+    menu::end_glide();
   } else {
-    clicked = ImGui::Checkbox(i18n::tr(def->label.c_str()), &on);
+    clicked = menu::toggle_switch(i18n::tr(def->label.c_str()), &on);
     note(def->help);
     on = !on;  // As it was before the click.
   }
@@ -2607,6 +2657,7 @@ void Launcher::draw_choice(std::string_view key, std::initializer_list<std::stri
     // The buttons in a row, going on under the first where the page ends.
     const float right = ImGui::GetWindowContentRegionMax().x;
     bool first = true;
+    menu::begin_glide(look(), "choices");
     for (const platform::SettingChoice& c : def->choices) {
       if (!first) {
         const float width = ImGui::CalcTextSize(i18n::tr(c.label.c_str())).x + ImGui::GetStyle().FramePadding.x * 2;
@@ -2620,6 +2671,7 @@ void Launcher::draw_choice(std::string_view key, std::initializer_list<std::stri
       if (menu::choice_button(look(), c.label.c_str(), value == c.value)) chosen = c.value;
       explain(def->help.c_str());
     }
+    menu::end_glide();
   } else {
     ImGui::TextUnformatted(i18n::tr(def->label.c_str()));
     for (const platform::SettingChoice& c : def->choices) {

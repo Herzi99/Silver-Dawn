@@ -7,6 +7,7 @@
 #include "app/build_tools.h"
 #include "app/system_info.h"
 #include "ui/game_settings.h"
+#include "ui/motion.h"
 
 namespace bd::app {
 
@@ -16,9 +17,21 @@ void App::settings_changed(const std::vector<std::string>& keys, bool by_player)
   for (const std::string& key : keys) {
     log::info("settings", key + " = " + settings.value(key));
     if (key == ui::key::kProgramLanguage) i18n::set_language(ui::program_language(settings));
+    if (key == ui::key::kReduceAnimations) apply_motion_setting(settings);
   }
   if (settings_path.empty()) return;
   if (Status saved = settings.save(settings_path); !saved) log::warning("settings", saved.error().message);
+}
+
+void apply_motion_setting(const platform::Settings& settings) {
+  // The computer's own wish is asked once: it does not change while the
+  // program runs, as a rule.
+  static const bool system_less = system_prefers_less_motion();
+  const bool reduced = settings.toggle(ui::key::kReduceAnimations) || system_less;
+  if (reduced != ui::motion::reduced() || system_less)
+    log::info("settings", std::string("animations ") + (reduced ? "reduced" : "shown") +
+                              (system_less ? " (the computer is set to show fewer)" : ""));
+  ui::motion::set_reduced(reduced);
 }
 
 const ui::Machine& App::machine() {

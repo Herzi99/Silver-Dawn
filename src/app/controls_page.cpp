@@ -119,7 +119,8 @@ void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, st
   if (look == nullptr && !debug) {
     ImGui::TextWrapped("%s", i18n::tr("Click a binding, then press the key or controller button for it. Escape stops waiting."));
   }
-  if (menu::action_button(look, debug ? "Reset to defaults##debug" : "Reset to defaults") && !settling_) {
+  // The bindings set before are gone after it: held to confirm.
+  if (menu::hold_button(look, debug ? "Reset to defaults##debug" : "Reset to defaults") && !settling_) {
     stop_waiting();
     ui::reset_controls(settings, debug);
     for (const ui::Control& c : controls) {

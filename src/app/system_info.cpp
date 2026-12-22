@@ -393,4 +393,12 @@ ui::Machine describe_machine(SDL_Window* window, SDL_GPUDevice* gpu) {
   return m;
 }
 
+bool system_prefers_less_motion() {
+#if defined(_WIN32)
+  BOOL animate = TRUE;
+  if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animate, 0)) return animate == FALSE;
+#endif
+  return false;
+}
+
 }  // namespace bd::app

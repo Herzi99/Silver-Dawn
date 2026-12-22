@@ -302,6 +302,11 @@ std::vector<SettingDef> game_setting_definitions() {
                         "offered, and Update now does the same.",
                         false));
   defs.back().note = "when a newer version is out";
+  defs.push_back(toggle(key::kReduceAnimations, "Program", "Reduce animations",
+                        "Shows the launcher and the menus without movement: switches, pages and menus change at "
+                        "once, or fade, instead of sliding and growing. Also on by itself when the computer is set "
+                        "to show fewer animations.",
+                        false));
   defs.push_back(choice(key::kRenderer, "Advanced", "Drawing",
                         "Sets what draws the window.",
                         {{"vulkan", "Vulkan"}, {"system", "The system's own"}}, "vulkan"));

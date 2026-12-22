@@ -89,6 +89,9 @@ SDL_Texture* PsynergyWheelView::texture(SDL_Renderer* renderer, int file) {
 void PsynergyWheelView::open(ImVec2 centre) {
   open_ = true;
   centre_ = centre;
+  grown_.snap(0.0f);
+  grown_.go(1.0f, ui::motion::fade(ui::motion::kMenuOpen));
+  drawn_at_ = 0.0;
   turns_ = 0;
   chosen_ = 0;
   picked_ = -1;
@@ -102,6 +105,32 @@ void PsynergyWheelView::draw(SDL_Renderer* renderer, ImFont* font, const std::ve
   chosen_ = 0;
   if (!open_) return;
   ImDrawList* d = ImGui::GetForegroundDrawList();
+  const menu::Ghost::Mark start = menu::Ghost::mark(d);
+  mark_ = start;
+  drawn_centre_ = centre_;
+  draw_wheel(renderer, font, list, spell_names, members, mouse, window_height);
+  // Kept as it is now, to shrink away when let go of; then grown as far as
+  // it is, the dimming faded in with it.
+  ghost_.capture(d, mark_, drawn_centre_);
+  const double now = ImGui::GetTime();
+  grown_.step(drawn_at_ == 0.0 ? 0.0f : static_cast<float>(std::min(now - drawn_at_, 0.1)));
+  drawn_at_ = now;
+  const float t = grown_.value();
+  menu::transform(d, start, drawn_centre_, 1.0f, t);
+  menu::transform(d, mark_, drawn_centre_, ui::motion::reduced() ? 1.0f : ui::motion::mix(0.82f, 1.0f, t), 1.0f);
+}
+
+void PsynergyWheelView::draw_closing() {
+  if (!ghost_.active()) return;
+  ghost_.draw(ImGui::GetForegroundDrawList(), ImGui::GetIO().DeltaTime);
+}
+
+void PsynergyWheelView::draw_wheel(SDL_Renderer* renderer, ImFont* font, const std::vector<game::WheelPsynergy>& list,
+                                   const std::vector<std::string>& spell_names, const std::array<std::string, 8>& members,
+                                   ImVec2 mouse, float window_height) {
+  chosen_ = 0;
+  if (!open_) return;
+  ImDrawList* d = ImGui::GetForegroundDrawList();
   const ImGuiViewport* view = ImGui::GetMainViewport();
   // Sizes with the window: as drawn for a window 768 high.
   const float u = std::max(0.6f, window_height / 768.0f);
@@ -112,6 +141,9 @@ void PsynergyWheelView::draw(SDL_Renderer* renderer, ImFont* font, const std::ve
   c.x = std::clamp(c.x, view->Pos.x + reach, std::max(view->Pos.x + reach, view->Pos.x + view->Size.x - reach));
   c.y = std::clamp(c.y, view->Pos.y + reach, std::max(view->Pos.y + reach, view->Pos.y + view->Size.y - reach - 60 * u));
   d->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y), IM_COL32(11, 15, 36, 150));
+  // The wheel itself from here on: it grows and shrinks around its centre.
+  mark_ = menu::Ghost::mark(d);
+  drawn_centre_ = c;
 
   // The elements the party has, in the list's order.
   std::vector<int> elements;

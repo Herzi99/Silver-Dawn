@@ -4,6 +4,7 @@
 #include "app/system_info.h"
 #include "app/menu_widgets.h"
 #include "app/tracker_look.h"
+#include "ui/motion.h"
 
 #include <algorithm>
 #include <bit>
@@ -3344,15 +3345,26 @@ void GameScreen::draw_menu() {
   const menu::Look* look = &menu_look_;
   const ImGuiViewport* view = ImGui::GetMainViewport();
   const float em = ImGui::GetFontSize();
-  // The game is dimmed behind the menu.
+  // The game is dimmed behind the menu, more and more as it opens.
   ImDrawList* back = ImGui::GetBackgroundDrawList();
-  back->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y), IM_COL32(10, 15, 28, 160));
+  back->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y),
+                      IM_COL32(10, 15, 28, static_cast<int>(160 * menu::appear("menu dim"))));
   const ImGuiWindowFlags flags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
                                  ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground;
   if (menu_page_ == MenuPage::Main) {
     draw_main_menu(flags);
     return;
   }
+  // The other pages fade in as they open (they have windows in them, which
+  // a page that grows would leave behind).
+  const float shown = menu::appear(menu_page_ == MenuPage::Djinn      ? "menu djinn"
+                                   : menu_page_ == MenuPage::Treasure ? "menu treasure"
+                                   : menu_page_ == MenuPage::Practice ? "menu practice"
+                                                                      : "menu settings");
+  ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * shown);
+  struct AlphaBack {
+    ~AlphaBack() { ImGui::PopStyleVar(); }
+  } alpha_back;
   if (menu_page_ == MenuPage::Djinn || menu_page_ == MenuPage::Treasure) {
     // The trackers: a board of the design's shape (4:3), as large as the
     // window allows, that draws its own background and frame.
@@ -3528,6 +3540,8 @@ void GameScreen::draw_main_menu(ImGuiWindowFlags flags) {
   ImGui::TextUnformatted(esc);
   ImGui::PopStyleColor();
   ImGui::PopFont();
+  // It grows from the middle of the window as it opens.
+  menu::grow_window(ImVec2(view->Pos.x + view->Size.x / 2, view->Pos.y + view->Size.y / 2));
   ImGui::End();
 }
 
@@ -4129,7 +4143,15 @@ void GameScreen::draw_overlay() {
 }
 
 void GameScreen::draw_psynergy_wheel() {
-  if (!wheel_view_.is_open()) return;
+  if (!wheel_view_.is_open()) {
+    // Let go of: it shrinks away for a moment.
+    if (wheel_view_.closing() && !menu_open_) {
+      app_.gui.begin_frame();
+      wheel_view_.draw_closing();
+      app_.gui.end_frame();
+    }
+    return;
+  }
   // Shut when the field is no longer free to act on (a message, a scene, the
   // menu) or the setting is off.
   if (!wheel_ready_.load() || menu_open_) {
@@ -4183,9 +4205,14 @@ void GameScreen::draw_speed() {
     } else {
       app_.gui.begin_frame();
       const ImGuiViewport* view = ImGui::GetMainViewport();
-      ImGui::SetNextWindowPos(ImVec2(view->WorkPos.x + view->WorkSize.x * 0.5f, view->WorkPos.y + view->WorkSize.y - 12),
+      // It fades in rising a little, and fades out in its last moment.
+      const float left = static_cast<float>(static_cast<std::int64_t>(note_until_ - SDL_GetTicksNS())) / 1e9f;
+      const float shown = std::min(menu::appear("note"), std::clamp(left / ui::motion::fade(0.3f), 0.0f, 1.0f));
+      const float rise = ui::motion::reduced() ? 0.0f : (1.0f - shown) * 10.0f;
+      ImGui::SetNextWindowPos(ImVec2(view->WorkPos.x + view->WorkSize.x * 0.5f, view->WorkPos.y + view->WorkSize.y - 12 + rise),
                               ImGuiCond_Always, ImVec2(0.5f, 1.0f));
       ImGui::SetNextWindowBgAlpha(0.85f);
+      ImGui::PushStyleVar(ImGuiStyleVar_Alpha, shown);
       ImGui::PushTextWrapPos(view->WorkSize.x * 0.8f);
       ImGui::Begin("##note", nullptr,
                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize |
@@ -4193,6 +4220,7 @@ void GameScreen::draw_speed() {
       ImGui::TextUnformatted(note_.c_str());
       ImGui::End();
       ImGui::PopTextWrapPos();
+      ImGui::PopStyleVar();
       app_.gui.end_frame();
     }
   }

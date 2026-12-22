@@ -1752,6 +1752,13 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "Ouvrir Story Patch"},
       {"Open Silver Dawn Story Patch, the story builder, with your unchanged ROM: scenes, people and items for Dark Dawn's places, played on from your save of the original game.",
        "Ouvrir Silver Dawn Story Patch, le créateur d'histoires, avec ta ROM d'origine : scènes, personnages et objets pour les lieux de Dark Dawn, joués depuis ta sauvegarde du jeu d'origine."},
+      // ui/motion.h
+      {"Hold to confirm",
+       "Maintenir pour confirmer"},
+      {"Reduce animations",
+       "Réduire les animations"},
+      {"Shows the launcher and the menus without movement: switches, pages and menus change at once, or fade, instead of sliding and growing. Also on by itself when the computer is set to show fewer animations.",
+       "Affiche le lanceur et les menus sans mouvement : interrupteurs, pages et menus changent aussitôt, ou en fondu, au lieu de glisser et de grandir. Activé aussi de lui-même quand l'ordinateur est réglé pour moins d'animations."},
   };
   return table;
 }
