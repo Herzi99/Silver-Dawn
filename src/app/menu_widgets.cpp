@@ -40,6 +40,21 @@ Ground ground() {
 
 ImU32 u32(const ImVec4& c) { return ImGui::GetColorU32(c); }
 
+ImU32 with_alpha(ImU32 c, float alpha) {
+  const float a = static_cast<float>((c >> IM_COL32_A_SHIFT) & 0xFF) * std::clamp(alpha, 0.0f, 1.0f);
+  return (c & ~IM_COL32_A_MASK) | (static_cast<ImU32>(a + 0.5f) << IM_COL32_A_SHIFT);
+}
+
+ImU32 mix_colour(ImU32 a, ImU32 b, float t) {
+  t = std::clamp(t, 0.0f, 1.0f);
+  ImU32 out = 0;
+  for (int shift = 0; shift < 32; shift += 8) {
+    const float x = static_cast<float>((a >> shift) & 0xFF), y = static_cast<float>((b >> shift) & 0xFF);
+    out |= static_cast<ImU32>(ui::motion::mix(x, y, t) + 0.5f) << shift;
+  }
+  return out;
+}
+
 ImVec4 lighter(const ImVec4& c, float by) {
   return ImVec4(std::min(c.x + by, 1.0f), std::min(c.y + by, 1.0f), std::min(c.z + by, 1.0f), c.w);
 }
@@ -54,8 +69,8 @@ double now() { return ImGui::GetTime(); }
 
 // A glide begun and not ended yet (begin_glide): its widgets draw their
 // pills in channel 0 of its splitter and their text in channel 2; the
-// chosen one's pill, where it is on its way, goes between, in channel 1,
-// and its ◆, if it has one, above all, in channel 3.
+// chosen one's pill, where it is on its way, goes between, in channel 1:
+// every label and ◆ stays above it.
 struct OpenGlide {
   bool active = false;
   bool toggle = false;
@@ -69,13 +84,29 @@ struct OpenGlide {
   ImRect chosen;
   ImU32 fill = 0, border = 0;
   float rounding = 0.0f, inset = 0.0f, thick = 0.0f;
-  bool mark = false;              // A ◆ on it (a page's ribbon),
-  float mark_dx = 0.0f, mark_r = 0.0f;  // so far from its left, so large.
+  // Where the gliding pill was drawn in the frame before, if it was: a
+  // ribbon's ◆ turns gold as far as the pill is over it.
+  bool has_last = false;
+  ImRect last;
 };
 std::vector<OpenGlide>& open_glides() {
   static std::vector<OpenGlide> glides;
   return glides;
 }
+// Where each glide's pill was drawn last, from where the glide begins.
+std::unordered_map<ImGuiID, ImRect>& last_pills() {
+  static std::unordered_map<ImGuiID, ImRect> pills;
+  return pills;
+}
+// How much of `r` the glide's pill covered in the frame before, 0 to 1.
+float covered(const OpenGlide& g, const ImRect& r) {
+  if (!g.has_last) return 0.0f;
+  const float w = std::min(r.Max.x, g.last.Max.x) - std::max(r.Min.x, g.last.Min.x);
+  const float h = std::min(r.Max.y, g.last.Max.y) - std::max(r.Min.y, g.last.Min.y);
+  if (w <= 0.0f || h <= 0.0f) return 0.0f;
+  return std::clamp(w * h / std::max(1.0f, r.GetWidth() * r.GetHeight()), 0.0f, 1.0f);
+}
+
 // The glide the widget about to be drawn is part of, if any.
 OpenGlide* glide_here() {
   std::vector<OpenGlide>& glides = open_glides();
@@ -88,8 +119,6 @@ struct GlideState {
   ImGuiID chosen = 0;  // Which one it stands at,
   ImU32 fill = 0, border = 0;  // and its pill, as last drawn.
   float rounding = 0.0f, inset = 0.0f, thick = 0.0f;
-  bool mark = false;
-  float mark_dx = 0.0f, mark_r = 0.0f;
   int missing = 0;  // Frames in a row without one chosen.
 };
 motion::States<GlideState>& glide_states() {
@@ -359,8 +388,9 @@ bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size
   const float mark_dx = em * 1.05f + nudge, mark_r = em * 0.32f;
   OpenGlide* g = glide_here();
   if (g != nullptr) {
-    // In a glide: every ribbon as one not chosen; the chosen one's blue,
-    // gold frame and gold ◆ are the gliding pill, one layer above them.
+    // In a glide: every ribbon as one not chosen; the chosen one's blue and
+    // gold frame are the gliding pill, one layer above their fills and
+    // below every label; a ◆ turns gold as far as the pill is over it.
     g->splitter->SetCurrentChannel(list, 0);
     list->AddRectFilled(min, max, u32(lighter(colour::kNavy, lit)), size.y / 2);
     list->AddRect(ImVec2(min.x + edge / 2, min.y + edge / 2), ImVec2(max.x - edge / 2, max.y - edge / 2),
@@ -375,9 +405,6 @@ bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size
       g->rounding = size.y / 2;
       g->inset = edge / 2;
       g->thick = edge;
-      g->mark = mark;
-      g->mark_dx = mark_dx;
-      g->mark_r = mark_r;
     }
   } else {
     list->AddRectFilled(min, max, u32(lighter(fill, lit)), size.y / 2);
@@ -388,7 +415,8 @@ bool ribbon_button(const Look* look, const char* label, bool chosen, ImVec2 size
   float x = std::floor(min.x + (size.x - text.x) / 2);
   if (mark) {
     diamond(list, ImVec2(min.x + mark_dx, min.y + size.y / 2), mark_r,
-            u32(chosen && g == nullptr ? colour::kBrightGold : colour::kNavyText));
+            g == nullptr ? u32(chosen ? colour::kBrightGold : colour::kNavyText)
+                         : mix_colour(u32(colour::kNavyText), u32(colour::kBrightGold), covered(*g, ImRect(min, max))));
     x = std::floor(min.x + em * 0.75f + mark_room);
   }
   float right = max.x;
@@ -758,21 +786,6 @@ void message_bar(const Look* look, ImDrawList* list, const ImRect& where, const 
 
 namespace {
 
-ImU32 with_alpha(ImU32 c, float alpha) {
-  const float a = static_cast<float>((c >> IM_COL32_A_SHIFT) & 0xFF) * std::clamp(alpha, 0.0f, 1.0f);
-  return (c & ~IM_COL32_A_MASK) | (static_cast<ImU32>(a + 0.5f) << IM_COL32_A_SHIFT);
-}
-
-ImU32 mix_colour(ImU32 a, ImU32 b, float t) {
-  t = std::clamp(t, 0.0f, 1.0f);
-  ImU32 out = 0;
-  for (int shift = 0; shift < 32; shift += 8) {
-    const float x = static_cast<float>((a >> shift) & 0xFF), y = static_cast<float>((b >> shift) & 0xFF);
-    out |= static_cast<ImU32>(motion::mix(x, y, t) + 0.5f) << shift;
-  }
-  return out;
-}
-
 // The state of `id` and the time since it was last drawn.
 template <class State>
 State& state_of(motion::States<State>& states, ImGuiID id, float& dt, bool& fresh) {
@@ -791,8 +804,13 @@ void begin_glide(const Look* look, const char* id, bool toggle) {
     g.list = ImGui::GetWindowDrawList();
     g.origin = ImGui::GetCursorScreenPos();
     g.splitter = std::make_unique<ImDrawListSplitter>();
-    g.splitter->Split(g.list, 4);
+    g.splitter->Split(g.list, 3);
     g.splitter->SetCurrentChannel(g.list, 2);
+    if (const auto found = last_pills().find(g.id); found != last_pills().end()) {
+      g.has_last = true;
+      g.last = ImRect(found->second.Min.x + g.origin.x, found->second.Min.y + g.origin.y, found->second.Max.x + g.origin.x,
+                      found->second.Max.y + g.origin.y);
+    }
   }
   glides.push_back(std::move(g));
 }
@@ -824,7 +842,6 @@ void end_glide() {
     st.chosen = g.chosen_id;
     st.fill = g.fill, st.border = g.border;
     st.rounding = g.rounding, st.inset = g.inset, st.thick = g.thick;
-    st.mark = g.mark, st.mark_dx = g.mark_dx, st.mark_r = g.mark_r;
   }
   // None chosen this frame (the choice changed while the glide was drawn:
   // the one chosen before was drawn as chosen, the new one not yet): the
@@ -843,13 +860,14 @@ void end_glide() {
     }
     g.splitter->SetCurrentChannel(g.list, 1);
     const float rounding = std::min(st.rounding, (d - b) / 2);
-    g.list->AddRectFilled(ImVec2(a, b), ImVec2(c, d), st.fill, rounding);
+    // Under every label: a little see-through while it moves, so that the
+    // ribbons it passes over read through it.
+    g.list->AddRectFilled(ImVec2(a, b), ImVec2(c, d), st.x0.moving() || st.y0.moving() ? with_alpha(st.fill, 0.8f) : st.fill,
+                          rounding);
     g.list->AddRect(ImVec2(a + st.inset, b + st.inset), ImVec2(c - st.inset, d - st.inset), st.border, rounding, 0, st.thick);
-    // Its gold ◆ goes with it, above the ribbons' own.
-    if (st.mark) {
-      g.splitter->SetCurrentChannel(g.list, 3);
-      diamond(g.list, ImVec2(a + st.mark_dx, (b + d) / 2), st.mark_r, u32(colour::kBrightGold));
-    }
+    last_pills()[g.id] = ImRect(a - g.origin.x, b - g.origin.y, c - g.origin.x, d - g.origin.y);
+  } else {
+    last_pills().erase(g.id);
   }
   g.splitter->Merge(g.list);
 }
