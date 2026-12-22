@@ -885,6 +885,7 @@ int run(CommandLine& cl, int argc, char** argv) {
   }
   i18n::set_language(ui::program_language(a.settings));
   start_log(a, cl, argc, argv, settings_problems, data_problem);
+  app::apply_motion_setting(a.settings);
   note_whats_new(a, settings_existed);
 
   SDL_SetAppMetadata("Silver Dawn", BD_VERSION, nullptr);
