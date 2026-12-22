@@ -41,7 +41,11 @@ inline std::uint8_t read_guest8(const GuestMemory& memory, std::uint32_t address
 
 class PartyExtension {
  public:
-  static constexpr std::uint32_t kBlock = 0x023DF000, kMagic = 0x53363150, kVersion = 1;
+  // The block's place: the same in both releases (their heaps end at
+  // 0x023E0000).
+  static constexpr std::uint32_t kBlockEurope = 0x023DF000, kBlockUsa = 0x023DF000;
+  static constexpr std::uint32_t kBlock = kBlockEurope, kMagic = 0x53363150, kVersion = 1;
+  static_assert(kBlockEurope == kBlockUsa);
   static constexpr std::uint32_t kOrderOffset = 0x10, kRecordsOffset = 0x100;
   static constexpr int kMostMembers = 16, kFirstOwn = 10, kOwnCount = 8;
   static constexpr std::uint32_t kRecordSize = 0x15C, kBaseOffset = 0x134;
