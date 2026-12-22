@@ -460,8 +460,11 @@ ROM and a saved game standing in the scene's place, where the scene plays
 as the field comes up), `--record-until-scene-end --auto-advance-text`
 make the run go by itself (`src/game/scene_watch.h`): Start and then A
 through the title to the saved game (the only file), the video from when
-the field with the party's character is up after the title was shown (the
-company's logo, the opening and the title's backdrop run as a field too), A at each text box once it is typed and has been
+the field with the party's character is up in the scene's place
+(`--record-area N`, the saved game's place; without it, after the title was
+shown, which the program tells only with *Title logo on the touch screen*
+on, else from frame 2100: the company's logo, the opening and the title's
+backdrop run as a field too), A at each text box once it is typed and has been
 shown for a time by its length (the typing's time, read from the text
 layers of the field's screen), and the end 40 frames after the player has
 control again (the field's control function runs again, the sign the left

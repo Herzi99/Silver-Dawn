@@ -52,11 +52,12 @@ struct Run {
   std::vector<std::uint64_t> a_pressed, start_pressed;
   std::uint32_t last = 0;
   bool logo = false;  // The company's logo and the opening: a field, no title yet.
+  int area = 23;      // The game's place.
   explicit Run(const SceneWatch::Options& o) : watch(o) {}
   void frames(int n, bool on_field, bool control, bool text) {
     for (int i = 0; i < n; ++i) {
       // Before the field: the title, unless told otherwise.
-      const std::uint32_t b = watch.frame({++now, on_field, control, text, !on_field && !logo});
+      const std::uint32_t b = watch.frame({++now, on_field, control, text, !on_field && !logo, area});
       if ((b & SceneWatch::kA) != 0 && (last & SceneWatch::kA) == 0) a_pressed.push_back(now);
       if ((b & SceneWatch::kStart) != 0 && (last & SceneWatch::kStart) == 0) start_pressed.push_back(now);
       last = b;
@@ -71,8 +72,10 @@ TEST(control_probe_sees_the_field_and_its_control_in_both_releases) {
                                    std::pair{bd::game::kUsaCode, bd::game::kUsaGame}}) {
     Memory m = field(code, game);
     ControlProbe probe;
+    m.words[game.state + ControlProbe::kAreaOffset] = 0x00010016;  // Place 22 (and the entrance after it).
     ControlProbe::Seen seen = probe.frame(m);
     CHECK(seen.on_field);
+    CHECK(seen.area == 22);
     CHECK(!seen.control_ran);  // Nothing written before: not known yet.
     CHECK(m.words[kControl + StickWalk::kPaceOffset] == static_cast<std::uint32_t>(StickWalk::kPadPace));
     control_runs(m);
@@ -119,6 +122,23 @@ TEST(scene_watch_goes_through_the_title_with_start_then_a) {
   CHECK(r.watch.recording());
   CHECK(r.watch.started() == 1000 + SceneWatch::kFieldFrames);
   CHECK(r.last == 0);
+}
+
+TEST(scene_watch_waits_for_the_scenes_place) {
+  SceneWatch::Options o;
+  o.area = 22;
+  Run r{o};
+  r.logo = true;  // The title is never told (Title logo on the touch screen off).
+  r.area = 1;     // The company's logo and the opening: a field in place 1.
+  r.frames(600, true, false, false);
+  r.area = 0;     // The title's backdrop.
+  r.frames(300, true, false, false);
+  CHECK(!r.watch.recording());
+  CHECK(r.a_pressed.size() >= 2);  // The title's presses go on.
+  r.area = 22;    // The saved game, in the scene's place.
+  r.frames(SceneWatch::kFieldFrames, true, false, false);
+  CHECK(r.watch.recording());
+  CHECK(r.watch.started() == 900 + SceneWatch::kFieldFrames);
 }
 
 TEST(scene_watch_takes_the_field_without_a_title_at_last) {

@@ -204,6 +204,8 @@ constexpr const char* kUsage =
     "                        the field's first frame until the player has control\n"
     "                        again (Silver Dusk's scene test: the scene plays as the\n"
     "                        saved game is loaded)\n"
+    "  --record-area N       with --record-until-scene-end, the scene's place: the\n"
+    "                        recording begins on the field there (surer than the title)\n"
     "  --auto-advance-text   with --record, go through the title to the saved game\n"
     "                        and press A at each text box at a reading pace\n"
     "  --user-data DIR       keep the settings, saves and logs in DIR for this run,\n"
@@ -1295,6 +1297,9 @@ int main(int argc, char** argv) {
       ++i;
     } else if (arg == "--record-seconds" && has_value && parse_number(argv[i + 1], 1, 3600, number)) {
       options.record.most_seconds = static_cast<double>(number);
+      ++i;
+    } else if (arg == "--record-area" && has_value && parse_number(argv[i + 1], 0, 65535, number)) {
+      options.record.area = static_cast<int>(number);
       ++i;
     } else if (arg == "--record-until-scene-end") {
       options.record.until_scene_end = true;
