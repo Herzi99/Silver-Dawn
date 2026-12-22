@@ -3664,6 +3664,7 @@ void GameScreen::draw_practice_page() {
   menu::rule(look);
   menu::title(look, "Who fights (click in the order they are to stand; up to four)");
   for (const ui::PartyMember& m : party) {
+    if (m.who >= 8) continue;  // A mod's own member: a practice battle takes the game's characters only.
     const auto at = std::find(c.party.begin(), c.party.end(), m.who);
     const bool in = at != c.party.end();
     const std::string label = in ? std::to_string(at - c.party.begin() + 1) + ". " + m.name : m.name;

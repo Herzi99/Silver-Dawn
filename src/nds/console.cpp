@@ -174,6 +174,12 @@ Status Console::direct_boot() {
   const std::uint32_t code_address = reference_ != nullptr ? reference_->arm9_load_address : program_.arm9_load_address;
   for (const rom::Arm9Block& block : rom::arm9_blocks(code_arm9, code_address))
     machine_.add_program_code(block.address, code_arm9.data() + block.offset, block.size);
+  // The program as loaded counts as written once the code to compare with
+  // is known (above, it was loaded before): a translation of code that a
+  // mod changed is then compared with memory before it runs, also where
+  // other translated code calls it directly, and the mod's code runs in its
+  // place. Where nothing was changed, the comparison finds the same code.
+  machine_.note_memory_written(program_.arm9_load_address, arm9.size());
 
   // Processor: System mode with interrupts masked, and a stack for each of
   // the three modes a program uses.

@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "game/party_extension.h"
+
 namespace bd::game {
 
 std::uint16_t read16(const GuestMemory& memory, std::uint32_t address) {
@@ -50,16 +52,17 @@ std::optional<HealSpell> QuickHeal::heal_spell(const GuestMemory& memory, std::u
   return s;
 }
 
+std::uint32_t QuickHeal::character(const GameAddresses& game, int who) {
+  const std::uint32_t at = PartyExtension::record(game.state, who);
+  return at != 0 ? at : game.state + kCharactersOffset;
+}
+
 std::vector<HealMember> QuickHeal::read_party(const GuestMemory& memory) {
   std::vector<HealMember> party;
   const GameAddresses* game = game_addresses(memory);
   if (game == nullptr) return party;
-  bool seen[8] = {};
-  for (std::uint32_t i = 0; i < 8; ++i) {
-    const std::uint8_t who = read8(memory, game->party_order() + i);
-    if (who == 0xFF) break;
-    if (who >= 8 || seen[who]) return {};
-    seen[who] = true;
+  // The whole party: with a mod's party of more than eight, its members too.
+  for (const int who : PartyExtension::order(memory, *game)) {
     const std::uint32_t c = character(*game, who);
     HealMember m;
     m.who = who;
@@ -213,7 +216,7 @@ std::vector<HealCast> QuickHeal::heal(GuestMemory& memory, const std::function<i
 std::string QuickHeal::name(const GuestMemory& memory, int who) {
   std::string out;
   const GameAddresses* game = game_addresses(memory);
-  if (who < 0 || who >= 8 || game == nullptr) return out;
+  if (game == nullptr || !PartyExtension::known(who, PartyExtension::present(memory))) return out;
   const std::uint32_t c = character(*game, who);
   for (std::uint32_t i = 0; i < 20; ++i) {
     const std::uint32_t u = read16(memory, c + 2 * i);

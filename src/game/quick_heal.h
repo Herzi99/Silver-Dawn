@@ -71,7 +71,7 @@ struct HealSpell {
 };
 
 struct HealMember {
-  int who = 0;  // The character's number (0 to 7).
+  int who = 0;  // The character's number (0 to 7; 10 to 17 in a mod's party of more than eight).
   int hp = 0, max_hp = 0, pp = 0;
   std::array<int, 4> power{100, 100, 100, 100};  // Elemental power, by element.
   std::vector<HealSpell> spells;                  // The healing and reviving Psynergy it knows.
@@ -118,16 +118,17 @@ class QuickHeal {
   static constexpr std::uint32_t play_sound(Release release) {
     return release == Release::Europe ? kPlaySoundEurope : release == Release::Usa ? kPlaySoundUsa : 0;
   }
-  // Character `who`'s record in the game's state.
-  static std::uint32_t character(const GameAddresses& game, int who) {
-    return game.state + kCharactersOffset + static_cast<std::uint32_t>(who) * kCharacterSize;
-  }
+  // Character `who`'s record: in the game's state, or for the members 10 to
+  // 17 of a mod's party of more than eight, in its block
+  // (game/party_extension.h).
+  static std::uint32_t character(const GameAddresses& game, int who);
 
   // Ability `id` if it is a healing Psynergy usable on the field (restores
   // HP, costs PP, has a power), or one that revives (Revive).
   static std::optional<HealSpell> heal_spell(const GuestMemory& memory, std::uint16_t id);
 
-  // The party in its order (up to eight), with the healing Psynergy each
+  // The party in its order (up to eight; up to 16 with a mod's party of
+  // more than eight, game/party_extension.h), with the healing Psynergy each
   // knows; empty if there is none or it does not look like one.
   static std::vector<HealMember> read_party(const GuestMemory& memory);
 

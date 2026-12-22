@@ -19,6 +19,7 @@ constexpr std::array<const char*, SideMenu::kCharacters> kNames = {"Matthew", "K
                                                                      "Amiti",   "Sveta", "Eoleo",  "Himi"};
 
 int face_of(const ui::PartyMember& m) {
+  if (m.who != m.face) return m.face;  // A mod's own member: the face of the one it is based on.
   for (std::size_t i = 1; i < kNames.size(); ++i)
     if (m.name == kNames[i]) return static_cast<int>(i);
   return m.who;

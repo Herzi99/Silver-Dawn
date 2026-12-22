@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 
+#include "game/party_extension.h"
 #include "game/quick_heal.h"
 
 namespace bd::game {
@@ -25,12 +26,8 @@ std::vector<WheelPsynergy> PsynergyWheel::read(const GuestMemory& memory) {
   std::vector<WheelPsynergy> out;
   const GameAddresses* game = game_addresses(memory);
   if (game == nullptr) return out;
-  bool seen[8] = {};
-  for (std::uint32_t i = 0; i < 8; ++i) {
-    const std::uint8_t who = read8(memory, game->party_order() + i);
-    if (who == 0xFF) break;
-    if (who >= 8 || seen[who]) return {};
-    seen[who] = true;
+  // The whole party: with a mod's party of more than eight, its members too.
+  for (const int who : PartyExtension::order(memory, *game)) {
     const std::uint32_t c = QuickHeal::character(*game, who);
     const int hp = read16(memory, c + QuickHeal::kHp), pp = read16(memory, c + QuickHeal::kPp),
               max_pp = read16(memory, c + kMaxPp);

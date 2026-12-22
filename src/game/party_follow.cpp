@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "core/log.h"
+#include "game/party_extension.h"
 
 namespace bd::game {
 
@@ -655,7 +656,17 @@ void PartyFollow::after(runtime::Machine& machine) {
       flag_set(bus, *at_, kSixthCharacterFlag) ? kSixthCharacter : read16(bus, at_->state + kCharacterOffset);
   std::array<std::uint8_t, 4> order{};
   std::array<bool, 8> down{};
-  for (std::uint32_t i = 0; i < 4; ++i) order[i] = static_cast<std::uint8_t>(read8(bus, at_->party_order + i));
+  // The front row of the whole party (a mod's party of more than eight
+  // keeps it in its own block: game/party_extension.h; its own members, 10
+  // to 17, have no figure to walk behind and are passed over below).
+  if (const PartyExtension::Read8 rd = [&bus](std::uint32_t a) { return static_cast<std::uint8_t>(read8(bus, a)); };
+      PartyExtension::present(rd)) {
+    order.fill(0xFF);
+    for (std::uint32_t i = 0; i < 4; ++i)
+      order[i] = static_cast<std::uint8_t>(read8(bus, PartyExtension::kBlock + PartyExtension::kOrderOffset + i));
+  } else {
+    for (std::uint32_t i = 0; i < 4; ++i) order[i] = static_cast<std::uint8_t>(read8(bus, at_->party_order + i));
+  }
   for (std::uint32_t c = 0; c < 8; ++c)
     down[c] = read16(bus, at_->state + kCharacterRecords + kCharacterRecordSize * c + kHpOffset) == 0;
   const std::array<std::uint32_t, kMostCompanions> wanted = following(order, leader_character, count, down);

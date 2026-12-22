@@ -1,12 +1,11 @@
 #include "ui/party_view.h"
 
+#include "game/party_extension.h"
 #include "game/release.h"
 
 namespace bd::ui {
 namespace {
 
-constexpr std::uint32_t kCharactersOffset = 0x28;
-constexpr std::uint32_t kCharacterSize = 0x15C;
 constexpr std::uint32_t kOrderOffset = 0x2BEE;
 constexpr int kMostMembers = 8;
 
@@ -49,15 +48,17 @@ std::uint32_t game_state(std::span<const std::uint8_t> ram) {
 std::vector<PartyMember> read_party(std::span<const std::uint8_t> ram) {
   std::vector<PartyMember> party;
   const std::uint32_t state = game_state(ram);
-  const std::uint32_t order = state + kOrderOffset, characters = state + kCharactersOffset;
-  if (state == 0 || ram.size() < order + kMostMembers - kMainRamStart) return party;
-  for (int slot = 0; slot < kMostMembers; ++slot) {
-    const auto who = static_cast<std::int8_t>(u8_at(ram, order + static_cast<std::uint32_t>(slot)));
-    if (who < 0) break;
-    if (who >= kMostMembers) return {};
-    const std::uint32_t at = characters + static_cast<std::uint32_t>(who) * kCharacterSize;
+  if (state == 0 || ram.size() < state + kOrderOffset + kMostMembers - kMainRamStart) return party;
+  // The party in its order (a mod's party of more than eight from its own
+  // block, game/party_extension.h): its first eight.
+  const game::PartyExtension::Read8 read = [ram](std::uint32_t a) { return static_cast<std::uint8_t>(u8_at(ram, a)); };
+  for (const int who : game::PartyExtension::order(read, state)) {
+    if (static_cast<int>(party.size()) >= kMostMembers) break;
+    const std::uint32_t at = game::PartyExtension::record(state, who);
     PartyMember m;
     m.who = who;
+    m.face = game::PartyExtension::base(read, state, who);
+    if (m.face < 0) return {};
     for (std::uint32_t i = 0; i < 20; ++i) {
       const std::uint32_t c = u8_at(ram, at + 2 * i) | u8_at(ram, at + 2 * i + 1) << 8;
       if (c == 0) break;
