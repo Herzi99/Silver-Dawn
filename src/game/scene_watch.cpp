@@ -9,13 +9,21 @@ namespace bd::game {
 
 ControlProbe::Seen ControlProbe::frame(GuestMemory& memory) {
   Seen seen;
-  // The field: its control object is the game's scene (in a scene of the
-  // story too, where the control is of another kind and the probe below
-  // finds no object).
+  // The field: its control object is the game's scene, and the party's
+  // character is there (a saved game is loaded; in a scene of the story
+  // too, where the control is of another kind and the probe below finds no
+  // object). Before a game is loaded the scene's pointer can name the
+  // field's table by chance (seen at the company's logo).
   if (const GameAddresses* game = game_addresses(memory)) {
+    const auto in_main = [](std::uint32_t a) {
+      return a >= OpeningSkip::kMainMemory && a < OpeningSkip::kMainMemory + OpeningSkip::kMainMemorySize && (a & 3) == 0;
+    };
     const std::uint32_t scene = memory.read32(game->scene_pointer);
-    seen.on_field = scene >= OpeningSkip::kMainMemory && scene < OpeningSkip::kMainMemory + OpeningSkip::kMainMemorySize &&
-                    (scene & 3) == 0 && game->is_field_table(memory.read32(scene));
+    if (in_main(scene) && game->is_field_table(memory.read32(scene))) {
+      const std::uint32_t at = game->state + StickWalk::kCharacterOffset;
+      const std::uint32_t number = (memory.read32(at & ~3u) >> ((at & 2) * 8)) & 0xFFFF;
+      seen.on_field = number < StickWalk::kCharacterCount && in_main(memory.read32(game->characters + 4 * number));
+    }
   }
   const std::uint32_t control = seen.on_field ? StickWalk::field_control(memory) : 0;
   if (control == 0) {
@@ -42,7 +50,8 @@ std::uint32_t SceneWatch::frame(const Frame& f) {
   std::uint32_t buttons = now < pressed_until_ ? pressed_button_ : 0;
 
   if (started_ == 0) {
-    if (!f.on_field) {
+    field_frames_ = f.on_field ? field_frames_ + 1 : 0;
+    if (field_frames_ < kFieldFrames) {
       if (options_.through_title && buttons == 0 && now >= kTitleFrom && (now - kTitleFrom) % kTitleEvery == 0)
         buttons = press(now, title_presses_++ == 0 ? kStart : kA);
       return buttons;

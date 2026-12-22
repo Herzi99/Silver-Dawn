@@ -82,6 +82,10 @@ TEST(control_probe_sees_the_field_and_its_control_in_both_releases) {
     seen = probe.frame(m);
     CHECK(seen.on_field);
     CHECK(!seen.control_ran);
+    // No party's character (no saved game loaded): not the field.
+    m.words[game.characters] = 0;
+    CHECK(!probe.frame(m).on_field);
+    m.words[game.characters] = kCharacter;
     // Another scene (the title, a battle): no field.
     m.words[kControl] = 0x02100000;
     CHECK(!probe.frame(m).on_field);
@@ -100,10 +104,13 @@ TEST(scene_watch_goes_through_the_title_with_start_then_a) {
   REQUIRE(r.a_pressed.size() == 4);
   CHECK(r.a_pressed[0] == SceneWatch::kTitleFrom + SceneWatch::kTitleEvery);
   CHECK(!r.watch.recording());
-  // The field: recording from its first frame, no more presses of the title.
+  // The field: recording once it has been there a few frames, no more
+  // presses of the title.
+  r.frames(SceneWatch::kFieldFrames - 1, true, false, false);
+  CHECK(!r.watch.recording());
   r.frames(1, true, false, false);
   CHECK(r.watch.recording());
-  CHECK(r.watch.started() == 1001);
+  CHECK(r.watch.started() == 1000 + SceneWatch::kFieldFrames);
   CHECK(r.last == 0);
 }
 
@@ -112,7 +119,7 @@ TEST(scene_watch_ends_when_the_player_has_control_again) {
   o.advance_text = false;
   Run r{o};
   r.frames(5, false, false, false);
-  r.frames(3, true, true, false);  // The field's first frames: control before the scene.
+  r.frames(SceneWatch::kFieldFrames + 2, true, true, false);  // The field's first frames: control before the scene.
   CHECK(r.watch.recording());
   r.frames(200, true, false, false);  // The scene.
   CHECK(r.watch.scene_seen());
@@ -131,7 +138,7 @@ TEST(scene_watch_ends_without_a_scene_and_at_its_limit) {
   SceneWatch::Options o;
   o.through_title = false;
   Run r{o};
-  r.frames(SceneWatch::kNoSceneFrames + 2, true, true, false);
+  r.frames(SceneWatch::kNoSceneFrames + SceneWatch::kFieldFrames + 2, true, true, false);
   CHECK(r.watch.end() == SceneWatch::End::NoScene);
   CHECK(r.a_pressed.empty());  // Never while the player has control.
 

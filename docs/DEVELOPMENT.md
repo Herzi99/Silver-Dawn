@@ -444,7 +444,8 @@ which Windows, VLC and ffmpeg play without a codec of their own
 (`src/gfx/video_file.h`, made with stb_image_write's JPEG). A picture is
 taken every second frame of the game (29.9 a second; `--record-fps` 60, 30,
 20 or 15) after the screens are drawn and before the frame overlay, at
-`--record-quality` (80). The window is as the settings make it: for a video
+`--record-quality` (80). The window is as the settings make it (`--windowed`
+for a window where they say full screen): for a video
 of the field alone `--bottom-only --scale 3` (768 by 576, or wider with
 widescreen), for both screens `--stacked --scale 2`. Recording keeps
 everything on one thread (Worker threads off); `--unthrottled` makes it as
@@ -456,8 +457,9 @@ For Silver Dusk's video preview of a story scene (its scene test: a test
 ROM and a saved game standing in the scene's place, where the scene plays
 as the field comes up), `--record-until-scene-end --auto-advance-text`
 make the run go by itself (`src/game/scene_watch.h`): Start and then A
-through the title to the saved game (the only file), the video from the
-field's first frame, A at each text box once it is typed and has been
+through the title to the saved game (the only file), the video from when
+the field with the party's character is up (the scene object's pointer can
+name the field's table by chance before a game is loaded), A at each text box once it is typed and has been
 shown for a time by its length (the typing's time, read from the text
 layers of the field's screen), and the end 40 frames after the player has
 control again (the field's control function runs again: the sign the left
@@ -468,7 +470,7 @@ stick's walk uses), or when no scene began within ten seconds, or at
 For example (with the offscreen video driver, `SDL_VIDEODRIVER=offscreen`,
 nothing shows):
 
-    silver-dawn --user-data /tmp/sd-video --bottom-only --scale 3 --unthrottled \
+    silver-dawn --user-data /tmp/sd-video --windowed --bottom-only --scale 3 --unthrottled \
       --record scene.avi --record-until-scene-end --auto-advance-text \
       --record-seconds 90 SilverDusk_EU_Szenentest.nds
 

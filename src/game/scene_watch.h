@@ -10,7 +10,9 @@
 // title), then A (Continue, the file, its question). The saved game is the
 // only file (the scene test leaves only it), so each A goes on with it.
 //
-// The scene: the recording begins in the first frame of the field. Whether
+// The scene: the recording begins once the field (with the party's
+// character: a saved game is loaded) has been the game's scene for
+// kFieldFrames in a row. Whether
 // the player has control is told by the field's control function, which
 // only runs then (ControlProbe below; the same sign as game/stick_walk.h
 // uses). Once it has not run for kSceneFrames (the scene runs), it running
@@ -42,7 +44,7 @@ namespace bd::game {
 class ControlProbe {
  public:
   struct Seen {
-    bool on_field = false;  // The field is the game's scene.
+    bool on_field = false;  // The field is the game's scene, with the party's character.
     bool control_ran = false;
   };
   // Once a frame, before the game's next.
@@ -58,6 +60,7 @@ class SceneWatch {
 
   static constexpr std::uint64_t kTitleFrom = 520, kTitleEvery = 100;
   static constexpr int kPressFrames = 4;
+  static constexpr int kFieldFrames = 4;
   static constexpr int kSceneFrames = 30, kControlFrames = 20, kTailFrames = 40;
   static constexpr int kNoSceneFrames = 600;
   static constexpr int kQuietFrames = 12;
@@ -109,6 +112,7 @@ class SceneWatch {
   bool scene_seen_ = false;
   int without_control_ = 0, with_control_ = 0;
   int title_presses_ = 0;
+  int field_frames_ = 0;  // Frames of the field in a row, before the start.
   // Text: the press held (until this frame), the last change, the first
   // change of the typing, whether something changed since the last press.
   std::uint64_t pressed_until_ = 0, pressed_at_ = 0;

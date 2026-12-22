@@ -115,6 +115,7 @@ constexpr const char* kUsage =
     "  --whole               scale the screens by whole numbers instead of filling the\n"
     "                        window\n"
     "  --fullscreen          start full screen\n"
+    "  --windowed            start in a window, not full screen\n"
     "  --window-size WxH     open the window W by H pixels, not at the scale's size\n"
     "  --no-vsync            do not wait for the screen's refresh to show a picture\n"
     "  --screen-filter MODE  scaling the screens: sharp_smooth_edges (sharp pixels,\n"
@@ -1327,6 +1328,8 @@ int main(int argc, char** argv) {
       cl.overrides.emplace_back(ui::key::kScaling, "fill");
     } else if (arg == "--whole") {
       cl.overrides.emplace_back(ui::key::kScaling, "whole");
+    } else if (arg == "--windowed") {
+      cl.overrides.emplace_back(ui::key::kFullscreen, "off");
     } else if (arg == "--fullscreen") {
       cl.overrides.emplace_back(ui::key::kFullscreen, "on");
     } else if (arg == "--window-size" && has_value) {
