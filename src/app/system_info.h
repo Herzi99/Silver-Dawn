@@ -28,5 +28,9 @@ debug::GpuDescription describe_gpu(SDL_GPUDevice* gpu, bool ask_driver);
 // display `window` is on, and the graphics device it is drawn with (null
 // for none: the system's own renderer, or SDL's Vulkan renderer).
 ui::Machine describe_machine(SDL_Window* window, SDL_GPUDevice* gpu);
+// Whether the computer is set to show fewer animations (on Windows: the
+// accessibility setting "Animation effects" off). SDL does not tell it;
+// elsewhere false.
+bool system_prefers_less_motion();
 
 }  // namespace bd::app

@@ -33,7 +33,7 @@ CALLS = {
     "menu::label": (1,), "menu::action_button": (1,), "menu::choice_button": (1,),
     "finish_build": (1,), "begin_line": (0, 1), "draw_group": (0,), "menu::small_text": (1,),
     "failed": (0,), "refuse": (0,), "menu::title": (1,), "menu::heading": (1,), "menu::gold_button": (1,), "menu::ribbon_button": (1,), "menu::result": (2,),
-    "offer": (1, 2),
+    "offer": (1, 2), "menu::hold_button": (1,), "menu::progress_button": (1,), "menu::toggle_switch": (0,),
 }
 LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
 

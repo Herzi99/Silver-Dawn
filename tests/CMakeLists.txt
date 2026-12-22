@@ -49,6 +49,7 @@ add_executable(bd_tests
   test_patch_rom_search.cpp
   ${PROJECT_SOURCE_DIR}/src/app/patch_rom_search.cpp
   test_whats_new.cpp
+  test_motion.cpp
   test_music_download.cpp
   test_asset_dump.cpp
   test_workers.cpp

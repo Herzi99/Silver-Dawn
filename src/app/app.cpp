@@ -7,6 +7,7 @@
 #include "app/build_tools.h"
 #include "app/system_info.h"
 #include "ui/game_settings.h"
+#include "ui/motion.h"
 
 namespace bd::app {
 
@@ -16,9 +17,26 @@ void App::settings_changed(const std::vector<std::string>& keys, bool by_player)
   for (const std::string& key : keys) {
     log::info("settings", key + " = " + settings.value(key));
     if (key == ui::key::kProgramLanguage) i18n::set_language(ui::program_language(settings));
+    if (key == ui::key::kReduceAnimations) apply_motion_setting(settings);
   }
   if (settings_path.empty()) return;
   if (Status saved = settings.save(settings_path); !saved) log::warning("settings", saved.error().message);
+}
+
+void apply_motion_setting(const platform::Settings& settings) {
+  // Off (the default): all movements, whatever the computer is set to. The
+  // computer's own wish is asked only for Automatic, once: it does not
+  // change while the program runs, as a rule.
+  const std::string& chosen = settings.choice(ui::key::kReduceAnimations);
+  bool reduced = chosen == "on";
+  std::string why = reduced ? "reduced (setting)" : "full";
+  if (chosen == "auto") {
+    static const bool system_less = system_prefers_less_motion();
+    reduced = system_less;
+    why = system_less ? "reduced (Windows: Animation effects off)" : "full (automatic: the computer shows animations)";
+  }
+  log::info("settings", "animations: " + why);
+  ui::motion::set_reduced(reduced);
 }
 
 const ui::Machine& App::machine() {

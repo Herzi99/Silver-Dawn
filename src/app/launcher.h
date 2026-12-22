@@ -311,6 +311,7 @@ class Launcher {
   bool play_shown_ = false;    // The first page was shown last frame too.
   bool update_asked_ = false;  // Update now was pressed: put in place as soon as it is ready.
   Page shown_page_ = Page::Play;  // The page shown last frame.
+  ImRect update_card_;            // Where the card of updates was drawn last: the popup grows from it.
   SettingsBook book_;
   std::filesystem::path rom_;
   // Typed by the player during a frame: chosen before the next.

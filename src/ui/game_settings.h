@@ -89,6 +89,10 @@ inline constexpr std::string_view kCheckUpdates = "updates.check";
 // Updates downloaded and put in place by themselves when the launcher
 // finds one (app/self_update.h); off: offered only.
 inline constexpr std::string_view kAutoUpdate = "updates.auto";
+// Fewer movements in the launcher and the menus (ui/motion.h): nothing
+// slides, grows or shakes; changes are shown at once or fade. "off" (the
+// default: all of them), "on", or "auto": as the computer is set.
+inline constexpr std::string_view kReduceAnimations = "program.reduce_animations";
 // The version turned down in the launcher's popup ("Skip this version"): a
 // tag, such as "v0.2.0"; empty for none.
 inline constexpr std::string_view kSkippedVersion = "updates.skipped_version";

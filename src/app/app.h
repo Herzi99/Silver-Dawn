@@ -148,6 +148,10 @@ struct App {
 // window program has no console to print to.
 void complain(SDL_Window* window, const std::string& message);
 
+// Fewer animations (ui/motion.h) from now on, when the setting Reduce
+// animations is on or the computer is set to show fewer.
+void apply_motion_setting(const platform::Settings& settings);
+
 // Opens a folder in the system's file manager, making it first if need be.
 void open_folder(const std::filesystem::path& folder);
 

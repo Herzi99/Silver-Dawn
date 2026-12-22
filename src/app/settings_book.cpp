@@ -138,7 +138,7 @@ void SettingsBook::draw_setting(platform::Settings& settings, const SettingDef& 
   switch (def.kind) {
     case SettingKind::Toggle: {
       bool on = settings.toggle(def.key);
-      if (ImGui::Checkbox(i18n::tr(def.label.c_str()), &on)) set(on ? "on" : "off");
+      if (menu::toggle_switch(i18n::tr(def.label.c_str()), &on)) set(on ? "on" : "off");
       aside();
       break;
     }
@@ -221,6 +221,7 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
   ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::floor((room - column) / 2));
   ImGui::BeginChild("column", ImVec2(column, 0), ImGuiChildFlags_NavFlattened,
                     ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  menu::begin_glide(look_, "chapters");
   for (std::size_t i = 0; i < chapters.size(); ++i) {
     // Side by side while there is room.
     if (i != 0) {
@@ -230,7 +231,16 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
     }
     if (menu::ribbon_button(look_, chapters[i].c_str(), i == chapter_, ImVec2(0.0f, std::floor(em * 2.1f)))) chapter_ = i;
   }
+  menu::end_glide();
   ImGui::Dummy(ImVec2(0, em * 0.2f));
+  // A chapter just chosen fades in, coming from the side of its ribbon:
+  // from the right when it is further right than the one before, and down
+  // from the row of chapters.
+  int from = 0;
+  const float shown = menu::switched("chapter shown", static_cast<int>(chapter_), static_cast<int>(chapter_), &from);
+  const ImVec2 offset = menu::switched_offset(shown, from, ImVec2(1, 0), ImVec2(0, 1));
+  ImGui::SetCursorPos(ImVec2(ImGui::GetCursorPosX() + offset.x, ImGui::GetCursorPosY() + offset.y));
+  ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * shown);
   ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened);
   const std::string& chapter = chapters[chapter_];
   if (chapter == "Picture") draw_recommended(settings, changed);
@@ -254,6 +264,7 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
     if (!controls_.hovered_help().empty()) hovered_help_ = controls_.hovered_help();
   }
   ImGui::EndChild();
+  ImGui::PopStyleVar();
   ImGui::EndChild();
 }
 
@@ -387,26 +398,38 @@ void SettingsBook::draw_music_pack() {
     begin_line("Music pack", "Music of higher quality", false);
   }
   const float em = ImGui::GetFontSize();
-  if (music.busy()) {
-    if (menu::action_button(look_, "Stop##music")) music.stop();
+  // The button turns into the download's bar, with Stop beside it.
+  const bool busy = music.busy();
+  menu::Running run;
+  run.running = busy;
+  run.failed = music.state() == MusicDownload::State::Failed;
+  if (busy) {
     char label[96];
     const double megabytes = static_cast<double>(music.received()) / (1024.0 * 1024.0);
     if (music.state() == MusicDownload::State::Downloading)
       std::snprintf(label, sizeof label, i18n::tr("Downloading: %.1f MB"), megabytes);
     else
       std::snprintf(label, sizeof label, "%s", i18n::tr("Unpacking"));
-    ImGui::SameLine();
     // How large the pack is, the download does not say: the bar only moves.
-    ImGui::ProgressBar(-0.3f * static_cast<float>(ImGui::GetTime()), ImVec2(-em * 0.6f, 0), label);
-  } else {
-    ImGui::BeginDisabled(!url || user_data_.empty());
-    const bool done = music.state() == MusicDownload::State::Done;
-    if (menu::action_button(look_, done ? "Download it again" : "Download") && url) {
-      std::string error;
-      if (!music.start(*url, std::string(ui::kMusicPackSha256), user_data_, error))
-        log::warning("music", "the music pack: " + error);
-    }
-    ImGui::EndDisabled();
+    run.text = label;
+  }
+  if (look_ != nullptr) ImGui::PushFont(look_->gui->outlined_font(), 0.0f);
+  const float stop_width = ImGui::CalcTextSize(i18n::tr("Stop")).x +
+                           (look_ != nullptr ? em * 1.9f : ImGui::GetStyle().FramePadding.x * 2);
+  if (look_ != nullptr) ImGui::PopFont();
+  const bool done = music.state() == MusicDownload::State::Done;
+  ImGui::BeginDisabled(!busy && (!url || user_data_.empty()));
+  const bool start = menu::progress_button(look_, done ? "Download it again###music" : "Download###music", ImVec2(0, 0), run,
+                                           -(stop_width + ImGui::GetStyle().ItemSpacing.x + em * 0.6f));
+  ImGui::EndDisabled();
+  if (start && url) {
+    std::string error;
+    if (!music.start(*url, std::string(ui::kMusicPackSha256), user_data_, error))
+      log::warning("music", "the music pack: " + error);
+  }
+  if (busy) {
+    ImGui::SameLine();
+    if (menu::action_button(look_, "Stop##music")) music.stop();
   }
   // What came of it, and what is in the music folder now (counted again
   // once a second, and as soon as a download is done).
@@ -470,8 +493,10 @@ void SettingsBook::draw_setting_in_look(platform::Settings& settings, const Sett
   switch (def.kind) {
     case SettingKind::Toggle: {
       const bool on = settings.toggle(def.key);
+      menu::begin_glide(look_, "switch", true);
       if (button("On", on) && !on) set("on");
       if (button("Off", !on) && on) set("off");
+      menu::end_glide();
       break;
     }
     case SettingKind::Number: {
@@ -490,8 +515,10 @@ void SettingsBook::draw_setting_in_look(platform::Settings& settings, const Sett
     }
     case SettingKind::Choice: {
       const std::string& current = settings.choice(def.key);
+      menu::begin_glide(look_, "choices");
       for (const platform::SettingChoice& choice : def.choices)
         if (button(choice.label.c_str(), current == choice.value) && current != choice.value) set(choice.value);
+      menu::end_glide();
       break;
     }
     case SettingKind::Text: {
