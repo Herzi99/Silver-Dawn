@@ -1349,11 +1349,40 @@ void Launcher::draw_update_popup() {
   const ui::Release& latest = app_.update.result().latest;
   const float em = ImGui::GetFontSize();
   const ImGuiViewport* view = ImGui::GetMainViewport();
-  const float width = std::min(view->Size.x * 0.84f, em * 34);
+  const ImVec2 padding(em * 1.3f, em * 1.1f);
+  // The buttons, the gold one of updating first where there is one (its
+  // width a button's and the room of its arrows and wider ends), and what
+  // each tells when the pointer is on it.
+  enum class Answer { None, Update, Open, Later, Skip } answer = Answer::None;
+  struct Choice {
+    Answer answer;
+    const char* label;
+    const char* explanation;
+    bool gold;
+    float width;
+  };
+  std::vector<Choice> choices;
+  const auto offer = [&](Answer then, const char* label, const char* explanation, bool gold) {
+    choices.push_back({then, label, explanation, gold, button_width(label) + (gold && look() != nullptr ? em * 1.5f : 0.0f)});
+  };
+  if (can_update())
+    offer(Answer::Update, "Update now",
+          "Downloads the new version from GitHub, puts it in place of this one and starts it. Your saves, settings "
+          "and the game set up stay.",
+          true);
+  offer(Answer::Open, "Open the download page", "Opens the new version's page on GitHub in your browser, to download it.",
+        false);
+  offer(Answer::Later, "Later", "Closes this. The next start asks again.", false);
+  offer(Answer::Skip, "Skip this version", "Does not show this again for this version; a newer one is shown.", false);
+  float row = 0.0f;
+  for (const Choice& c : choices) row += c.width + (row > 0.0f ? ImGui::GetStyle().ItemSpacing.x : 0.0f);
+  // As wide as the buttons in one row, and at least 34 em, where the window
+  // has room for it; in a narrower one the buttons go onto more lines.
+  const float width = std::min(view->Size.x * 0.84f, std::max(em * 34, row + padding.x * 2));
   ImGui::SetNextWindowPos(view->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, view->Size.y * 0.9f));
   ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0.0f, 0.0f, 0.0f, 0.45f));
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(em * 1.3f, em * 1.1f));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, padding);
   const bool open = ImGui::BeginPopupModal("newer version", nullptr,
                                            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
                                                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
@@ -1373,6 +1402,8 @@ void Launcher::draw_update_popup() {
                   ImGui::GetColorU32(menu::colour::kPaperEdge), em * 0.8f, 0, edge);
     list->PopClipRect();
   }
+  // What is in it lies on that parchment: dark text, as on the pages' cards.
+  menu::begin_card(look(), menu::Card::Inside);
   menu::title(look(), "NEW VERSION");
   ImGui::PushFont(nullptr, em * 1.3f);
   menu::label(look(), i18n::trf("Silver Dawn {0} is out", {latest.tag}).c_str());
@@ -1387,23 +1418,28 @@ void Launcher::draw_update_popup() {
   }
   ImGui::Spacing();
   ImGui::Spacing();
-  enum class Answer { None, Update, Open, Later, Skip } answer = Answer::None;
-  if (can_update()) {
-    if (menu::gold_button(look(), "Update now", ImVec2(0, 0), false, true)) answer = Answer::Update;
-    ImGui::SetItemDefaultFocus();
-    explain("Downloads the new version from GitHub, puts it in place of this one and starts it. Your saves, settings "
-            "and the game set up stay.");
-    ImGui::SameLine();
+  // Each button beside the one before where it fits, else at the start of
+  // the next line; one wider than the popup by itself (a long translation in
+  // a small window) is as wide as the popup, its label on more lines.
+  const float line = ImGui::GetContentRegionAvail().x;
+  bool first = true;
+  const auto place = [&](const Choice& c) {
+    if (!first) {
+      ImGui::SameLine();
+      if (ImGui::GetCursorPosX() + c.width > ImGui::GetWindowContentRegionMax().x) ImGui::NewLine();
+    }
+    first = false;
+    const ImVec2 size(c.width > line ? line : 0.0f, 0.0f);
+    return c.gold ? menu::gold_button(look(), c.label, size, false, true) : menu::action_button(look(), c.label, size);
+  };
+  for (const Choice& c : choices) {
+    if (place(c)) answer = c.answer;
+    // The first, Update now or else the download page, has the keys' and
+    // the controller's focus.
+    if (&c == &choices.front()) ImGui::SetItemDefaultFocus();
+    explain(c.explanation);
   }
-  if (button("Open the download page")) answer = Answer::Open;
-  if (!can_update()) ImGui::SetItemDefaultFocus();
-  explain("Opens the new version's page on GitHub in your browser, to download it.");
-  ImGui::SameLine();
-  if (button("Later")) answer = Answer::Later;
-  explain("Closes this. The next start asks again.");
-  ImGui::SameLine();
-  if (button("Skip this version")) answer = Answer::Skip;
-  explain("Does not show this again for this version; a newer one is shown.");
+  menu::end_card(look());
   // Escape, or a controller's back button: later.
   if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false))
     answer = Answer::Later;
