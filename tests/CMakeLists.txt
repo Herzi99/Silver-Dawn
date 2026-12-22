@@ -67,6 +67,8 @@ add_executable(bd_tests
   test_quick_heal_slot.cpp
   test_r_shortcut.cpp
   test_stick_walk.cpp
+  test_scene_watch.cpp
+  test_video_file.cpp
   test_encounter_rate.cpp
   test_battle_enemies.cpp
   test_practice_battle.cpp

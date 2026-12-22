@@ -308,13 +308,13 @@ if(MSVC)
 else()
   target_compile_options(bd_stb_image_write PRIVATE -w -O2)
 endif()
-add_library(bd_gfx STATIC src/gfx/png_file.cpp src/gfx/text_finder.cpp src/gfx/text_reader.cpp src/gfx/screen_image.cpp src/gfx/screen_layout.cpp)
+add_library(bd_gfx STATIC src/gfx/png_file.cpp src/gfx/text_finder.cpp src/gfx/text_reader.cpp src/gfx/screen_image.cpp src/gfx/screen_layout.cpp src/gfx/video_file.cpp)
 target_link_libraries(bd_gfx PUBLIC bd_core bd_assets PRIVATE bd_stb_image_write)
 add_library(bd_input STATIC src/input/bindings.cpp)
 target_link_libraries(bd_input PUBLIC bd_core)
 # What Silver Dawn knows of the game itself: the skip of the opening,
 # walking with the stick and the party walking behind the leader.
-add_library(bd_game STATIC src/game/menu_wheel.cpp src/game/menu_click.cpp src/game/quick_heal.cpp src/game/quick_heal_slot.cpp src/game/psynergy_wheel.cpp src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp src/game/encounter_rate.cpp src/game/battle_enemies.cpp src/game/fought_enemies.cpp src/game/practice_battle.cpp src/game/djinn_count.cpp src/game/djinn_places.cpp src/game/treasure.cpp src/game/heap_extension.cpp src/game/texture_slot_extension.cpp src/game/r_shortcut.cpp)
+add_library(bd_game STATIC src/game/menu_wheel.cpp src/game/menu_click.cpp src/game/quick_heal.cpp src/game/quick_heal_slot.cpp src/game/psynergy_wheel.cpp src/game/opening_skip.cpp src/game/stick_walk.cpp src/game/party_follow.cpp src/game/encounter_rate.cpp src/game/battle_enemies.cpp src/game/fought_enemies.cpp src/game/practice_battle.cpp src/game/djinn_count.cpp src/game/djinn_places.cpp src/game/treasure.cpp src/game/heap_extension.cpp src/game/texture_slot_extension.cpp src/game/r_shortcut.cpp src/game/scene_watch.cpp)
 target_link_libraries(bd_game PUBLIC bd_core bd_runtime bd_rom)
 # What the window program's own screens show and keep, without the screens:
 # the settings and their descriptions, and following the game builder.
@@ -417,6 +417,7 @@ if(BD_BUILD_APP)
     src/app/settings_book.cpp
     src/app/system_info.cpp
     src/app/frame_overlay.cpp
+    src/app/scene_recorder.cpp
     src/app/controls_page.cpp
     src/app/update_check.cpp
     src/app/mod_install.cpp

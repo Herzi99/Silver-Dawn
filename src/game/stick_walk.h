@@ -172,6 +172,10 @@ class StickWalk {
 
   Mode mode() const { return mode_; }
 
+  // The field's control object (the scene object, while the field is the
+  // game's scene and the player's character is known), or 0.
+  static std::uint32_t field_control(const GuestMemory& memory);
+
  private:
   struct Field {
     std::uint32_t control = 0;  // The field's control object.

@@ -167,6 +167,8 @@ void GameScreen::detach() {
   }
   if (music_) music_->stop_all();
   if (dump_) dump_->finish_recordings();
+  // --record: the game ended (or started anew): so does the video.
+  if (recorder_ && console_ != nullptr) record_status_ = recorder_->finish();
   console_ = nullptr;
 }
 
@@ -364,6 +366,7 @@ bool GameScreen::open(std::string& error) {
     SDL_SetTextureBlendMode(*texture, SDL_BLENDMODE_NONE);
   }
   connect_sound();
+  if (!app_.options.record.file.empty()) recorder_ = std::make_unique<SceneRecorder>(app_.options.record);
   if (!app_.options.record_sound.empty()) {
     std::string why;
     if (mixer_.record(app_.options.record_sound, why))
@@ -424,6 +427,7 @@ bool GameScreen::open(std::string& error) {
     if (threads <= 1) why_not = "Worker threads is Off";
     else if (pause_step_) why_not = "frame by frame (debug) is on";
     else if (!app_.options.dump_3d.empty()) why_not = "--dump-3d is given";
+    else if (recorder_) why_not = "--record is given";
     else if (app_.options.check_2d) why_not = "--check-2d is given";
     else if (frame_log::state().sync) why_not = "the frame log is in sync mode";
     else if (perf_) why_not = "the performance report is on";
@@ -727,6 +731,11 @@ void GameScreen::apply_settings(bool first) {
 }
 
 bool GameScreen::frame() {
+  // --record: the video is done (the scene ended, its limit): the game ends.
+  if (recorder_ && recorder_->done()) {
+    record_status_ = recorder_->finish();
+    return false;
+  }
   ++frames_run_;
   view_ = FrameView::of(*console_, frames_run_);
   update_music();
@@ -775,7 +784,7 @@ bool GameScreen::frame() {
     }
     rate_on = frames_run_ >= rate_paused_until_;
   }
-  if (!show && !capture_now) {
+  if (!show && !capture_now && !(recorder_ && recorder_->wants_picture())) {
     count_rates(true, false);
     return true;
   }
@@ -836,6 +845,7 @@ bool GameScreen::present_frame(bool capture_now, bool capture_last, bool rate_on
       draw();
       if (frame_log::enabled()) SDL_FlushRenderer(app_.renderer);
     }
+    if (first && recorder_ && recorder_->wants_picture()) recorder_->add_picture(app_.renderer);
     if ((first || (rate != 0 && app_.options.unthrottled)) && capture_now) capture(capture_last);
     if (first && capture_asked_) capture_this_frame();
     if (overlay_shown_) {
@@ -2119,6 +2129,8 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
   battle_speed_ = config.battle_speed;
   if (opening_skip_.skipping() && !was_skipping_) log::info("game", "the opening is skipped (Start), up to the title");
   was_skipping_ = opening_skip_.skipping();
+  // --record: the title gone through and the text boxes read (app/scene_recorder.h).
+  if (recorder_) held |= recorder_->frame(*console_, memory, frames_run_);
   if (held != console_->keypad().held()) console_->keypad().set_held(held);
 
   if (touching != touching_ || (touching && (at.x != touch_at_.x || at.y != touch_at_.y))) {
@@ -4277,6 +4289,7 @@ void GameScreen::set_speed(unsigned speed) {
 
 void GameScreen::play_sound() {
   const std::vector<float>& mix = mixer_.mix();
+  if (recorder_) recorder_->add_sound(mix);
   const unsigned speed = speed_now();
   if (speed <= 1) {
     audio_.play(mix);
