@@ -195,6 +195,14 @@ Status Settings::set_for_run(std::string_view key, std::string_view value_text) 
 
 bool Settings::overridden(std::string_view key) const { return overrides_.find(key) != overrides_.end(); }
 
+void Settings::end_override(std::string_view key) {
+  const auto it = overrides_.find(key);
+  if (it == overrides_.end()) return;
+  const std::string before = value(key);
+  overrides_.erase(it);
+  if (value(key) != before) ++revision_;
+}
+
 void Settings::reset(std::string_view key) {
   const SettingDef* def = find(key);
   if (def == nullptr) return;

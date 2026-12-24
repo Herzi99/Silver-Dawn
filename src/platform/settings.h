@@ -93,6 +93,8 @@ class Settings {
   // For this run only.
   Status set_for_run(std::string_view key, std::string_view value);
   bool overridden(std::string_view key) const;
+  // Ends an override of one key.
+  void end_override(std::string_view key);
   // Back to the default; ends an override.
   void reset(std::string_view key);
   void reset_all();

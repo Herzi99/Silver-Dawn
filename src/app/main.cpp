@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <functional>
 #include <optional>
 #include <string>
@@ -59,6 +60,7 @@
 #include "rom/rom.h"
 #include "rom/sdat.h"
 #include "translated_table.h"
+#include "ui/game_profile.h"
 #include "ui/game_settings.h"
 #include "ui/recommended_settings.h"
 
@@ -470,6 +472,25 @@ std::unique_ptr<audio::MusicReplacer> replacement_music(const rom::Rom& rom, con
 // Plays the game from `source` until the run ends.
 Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
   Played played;
+  // The game's profile (ui/game_profile.h), for as long as it is played.
+  struct ProfileGuard {
+    platform::Settings& settings;
+    std::vector<std::string> keys;
+    ~ProfileGuard() {
+      for (const std::string& k : keys) settings.end_override(k);
+    }
+  } profile{a.settings, {}};
+  if (!a.user_data.empty()) {
+    const std::filesystem::path file = ui::profile_file(a.user_data, source);
+    std::error_code profile_ec;
+    if (std::filesystem::is_regular_file(file, profile_ec)) {
+      std::ifstream in(file, std::ios::binary);
+      const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+      for (const std::string& problem : ui::apply_profile_text(a.settings, text, profile.keys))
+        log::warning("settings", "profile " + app::utf8(file) + ": " + problem);
+      log::info("settings", "profile " + app::utf8(file) + ": " + std::to_string(profile.keys.size()) + " settings");
+    }
+  }
   std::error_code ec;
   Result<nds::Program> loaded = Error{ErrorCode::Io, "not loaded"};
   Result<rom::Rom> rom = Error{ErrorCode::Io, "no ROM"};
