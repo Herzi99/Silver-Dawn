@@ -603,6 +603,7 @@ void GameScreen::apply_settings(bool first) {
   // the field's camera turned by the player and the side column's second
   // camera.
   side_camera_ = hardware && layout_.arrangement == gfx::Arrangement::SideColumn;
+  hardware_.set_depth_shading(ui::depth_shading_strength(s));
   if (const char* e = std::getenv("SD_AO")) hardware_.set_depth_shading(static_cast<std::uint32_t>(std::atoi(e)));
   if (first)
     if (const char* e = std::getenv("SD_MENU_AT"))  // For tests: frames to open the menu at.

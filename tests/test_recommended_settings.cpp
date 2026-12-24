@@ -86,6 +86,14 @@ TEST(recommended_anti_aliasing_follows_the_graphics_device) {
   CHECK(processor.is_default(key::kScreenFilter));
 }
 
+TEST(ambient_shading_is_off_by_default_and_maps_to_a_strength) {
+  Settings st(bd::ui::game_setting_definitions());
+  CHECK(bd::ui::depth_shading_strength(st) == 0);
+  CHECK(st.set(key::kDepthShading, "light").ok() && bd::ui::depth_shading_strength(st) == 64);
+  CHECK(st.set(key::kDepthShading, "medium").ok() && bd::ui::depth_shading_strength(st) == 128);
+  CHECK(st.set(key::kDepthShading, "strong").ok() && bd::ui::depth_shading_strength(st) == 255);
+}
+
 TEST(recommended_settings_never_change_what_the_player_chose) {
   Settings s(bd::ui::game_setting_definitions());
   CHECK(s.set(key::kArrangement, "stacked").ok());

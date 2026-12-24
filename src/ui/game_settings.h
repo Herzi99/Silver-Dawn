@@ -53,6 +53,7 @@ inline constexpr std::string_view kSmoothModels = "graphics.smooth_models";
 // resolutions they came out as broken black dashes around every figure)
 inline constexpr std::string_view kEdgeMarking = "graphics.outlines";
 inline constexpr std::string_view kAntiAliasing = "graphics.anti_aliasing";
+inline constexpr std::string_view kDepthShading = "graphics.depth_shading";
 inline constexpr std::string_view kWidescreen = "graphics.widescreen";
 inline constexpr std::string_view kFrameRate = "graphics.frame_rate";
 inline constexpr std::string_view kWidescreenHud = "graphics.widescreen_hud";
@@ -207,6 +208,8 @@ nds::EdgeMarking edge_marking(const platform::Settings& settings);
 // Modern anti-aliasing of the 3D scenes with the graphics hardware (where
 // the DS's own smoothing is not drawn): MSAA's points a pixel, 1 for none.
 int msaa_samples(const platform::Settings& settings);
+// Ambient shading of creases and corners above 1x, in 255ths (0 for none).
+std::uint32_t depth_shading_strength(const platform::Settings& settings);
 // Widescreen's aspect (Off, 16:9, 16:10 or 21:9): nds::kNotWide for Off.
 // With the graphics hardware only (the caller checks). Automatic (Silver
 // Dawn): 16:9, the shape a window opens at; the game widens the screen to

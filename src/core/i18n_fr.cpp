@@ -1129,6 +1129,19 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "Épaisseur d'origine"},
       {"1 pixel",
        "1 pixel"},
+      {"Ambient shading",
+       "Ombrage ambiant"},
+      {"Darkens creases and corners where surfaces meet in 3D scenes drawn by the graphics hardware "
+       "above 1x, as ambient occlusion does. Stronger values shade more.",
+       "Assombrit les creux et les coins où les surfaces se rejoignent dans les scènes 3D dessinées par "
+       "la carte graphique au-dessus de 1x, comme l'occlusion ambiante. Plus la valeur est haute, plus "
+       "l'ombrage est fort."},
+      {"Light",
+       "Léger"},
+      {"Medium",
+       "Moyen"},
+      {"Strong",
+       "Fort"},
       {"Anti-aliasing",
        "Anticrénelage"},
       {"Smooths the edges of 3D models drawn by the graphics hardware above 1x and in widescreen, where the "

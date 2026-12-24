@@ -166,6 +166,10 @@ std::vector<SettingDef> game_setting_definitions() {
                         "several points of it: more points give smoother edges and cost more. The 2D stays sharp.",
                         {{"off", "Off"}, {"msaa2", "MSAA 2x"}, {"msaa4", "MSAA 4x"}, {"msaa8", "MSAA 8x"}},
                         "msaa4"));
+  defs.push_back(choice(key::kDepthShading, "Graphics", "Ambient shading",
+                        "Darkens creases and corners where surfaces meet in 3D scenes drawn by the graphics "
+                        "hardware above 1x, as ambient occlusion does. Stronger values shade more.",
+                        {{"off", "Off"}, {"light", "Light"}, {"medium", "Medium"}, {"strong", "Strong"}}, "off"));
   defs.push_back(choice(key::kEdgeMarking, "Graphics", "Outlines",
                         "Sets the outlines the game draws around 3D models (edge marking): none, as wide as a DS "
                         "pixel at any resolution, or one pixel wide.",
@@ -627,6 +631,11 @@ bool hardware_3d(const platform::Settings& settings) { return settings.choice(ke
 int msaa_samples(const platform::Settings& settings) {
   const std::string& v = settings.choice(key::kAntiAliasing);
   return v == "msaa2" ? 2 : v == "msaa4" ? 4 : v == "msaa8" ? 8 : 1;
+}
+
+std::uint32_t depth_shading_strength(const platform::Settings& settings) {
+  const std::string& v = settings.choice(key::kDepthShading);
+  return v == "light" ? 64 : v == "medium" ? 128 : v == "strong" ? 255 : 0;
 }
 
 i18n::Language program_language(const platform::Settings& settings) {

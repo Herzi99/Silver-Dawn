@@ -1121,6 +1121,18 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "Grosor original"},
       {"1 pixel",
        "1 píxel"},
+      {"Ambient shading",
+       "Sombreado ambiental"},
+      {"Darkens creases and corners where surfaces meet in 3D scenes drawn by the graphics hardware "
+       "above 1x, as ambient occlusion does. Stronger values shade more.",
+       "Oscurece las grietas y esquinas donde se unen las superficies en las escenas 3D que dibuja la "
+       "tarjeta gráfica por encima de 1x, como la oclusión ambiental. Los valores altos sombrean más."},
+      {"Light",
+       "Ligero"},
+      {"Medium",
+       "Medio"},
+      {"Strong",
+       "Fuerte"},
       {"Anti-aliasing",
        "Antialiasing"},
       {"Smooths the edges of 3D models drawn by the graphics hardware above 1x and in widescreen, where the "

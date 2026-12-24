@@ -1145,6 +1145,18 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Originale Stärke"},
       {"1 pixel",
        "1 Pixel"},
+      {"Ambient shading",
+       "Umgebungsabschattung"},
+      {"Darkens creases and corners where surfaces meet in 3D scenes drawn by the graphics hardware "
+       "above 1x, as ambient occlusion does. Stronger values shade more.",
+       "Dunkelt Ritzen und Ecken ab, wo Flächen aufeinandertreffen, in 3D-Szenen, die die Grafikkarte "
+       "über 1x zeichnet, ähnlich wie Ambient Occlusion. Stärkere Werte dunkeln stärker ab."},
+      {"Light",
+       "Leicht"},
+      {"Medium",
+       "Mittel"},
+      {"Strong",
+       "Stark"},
       {"Anti-aliasing",
        "Kantenglättung"},
       {"Smooths the edges of 3D models drawn by the graphics hardware above 1x and in widescreen, where the "
