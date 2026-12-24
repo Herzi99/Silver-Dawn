@@ -995,6 +995,8 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "Plein écran"},
       {"Starts full screen; F11 switches it.",
        "Démarre en plein écran; F11 bascule."},
+      {"Screenshot",
+       "Capture d'écran"},
       {"Scaling",
        "Mise à l'échelle"},
       {"Scales the screens by whole numbers, or to fill the window.",

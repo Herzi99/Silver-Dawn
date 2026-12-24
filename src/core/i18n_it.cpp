@@ -991,6 +991,8 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Schermo intero"},
       {"Starts full screen; F11 switches it.",
        "Parte a schermo intero; F11 lo cambia."},
+      {"Screenshot",
+       "Schermata"},
       {"Scaling",
        "Ridimensionamento"},
       {"Scales the screens by whole numbers, or to fill the window.",

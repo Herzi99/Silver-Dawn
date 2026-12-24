@@ -985,6 +985,8 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "Pantalla completa"},
       {"Starts full screen; F11 switches it.",
        "Inicia en pantalla completa; F11 lo cambia."},
+      {"Screenshot",
+       "Captura de pantalla"},
       {"Scaling",
        "Escalado"},
       {"Scales the screens by whole numbers, or to fill the window.",

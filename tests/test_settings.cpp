@@ -242,7 +242,7 @@ TEST(control_bindings_default_to_input_defaults) {
   // Every DS button has a row, and no control is bound twice.
   // And the hotkeys: Bottom screen only, the top screen's picture, full
   // screen, scaling, three speeds, five debug ones.
-  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 12);
+  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 13);
   CHECK(s.value("controls.keyboard.full_screen") == "F11" && s.value("controls.keyboard.top_screen_picture") == "F10" &&
         s.value("controls.keyboard.scaling") == "F12");
   CHECK(bd::ui::bound_twice(s, true).empty() && bd::ui::bound_twice(s, false).empty());

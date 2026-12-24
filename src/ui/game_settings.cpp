@@ -446,6 +446,7 @@ std::vector<SettingDef> game_setting_definitions() {
       case Hotkey::TopScreenPicture: return std::string(keyboard ? "F10" : "");
       case Hotkey::FullScreen: return std::string(keyboard ? "F11" : "");
       case Hotkey::Scaling: return std::string(keyboard ? "F12" : "");
+      case Hotkey::Screenshot: return std::string(keyboard ? "F4" : "");
       case Hotkey::SpeedNormal: return std::string(keyboard ? "1" : "");
       case Hotkey::SpeedTwice: return std::string(keyboard ? "2" : "");
       case Hotkey::SpeedThrice: return std::string(keyboard ? "3" : "");
@@ -495,6 +496,8 @@ const std::vector<Control>& controls() {
                     Hotkey::FullScreen});
     list.push_back({"Scaling", "controls.keyboard.scaling", "controls.controller.scaling", input::DsButton::A,
                     Hotkey::Scaling});
+    list.push_back({"Screenshot", "controls.keyboard.screenshot", "controls.controller.screenshot", input::DsButton::A,
+                    Hotkey::Screenshot});
     list.push_back({"Speed: normal", "controls.keyboard.speed_normal", "controls.controller.speed_normal",
                     input::DsButton::A, Hotkey::SpeedNormal});
     list.push_back({"Speed: twice as fast", "controls.keyboard.speed_twice", "controls.controller.speed_twice",

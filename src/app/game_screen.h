@@ -342,6 +342,8 @@ class GameScreen {
   // Capture this frame: the picture shown now, and its frame-log row (now,
   // or once log_frame() has it).
   void capture_this_frame();
+  // The Screenshot hotkey: the picture shown now, as a PNG in the user data folder.
+  void save_screenshot();
   void write_capture_row(const std::filesystem::path& file);
   // The performance report's file, at the end (debug/perf_report.h).
   void write_perf_report();
@@ -710,7 +712,7 @@ class GameScreen {
   // Debug (launcher, Debug page; debug/frame_stepper.h).
   frame_log::FrameStepper stepper_;
   bool pause_step_ = false, overlay_allowed_ = false, overlay_shown_ = false, capture_hotkey_ = false;
-  bool capture_asked_ = false;
+  bool capture_asked_ = false, screenshot_asked_ = false;
   std::filesystem::path capture_row_pending_;  // Written by log_frame() once the row is there.
   struct DebugKey {
     ui::Hotkey hotkey;

@@ -1010,6 +1010,8 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Vollbild"},
       {"Starts full screen; F11 switches it.",
        "Startet im Vollbild; F11 schaltet um."},
+      {"Screenshot",
+       "Bildschirmfoto"},
       {"Scaling",
        "Skalierung"},
       {"Scales the screens by whole numbers, or to fill the window.",
