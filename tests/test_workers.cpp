@@ -34,6 +34,10 @@ TEST(workers_give_the_same_result_as_one_thread) {
   CHECK(alone == together);
 }
 
+TEST(workers_by_default_are_few_whatever_the_processors) {
+  CHECK(Workers::default_threads() <= 7);
+}
+
 TEST(workers_handle_no_jobs_and_one_job) {
   Workers workers(3);
   int calls = 0;

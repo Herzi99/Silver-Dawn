@@ -21,7 +21,7 @@ Steps, each announced as "== N/5. <name>":
      --extract-code); or, with --code, taking the code already extracted
      (by bdtool extract --code-only, or --extract-code) from DIR.
   3. Translating it to C++ (tools/translator/translate_game.py).
-  4. Compiling it, a file at a time, --jobs at once.
+  4. Compiling it, a file at a time, --jobs at once (at most 32).
   5. Linking the game library: one file, by default bright-dawn-game.dll (or
      .so) in the "game" folder of Silver Dawn's per-user data directory.
 
@@ -96,6 +96,31 @@ ZIG_WHEELS = {
 LEAST_FREE_SPACE = 2 * 1024 ** 3
 WINDOWS = os.name == "nt"
 LIBRARY_NAME = "bright-dawn-game.dll" if WINDOWS else "bright-dawn-game.so"
+
+# The most jobs run at once, in the translation and the compiling, however
+# many processors the computer has. Python's process pool on Windows cannot
+# wait on more than 61 processes (Windows waits on at most 64 handles at
+# once), so a computer with more threads than that made the translation
+# fail; beyond 32 the build is no faster anyway, as it is limited by the
+# disk and the memory.
+MOST_JOBS = 32
+
+
+def processor_count() -> int:
+    """The processors this program may run on: all of them, in every
+    processor group on Windows, less any it is kept from."""
+    if hasattr(os, "process_cpu_count"):          # Python 3.13 and later
+        return os.process_cpu_count() or 1
+    if hasattr(os, "sched_getaffinity"):
+        return len(os.sched_getaffinity(0)) or 1
+    return os.cpu_count() or 1
+
+
+def jobs_to_run(asked, processors: int) -> int:
+    """The jobs to run at once: as many as asked (None: one for each
+    processor), but at least 1 and at most MOST_JOBS."""
+    wanted = processors if asked is None else asked
+    return max(1, min(wanted, MOST_JOBS))
 
 
 class BuildError(RuntimeError):
@@ -366,8 +391,8 @@ def main(argv: list) -> int:
     parser.add_argument("--program", type=Path, required=True, help="the Silver Dawn program the library is for")
     parser.add_argument("--out", type=Path, help=f"the library to write (default: game/{LIBRARY_NAME} in the "
                                                  "user data directory)")
-    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="files compiled at once "
-                                                                               "(default: all processors)")
+    parser.add_argument("--jobs", type=int, help=f"files translated and compiled at once, at most {MOST_JOBS} "
+                                                 "(default: one for each processor)")
     parser.add_argument("--compiler", help="a GCC- or Clang-style C++ compiler to use instead of downloading Zig")
     parser.add_argument("--temp", type=Path, help="where to make the temporary folder (default: the system's)")
     parser.add_argument("--keep-temp", action="store_true", help="keep the temporary folder")
@@ -380,9 +405,11 @@ def main(argv: list) -> int:
     if sys.version_info < (3, 10):
         OUT.say("error: Python 3.10 or later is needed", error=True)
         return 1
-    if args.jobs < 1:
+    if args.jobs is not None and args.jobs < 1:
         OUT.say("error: --jobs must be 1 or more", error=True)
         return 1
+    processors = processor_count()
+    jobs = jobs_to_run(args.jobs, processors)
     if (args.rom is None) == (args.code is None):
         OUT.say("error: give a ROM, or --code", error=True)
         return 1
@@ -411,6 +438,8 @@ def main(argv: list) -> int:
         OUT.say(f"Program: {program}")
         OUT.say(f"ROM: {rom}" if rom else f"Program code: {given_code}")
         OUT.say(f"Library: {out}")
+        OUT.say(f"Jobs at once: {jobs} ({processors} processors"
+                + (f", {args.jobs} asked" if args.jobs is not None else "") + f", at most {MOST_JOBS})")
 
         # The key of the files the built game depends on (the program's
         # --game-key): the program uses a built game only with the same key,
@@ -458,7 +487,7 @@ def main(argv: list) -> int:
             step("Taking the program code", lambda: OUT.say(f"  {code}"))
         translated = temp / "translated"
         step("Translating it to C++",
-             lambda: run([sys.executable, TRANSLATOR, code, translated, "--jobs", args.jobs], "translating"))
+             lambda: run([sys.executable, TRANSLATOR, code, translated, "--jobs", jobs], "translating"))
         if given_code is None:
             # The game's code is no longer needed once translated.
             shutil.rmtree(code, ignore_errors=True)
@@ -469,7 +498,7 @@ def main(argv: list) -> int:
         if not WINDOWS:
             flags.append("-fPIC")
         objects = step(f"Compiling it ({len(sources)} files)",
-                       lambda: compile_all(compiler, env, sources, temp / "objects", flags, args.jobs))
+                       lambda: compile_all(compiler, env, sources, temp / "objects", flags, jobs))
 
         def link() -> None:
             linked = temp / LIBRARY_NAME
