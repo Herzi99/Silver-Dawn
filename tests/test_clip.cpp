@@ -99,7 +99,8 @@ Parsed parse(const std::vector<std::uint8_t>& b) {
   const std::vector<Element> top = children(b, 0, b.size());
   if (top.size() != 2 || top[0].id != 0x1A45DFA3 || top[1].id != 0x18538067) return p;
   if (top[1].data + top[1].size != b.size()) return p;  // The segment's size as written at the end.
-  if (const Element* t = find(children(b, top[0].data, top[0].data + top[0].size), 0x4282))
+  const std::vector<Element> header = children(b, top[0].data, top[0].data + top[0].size);
+  if (const Element* t = find(header, 0x4282))
     p.doc_type.assign(b.begin() + static_cast<std::ptrdiff_t>(t->data),
                       b.begin() + static_cast<std::ptrdiff_t>(t->data + t->size));
   const std::size_t segment = top[1].data;
