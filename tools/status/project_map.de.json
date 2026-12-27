@@ -405,7 +405,7 @@
     {
       "part": "Eingabe",
       "status": "done",
-      "now": "Tastatur, beliebig viele Controller, die Maus als Stift. Tasten und Knöpfe lassen sich unter Einstellungen, Steuerung belegen, auch die für Vollbild (F11), das Bild des oberen Bildschirms (F10) und die Skalierung (F12). Das Mausrad öffnet auf dem Feld das Menü des Spiels und blättert seine Seiten um. Auf dem Feld läuft der linke Stick in jede Richtung, in jedem Tempo vom Gehen bis zum Rennen, und klettert Leitern hinauf und hinab (ein Stick fast gerade nach oben oder unten klettert und rutscht nicht vorbei)."
+      "now": "Tastatur, beliebig viele Controller, die Maus als Stift. Tasten und Knöpfe lassen sich unter Einstellungen, Steuerung belegen, auch die für Vollbild (F11), das Bild des oberen Bildschirms (F10), die Skalierung (F12) und Bildschirmfotos (F4, als PNG-Dateien im Ordner `screenshots` der Benutzerdaten). Das Mausrad öffnet auf dem Feld das Menü des Spiels und blättert seine Seiten um. Auf dem Feld läuft der linke Stick in jede Richtung, in jedem Tempo vom Gehen bis zum Rennen, und klettert Leitern hinauf und hinab (ein Stick fast gerade nach oben oder unten klettert und rutscht nicht vorbei)."
     },
     {
       "part": "ui, app",

@@ -241,14 +241,21 @@ TEST(control_bindings_default_to_input_defaults) {
   CHECK(same(bd::ui::controller_bindings(s), bd::input::default_controller_bindings()));
   // Every DS button has a row, and no control is bound twice.
   // And the hotkeys: Bottom screen only, the top screen's picture, full
-  // screen, scaling, three speeds, five debug ones.
-  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 12);
+  // screen, scaling, a screenshot, three speeds, five debug ones.
+  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 13);
   CHECK(s.value("controls.keyboard.full_screen") == "F11" && s.value("controls.keyboard.top_screen_picture") == "F10" &&
-        s.value("controls.keyboard.scaling") == "F12");
+        s.value("controls.keyboard.scaling") == "F12" && s.value("controls.keyboard.screenshot") == "F4");
+  CHECK(s.value("controls.controller.screenshot").empty());
   CHECK(bd::ui::bound_twice(s, true).empty() && bd::ui::bound_twice(s, false).empty());
   // The bindings are not settings of a chapter: the Controls page draws them.
   CHECK(s.find("controls.keyboard.a") != nullptr && s.find("controls.keyboard.a")->chapter.empty());
   CHECK(s.value("controls.keyboard.select") == "Right Shift" && s.value("controls.controller.up") == "dpup");
+}
+
+TEST(screenshots_are_named_by_their_date_and_time) {
+  CHECK(bd::ui::screenshot_file_name(2026, 12, 27, 9, 5, 3) == "Silver Dawn 2026-12-27 09-05-03.png");
+  CHECK(bd::ui::screenshot_file_name(2026, 1, 2, 23, 59, 59, 2) == "Silver Dawn 2026-01-02 23-59-59 (2).png");
+  CHECK(bd::ui::screenshot_folder("data") == std::filesystem::path("data") / "screenshots");
 }
 
 TEST(control_bindings_are_read_and_saved_in_the_settings_file) {

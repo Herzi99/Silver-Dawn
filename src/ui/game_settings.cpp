@@ -1,5 +1,6 @@
 #include "ui/game_settings.h"
 
+#include <cstdio>
 #include <algorithm>
 #include <string>
 
@@ -444,6 +445,7 @@ std::vector<SettingDef> game_setting_definitions() {
       case Hotkey::TopScreenPicture: return std::string(keyboard ? "F10" : "");
       case Hotkey::FullScreen: return std::string(keyboard ? "F11" : "");
       case Hotkey::Scaling: return std::string(keyboard ? "F12" : "");
+      case Hotkey::Screenshot: return std::string(keyboard ? "F4" : "");
       case Hotkey::SpeedNormal: return std::string(keyboard ? "1" : "");
       case Hotkey::SpeedTwice: return std::string(keyboard ? "2" : "");
       case Hotkey::SpeedThrice: return std::string(keyboard ? "3" : "");
@@ -493,6 +495,8 @@ const std::vector<Control>& controls() {
                     Hotkey::FullScreen});
     list.push_back({"Scaling", "controls.keyboard.scaling", "controls.controller.scaling", input::DsButton::A,
                     Hotkey::Scaling});
+    list.push_back({"Screenshot", "controls.keyboard.screenshot", "controls.controller.screenshot", input::DsButton::A,
+                    Hotkey::Screenshot});
     list.push_back({"Speed: normal", "controls.keyboard.speed_normal", "controls.controller.speed_normal",
                     input::DsButton::A, Hotkey::SpeedNormal});
     list.push_back({"Speed: twice as fast", "controls.keyboard.speed_twice", "controls.controller.speed_twice",
@@ -556,6 +560,12 @@ std::vector<std::string> bound_twice(const platform::Settings& settings, bool ke
     }
   }
   return keys;
+}
+
+std::string screenshot_file_name(int year, int month, int day, int hour, int minute, int second, int number) {
+  char when[40];
+  std::snprintf(when, sizeof when, "%04d-%02d-%02d %02d-%02d-%02d", year, month, day, hour, minute, second);
+  return std::string("Silver Dawn ") + when + (number > 1 ? " (" + std::to_string(number) + ")" : std::string()) + ".png";
 }
 
 std::string hotkey_binding(const platform::Settings& settings, Hotkey hotkey, bool keyboard) {

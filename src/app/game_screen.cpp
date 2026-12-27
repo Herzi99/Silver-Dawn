@@ -86,6 +86,7 @@ class ConsoleVideo : public game::GuestMemory {
 GameScreen::GameScreen(App& app, nds::Console& console, bool can_go_back)
     : app_(app), console_(&console), can_go_back_(can_go_back) {
   book_.set_music_folder(music_folder(app_.user_data));
+  if (!app_.user_data.empty()) book_.set_screenshot_folder(ui::screenshot_folder(app_.user_data));
   book_.set_app(&app_);
   menu_look_ = menu::Look{nullptr, app_.renderer, &app_.gui};
   book_.set_look(&menu_look_);
@@ -480,7 +481,7 @@ void GameScreen::apply_settings(bool first) {
   bottom_only_button_ =
       bottom_button.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(bottom_button.c_str());
   window_keys_.clear();
-  for (const ui::Hotkey h : {ui::Hotkey::FullScreen, ui::Hotkey::TopScreenPicture, ui::Hotkey::Scaling}) {
+  for (const ui::Hotkey h : {ui::Hotkey::FullScreen, ui::Hotkey::TopScreenPicture, ui::Hotkey::Scaling, ui::Hotkey::Screenshot}) {
     const std::string k = ui::hotkey_binding(s, h, true), b = ui::hotkey_binding(s, h, false);
     window_keys_.push_back({h, k.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(k.c_str()),
                             b.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(b.c_str())});
@@ -892,6 +893,7 @@ bool GameScreen::present_frame(bool capture_now, bool capture_last, bool rate_on
     }
     if ((first || (rate != 0 && app_.options.unthrottled)) && capture_now) capture(capture_last);
     if (first && capture_asked_) capture_this_frame();
+    if (screenshot_asked_) save_screenshot();
     if (overlay_shown_) {
       frame_log::Scope frame_log_scope(frame_log::kFilter);
       draw_overlay();
@@ -1156,6 +1158,7 @@ void GameScreen::show_packet(FramePacket& packet, bool unthrottled) {
     draw();
   }
   if (capture_asked_) capture_this_frame();
+  if (screenshot_asked_) save_screenshot();
   if (overlay_shown_) draw_overlay();
   draw_speed();
   wait_for_swapchain();
@@ -1420,6 +1423,7 @@ void GameScreen::window_hotkey(ui::Hotkey hotkey) {
     case ui::Hotkey::Scaling:
       app_.set_setting(key::kScaling, app_.settings.choice(key::kScaling) == "whole" ? "fill" : "whole");
       break;
+    case ui::Hotkey::Screenshot: screenshot_asked_ = true; break;
     default: break;
   }
 }
@@ -4455,6 +4459,64 @@ bool GameScreen::write_window(const std::filesystem::path& file) {
   if (!written) log::error("window", "cannot write " + utf8(file) + ": " + SDL_GetError());
   SDL_DestroySurface(surface);
   return written;
+}
+
+void GameScreen::save_screenshot() {
+  screenshot_asked_ = false;
+  if (app_.user_data.empty()) {
+    log::warning("window", "screenshot: there is no user data folder to write it to");
+    return;
+  }
+  // The window's picture as it is shown, without the notes and the debug
+  // overlay drawn after it.
+  SDL_Surface* surface = SDL_RenderReadPixels(app_.renderer, nullptr);
+  if (surface == nullptr) {
+    log::error("window", std::string("cannot read the window back: ") + SDL_GetError());
+    return;
+  }
+  SDL_Surface* rgba = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
+  SDL_DestroySurface(surface);
+  if (rgba == nullptr) {
+    log::error("window", std::string("cannot convert the window's picture: ") + SDL_GetError());
+    return;
+  }
+  const std::filesystem::path folder = ui::screenshot_folder(app_.user_data);
+  std::error_code error;
+  std::filesystem::create_directories(folder, error);
+  const std::time_t now = std::time(nullptr);
+  std::tm local{};
+#ifdef _WIN32
+  localtime_s(&local, &now);
+#else
+  localtime_r(&now, &local);
+#endif
+  std::filesystem::path file;
+  for (int number = 1;; ++number) {
+    const std::string name = ui::screenshot_file_name(local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour,
+                                                      local.tm_min, local.tm_sec, number);
+    file = folder / name;
+    if (!std::filesystem::exists(file, error)) break;
+  }
+  // The pixels as RGBA, opaque: the window's alpha says nothing.
+  std::vector<std::uint32_t> pixels(static_cast<std::size_t>(rgba->w) * static_cast<std::size_t>(rgba->h));
+  for (int y = 0; y < rgba->h; ++y)
+    std::memcpy(&pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba->w)],
+                static_cast<const std::uint8_t*>(rgba->pixels) + static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba->pitch),
+                static_cast<std::size_t>(rgba->w) * 4);
+  for (std::uint32_t& p : pixels) {
+    std::uint8_t* bytes = reinterpret_cast<std::uint8_t*>(&p);
+    bytes[3] = 0xFF;
+  }
+  const bool ok = gfx::write_png(file, rgba->w, rgba->h, pixels.data()).ok();
+  SDL_DestroySurface(rgba);
+  if (!ok) {
+    log::error("window", "cannot write the screenshot " + utf8(file));
+    return;
+  }
+  log::info("window", "screenshot written to " + utf8(file));
+  // A short note at the window's foot (draw_speed()).
+  note_ = i18n::tr("Picture saved");
+  note_until_ = SDL_GetTicksNS() + 2'500'000'000ull;
 }
 
 void GameScreen::capture_this_frame() {
