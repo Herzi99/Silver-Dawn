@@ -278,7 +278,22 @@ step below the one in use, at most 3x; then down to 2x), ten seconds apart,
 only where the program set them or they are at their defaults, and says so
 once at the foot of the window. Settings, Picture, *Recommended settings* sets
 every picture and graphics setting anew (the rest to their defaults; full
-screen stays), after asking. With the large touch screen, the top screen's
+screen stays), after asking. On a handheld PC (`ui::handheld_name()`, from
+the firmware's product name: `/sys/class/dmi/id/product_name` and
+`sys_vendor` on Linux, `SystemProductName` and `SystemManufacturer` under
+`HKLM\HARDWARE\DESCRIPTION\System\BIOS` on Windows: Steam Deck
+Jupiter/Galileo, ROG Ally RC71L, Ally X RC72LA, Legion Go 83E1, Go 2
+83N0/83N1, Go S, MSI Claw) the recommendations are the light profile
+(`recommended::light_profile`: 3D at 2x, 1x on a device that is a program or
+has less than 1 GB; MSAA off; frame rate Original; worker threads Auto) and
+full screen; an install from before (`program.recommended` below 5) takes
+them once, for the settings still as the program had them. Below 57 frames
+a second on average over 30 seconds of normal play (`recommended::SlowHint`:
+not fast, held, with the menu open or loading, not the first minute of the
+run) the game says once a run that the music is stretched, with a button
+that offers the light profile and asks before it changes anything (worker
+threads take effect at the next start); `graphics.slow_hint` turns it off.
+`SD_SLOW_HINT=SECONDS[,ask]` shows it at that second, for tests. With the large touch screen, the top screen's
 small picture never covers a touch screen that shows neither the field nor
 a battle (the name entry, the menus, the story's pages, as the game's own
 scene tells them, `game::MenuWheel::shown`): it goes

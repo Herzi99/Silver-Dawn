@@ -555,6 +555,16 @@ class GameScreen {
   // note at the foot of the window, and until when it is shown (SDL's
   // ticks, ns; 0 for none).
   ui::recommended::StepDown step_down_;
+  ui::recommended::SlowHint slow_hint_;
+  static constexpr std::uint64_t kSlowHintSeconds = 20;  // How long it is shown, unless it asks.
+  std::uint64_t slow_hint_until_ = 0;  // SDL's ticks, ns; 0: not shown.
+  bool slow_hint_asking_ = false;      // Asking whether to change the settings.
+  bool slow_hint_forced_ = false;      // Shown for a test (SD_SLOW_HINT).
+  std::vector<ui::Recommendation> slow_hint_light_;
+  // Where the box and its buttons were drawn last (window coordinates).
+  SDL_FRect slow_hint_box_{}, slow_hint_take_{}, slow_hint_yes_{}, slow_hint_no_{}, slow_hint_close_{};
+  // The mouse is over the box: not the stylus (sample_input()).
+  std::atomic<bool> mouse_on_hint_{false};
   std::string note_;
   std::uint64_t note_until_ = 0;
   // Seconds in a row the game ran below kSlowFrames a second, and whether
@@ -744,6 +754,14 @@ class GameScreen {
   unsigned speed_now() const { return std::max(speed_.load(), battle_boost_.load()); }
   void set_speed(unsigned speed);
   void draw_speed();  // ">> 2x" in the corner while faster.
+  // The hint that the computer cannot keep the game at full speed
+  // (ui::recommended::SlowHint): a box at the window's top with a button
+  // that offers the light settings, then asks before it changes them.
+  // Drawn by draw_speed(); slow_hint_click() takes a click of the left
+  // button at a point of the window (true: it was on the box).
+  void draw_slow_hint();
+  bool slow_hint_click(float x, float y);
+  void take_light_settings();
   // Unsaved play (Settings, Quality of life): the frames run since the game
   // last wrote its save (the chip's writes and erases), counted on the
   // thread that runs the game; a quit or a way back to the launcher after

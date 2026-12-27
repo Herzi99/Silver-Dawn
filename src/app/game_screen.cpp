@@ -1560,6 +1560,8 @@ bool GameScreen::handle_events() {
         }
         break;
       case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+        // On the hint that the game runs slowly: its buttons, not the game.
+        if (event.button.button == SDL_BUTTON_LEFT && slow_hint_click(event.button.x, event.button.y)) break;
         // The middle button: the game's own camera again, and in the game's
         // menu a press of the wheel closes it (game/menu_wheel.h).
         if (event.button.button == SDL_BUTTON_MIDDLE) {
@@ -1802,7 +1804,8 @@ GameScreen::LiveInput GameScreen::sample_input(const nds::HudPlan& plan) {
   mouse_moves_ = moves;
   float wx = 0, wy = 0;
   SDL_MouseButtonFlags buttons = SDL_GetMouseState(&wx, &wy);
-  bool has_mouse = SDL_GetMouseFocus() == app_.window;
+  // Over the hint that the game runs slowly, the mouse is not the stylus.
+  bool has_mouse = SDL_GetMouseFocus() == app_.window && !mouse_on_hint_.load();
   if (scripted_mouse_.on) {
     wx = scripted_mouse_.x;
     wy = scripted_mouse_.y;
@@ -3219,6 +3222,31 @@ void GameScreen::count_rates(bool new_frame, bool shown) {
   }
   second_started_ = now;
   frames_this_second_ = pictures_this_second_ = 0;
+  // Half a minute below full speed in normal play: the hint, once a run
+  // (ui::recommended::SlowHint), with the light settings it offers.
+  const bool hint_counts = normal && seconds < 1.5 && frames > 1 && !menu_open_ && !stepper_.paused() &&
+                           speed_now() <= 1 && pictures > 0;
+  // For tests (SD_SLOW_HINT=SECONDS, or SECONDS,ask): shown at that second
+  // of the run, as if the game ran slowly (asking already, with ask).
+  bool hint_due = slow_hint_.second(frames, hint_counts);
+  if (const char* e = std::getenv("SD_SLOW_HINT"); e != nullptr && !slow_hint_forced_ &&
+      rates_logged_ >= static_cast<std::uint64_t>(std::max(1, std::atoi(e)))) {
+    slow_hint_forced_ = true;
+    hint_due = true;
+  }
+  if (hint_due) {
+    if (app_.settings.toggle(key::kSlowHint)) {
+      slow_hint_light_ = app_.settings_path.empty() ? std::vector<ui::Recommendation>{}
+                                                    : ui::recommended::light_profile(app_.machine(), app_.settings);
+      slow_hint_until_ = now + kSlowHintSeconds * 1'000'000'000ull;
+      slow_hint_asking_ = slow_hint_forced_ && std::strstr(std::getenv("SD_SLOW_HINT"), "ask") != nullptr &&
+                          !slow_hint_light_.empty();
+      log::writef(log::Level::Info, "game", "the hint that the game runs slowly is shown (%.1f frames a second); %zu "
+                  "lighter settings offered", frames, slow_hint_light_.size());
+    } else {
+      log::info("game", "the game runs slowly; its hint is turned off");
+    }
+  }
   // A computer too slow for the graphics as they are (ui::recommended::
   // StepDown, at kSlowFrames as above): only the seconds counted above, and
   // not the first ten of a run (the game and its pictures being set up),
@@ -4350,9 +4378,120 @@ void GameScreen::draw_speed() {
       app_.gui.end_frame();
     }
   }
+  draw_slow_hint();
   const unsigned speed = speed_now();
   if (speed <= 1 || overlay_shown_) return;
   draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
+}
+
+namespace {
+
+// A setting and its value as the settings book names them ("3D resolution:
+// 2x").
+std::string setting_and_value(const platform::Settings& settings, const std::string& k, const std::string& value) {
+  const platform::SettingDef* def = settings.find(k);
+  if (def == nullptr) return k + ": " + value;
+  std::string shown = value;
+  for (const platform::SettingChoice& c : def->choices)
+    if (c.value == value) shown = i18n::tr(c.label.c_str());
+  return std::string(i18n::tr(def->label.c_str())) + ": " + shown;
+}
+
+}  // namespace
+
+void GameScreen::draw_slow_hint() {
+  mouse_on_hint_.store(false);
+  if (slow_hint_until_ == 0) return;
+  const std::uint64_t now = SDL_GetTicksNS();
+  // While it asks, it stays.
+  if (now >= slow_hint_until_ && !slow_hint_asking_) {
+    slow_hint_until_ = 0;
+    return;
+  }
+  if (menu_open_) return;
+  app_.gui.begin_frame();
+  const ImGuiViewport* view = ImGui::GetMainViewport();
+  const float em = ImGui::GetFontSize();
+  ImGui::SetNextWindowPos(ImVec2(view->WorkPos.x + view->WorkSize.x * 0.5f, view->WorkPos.y + 12), ImGuiCond_Always,
+                          ImVec2(0.5f, 0.0f));
+  ImGui::SetNextWindowBgAlpha(0.9f);
+  ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(std::min(view->WorkSize.x * 0.9f, em * 34), FLT_MAX));
+  ImGui::PushTextWrapPos(std::min(view->WorkSize.x * 0.85f, em * 32));
+  ImGui::Begin("##slow hint", nullptr,
+               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize |
+                   ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
+  const auto rect = [] { return SDL_FRect{ImGui::GetItemRectMin().x, ImGui::GetItemRectMin().y,
+                                          ImGui::GetItemRectSize().x, ImGui::GetItemRectSize().y}; };
+  slow_hint_take_ = slow_hint_yes_ = slow_hint_no_ = slow_hint_close_ = SDL_FRect{};
+  if (!slow_hint_asking_) {
+    ImGui::TextUnformatted(i18n::tr("Your PC cannot quite keep the game at full speed, so the music is stretched."));
+    if (!slow_hint_light_.empty()) {
+      ImGui::Button(i18n::tr("Use lighter settings"));
+      slow_hint_take_ = rect();
+      ImGui::SameLine();
+    }
+    ImGui::Button(i18n::tr("Close"));
+    slow_hint_close_ = rect();
+  } else {
+    std::string list;
+    for (const ui::Recommendation& r : slow_hint_light_)
+      list += (list.empty() ? "" : ", ") + setting_and_value(app_.settings, r.key, r.value);
+    ImGui::TextUnformatted(i18n::trf("Change these settings? {0}", {list}).c_str());
+    ImGui::Button(i18n::tr("Yes"));
+    slow_hint_yes_ = rect();
+    ImGui::SameLine();
+    ImGui::Button(i18n::tr("No"));
+    slow_hint_no_ = rect();
+  }
+  slow_hint_box_ = SDL_FRect{ImGui::GetWindowPos().x, ImGui::GetWindowPos().y, ImGui::GetWindowSize().x,
+                             ImGui::GetWindowSize().y};
+  ImGui::End();
+  ImGui::PopTextWrapPos();
+  app_.gui.end_frame();
+  float mx = 0, my = 0;
+  SDL_GetMouseState(&mx, &my);
+  const SDL_FPoint at{mx, my};
+  mouse_on_hint_.store(SDL_GetMouseFocus() == app_.window && SDL_PointInRectFloat(&at, &slow_hint_box_));
+}
+
+bool GameScreen::slow_hint_click(float x, float y) {
+  if (slow_hint_until_ == 0 || menu_open_) return false;
+  const SDL_FPoint at{x, y};
+  if (!SDL_PointInRectFloat(&at, &slow_hint_box_)) return false;
+  const auto on = [&](const SDL_FRect& r) { return r.w > 0 && SDL_PointInRectFloat(&at, &r); };
+  if (on(slow_hint_take_)) {
+    slow_hint_asking_ = true;
+  } else if (on(slow_hint_yes_)) {
+    take_light_settings();
+    slow_hint_asking_ = false;
+    slow_hint_until_ = 0;
+  } else if (on(slow_hint_no_) || on(slow_hint_close_)) {
+    log::info("game", "the hint that the game runs slowly: closed");
+    slow_hint_asking_ = false;
+    slow_hint_until_ = 0;
+  }
+  return true;
+}
+
+void GameScreen::take_light_settings() {
+  std::vector<std::string> keys;
+  bool after_restart = false;
+  for (const ui::Recommendation& r : slow_hint_light_) {
+    if (Status status = app_.settings.set(r.key, r.value); !status) {
+      log::warning("settings", status.error().message);
+      continue;
+    }
+    log::info("settings", "light settings: " + r.key + " = " + r.value + " (" + r.why + ")");
+    keys.push_back(r.key);
+    if (const platform::SettingDef* def = app_.settings.find(r.key); def != nullptr && def->after_restart)
+      after_restart = true;
+  }
+  if (keys.empty()) return;
+  // Chosen by the player, who said yes: saved, and the game follows them.
+  app_.settings_changed(keys);
+  note_ = i18n::tr(after_restart ? "Lighter settings taken; the worker threads follow at the next start."
+                                 : "Lighter settings taken.");
+  note_until_ = SDL_GetTicksNS() + 6'000'000'000ull;
 }
 
 void GameScreen::draw_enemy_hp() {

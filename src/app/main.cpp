@@ -918,11 +918,12 @@ int run(CommandLine& cl, int argc, char** argv) {
     if (!a.settings_path.empty() && ui::recommended::due(a.settings)) {
       const ui::Machine& m = a.machine();
       log::writef(log::Level::Info, "settings",
-                  "recommended settings for a display of %d by %d, %s, MSAA up to %dx, device %s, %llu MB",
+                  "recommended settings for a display of %d by %d, %s, MSAA up to %dx, device %s, %llu MB%s%s",
                   m.display_width, m.display_height,
                   m.graphics_hardware ? "the graphics hardware" : "no graphics hardware", m.most_msaa,
                   m.device_type.empty() ? "unknown" : m.device_type.c_str(),
-                  static_cast<unsigned long long>(m.vram_bytes >> 20));
+                  static_cast<unsigned long long>(m.vram_bytes >> 20), m.handheld.empty() ? "" : ", a handheld: ",
+                  m.handheld.c_str());
       const std::vector<ui::Recommendation> taken = ui::recommended::apply_at_start(a.settings, m);
       for (const ui::Recommendation& r : taken)
         log::info("settings", "recommended: " + r.key + " = " + r.value + " (" + r.why + ")");

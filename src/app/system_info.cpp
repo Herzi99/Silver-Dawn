@@ -11,6 +11,7 @@
 #include <string>
 #include <utility>
 
+#include "core/log.h"
 #include "core/version.h"
 
 #if defined(_WIN32)
@@ -87,6 +88,32 @@ std::string os_version() {
   const std::string kernel = uname(&u) == 0 ? std::string(u.sysname) + " " + u.release : "";
   if (name.empty()) return kernel.empty() ? SDL_GetPlatform() : kernel;
   return kernel.empty() ? name : name + " (" + kernel + ")";
+#endif
+}
+
+// The system's product name and its maker, as the firmware gives them (what
+// ui::handheld_name() knows a handheld by); empty where not known.
+std::pair<std::string, std::string> system_product() {
+#if defined(_WIN32)
+  const auto bios = [](const char* name) {
+    char value[256] = {};
+    DWORD size = sizeof value;
+    if (RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\BIOS", name, RRF_RT_REG_SZ, nullptr, value,
+                     &size) == ERROR_SUCCESS)
+      return trimmed(value);
+    return std::string();
+  };
+  return {bios("SystemProductName"), bios("SystemManufacturer")};
+#elif defined(__APPLE__)
+  return {};
+#else
+  const auto dmi = [](const char* name) {
+    std::ifstream in(std::string("/sys/class/dmi/id/") + name);
+    std::string line;
+    std::getline(in, line);
+    return trimmed(line);
+  };
+  return {dmi("product_name"), dmi("sys_vendor")};
 #endif
 }
 
@@ -369,6 +396,11 @@ ui::Machine describe_machine(SDL_Window* window, SDL_GPUDevice* gpu) {
   if (const SDL_DisplayMode* mode = display != 0 ? SDL_GetDesktopDisplayMode(display) : nullptr) {
     m.display_width = mode->w;
     m.display_height = mode->h;
+  }
+  {
+    const auto [product, maker] = system_product();
+    m.handheld = ui::handheld_name(product, maker);
+    if (!m.handheld.empty()) log::info("settings", "a handheld: " + m.handheld + " (" + product + ", " + maker + ")");
   }
   if (gpu == nullptr) return m;
   m.graphics_hardware = true;

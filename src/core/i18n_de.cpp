@@ -1802,6 +1802,23 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Animationen verringern"},
       {"Shows the launcher and the menus without movement: switches, pages and menus change at once, or fade, instead of sliding and growing. Automatic: as Windows is set (Animation effects); elsewhere off.",
        "Zeigt das Startfenster und die Menüs ohne Bewegung: Schalter, Seiten und Menüs wechseln sofort oder blenden über, statt zu gleiten und zu wachsen. Automatisch: wie Windows eingestellt ist (Animationseffekte); sonst aus."},
+      // Handhelds und langsame PCs (ui/recommended_settings.h)
+      {"Change these settings? {0}",
+       "Diese Einstellungen ändern? {0}"},
+      {"Close",
+       "Schließen"},
+      {"Lighter settings taken.",
+       "Leichtere Einstellungen übernommen."},
+      {"Lighter settings taken; the worker threads follow at the next start.",
+       "Leichtere Einstellungen übernommen; die Rechenstränge folgen beim nächsten Start."},
+      {"Use lighter settings",
+       "Leichtere Einstellungen übernehmen"},
+      {"Your PC cannot quite keep the game at full speed, so the music is stretched.",
+       "Dein PC schafft nicht ganz das volle Tempo, darum wird die Musik gedehnt."},
+      {"Hint when the game runs slowly",
+       "Hinweis, wenn das Spiel zu langsam läuft"},
+      {"Tells once a game, after half a minute below full speed, that this computer cannot quite keep the game at full speed (its music is then stretched), and offers lighter settings.",
+       "Sagt einmal pro Spiel nach einer halben Minute unter vollem Tempo, dass dieser Computer das Spiel nicht ganz im vollen Tempo halten kann (die Musik wird dann gedehnt), und bietet leichtere Einstellungen an."},
   };
   return table;
 }
