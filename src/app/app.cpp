@@ -6,6 +6,7 @@
 #include "core/log.h"
 #include "app/build_tools.h"
 #include "app/system_info.h"
+#include "platform/paths.h"
 #include "ui/game_settings.h"
 #include "ui/motion.h"
 
@@ -73,15 +74,16 @@ std::filesystem::path music_folder(const std::filesystem::path& user_data) {
   return user_data.empty() ? std::filesystem::path() : user_data / "music";
 }
 
-std::filesystem::path frame_log_path() {
+std::filesystem::path debug_files_folder() {
+  if (platform::appimage_file())
+    if (Result<std::filesystem::path> data = platform::user_data_dir(); data) return data.value();
   const char* base = SDL_GetBasePath();
-  return from_utf8(base != nullptr ? base : "") / "silver-dawn-frames.csv";
+  return from_utf8(base != nullptr ? base : "");
 }
 
-std::filesystem::path perf_report_path() {
-  const char* base = SDL_GetBasePath();
-  return from_utf8(base != nullptr ? base : "") / "silver-dawn-performance.json";
-}
+std::filesystem::path frame_log_path() { return debug_files_folder() / "silver-dawn-frames.csv"; }
+
+std::filesystem::path perf_report_path() { return debug_files_folder() / "silver-dawn-performance.json"; }
 
 void report_problem(const App& app) {
   const std::string url = ui::problem_report_url(app.report);

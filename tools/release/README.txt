@@ -17,6 +17,11 @@ Updates: when a newer version is out, the launcher says so; Update now
 downloads it from GitHub and starts it. Settings, Program, Update
 automatically does it by itself.
 
+The AppImage (silver-dawn-linux-x86_64.AppImage, Linux and Steam Deck) is
+all of this in one file: make it executable and start it. It keeps its
+data in the same user data folder, and Update now replaces the AppImage
+file itself, under its name.
+
 Both releases of the game are supported: Europe (BO5P) and USA/Australia
 (BO5E). A mod package (.sdmod) holds a patch for each; the launcher takes
 the one for your ROM, and updates the mod with the same release's patch.
@@ -48,6 +53,11 @@ Linux), nicht hier: eine neue Version kann diesen Ordner ersetzen.
 Updates: Ist eine neuere Version da, sagt das Startfenster es; Jetzt
 aktualisieren lädt sie von GitHub und startet sie. Einstellungen, Programm,
 Automatisch aktualisieren tut das von selbst.
+
+Die AppImage (silver-dawn-linux-x86_64.AppImage, Linux und Steam Deck) ist
+all das in einer Datei: ausführbar machen und starten. Sie nutzt denselben
+Benutzerordner, und Jetzt aktualisieren ersetzt die AppImage-Datei selbst,
+unter ihrem Namen.
 
 Beide Fassungen des Spiels gehen: Europa (BO5P) und USA/Australien (BO5E).
 Ein Mod-Paket (.sdmod) hat für jede einen Patch; das Startfenster nimmt den

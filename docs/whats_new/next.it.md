@@ -10,6 +10,7 @@
 - Registra un video: F8 avvia un video della finestra con l'audio del gioco, di nuovo F8 lo salva nella cartella dei video (un file WebM che Discord e i browser riproducono), e un messaggio apre la cartella. Un punto rosso indica la registrazione; qualità e durata massima (5 minuti) sono in Impostazioni, Video, e il tasto si cambia in Impostazioni, Comandi.
 - Il compilatore (circa 95 MB) e, su Windows senza Python, Python vengono scaricati una volta e tenuti; la preparazione successiva non scarica nulla.
 - Silver Dusk 0.2.15: con l'opzione di apertura dopo la fine attiva, la Muraglia Infinita è in pieno giorno dopo i titoli di coda, senza fulmini né incontri casuali; il mare davanti è libero dal ghiaccio. Inoltre: «Esporta come pacchetto di file (per altri patcher)» accanto a «Salva patch», un elenco delle mod fatte con Silver Dusk, e la versione per emulatore provata dopo la fine anche in NooDS.
+- Linux e Steam Deck: Silver Dawn c'è anche come AppImage, un solo file che si avvia così com'è, senza estrarre né installare nulla. Salvataggi e impostazioni restano nella solita cartella dei dati utente, e Aggiorna ora sostituisce l'AppImage con il suo stesso nome. Le FAQ spiegano come aggiungerla a Steam per la modalità Gioco.
 
 ## Migliorato
 

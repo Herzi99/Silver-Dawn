@@ -62,7 +62,32 @@ and are not in such a build.
 ## Steam Deck, ROG Ally and other handhelds
 
 Silver Dawn runs on handhelds with Windows (such as the ROG Ally). The
-Steam Deck runs Linux: use the Linux package. For a steady 60 frames a second:
+Steam Deck runs Linux: take the AppImage, `silver-dawn-linux-x86_64.AppImage`,
+from the [Releases page](https://github.com/Herzi99/Silver-Dawn/releases).
+It is the whole Linux package in one file, with nothing to unpack or set up.
+
+**Steam Deck, Game Mode:** the AppImage is added to Steam as a non-Steam game
+once, in the Desktop Mode:
+
+1. Hold the power button, **Switch to Desktop**.
+2. Download the AppImage (for example into *Downloads*) and keep it where it
+   is to stay: Steam starts it from there. In the file manager (Dolphin):
+   right click, **Properties**, **Permissions**, tick **Is executable**.
+3. Start it once by a double click: choose your ROM and let the game be set
+   up (this needs the internet once, for the compiler).
+4. In Steam (Desktop Mode): **Games**, **Add a Non-Steam Game to My
+   Library**, **Browse**, choose the AppImage (set the file type to *All
+   Files* if it is not listed), **Add Selected Programs**.
+5. **Return to Gaming Mode**: Silver Dawn is in the library under
+   *Non-Steam*. The Deck's buttons work as on the DS, by their position.
+
+Saves, settings and the game set up stay in `~/.local/share/silver-dawn`,
+never in the AppImage, so they are kept when the AppImage is replaced.
+**Update now** replaces the AppImage under its own name, so the Steam
+shortcut goes on working. If the AppImage does not start with a FUSE error,
+start it with `--appimage-extract-and-run`.
+
+For a steady 60 frames a second:
 
 - Settings, Picture, **Recommended settings** first: they suit the display
   and the graphics.
@@ -165,6 +190,8 @@ and a **What's new** page shows what changed. Settings, Program, **Update
 automatically** does this by itself. You can also download the newest
 package from the [Releases page](https://github.com/Herzi99/Silver-Dawn/releases)
 and unpack it over the old one.
+The AppImage is updated the same way: the new one takes the place of the
+old file, under its name.
 
 ## Something went wrong: how do I report it?
 
@@ -241,7 +268,35 @@ PC-Programm und sind in so einem Bau nicht dabei.
 ### Steam Deck, ROG Ally und andere Handhelds
 
 Silver Dawn läuft auf Handhelds mit Windows (etwa dem ROG Ally). Das
-Steam Deck läuft mit Linux: Nimm das Linux-Paket. Für gleichmäßige 60 Bilder pro Sekunde:
+Steam Deck läuft mit Linux: Nimm die AppImage,
+`silver-dawn-linux-x86_64.AppImage`, von der
+[Release-Seite](https://github.com/Herzi99/Silver-Dawn/releases). Sie ist das
+ganze Linux-Paket in einer Datei, nichts zu entpacken oder einzurichten.
+
+**Steam Deck, Spielmodus:** Die AppImage wird einmal im Desktop-Modus als
+Nicht-Steam-Spiel zu Steam hinzugefügt:
+
+1. Ein-/Aus-Taste gedrückt halten, **Zum Desktop wechseln**.
+2. Die AppImage herunterladen (etwa nach *Downloads*) und dort lassen, wo sie
+   bleiben soll: Steam startet sie von dort. Im Dateimanager (Dolphin):
+   Rechtsklick, **Eigenschaften**, **Berechtigungen**, **Ausführbar** anhaken.
+3. Einmal per Doppelklick starten: die ROM wählen und das Spiel einrichten
+   lassen (dafür braucht es einmal Internet, für den Compiler).
+4. In Steam (Desktop-Modus): **Spiele**, **Ein Nicht-Steam-Spiel zu meiner
+   Bibliothek hinzufügen**, **Durchsuchen**, die AppImage wählen (den
+   Dateityp auf *Alle Dateien* stellen, wenn sie nicht gezeigt wird),
+   **Ausgewählte Programme hinzufügen**.
+5. **Zum Spielmodus zurückkehren**: Silver Dawn steht in der Bibliothek unter
+   *Nicht-Steam*. Die Tasten des Deck gehen wie auf dem DS, nach ihrer Lage.
+
+Spielstände, Einstellungen und das eingerichtete Spiel bleiben in
+`~/.local/share/silver-dawn`, nie in der AppImage, und bleiben also, wenn die
+AppImage ersetzt wird. **Jetzt aktualisieren** ersetzt die AppImage unter
+ihrem eigenen Namen, so dass die Verknüpfung in Steam weiter geht. Startet die
+AppImage mit einem FUSE-Fehler nicht, starte sie mit
+`--appimage-extract-and-run`.
+
+Für gleichmäßige 60 Bilder pro Sekunde:
 
 - Zuerst Einstellungen, Bild, **Empfohlene Einstellungen**: Sie passen zu
   Bildschirm und Grafik.
@@ -348,6 +403,8 @@ was sich geändert hat. Einstellungen, Programm, **Automatisch aktualisieren**
 macht das von selbst. Du kannst auch das neueste Paket von der
 [Release-Seite](https://github.com/Herzi99/Silver-Dawn/releases) laden und
 über das alte entpacken.
+Die AppImage wird genauso aktualisiert: Die neue tritt an die Stelle der
+alten Datei, unter ihrem Namen.
 
 ### Etwas ist schiefgegangen: wie melde ich es?
 

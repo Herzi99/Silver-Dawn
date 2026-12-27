@@ -180,8 +180,11 @@ void open_folder(const std::filesystem::path& folder);
 // pack goes into it. Made at start, so that it is there to be filled.
 std::filesystem::path music_folder(const std::filesystem::path& user_data);
 
+// The folder the debug files below are written to: the program's, or for an
+// AppImage, whose program is in its read-only image, the user data folder.
+std::filesystem::path debug_files_folder();
 // Where the frame log is written (launcher, Debug page): next to the
-// program.
+// program (debug_files_folder).
 std::filesystem::path frame_log_path();
 // Where the performance report is written when the launcher's Debug page
 // asks for it: next to the program too.

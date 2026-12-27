@@ -17,6 +17,17 @@
 //   update.download/          in the program's folder, while it goes on
 //     <package>               the archive, as downloaded
 //     unpacked/               what is in it
+//
+// An AppImage (Linux, the program and all it needs in one file, mounted
+// read-only while it runs) is updated as one file: the release's AppImage
+// is downloaded next to it, checked, and put in its place under the same
+// name, so that a shortcut to it (Steam's, for one) starts the new
+// version. The one before is kept as <name>.old until the new one has
+// started. A running AppImage can be renamed and replaced: it goes on from
+// the file it opened.
+//
+//   .silver-dawn-update/      in the AppImage's folder, while it goes on
+//     <AppImage>              the new one, as downloaded
 #pragma once
 
 #include <cstdint>
@@ -71,6 +82,24 @@ bool install_package(const std::filesystem::path& root, const std::filesystem::p
 // what is left of a download. Returns how many were removed.
 std::size_t finish_update(const std::filesystem::path& install);
 
+// The folder an AppImage's update is downloaded into, next to it.
+inline constexpr const char* kAppImageWork = ".silver-dawn-update";
+
+// The asset of `release` that updates this program: for an AppImage the
+// release's AppImage, else its package for this system. Null if it has none
+// (an AppImage is then pointed to the release's page).
+const ui::ReleaseAsset* update_asset(const ui::Release& release, bool appimage);
+
+// An AppImage updated: `downloaded` (in the same folder) made a program and
+// put in the place of `appimage`, under its name; the one before is renamed
+// to <name>.old. On failure the AppImage is as it was and `error` says why.
+bool install_appimage(const std::filesystem::path& downloaded, const std::filesystem::path& appimage,
+                      std::string& error);
+
+// In the new AppImage: the one before (<name>.old) and what is left of a
+// download removed. True if the one before was there and is removed.
+bool finish_appimage_update(const std::filesystem::path& appimage);
+
 // The download, check and unpacking of a release's package, while the
 // launcher goes on drawing (curl and tar, as the music pack is downloaded).
 class SelfUpdate {
@@ -83,8 +112,11 @@ class SelfUpdate {
   ~SelfUpdate();
 
   // Starts with the package of `release` for this system, into the folder
-  // of `program` (this program). False, with error(), if it cannot.
-  bool start(const ui::Release& release, const std::filesystem::path& program);
+  // of `program` (this program); for an AppImage (`appimage`, its file),
+  // with the release's AppImage, next to it. False, with error(), if it
+  // cannot.
+  bool start(const ui::Release& release, const std::filesystem::path& program,
+             const std::optional<std::filesystem::path>& appimage = std::nullopt);
   void poll();
   // Ends it, and removes what was downloaded.
   void stop();
@@ -109,6 +141,7 @@ class SelfUpdate {
   State state_ = State::Idle;
   std::string error_, tag_;
   std::filesystem::path install_, work_, file_, sums_file_, unpacked_;
+  std::optional<std::filesystem::path> appimage_;  // The AppImage updated, if this is one.
   ui::ReleaseAsset package_;
   std::string sha256_;
   // The list of checksums is downloaded first, when the release has one

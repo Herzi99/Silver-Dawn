@@ -10,6 +10,7 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 - Record a video: F8 starts a video of the window with the game's sound, F8 again saves it in the videos folder (a WebM file that Discord and browsers play), and a message opens the folder. A red dot shows while it records; quality and longest length (5 minutes) are in Settings, Videos, and the key can be changed in Settings, Controls.
 - The compiler (about 95 MB) and, on Windows without Python, Python are downloaded once and kept, so the next setup downloads nothing.
 - Silver Dusk 0.2.15: with the after-the-end option enabled, the Endless Wall is in daylight after the credits, without lightning or random battles; the sea in front is free of ice. Also "Export as file package (for other patchers)" next to "Save patch", a list of mods made with Silver Dusk, and the emulator build tested after the end in NooDS too.
+- Linux and Steam Deck: Silver Dawn also comes as an AppImage, one file that starts as it is, with nothing to unpack or set up. Saves and settings stay in the usual user data folder, and Update now replaces the AppImage under its own name. The FAQ explains how to add it to Steam for Game Mode.
 
 ## Better
 

@@ -132,6 +132,7 @@ jobs:
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
           libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libgl-dev libdrm-dev libgbm-dev
           libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev libvpx-dev libopus-dev mesa-vulkan-drivers
+          librsvg2-bin fuse3
       # The video clips' encoders, libvpx (VP9) and libopus (BSD-3-Clause),
       # from vcpkg, built as static libraries with the static C runtime the
       # package uses (Linux takes the distribution's, above). vcpkg's own
@@ -263,12 +264,85 @@ jobs:
           grep -qi "clang version" second.log
           ls "$tools"
           test "$(ls "$tools")" = "zig-$(sed -n 's/^ZIG_VERSION = "\(.*\)"/\1/p' "$builder")"
+      # Linux and the Steam Deck: the same package as an AppImage, one file to
+      # be started as it is (tools/release/make_appimage.sh). Its image is
+      # read-only while it runs.
+      - name: Make the AppImage
+        if: runner.os == 'Linux'
+        run: tools/release/make_appimage.sh "package/Silver Dawn" package/silver-dawn-linux-x86_64.AppImage
+      # The game built from inside the AppImage, as at a player's first
+      # start: the builder in the mounted image (read-only), its program
+      # there, the compiler downloaded as for a player (no --compiler), for
+      # the test program's code (tests/guest/overlays); the library it makes
+      # is then loaded and run.
+      - name: Build a game from inside the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          image=package/silver-dawn-linux-x86_64.AppImage
+          "$image" --appimage-mount > mount.txt &
+          mounter=$!
+          for i in $(seq 50); do [ -s mount.txt ] && break; sleep 0.2; done
+          mnt=$(head -n 1 mount.txt)
+          test -x "$mnt/usr/lib/silver-dawn/silver-dawn"
+          out=$(mktemp -d)
+          python3 "$mnt/usr/lib/silver-dawn/builder/tools/gamebuilder/build_game.py" --code build/tests/guest/overlays/code \
+            --program "$mnt/usr/lib/silver-dawn/silver-dawn" --out "$out/library" --jobs 2 | tee build.txt
+          grep -q "The game: " build.txt
+          build/tests/guest/guest_built_library_test "$out/library" build/tests/guest/overlays/code
+          # Nothing was written into the image.
+          if find "$mnt" -name __pycache__ | grep -q .; then echo "written into the image"; exit 1; fi
+          kill "$mounter"
+          rm -rf "$out"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
           path: package/${{ matrix.asset }}
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: silver-dawn-linux-x86_64.AppImage
+          path: package/silver-dawn-linux-x86_64.AppImage
+          if-no-files-found: error
+          retention-days: 14
+
+  # The AppImage on a machine with nothing installed for it (no build tools,
+  # no SDL, no development libraries): it starts, names its version, and
+  # shows the launcher headless with its builder and Silver Dusk found inside
+  # it and the user data in the XDG folder, never in the image.
+  appimage:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: silver-dawn-linux-x86_64.AppImage
+      - name: Start the AppImage headless
+        run: |
+          # FUSE, which the AppImage is mounted with, is part of the system
+          # (SteamOS has it); the runner may lack its fusermount.
+          command -v fusermount3 || command -v fusermount || { sudo apt-get update && sudo apt-get install -y fuse3; }
+          image="$PWD/silver-dawn-linux-x86_64.AppImage"
+          chmod +x "$image"
+          ls -l "$image"
+          "$image" --version
+          "$image" --game-key
+          "$image" --video-drivers | grep -qx wayland
+          # Without FUSE (some systems have none), unpacked to a temporary
+          # folder instead.
+          APPIMAGE_EXTRACT_AND_RUN=1 "$image" --version
+          data=$(mktemp -d)
+          XDG_DATA_HOME="$data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
+            timeout 300 "$image" --launcher-page setup --frames 120 --capture "$PWD/launcher.bmp"
+          test -s launcher.bmp
+          log=$(ls "$data"/silver-dawn/logs/silver-dawn-*.log | head -n 1)
+          cat "$log"
+          grep -qF "AppImage: $image" "$log"
+          grep -qF "user data: $data/silver-dawn" "$log"
+          grep -qE "builder files: /tmp/[.]mount_[^ ]*/usr/lib/silver-dawn/builder" "$log"
+          grep -qE "mod kit: /tmp/[.]mount_[^ ]*/usr/lib/silver-dawn/Silver Dusk/silverdusk" "$log"
+          test -f "$data/silver-dawn/settings.txt"
 
   sanitizers:
     runs-on: ubuntu-24.04
@@ -414,7 +488,7 @@ jobs:
   # never published. Packages contain the tools only: no ROM and no game data.
   release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: [silver-dusk, build, sanitizers, threads, clang, notes]
+    needs: [silver-dusk, build, appimage, sanitizers, threads, clang, notes]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
