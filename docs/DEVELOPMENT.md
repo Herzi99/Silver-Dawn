@@ -179,6 +179,16 @@ build/silver-dawn path/to/your-rom.nds
 
 These are the defaults. Settings, Controls binds another key or controller
 button to each DS button: click the binding, then press the key or button.
+A controller's buttons are shown there as printed on the controller used
+last, or else on the one connected (`input/pad_glyphs.h`, from
+`SDL_GetGamepadType` and, for the Steam Deck, Valve's vendor and product):
+A, B, X and Y in their colours (Xbox, and any controller of no known kind),
+the four shapes (PlayStation), Nintendo's places (A on the right, B at the
+bottom), the Steam Deck's letters and back buttons. The glyphs are simple
+shapes the program draws (`menu::pad_glyph`), no maker's art. The launcher's
+hint beside Play shows the Start button's glyph when a controller was used
+last (Start opens the settings as Escape does); the keyboard's names stay
+as they were.
 
 *Left stick: analog walking* (Settings, Controls; on by default): on the
 field, the left stick walks in any direction, from the game's walk to its

@@ -273,7 +273,49 @@ void Gui::apply_game_look(ImGuiStyle& style) {
   style.DisabledAlpha = 0.55f;
 }
 
+input::PadStyle pad_style_of(SDL_JoystickID id) {
+  const char* type = SDL_GetGamepadStringForType(SDL_GetGamepadTypeForID(id));
+  const char* name = SDL_GetGamepadNameForID(id);
+  return input::pad_style(type != nullptr ? type : "", SDL_GetGamepadVendorForID(id), SDL_GetGamepadProductForID(id),
+                          name != nullptr ? name : "");
+}
+
+void Gui::note_input(const SDL_Event& event) {
+  switch (event.type) {
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_WHEEL:
+      controller_last_ = false;
+      break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+      controller_last_ = controller_used_ = true;
+      pad_style_ = pad_style_of(event.gbutton.which);
+      break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+      // A stick pushed well over, or a trigger pressed: not its rest's drift.
+      if (event.gaxis.value > 20000 || event.gaxis.value < -20000) {
+        controller_last_ = controller_used_ = true;
+        pad_style_ = pad_style_of(event.gaxis.which);
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+input::PadStyle Gui::pad_style() const {
+  if (controller_used_) return pad_style_;
+  int count = 0;
+  input::PadStyle style = input::PadStyle::Xbox;
+  if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
+    if (count > 0) style = pad_style_of(ids[0]);
+    SDL_free(ids);
+  }
+  return style;
+}
+
 void Gui::process_event(const SDL_Event& event) {
+  note_input(event);
   ImGui_ImplSDL3_ProcessEvent(&event);
   if (event.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) apply_style();
 }

@@ -10,6 +10,7 @@
 
 #include "app/game_font.h"
 #include "assets/font.h"
+#include "input/pad_glyphs.h"
 
 struct ImFont;
 struct ImGuiStyle;
@@ -47,6 +48,15 @@ class Gui {
   // game font, a whole number of screen pixels for each of its pixels.
   float sharp_size(float wanted) const;
 
+  // The device the player used last (a key or the mouse, or a controller),
+  // for the hints and the controls' glyphs; note_input() is given every
+  // event, also while the game is played. The style is that of the last
+  // controller used, or of the first one connected before any was used
+  // (Xbox when none ever was).
+  void note_input(const SDL_Event& event);
+  bool controller_last() const { return controller_last_; }
+  input::PadStyle pad_style() const;
+
  private:
   void apply_style();
   static void apply_game_look(ImGuiStyle& style);
@@ -69,6 +79,12 @@ class Gui {
   // The system's font for the launcher's look, regular and bold.
   ImFont* look_regular_ = nullptr;
   ImFont* look_bold_ = nullptr;
+  bool controller_last_ = false;
+  bool controller_used_ = false;
+  input::PadStyle pad_style_ = input::PadStyle::Xbox;
 };
+
+// The style of the controller with this ID (input/pad_glyphs.h).
+input::PadStyle pad_style_of(SDL_JoystickID id);
 
 }  // namespace bd::app
