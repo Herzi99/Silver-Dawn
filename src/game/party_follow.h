@@ -319,7 +319,7 @@ class PartyFollow : public runtime::Machine::CallHook {
   static constexpr std::array<NoFollow, 1> kNoFollow = {{
       // Wolkenpfad: small clouds and tiles high over the sky, the leader
       // jumping from one to the next; the trail behind it is mostly air.
-      {"trya", "small clouds over the sky: the trail goes through the air"},
+      {"ton_road", "small clouds over the sky: the trail goes through the air"},
   }};
   // In the game's state: the area the party is in (16 bits).
   static constexpr std::uint32_t kAreaOffset = 0x2C00;
@@ -445,7 +445,7 @@ class PartyFollow : public runtime::Machine::CallHook {
 };
 
 // Why the companions are not shown in the place of map folder `folder`
-// (PartyFollow::kNoFollow: its first part, as "trya" of "trya_ph_1"), or
+// (PartyFollow::kNoFollow: its first part, as "ton_road" of "ton_road_1_1"), or
 // nullptr.
 const char* no_follow_reason(std::string_view folder);
 

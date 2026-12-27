@@ -38,7 +38,7 @@ struct Chest {
 };
 
 // An area of the game (the number the game's state keeps, as the area
-// table has them): its code overlay and its map's folder ("trya_ph_1"),
+// table has them): its code overlay and its map's folder ("ton_road_1_1"),
 // empty for one without a map.
 struct AreaMap {
   std::uint32_t overlay = 0;

@@ -268,10 +268,12 @@ TEST(a_single_jump_is_copied_but_a_chain_of_jumps_hides_the_companions) {
 }
 
 TEST(the_companions_are_not_shown_on_the_wolkenpfad) {
-  CHECK(bd::game::no_follow_reason("trya_ph_1") != nullptr);
-  CHECK(bd::game::no_follow_reason("trya_vlg") != nullptr);
-  CHECK(bd::game::no_follow_reason("trya") != nullptr);
-  CHECK(bd::game::no_follow_reason("tryal") == nullptr);
+  // Its maps' folders: ton_road_ent, ton_road_1_1 ... ton_road_6.
+  CHECK(bd::game::no_follow_reason("ton_road_1_1") != nullptr);
+  CHECK(bd::game::no_follow_reason("ton_road_ent") != nullptr);
+  CHECK(bd::game::no_follow_reason("ton_road") != nullptr);
+  CHECK(bd::game::no_follow_reason("ton_ruin_01") == nullptr);
+  CHECK(bd::game::no_follow_reason("ton_roads") == nullptr);
   CHECK(bd::game::no_follow_reason("tink_shop") == nullptr);
   CHECK(bd::game::no_follow_reason("") == nullptr);
 }
