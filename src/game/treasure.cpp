@@ -23,6 +23,47 @@ std::vector<Chest> Treasure::scan(ByteSpan overlay) {
   return out;
 }
 
+std::vector<AreaMap> area_maps(const rom::Rom& rom) {
+  // The area table (in the ARM9 program) gives each area's code overlay and
+  // map; the field's table of map files (in overlay 0) the map's folder.
+  // Where they are in the European release and in the American (whose ARM9
+  // program is 0xC0 bytes shorter before the table, its overlay 0 0xE0 bytes
+  // before its own); the numbers of the map files in each are the release's
+  // own, the areas' numbers and the folders' names the same in both.
+  std::vector<AreaMap> areas;
+  const Release release = release_of(rom.header().game_code, rom.header().rom_version);
+  if (release == Release::Other) return areas;
+  const std::size_t area_table = release == Release::Europe ? 433656 : 433464;
+  const std::size_t map_folders = release == Release::Europe ? 842636 : 842412;
+  constexpr std::size_t kMaps = 445;
+  constexpr std::uint32_t kFirstMapFile = 366;
+  auto arm9 = rom.arm9_decompressed();
+  const rom::Overlay* field = nullptr;
+  for (const rom::Overlay& o : rom.arm9_overlays())
+    if (o.id == 0) field = &o;
+  auto ov0 = field != nullptr ? rom.load_overlay(*field) : Result<rom::OverlayImage>(Error{ErrorCode::NotFound, ""});
+  if (!arm9 || !ov0 || arm9.value().size() < area_table + 12 * kAreaCount ||
+      ov0.value().data.size() < map_folders + 4 * kMaps)
+    return areas;
+  const ByteSpan a9(arm9.value().data(), arm9.value().size());
+  const ByteSpan o0(ov0.value().data.data(), ov0.value().data.size());
+  areas.resize(kAreaCount);
+  for (std::size_t a = 0; a < kAreaCount; ++a) {
+    areas[a].overlay = u32(a9, area_table + 12 * a);
+    const std::uint16_t map = u16(a9, area_table + 12 * a + 6);
+    if (map >= kMaps) continue;
+    const std::int32_t v = static_cast<std::int32_t>(u32(o0, map_folders + 4 * map));
+    if (v <= 0) continue;
+    const std::string* path = rom.fs().path_of(static_cast<std::uint16_t>(static_cast<std::uint32_t>(v) + kFirstMapFile));
+    if (path == nullptr) continue;
+    std::string_view folder(*path);
+    if (const auto slash = folder.rfind('/'); slash != std::string_view::npos) folder = folder.substr(0, slash);
+    if (const auto slash = folder.rfind('/'); slash != std::string_view::npos) folder = folder.substr(slash + 1);
+    areas[a].folder = std::string(folder);
+  }
+  return areas;
+}
+
 std::vector<Chest> Treasure::find(const rom::Rom& rom) {
   std::map<std::uint16_t, Chest> by_flag;
   for (const rom::Overlay& overlay : rom.arm9_overlays()) {
@@ -34,42 +75,12 @@ std::vector<Chest> Treasure::find(const rom::Rom& rom) {
       by_flag.emplace(chest.flag, chest);  // The first row of a flag wins.
     }
   }
-  // The places: the area table (in the ARM9 program) gives each area's code
-  // overlay and map; the field's table of map files (in overlay 0) the
-  // map's folder. Where they are in the European release and in the
-  // American (whose ARM9 program is 0xC0 bytes shorter before the table,
-  // its overlay 0 0xE0 bytes before its own); the numbers of the map files
-  // in each are the release's own.
+  // The places, by the area code overlay of each area and its map's folder.
   std::map<std::uint32_t, int> place_of_overlay;
-  const Release release = release_of(rom.header().game_code, rom.header().rom_version);
-  if (release != Release::Other) {
-    const std::size_t area_table = release == Release::Europe ? 433656 : 433464;
-    const std::size_t map_folders = release == Release::Europe ? 842636 : 842412;
-    constexpr std::size_t kAreas = 464, kMaps = 445;
-    constexpr std::uint32_t kFirstMapFile = 366;
-    auto arm9 = rom.arm9_decompressed();
-    const rom::Overlay* field = nullptr;
-    for (const rom::Overlay& o : rom.arm9_overlays())
-      if (o.id == 0) field = &o;
-    auto ov0 = field != nullptr ? rom.load_overlay(*field) : Result<rom::OverlayImage>(Error{ErrorCode::NotFound, ""});
-    if (arm9 && ov0 && arm9.value().size() >= area_table + 12 * kAreas && ov0.value().data.size() >= map_folders + 4 * kMaps) {
-      const ByteSpan a9(arm9.value().data(), arm9.value().size());
-      const ByteSpan o0(ov0.value().data.data(), ov0.value().data.size());
-      for (std::size_t a = 0; a < kAreas; ++a) {
-        const std::uint32_t overlay = u32(a9, area_table + 12 * a);
-        const std::uint16_t map = u16(a9, area_table + 12 * a + 6);
-        if (map >= kMaps || place_of_overlay.contains(overlay)) continue;
-        const std::int32_t v = static_cast<std::int32_t>(u32(o0, map_folders + 4 * map));
-        if (v <= 0) continue;
-        const std::string* path = rom.fs().path_of(static_cast<std::uint16_t>(static_cast<std::uint32_t>(v) + kFirstMapFile));
-        if (path == nullptr) continue;
-        std::string_view folder(*path);
-        if (const auto slash = folder.rfind('/'); slash != std::string_view::npos) folder = folder.substr(0, slash);
-        if (const auto slash = folder.rfind('/'); slash != std::string_view::npos) folder = folder.substr(slash + 1);
-        const int place = place_of_folder(folder);
-        if (place >= 0) place_of_overlay[overlay] = place;
-      }
-    }
+  for (const AreaMap& area : area_maps(rom)) {
+    if (area.folder.empty() || place_of_overlay.contains(area.overlay)) continue;
+    const int place = place_of_folder(area.folder);
+    if (place >= 0) place_of_overlay[area.overlay] = place;
   }
   std::vector<Chest> out;
   out.reserve(by_flag.size());

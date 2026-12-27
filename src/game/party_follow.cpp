@@ -394,7 +394,17 @@ std::string PartyFollow::playing(runtime::Bus& bus, std::uint32_t actor) {
   return name;
 }
 
-bool RideWatch::update(double along, double up, bool walking, bool held, bool move) {
+bool RideWatch::update(double along, double up, bool walking, bool held, bool move, bool air) {
+  // A jump through the air soon after the one before: a chain of them (from
+  // one cloud or platform to the next). Away as while climbing, until the
+  // leader has walked on the ground (or stood) long enough.
+  if (air && !in_air_ && since_air_ < kChainFrames) {
+    riding_ = held_ = chained_ = true;
+    moved_frames_ = walked_frames_ = still_ = 0;
+  }
+  if (air) since_air_ = 0;
+  else if (since_air_ < kChainFrames) ++since_air_;
+  in_air_ = air;
   if (std::max(along, up) > kMostStep) {
     moved_frames_ = 0;
     return true;
@@ -404,7 +414,13 @@ bool RideWatch::update(double along, double up, bool walking, bool held, bool mo
     // Climbing, or in something it rides: away at once, and until it has
     // walked off.
     riding_ = held_ = true;
+    chained_ = false;
     moved_frames_ = walked_frames_ = still_ = 0;
+    return true;
+  }
+  if (move && chained_) {
+    // A jump of the chain (or its landing): not walked on the ground.
+    walked_frames_ = still_ = 0;
     return true;
   }
   if (move) {
@@ -423,7 +439,7 @@ bool RideWatch::update(double along, double up, bool walking, bool held, bool mo
     moved_frames_ = 0;
   }
   if (!riding_) {
-    held_ = false;
+    held_ = chained_ = false;
     walked_frames_ = still_ = 0;
     return false;
   }
@@ -439,9 +455,25 @@ bool RideWatch::update(double along, double up, bool walking, bool held, bool mo
     walked_frames_ = still_ = 0;
   }
   if (riding_) return true;
-  held_ = false;
+  held_ = chained_ = false;
   walked_frames_ = still_ = 0;
   return false;
+}
+
+const char* no_follow_reason(std::string_view folder) {
+  for (const PartyFollow::NoFollow& place : PartyFollow::kNoFollow) {
+    const std::string_view code(place.folder);
+    if (folder.substr(0, code.size()) == code && (folder.size() == code.size() || folder[code.size()] == '_'))
+      return place.reason;
+  }
+  return nullptr;
+}
+
+void PartyFollow::set_area_folders(const std::vector<std::string>& folders) {
+  std::vector<const char*> reasons(folders.size(), nullptr);
+  for (std::size_t a = 0; a < folders.size(); ++a) reasons[a] = no_follow_reason(folders[a]);
+  const std::lock_guard<std::mutex> lock(areas_mutex_);
+  no_follow_ = std::move(reasons);
 }
 
 bool PartyFollow::play(runtime::Machine& machine, Companion& companion, const char* name) {
@@ -589,9 +621,11 @@ void PartyFollow::after(runtime::Machine& machine) {
   }
   if (leader != leader_) {
     // Another area: the companions went with the old one.
+    const std::uint32_t area = read16(bus, at_->state + kAreaOffset);
     log::info("party", "another leader's person: " + hex(leader) + ", character " +
                            std::to_string(flag_set(bus, *at_, kSixthCharacterFlag) ? kSixthCharacter
-                                                                             : read16(bus, at_->state + kCharacterOffset)));
+                                                                             : read16(bus, at_->state + kCharacterOffset)) +
+                           ", area " + std::to_string(area));
     for (Companion& c : companions_) c = Companion{};
     left_.clear();
     trail_.clear();
@@ -620,18 +654,31 @@ void PartyFollow::after(runtime::Machine& machine) {
   const bool was_riding = ride_.riding();
   const bool ride = ride_.update(distance(last_leader_, lead), std::abs(static_cast<double>(lead.y) - last_leader_.y),
                                  walk_animation(animation) || trail_move(animation) != nullptr,
-                                 climbing || ride_animation(animation), trail_move(animation) != nullptr);
+                                 climbing || ride_animation(animation), trail_move(animation) != nullptr,
+                                 in_air(trail_move(animation)));
   if (ride_.riding() && !was_riding)
-    log::info("party", "the leader rides or is carried (" + (animation.empty() ? "no animation" : animation) + ")");
+    log::info("party", ride_.chained() ? "the leader jumps again right after a jump: a chain of jumps"
+                                       : "the leader rides or is carried (" +
+                                             (animation.empty() ? "no animation" : animation) + ")");
+  // A place where they are not shown at all (kNoFollow).
+  const std::uint32_t area = read16(bus, at_->state + kAreaOffset);
+  const char* no_follow = nullptr;
+  {
+    const std::lock_guard<std::mutex> lock(areas_mutex_);
+    if (area < no_follow_.size()) no_follow = no_follow_[area];
+  }
   // Not drawn itself (gone into something the game draws in its place): nor
   // are they.
   const bool unseen = read8(bus, leader + kDrawnOffset) == 0 || read8(bus, leader + kShownOffset) == 0;
-  if (count <= 0 || read16(bus, at_->state + kModeOffset) == kOtherMode || climbing || ride || unseen) {
+  if (count <= 0 || read16(bus, at_->state + kModeOffset) == kOtherMode || climbing || ride || unseen ||
+      no_follow) {
     std::string why = "on the ship";
     if (count <= 0) why = "switched off";
+    else if (no_follow) why = std::string("hidden here (not shown in this place: ") + no_follow + ")";
     else if (climbing) why = "hidden while the leader climbs";
     else if (unseen) why = "hidden while the leader is not drawn";
     else if (ride && !ride_.riding()) why = "hidden: the leader was put elsewhere";
+    else if (ride_.chained()) why = "hidden while the leader jumps from place to place, until it walks on";
     else if (ride) why = "hidden while the leader rides, until it walks on";
     note(why);
     for (Companion& c : companions_) {

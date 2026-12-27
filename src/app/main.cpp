@@ -643,6 +643,9 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
         std::vector<game::Chest> chests = game::Treasure::find(rom.value());
         log::info("game", std::to_string(chests.size()) + " treasure chests found in the ROM");
         screen->set_chests(std::move(chests));
+        std::vector<std::string> folders;
+        for (game::AreaMap& area : game::area_maps(rom.value())) folders.push_back(std::move(area.folder));
+        screen->set_area_folders(folders);
         if (auto names = assets::read_game_text(rom.value(), "scenename", ui::game_language(a.settings), true))
           screen->set_place_names(std::move(names.value()));
       }
