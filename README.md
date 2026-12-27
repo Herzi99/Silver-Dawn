@@ -41,6 +41,9 @@ and new ways to see the game on a wide screen. It runs on Windows and Linux.
   your ROM in Silver Dusk's town builder. The ROM it writes is taken over by
   itself, built for your computer and played.
 
+Questions (which ROM, phones and handhelds, screen layouts, saves, updates,
+reporting a problem)? See the [FAQ](docs/FAQ.md).
+
 ## What Silver Dawn adds to Bright Dawn
 
 | | Bright Dawn | Silver Dawn |
@@ -215,6 +218,9 @@ Es läuft unter Windows und Linux.
 - **Einen Mod bauen:** Der Reiter **Silver Dusk** im Menü, neben Play, öffnet
   deine ROM im Baukasten. Die ROM, die er ausgibt, wird von selbst übernommen,
   gebaut und gestartet.
+
+Fragen (welche ROM, Handy und Handhelds, Bildschirme, Spielstände, Updates,
+Probleme melden)? Siehe die [FAQ](docs/FAQ.md#deutsch).
 
 ### Was Silver Dawn gegenüber Bright Dawn mitbringt
 
