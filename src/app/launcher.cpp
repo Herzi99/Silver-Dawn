@@ -1745,6 +1745,10 @@ void Launcher::draw_backups_popup() {
   const float width = std::min(view->Size.x * 0.84f, em * 36);
   ImGui::SetNextWindowPos(view->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, view->Size.y * 0.9f));
+  // A scrollbar only where what it holds did not fit the last frame, as in
+  // draw_update_popup().
+  const ImGuiWindow* last = ImGui::FindWindowByName("save backups");
+  const bool fits = last != nullptr && last->ContentSize.y + padding.y * 2 <= view->Size.y * 0.9f;
   ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0.0f, 0.0f, 0.0f, 0.45f));
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, padding);
   if (look() != nullptr) {
@@ -1755,7 +1759,8 @@ void Launcher::draw_backups_popup() {
   }
   const bool open = menu::begin_popup_modal("save backups", nullptr,
                                            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
-                                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings);
+                                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
+                                               (fits ? ImGuiWindowFlags_NoScrollbar : 0));
   if (look() != nullptr) {
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor(2);
