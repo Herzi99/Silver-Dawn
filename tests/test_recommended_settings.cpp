@@ -426,3 +426,57 @@ TEST(the_slow_hint_waits_for_half_a_minute_of_slow_play) {
   for (int i = 0; i < Hint::kWindowSeconds; ++i) given = fine.second(i % 2 == 0 ? 50.0 : 59.8, true) || given;
   CHECK(given);
 }
+
+TEST(the_slow_hints_buttons_work_with_keys_and_a_controller) {
+  using Buttons = recommended::SlowHintButtons;
+  using B = Buttons::Button;
+  using K = Buttons::Key;
+  using O = Buttons::Outcome;
+  Buttons hint;
+  hint.show(true);
+  CHECK((hint.buttons() == std::vector<B>{B::Take, B::Close}));
+  // The focus starts on the lighter settings and stops at the row's ends.
+  CHECK(hint.focused() == B::Take);
+  CHECK(hint.key(K::Left) == O::None);
+  CHECK(hint.focused() == B::Take);
+  CHECK(hint.key(K::Right) == O::None);
+  CHECK(hint.focused() == B::Close);
+  CHECK(hint.key(K::Down) == O::None);
+  CHECK(hint.focused() == B::Close);
+  CHECK(hint.key(K::Up) == O::None);
+  CHECK(hint.focused() == B::Take);
+  // Confirm on it: the question, with the focus on Yes.
+  CHECK(hint.key(K::Confirm) == O::Asking);
+  CHECK(hint.asking());
+  CHECK((hint.buttons() == std::vector<B>{B::Yes, B::No}));
+  CHECK(hint.focused() == B::Yes);
+  CHECK(hint.key(K::Confirm) == O::Take);
+  CHECK(!hint.asking());
+
+  // Back is No at the question, and Close before it.
+  hint.show(true, true);
+  CHECK(hint.asking());
+  CHECK(hint.key(K::Right) == O::None);
+  CHECK(hint.focused() == B::No);
+  CHECK(hint.key(K::Back) == O::Closed);
+  hint.show(true);
+  CHECK(hint.key(K::Back) == O::Closed);
+  hint.show(true);
+  CHECK(hint.key(K::Right) == O::None);
+  CHECK(hint.key(K::Confirm) == O::Closed);
+
+  // Nothing lighter to offer: Close alone, and no question even if asked.
+  hint.show(false, true);
+  CHECK(!hint.asking());
+  CHECK((hint.buttons() == std::vector<B>{B::Close}));
+  CHECK(hint.key(K::Right) == O::None);
+  CHECK(hint.focused() == B::Close);
+  CHECK(hint.press(B::Take) == O::None);
+  CHECK(hint.press(B::Yes) == O::None);
+  CHECK(hint.key(K::Confirm) == O::Closed);
+
+  // The mouse presses the button clicked, the same way.
+  hint.show(true);
+  CHECK(hint.press(B::Take) == O::Asking);
+  CHECK(hint.press(B::No) == O::Closed);
+}

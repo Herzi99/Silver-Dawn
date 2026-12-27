@@ -137,7 +137,9 @@ class GameScreen {
     SDL_GamepadButton button;
     std::uint32_t bit;
   };
-  enum class MenuPage { Main, Settings, Djinn, Treasure, Practice };
+  // SlowHint: the hint that the game runs slowly, held for the keys and a
+  // controller (choose_slow_hint()).
+  enum class MenuPage { Main, Settings, Djinn, Treasure, Practice, SlowHint };
 
   void apply_settings(bool first);
   bool handle_events();
@@ -558,7 +560,9 @@ class GameScreen {
   ui::recommended::SlowHint slow_hint_;
   static constexpr std::uint64_t kSlowHintSeconds = 20;  // How long it is shown, unless it asks.
   std::uint64_t slow_hint_until_ = 0;  // SDL's ticks, ns; 0: not shown.
-  bool slow_hint_asking_ = false;      // Asking whether to change the settings.
+  // Its buttons, and the one with the focus while the keys or a controller
+  // choose (the menu's page MenuPage::SlowHint).
+  ui::recommended::SlowHintButtons slow_hint_buttons_;
   bool slow_hint_forced_ = false;      // Shown for a test (SD_SLOW_HINT).
   std::vector<ui::Recommendation> slow_hint_light_;
   // Where the box and its buttons were drawn last (window coordinates).
@@ -759,8 +763,17 @@ class GameScreen {
   // that offers the light settings, then asks before it changes them.
   // Drawn by draw_speed(); slow_hint_click() takes a click of the left
   // button at a point of the window (true: it was on the box).
+  // Escape or a controller's Guide button while it shows: the game is held
+  // and its buttons take the keys and the controller (the arrows or the
+  // d-pad, Enter or A, Escape or B), as a page of the menu
+  // (MenuPage::SlowHint); slow_hint_key() takes them there. The page's box
+  // is drawn by slow_hint_box(), the field's as well, with the focus shown
+  // when `focused`.
   void draw_slow_hint();
+  void slow_hint_box(bool focused);
   bool slow_hint_click(float x, float y);
+  bool slow_hint_key(const SDL_Event& event);
+  void slow_hint_outcome(ui::recommended::SlowHintButtons::Outcome outcome);
   void take_light_settings();
   // Unsaved play (Settings, Quality of life): the frames run since the game
   // last wrote its save (the chip's writes and erases), counted on the

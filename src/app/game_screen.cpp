@@ -16,6 +16,7 @@
 #include <ctime>
 #include <fstream>
 #include <limits>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -1533,13 +1534,18 @@ bool GameScreen::handle_events() {
       case SDL_EVENT_KEY_DOWN:
         if (event.key.repeat) break;
         if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
+          // While the hint that the game runs slowly shows: its buttons.
+          if (slow_hint_until_ != 0) menu_first_page_ = MenuPage::SlowHint;
           menu_open_ = true;
         } else if (!debug_hotkey(event.key.scancode, SDL_GAMEPAD_BUTTON_INVALID)) {
           handle_window_key(event.key);
         }
         break;
       case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        if (event.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) menu_open_ = true;
+        if (event.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) {
+          if (slow_hint_until_ != 0) menu_first_page_ = MenuPage::SlowHint;
+          menu_open_ = true;
+        }
         else if (debug_hotkey(SDL_SCANCODE_UNKNOWN, static_cast<SDL_GamepadButton>(event.gbutton.button))) break;
         else if (bottom_only_button_ != SDL_GAMEPAD_BUTTON_INVALID && event.gbutton.button == bottom_only_button_)
           switch_bottom_screen_only();
@@ -3244,8 +3250,14 @@ void GameScreen::count_rates(bool new_frame, bool shown) {
       slow_hint_light_ = app_.settings_path.empty() ? std::vector<ui::Recommendation>{}
                                                     : ui::recommended::light_profile(app_.machine(), app_.settings);
       slow_hint_until_ = now + kSlowHintSeconds * 1'000'000'000ull;
-      slow_hint_asking_ = slow_hint_forced_ && std::strstr(std::getenv("SD_SLOW_HINT"), "ask") != nullptr &&
-                          !slow_hint_light_.empty();
+      slow_hint_buttons_.show(!slow_hint_light_.empty(),
+                              slow_hint_forced_ && std::strstr(std::getenv("SD_SLOW_HINT"), "ask") != nullptr);
+      // For tests (SD_SLOW_HINT=SECONDS,focus): held for the keys at once,
+      // as after Escape.
+      if (slow_hint_forced_ && std::strstr(std::getenv("SD_SLOW_HINT"), "focus") != nullptr) {
+        menu_first_page_ = MenuPage::SlowHint;
+        menu_open_ = true;
+      }
       log::writef(log::Level::Info, "game", "the hint that the game runs slowly is shown (%.1f frames a second); %zu "
                   "lighter settings offered", frames, slow_hint_light_.size());
     } else {
@@ -3341,6 +3353,9 @@ bool GameScreen::run_menu() {
         end_ = GameEnd::Quit;
         return false;
       }
+      // The hint that the game runs slowly takes the keys, the buttons of a
+      // controller and the clicks.
+      if (menu_page_ == MenuPage::SlowHint && slow_hint_key(event)) continue;
       if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !book_.waiting_for_input()) {
         if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
           // Escape goes back a page, and from the first closes the menu.
@@ -3482,6 +3497,10 @@ void GameScreen::draw_menu() {
                                  ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground;
   if (menu_page_ == MenuPage::Main) {
     draw_main_menu(flags);
+    return;
+  }
+  if (menu_page_ == MenuPage::SlowHint) {
+    slow_hint_box(true);
     return;
   }
   // The other pages fade in as they open (they have windows in them, which
@@ -4412,12 +4431,22 @@ void GameScreen::draw_slow_hint() {
   if (slow_hint_until_ == 0) return;
   const std::uint64_t now = SDL_GetTicksNS();
   // While it asks, it stays.
-  if (now >= slow_hint_until_ && !slow_hint_asking_) {
+  if (now >= slow_hint_until_ && !slow_hint_buttons_.asking()) {
     slow_hint_until_ = 0;
     return;
   }
   if (menu_open_) return;
   app_.gui.begin_frame();
+  slow_hint_box(false);
+  app_.gui.end_frame();
+  float mx = 0, my = 0;
+  SDL_GetMouseState(&mx, &my);
+  const SDL_FPoint at{mx, my};
+  mouse_on_hint_.store(SDL_GetMouseFocus() == app_.window && SDL_PointInRectFloat(&at, &slow_hint_box_));
+}
+
+void GameScreen::slow_hint_box(bool focused) {
+  using Button = ui::recommended::SlowHintButtons::Button;
   const ImGuiViewport* view = ImGui::GetMainViewport();
   const float em = ImGui::GetFontSize();
   ImGui::SetNextWindowPos(ImVec2(view->WorkPos.x + view->WorkSize.x * 0.5f, view->WorkPos.y + 12), ImGuiCond_Always,
@@ -4430,55 +4459,116 @@ void GameScreen::draw_slow_hint() {
   ImGui::PushTextWrapPos(std::min(view->WorkSize.x * 0.85f, em * 32));
   const auto rect = [] { return SDL_FRect{ImGui::GetItemRectMin().x, ImGui::GetItemRectMin().y,
                                           ImGui::GetItemRectSize().x, ImGui::GetItemRectSize().y}; };
-  slow_hint_take_ = slow_hint_yes_ = slow_hint_no_ = slow_hint_close_ = SDL_FRect{};
-  if (!slow_hint_asking_) {
-    ImGui::TextUnformatted(i18n::tr("Your PC cannot quite keep the game at full speed, so the music is stretched."));
-    if (!slow_hint_light_.empty()) {
-      ImGui::Button(i18n::tr("Use lighter settings"));
-      slow_hint_take_ = rect();
-      ImGui::SameLine();
+  // A button; the one with the focus (keys or a controller) lit and framed,
+  // as ImGui marks the focus elsewhere.
+  const auto button = [&](Button which, const char* label, SDL_FRect& where) {
+    const bool lit = focused && slow_hint_buttons_.focused() == which;
+    if (lit) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
+    ImGui::Button(label);
+    if (lit) {
+      ImGui::PopStyleColor();
+      const float pad = std::max(1.0f, em * 0.12f);
+      ImGui::GetWindowDrawList()->AddRect(ImVec2(ImGui::GetItemRectMin().x - pad, ImGui::GetItemRectMin().y - pad),
+                                          ImVec2(ImGui::GetItemRectMax().x + pad, ImGui::GetItemRectMax().y + pad),
+                                          ImGui::GetColorU32(ImGuiCol_NavCursor), ImGui::GetStyle().FrameRounding,
+                                          0, std::max(1.0f, em * 0.12f));
     }
-    ImGui::Button(i18n::tr("Close"));
-    slow_hint_close_ = rect();
+    where = rect();
+  };
+  slow_hint_take_ = slow_hint_yes_ = slow_hint_no_ = slow_hint_close_ = SDL_FRect{};
+  if (!slow_hint_buttons_.asking()) {
+    ImGui::TextUnformatted(i18n::tr("Your PC cannot quite keep the game at full speed, so the music is stretched."));
+    for (const Button b : slow_hint_buttons_.buttons()) {
+      if (b != slow_hint_buttons_.buttons().front()) ImGui::SameLine();
+      if (b == Button::Take) button(b, i18n::tr("Use lighter settings"), slow_hint_take_);
+      else button(b, i18n::tr("Close"), slow_hint_close_);
+    }
   } else {
     std::string list;
     for (const ui::Recommendation& r : slow_hint_light_)
       list += (list.empty() ? "" : ", ") + setting_and_value(app_.settings, r.key, r.value);
     ImGui::TextUnformatted(i18n::trf("Change these settings? {0}", {list}).c_str());
-    ImGui::Button(i18n::tr("Yes"));
-    slow_hint_yes_ = rect();
+    button(Button::Yes, i18n::tr("Yes"), slow_hint_yes_);
     ImGui::SameLine();
-    ImGui::Button(i18n::tr("No"));
-    slow_hint_no_ = rect();
+    button(Button::No, i18n::tr("No"), slow_hint_no_);
   }
+  // How to reach the buttons without the mouse, and, held, how to use them.
+  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+  ImGui::TextUnformatted(focused ? i18n::tr("Arrows or d-pad: choose. Enter or A: confirm. Escape or B: close.")
+                                 : i18n::tr("Escape or the Guide button of a controller: choose without the mouse."));
+  ImGui::PopStyleColor();
   slow_hint_box_ = SDL_FRect{ImGui::GetWindowPos().x, ImGui::GetWindowPos().y, ImGui::GetWindowSize().x,
                              ImGui::GetWindowSize().y};
   ImGui::PopTextWrapPos();
   ImGui::End();
-  app_.gui.end_frame();
-  float mx = 0, my = 0;
-  SDL_GetMouseState(&mx, &my);
-  const SDL_FPoint at{mx, my};
-  mouse_on_hint_.store(SDL_GetMouseFocus() == app_.window && SDL_PointInRectFloat(&at, &slow_hint_box_));
 }
 
 bool GameScreen::slow_hint_click(float x, float y) {
-  if (slow_hint_until_ == 0 || menu_open_) return false;
+  if (slow_hint_until_ == 0 || (menu_open_ && menu_page_ != MenuPage::SlowHint)) return false;
   const SDL_FPoint at{x, y};
   if (!SDL_PointInRectFloat(&at, &slow_hint_box_)) return false;
+  using Button = ui::recommended::SlowHintButtons::Button;
   const auto on = [&](const SDL_FRect& r) { return r.w > 0 && SDL_PointInRectFloat(&at, &r); };
-  if (on(slow_hint_take_)) {
-    slow_hint_asking_ = true;
-  } else if (on(slow_hint_yes_)) {
-    take_light_settings();
-    slow_hint_asking_ = false;
-    slow_hint_until_ = 0;
-  } else if (on(slow_hint_no_) || on(slow_hint_close_)) {
-    log::info("game", "the hint that the game runs slowly: closed");
-    slow_hint_asking_ = false;
-    slow_hint_until_ = 0;
-  }
+  if (on(slow_hint_take_)) slow_hint_outcome(slow_hint_buttons_.press(Button::Take));
+  else if (on(slow_hint_yes_)) slow_hint_outcome(slow_hint_buttons_.press(Button::Yes));
+  else if (on(slow_hint_no_)) slow_hint_outcome(slow_hint_buttons_.press(Button::No));
+  else if (on(slow_hint_close_)) slow_hint_outcome(slow_hint_buttons_.press(Button::Close));
   return true;
+}
+
+bool GameScreen::slow_hint_key(const SDL_Event& event) {
+  using HintKey = ui::recommended::SlowHintButtons::Key;
+  std::optional<HintKey> key;
+  switch (event.type) {
+    case SDL_EVENT_KEY_DOWN:
+      switch (event.key.scancode) {
+        case SDL_SCANCODE_LEFT: key = HintKey::Left; break;
+        case SDL_SCANCODE_RIGHT: key = HintKey::Right; break;
+        case SDL_SCANCODE_UP: key = HintKey::Up; break;
+        case SDL_SCANCODE_DOWN: key = HintKey::Down; break;
+        case SDL_SCANCODE_RETURN:
+        case SDL_SCANCODE_KP_ENTER:
+        case SDL_SCANCODE_SPACE:
+          if (!event.key.repeat) key = HintKey::Confirm;
+          break;
+        case SDL_SCANCODE_ESCAPE:
+        case SDL_SCANCODE_BACKSPACE:
+          if (!event.key.repeat) key = HintKey::Back;
+          break;
+        default: return false;
+      }
+      break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+      // As the pages of ImGui take a controller: the bottom face button
+      // confirms, the right one goes back; the Guide button, which held the
+      // hint, lets it go again.
+      switch (event.gbutton.button) {
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: key = HintKey::Left; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: key = HintKey::Right; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_UP: key = HintKey::Up; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: key = HintKey::Down; break;
+        case SDL_GAMEPAD_BUTTON_SOUTH: key = HintKey::Confirm; break;
+        case SDL_GAMEPAD_BUTTON_EAST:
+        case SDL_GAMEPAD_BUTTON_GUIDE: key = HintKey::Back; break;
+        default: return false;
+      }
+      break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+      return event.button.button == SDL_BUTTON_LEFT && slow_hint_click(event.button.x, event.button.y);
+    default: return false;
+  }
+  if (key) slow_hint_outcome(slow_hint_buttons_.key(*key));
+  return true;
+}
+
+void GameScreen::slow_hint_outcome(ui::recommended::SlowHintButtons::Outcome outcome) {
+  using Outcome = ui::recommended::SlowHintButtons::Outcome;
+  if (outcome == Outcome::None || outcome == Outcome::Asking) return;
+  if (outcome == Outcome::Take) take_light_settings();
+  else log::info("game", "the hint that the game runs slowly: closed");
+  slow_hint_until_ = 0;
+  // Held for the keys: the game goes on.
+  if (menu_open_ && menu_page_ == MenuPage::SlowHint) menu_open_ = false;
 }
 
 void GameScreen::take_light_settings() {

@@ -414,6 +414,62 @@ bool SlowHint::second(double frames, bool counts) {
   return true;
 }
 
+void SlowHintButtons::show(bool can_take, bool asking) {
+  can_take_ = can_take;
+  asking_ = asking && can_take;
+  // The focus on the first: the lighter settings, or Yes.
+  focus_ = 0;
+}
+
+std::vector<SlowHintButtons::Button> SlowHintButtons::buttons() const {
+  if (asking_) return {Button::Yes, Button::No};
+  if (can_take_) return {Button::Take, Button::Close};
+  return {Button::Close};
+}
+
+SlowHintButtons::Button SlowHintButtons::focused() const {
+  const std::vector<Button> shown = buttons();
+  return shown[std::min(focus_, shown.size() - 1)];
+}
+
+SlowHintButtons::Outcome SlowHintButtons::key(Key key) {
+  const std::size_t count = buttons().size();
+  switch (key) {
+    // The buttons stand in a row: up and down move along it too, and the
+    // focus stops at its ends.
+    case Key::Left:
+    case Key::Up:
+      if (focus_ > 0) --focus_;
+      return Outcome::None;
+    case Key::Right:
+    case Key::Down:
+      if (focus_ + 1 < count) ++focus_;
+      return Outcome::None;
+    case Key::Confirm: return press(focused());
+    case Key::Back: return press(asking_ ? Button::No : Button::Close);
+  }
+  return Outcome::None;
+}
+
+SlowHintButtons::Outcome SlowHintButtons::press(Button button) {
+  switch (button) {
+    case Button::Take:
+      if (!can_take_ || asking_) return Outcome::None;
+      asking_ = true;
+      focus_ = 0;
+      return Outcome::Asking;
+    case Button::Yes:
+      if (!asking_) return Outcome::None;
+      asking_ = false;
+      return Outcome::Take;
+    case Button::No:
+    case Button::Close:
+      asking_ = false;
+      return Outcome::Closed;
+  }
+  return Outcome::None;
+}
+
 }  // namespace bd::ui::recommended
 
 namespace bd::ui {

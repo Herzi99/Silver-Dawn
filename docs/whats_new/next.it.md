@@ -4,7 +4,7 @@
 ## Nuovo
 
 - PC portatili da gioco: su uno Steam Deck, ROG Ally o Ally X, Legion Go o MSI Claw le impostazioni consigliate sono più leggere (3D a 2x, o 1x con una grafica debole, niente MSAA, frequenza dei fotogrammi Originale, thread di lavoro attivi, schermo intero sullo schermo del dispositivo); il registro nomina il dispositivo trovato. Le impostazioni scelte da te restano come sono.
-- Quando il computer non riesce a mantenere il gioco a piena velocità per mezzo minuto (senza contare l'avanzamento veloce, le pause, i caricamenti e il primo minuto), il gioco lo dice una volta per avvio: la musica viene allora allungata. Il suo pulsante Usa impostazioni più leggere mostra quali impostazioni cambierebbe e le cambia solo dopo il tuo sì, senza riavvio (thread di lavoro al prossimo avvio). Impostazioni, Grafica, Avviso quando il gioco è lento lo disattiva.
+- Quando il computer non riesce a mantenere il gioco a piena velocità per mezzo minuto (senza contare l'avanzamento veloce, le pause, i caricamenti e il primo minuto), il gioco lo dice una volta per avvio: la musica viene allora allungata. Il suo pulsante Usa impostazioni più leggere mostra quali impostazioni cambierebbe e le cambia solo dopo il tuo sì, senza riavvio (thread di lavoro al prossimo avvio). Impostazioni, Grafica, Avviso quando il gioco è lento lo disattiva. Esc o il tasto Guide di un controller mette in pausa il gioco e permette di scegliere i suoi pulsanti con le frecce o la croce direzionale (Invio o A conferma, Esc o B chiude).
 
 ## Corretto
 

@@ -10,6 +10,7 @@
 // picture and graphics settings, after asking.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -171,6 +172,38 @@ class SlowHint {
   int run_seconds_ = 0;
   std::vector<double> window_;  // The last counted seconds' frames, oldest first.
   bool given_ = false;
+};
+
+// The hint's buttons, for the keys and a controller as well as the mouse:
+// first "Use lighter settings" (when there are any to offer) and "Close";
+// after the first, the question, "Yes" and "No". One of them has the focus:
+// left and right (or up and down) move it, Confirm presses it, Back is
+// "Close" or "No". A click presses the button clicked.
+class SlowHintButtons {
+ public:
+  enum class Button { Take, Close, Yes, No };
+  enum class Key { Left, Right, Up, Down, Confirm, Back };
+  enum class Outcome {
+    None,    // Nothing more than the focus moved.
+    Asking,  // The question is shown now.
+    Take,    // Yes: the lighter settings are taken.
+    Closed,  // Close or No: the hint is put away.
+  };
+
+  // Shown again, at its first step (with "Use lighter settings" if
+  // `can_take`), or at its question.
+  void show(bool can_take, bool asking = false);
+  bool asking() const { return asking_; }
+  // The buttons as they are drawn, left to right, and the one with the focus.
+  std::vector<Button> buttons() const;
+  Button focused() const;
+  Outcome key(Key key);
+  Outcome press(Button button);
+
+ private:
+  bool can_take_ = false;
+  bool asking_ = false;
+  std::size_t focus_ = 0;
 };
 
 }  // namespace recommended

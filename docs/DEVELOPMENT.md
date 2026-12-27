@@ -293,7 +293,7 @@ not fast, held, with the menu open or loading, not the first minute of the
 run) the game says once a run that the music is stretched, with a button
 that offers the light profile and asks before it changes anything (worker
 threads take effect at the next start); `graphics.slow_hint` turns it off.
-`SD_SLOW_HINT=SECONDS[,ask]` shows it at that second, for tests. With the large touch screen, the top screen's
+`SD_SLOW_HINT=SECONDS[,ask][,focus]` shows it at that second, for tests (`focus`: held for the keys at once, as after Escape). Escape or a controller's Guide button while it shows holds the game and gives its buttons to the keys and the controller (`ui::recommended::SlowHintButtons`, the menu's page `MenuPage::SlowHint`): the arrows or the d-pad move the focus, Enter, Space or the bottom face button press it, Escape, Backspace, the right face button or Guide close it. With the large touch screen, the top screen's
 small picture never covers a touch screen that shows neither the field nor
 a battle (the name entry, the menus, the story's pages, as the game's own
 scene tells them, `game::MenuWheel::shown`): it goes
