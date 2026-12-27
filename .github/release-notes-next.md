@@ -1,11 +1,19 @@
 ## What's new
 
-- **A mod's patch finds its ROM:** a patch (.xdelta) or mod package (.sdmod) that does not fit the ROM set up, for example because that ROM is already a mod's, is applied to the ROM it was made from, found among your ROMs (the games list and the ROMs in the ROM's and the patch's folder). The original file stays unchanged. If none fits, the launcher says which ROM is needed (for a mod package also which releases it has) and offers a button to choose it.
-- **Update window:** easier to read, and its buttons fit in every language and window size.
+- **A livelier launcher:** the column's highlight glides from button to button, buttons light up under the pointer and give way when clicked, and pages and settings chapters glide in softly. Prefer less movement? Settings, Program, Reduce animations: Off (default), On, or Automatic (follows Windows' animation effects).
+- **Silver Dusk 0.2.11 included:** gentle animations in the builder and editors, and deleting is one click again (undo brings it back).
+- **Psynergy wheel:** if it does not open on a right click, the log now says why (for example because the game's menu is open).
+- **What's new window:** after this update the launcher shows everything since the big US update in one list.
+
+Works the same with the European (BO5P) and the American (BO5E) ROM.
 
 ---
 
 ## Was ist neu
 
-- **Der Patch eines Mods findet seine ROM:** Ein Patch (.xdelta) oder Mod-Paket (.sdmod), das nicht zur eingerichteten ROM passt, etwa weil sie schon die ROM eines Mods ist, wird auf die ROM angewendet, aus der es gemacht wurde, gefunden unter deinen ROMs (Spieleliste und die ROMs im Ordner der ROM und des Patches). Die Originaldatei bleibt unverändert. Passt keine, sagt der Launcher, welche ROM gebraucht wird (bei einem Mod-Paket auch, welche Fassungen es hat), und bietet einen Knopf, um sie zu wählen.
-- **Update-Fenster:** besser lesbar, und die Knöpfe passen in jeder Sprache und Fenstergröße.
+- **Lebendigerer Launcher:** Die Auswahl in der Spalte gleitet von Knopf zu Knopf, Knöpfe leuchten unter der Maus auf und geben beim Klicken nach, Seiten und Einstellungs-Kapitel gleiten weich herein. Lieber weniger Bewegung? Einstellungen, Programm, Animationen verringern: Aus (Standard), An oder Automatisch (folgt den Animationseffekten von Windows).
+- **Silver Dusk 0.2.11 dabei:** sanfte Animationen in Baukasten und Editoren, und Löschen geht wieder mit einem Klick (Rückgängig holt es zurück).
+- **Psynergie-Rad:** Geht es mit einem Rechtsklick nicht auf, steht jetzt im Protokoll, warum (etwa weil das Menü des Spiels offen ist).
+- **Fenster „Neu in dieser Version“:** Nach diesem Update zeigt der Launcher alles seit dem großen US-Update in einer Liste.
+
+Funktioniert gleich mit der europäischen (BO5P) und der amerikanischen (BO5E) ROM.

@@ -198,3 +198,16 @@ TEST(translated_code_outside_the_program_s_images_runs) {
   CHECK(rig.machine.cpu().r[0] == 3);
   CHECK(g_console_code_runs == 1 && rig.hardware.unhandled_count == 0 && !rig.machine.stopped());
 }
+
+TEST(a_mod_s_changed_code_is_interpreted_from_the_start_even_when_called_directly) {
+  // A mod with the release's translations: its program differs from the
+  // release's image (the reference) as it is loaded, not by a write while it
+  // runs. Counted as written once the code is watched (nds::Console does so
+  // after add_program_code), the callee's translation is not run, though the
+  // caller's calls it directly.
+  Rig rig;
+  rig.memory.write32(kCallee, kMovR0_2);  // The mod's code, put in memory as it loads.
+  rig.machine.note_memory_written(kCallee, rig.image.size());
+  CHECK(rig.call() == 2);
+  CHECK(g_callee_runs == 0 && rig.hardware.unhandled_count == 0);
+}
