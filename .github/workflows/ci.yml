@@ -252,6 +252,14 @@ jobs:
           python3 tools/release/release_notes.py --tag "v${version}-pre.${GITHUB_RUN_NUMBER}" \
             --repository "$GITHUB_REPOSITORY" --out release-notes.md
           cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+      # The release job's Discord message, made from these notes as it would
+      # be and checked, but not sent (a dry run: no webhook here).
+      - name: Dry run of the Discord message
+        run: |
+          version=$(sed -n 's/^project(SilverDawn VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          python3 tools/discord_note.py --notes release-notes.md --version "v${version}-pre.${GITHUB_RUN_NUMBER}" --repository "$GITHUB_REPOSITORY" \
+            --webhook-json > discord.json
+          python3 -c 'import json, sys; m = json.load(open("discord.json", encoding="utf-8")); c = m["content"]; assert 0 < len(c) <= 2000 and "/releases/tag/" in c, c; print(c)'
       - uses: actions/upload-artifact@v4
         with:
           name: release-notes
@@ -301,24 +309,8 @@ jobs:
         if: ${{ env.DISCORD_WEBHOOK_URL != '' }}
         env:
           TAG: ${{ steps.publish.outputs.tag }}
+        # The message is made from the release's notes (tools/discord_note.py):
+        # the version, a few points of what is new, the link.
         run: |
-          url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
-          python3 - "$url" > discord.json <<'PY'
-          import json, sys
-          url = sys.argv[1]
-          tag = url.rsplit("/", 1)[1]
-          print(json.dumps({
-              "username": "Silver Dawn",
-              "embeds": [{
-                  "title": f"Silver Dawn {tag} ist da",
-                  "url": url,
-                  "description": (
-                      "Golden Sun: Dark Dawn als natives PC-Spiel, mit Silver Dusk eingebaut.\n"
-                      "Herunterladen: silver-dawn-windows-x86_64.zip, entpacken, silver-dawn.exe starten "
-                      "und die eigene ROM ins Fenster ziehen.\n\n"
-                      "Golden Sun: Dark Dawn as a native PC game, with Silver Dusk built in."),
-                  "color": 0xC0C8D8,
-              }],
-          }))
-          PY
+          python3 tools/discord_note.py --notes release-notes.md --version "$TAG" --repository "$GITHUB_REPOSITORY" --webhook-json > discord.json
           curl -fsS -H "Content-Type: application/json" -d @discord.json "$DISCORD_WEBHOOK_URL"

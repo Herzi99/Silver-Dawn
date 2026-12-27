@@ -10,6 +10,11 @@ link and three to six points taken from the notes' list of what is new.
     python3 tools/discord_note.py --version v0.1.0-pre.440
     python3 tools/discord_note.py --notes notes.md --version v0.1.0-pre.436
     python3 tools/discord_note.py --tag v0.1.0-pre.436     # a published release's notes, from GitHub
+    python3 tools/discord_note.py --notes release-notes.md --version v0.1.0-pre.440 --webhook-json
+
+With --webhook-json it prints the message a Discord webhook takes (JSON: the
+announcement as its content, sent as "Silver Dawn", mentioning nobody), which
+the release job of CI sends to the channel. It only prints: it never sends.
 
 Only the English part of the notes is read (the German part after the first
 "---" line is left out). Only the standard library is used.
@@ -30,6 +35,8 @@ REPOSITORY = "Herzi99/Silver-Dawn"
 MOST = 6
 FEWEST = 3
 LONGEST = 180
+# Discord takes at most this many characters in a message's content.
+DISCORD_MOST = 2000
 
 # Said in every announcement when the notes have fewer than three points:
 # what an update does for every player, true of every release.
@@ -115,6 +122,15 @@ def announcement(notes: str, version: str | None, repository: str = REPOSITORY) 
     return "\n".join(lines) + "\n"
 
 
+def webhook_message(text: str) -> str:
+    """A Discord webhook's message (JSON) with `text` as its content: sent as "Silver Dawn", and
+    no @everyone or other mention however the notes are worded. Cut to Discord's longest."""
+    if len(text) > DISCORD_MOST:
+        text = text[: DISCORD_MOST - 4].rsplit("\n", 1)[0] + "\n..."
+    return json.dumps({"username": "Silver Dawn", "content": text, "allowed_mentions": {"parse": []}},
+                      ensure_ascii=False)
+
+
 def published_notes(tag: str, repository: str = REPOSITORY) -> str:
     """The description of a published release, from GitHub's API."""
     url = f"https://api.github.com/repos/{repository}/releases/tags/{tag}"
@@ -131,6 +147,8 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument("--tag", help="read the notes of this published release from GitHub")
     parser.add_argument("--version", help="the version to announce (default: the tag, if one is given)")
     parser.add_argument("--repository", default=REPOSITORY)
+    parser.add_argument("--webhook-json", action="store_true",
+                        help="print the message as a Discord webhook takes it (JSON), not as text")
     args = parser.parse_args(argv)
 
     if args.tag:
@@ -138,7 +156,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         notes = (args.notes or NEXT).read_text(encoding="utf-8")
     version = args.version or args.tag
-    sys.stdout.write(announcement(notes, version, args.repository))
+    text = announcement(notes, version, args.repository)
+    sys.stdout.write(webhook_message(text) + "\n" if args.webhook_json else text)
     return 0
 
 
