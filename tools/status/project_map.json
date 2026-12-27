@@ -1,9 +1,9 @@
 {
-  "title": "Bright Dawn project map",
+  "title": "Silver Dawn project map",
   "artifact": "https://claude.ai/artifact/Gt9rSTaUus5uaPnmhWNwN8",
   "last_change": {
-    "what": "Widescreen sides on the field and in menus: every background goes on at the sides with its own scroll, priority, windows and blending, and sprites that reach past the screen's edge, by the graphics hardware as by the processor (--check-2d compares the sides too); a background fixed to the screen goes on where what the DS would wrap round to is plain (the status screen's gradient), else the backdrop shows. The status screen's box of a character's numbers moves to the left edge with its portrait and Djinn icons.",
-    "date": "2026-12-11"
+    "what": "The party no longer floats in the air behind the leader in the clouds above the mountain path: there the companions are not shown, and where the leader jumps from platform to platform they wait until it walks on the ground again. The same with the European and the American release.",
+    "date": "2026-12-27"
   },
   "statuses": {
     "done": "Works",
@@ -102,7 +102,7 @@
         "lines": [
           {
             "y": 93,
-            "text": "to name entry, 2x faster"
+            "text": "whole game, 2x faster"
           }
         ]
       },
@@ -117,12 +117,12 @@
         "lines": [
           {
             "y": 157,
-            "text": "menu pictures only"
+            "text": "menus, dumps, packs"
           }
         ]
       },
       {
-        "status": "none",
+        "status": "done",
         "x": 420,
         "y": 120,
         "w": 160,
@@ -132,7 +132,7 @@
         "lines": [
           {
             "y": 157,
-            "text": "replace game files"
+            "text": "Silver Dusk, .xdelta, updates"
           }
         ]
       },
@@ -208,11 +208,11 @@
           },
           {
             "y": 402,
-            "text": "Partly: second processor stand-in (4 of its services, the save chip kept in a file; no music sequences),"
+            "text": "Partly: second processor stand-in (cartridge, save chip in a file, touch, sound; the music player written natively; no clock),"
           },
           {
             "y": 420,
-            "text": "time (one cycle per instruction). The game runs to its name entry, built or interpreted."
+            "text": "time (one cycle per instruction). Played from the opening to the first arrival in Belinsk (mid to late game)."
           }
         ]
       },
@@ -232,7 +232,7 @@
         ]
       },
       {
-        "status": "none",
+        "status": "done",
         "x": 350,
         "y": 468,
         "w": 290,
@@ -265,14 +265,29 @@
         "status": "done",
         "x": 30,
         "y": 556,
-        "w": 610,
+        "w": 290,
         "h": 56,
         "label": "platform",
         "label_y": 579,
         "lines": [
           {
             "y": 597,
-            "text": "window, paths, settings, frame clock, crash and hang notes"
+            "text": "window, paths, settings, frame clock"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 350,
+        "y": 556,
+        "w": 290,
+        "h": 56,
+        "label": "game",
+        "label_y": 579,
+        "lines": [
+          {
+            "y": 597,
+            "text": "quick heal, wheel, party, trackers"
           }
         ]
       },
@@ -287,7 +302,7 @@
         "lines": [
           {
             "y": 597,
-            "text": "errors, log, checksums"
+            "text": "errors, log, checksums, crash notes"
           }
         ]
       }
@@ -360,12 +375,12 @@
     {
       "part": "assets",
       "status": "part",
-      "now": "Decodes the menus' pictures and the game's font (NFTR) for the launcher. Textures, models and sounds: not yet."
+      "now": "Decodes the menus' pictures and the game's font (NFTR) for the launcher. Texture packs replace the game's textures, also with pictures 2, 4 or 8 times their size. The Debug page dumps the game's 3D textures, sampled sounds and music. Models: not yet."
     },
     {
       "part": "mods",
-      "status": "none",
-      "now": "Planned: replace game files without changing the ROM."
+      "status": "done",
+      "now": "Silver Dusk, the mod builder, comes with the package and opens from the launcher; the ROM it writes is built and played. A mod's patch (.xdelta) or package (.sdmod) dropped on the window is applied to your unchanged ROM (found among your ROMs if another is set up), checked by its SHA-1, built and played, with a save of its own. A package holds a patch for each release, European and American. A mod with an update source is updated with one click, its save backed up first. Silver Dawn always runs a mod's changed code."
     },
     {
       "part": "translator",
@@ -375,12 +390,12 @@
     {
       "part": "game builder",
       "status": "done",
-      "now": "Downloads its compiler (and Python on Windows) for the build and deletes it after. The downloaded compiler is not yet tried on a real build."
+      "now": "Downloads its compiler (and Python on Windows) for the build and deletes it after. Players build the game and their mods with it; on a computer with many processor threads it runs at most 32 jobs at once."
     },
     {
       "part": "game library",
       "status": "done",
-      "now": "Builds, loads and runs: reaches the name entry like the interpreted game, about twice as fast (600 frames in 11 s instead of 24)."
+      "now": "Builds, loads and runs the whole game, about twice as fast as interpreted. Played without problems from the opening to the first arrival in Belinsk (mid to late game) with the European release; later parts have not been tried yet."
     },
     {
       "part": "runtime",
@@ -390,7 +405,7 @@
     {
       "part": "nds",
       "status": "part",
-      "now": "The console model runs the game from the title screen to battles, with a save from about two thirds through the game. The game's save is kept between runs, also one made in the game; the console's language is a setting. The second processor's music player is written natively."
+      "now": "The console model runs the game from its opening to the first arrival in Belinsk, with the European and the American release. The game's save is kept between runs, with a copy before each run that changed it; the console's language is a setting. The second processor's music player is written natively. Its clock and power services: not yet."
     },
     {
       "part": "gfx",
@@ -413,6 +428,11 @@
       "now": "The launcher has the look of Silver Dusk's mod kit: wooden planks, the four pages on ribbons in a column on the left, under them the card of updates (a newer version with Update now, which downloads it, puts it in place and starts it, saves and mods staying; or up to date, with Check for updates) and the version at its foot, and the pages' cards of parchment; mouse, keys or a controller. Play: your save, the game chosen (the original or a mod) with Choose another game and Add a mod (patch), a bar while the game is set up or a mod is adapted to a newer Silver Dusk, and the Play button. Mods: play a mod from its patch (chosen or dropped on the window), make one in Silver Dusk's mod kit, and My games, each with a save of its own (a save can be taken over from another). Settings: the settings book, in chapters Picture, Graphics, Sound, Game, Controls, Program and Advanced. Help & Info: the version and whether a newer release is out on GitHub (asked once at each start, without waiting for it; the first page's message bar says so too, and a popup once per start shows the version and the start of its notes: Open the download page, Later, or Skip this version), Report a problem (a filled-in bug form on GitHub) and the log folder; Changes in this version; under Advanced, the game's setup and the Debug page. After an update, for the first run only, the launcher opens a page of its own, What's new, listed above the others until Got it clicks it away: the changes since the version the player had before (every version skipped), grouped into new, better and fixed, built into the program from notes written for players in the player's language (else in English) or from the release notes. The setup before the first game is in the program's own look. Pause menu. The Debug page switches on the frame log (what each frame costs, part by part), pause and step by frame, a frame overlay, a capture hotkey, a performance report to paste to Claude, the known GPU issues' workarounds, and Dump assets: the game's 3D textures (PNG), its sampled sounds and its music, each sequence recorded as heard (Ogg Vorbis, by libvorbis), written to the user data folder's dumps folder as they are first used."
     },
     {
+      "part": "game",
+      "status": "done",
+      "now": "Silver Dawn's own features, each with a table of addresses for the European and the American release: quick heal (R or the heal icon), the Psynergy wheel (hold the right mouse button), the party walking behind the leader, the Djinn and chest trackers, practice battles at the training grounds, enemy HP bars in battles, clicks and the mouse wheel in the game's menus, walking with the stick, battle and walking speed, encounter rate, skipping the opening and a question before quitting without saving. Each is set in Settings, Game (the stick in Settings, Controls)."
+    },
+    {
       "part": "platform, core",
       "status": "done",
       "now": "Window, files, settings, frame timing, log, checksums. A crash is noted with where it happened; a game that stops finishing frames too. The save file is written on a thread of its own, finished before the program ends."
@@ -424,6 +444,7 @@
     }
   ],
   "next": [
-    "Then mods."
+    "Play on from Belinsk to the end of the game, with the European and the American release, and fix what comes up.",
+    "Models and sounds among the assets: texture packs already replace textures."
   ]
 }
