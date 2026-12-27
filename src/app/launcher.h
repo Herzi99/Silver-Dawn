@@ -78,11 +78,12 @@ class Launcher {
   LauncherChoice run();
 
  private:
-  enum class Page { Play, Mods, Settings, Help, Setup, Debug, WhatsNew };
+  enum class Page { Play, Mods, Settings, Help, Setup, Debug, WhatsNew, FirstChoices };
   // The page of the list that is shown as chosen: Help for its own pages,
   // and for What's new once it is no longer listed.
   Page listed(Page page) const {
     if (page == Page::WhatsNew) return whats_new_listed() ? page : Page::Help;
+    if (page == Page::FirstChoices) return Page::Play;
     return page == Page::Setup || page == Page::Debug ? Page::Help : page;
   }
   // What's new is listed with the pages: after an update, until it is
@@ -201,6 +202,11 @@ class Launcher {
   // The popup about a newer version (ui::UpdateOffer: once a start), and
   // the player's answer: its page, later, or skip this version.
   void draw_update_popup();
+  // The first start's page (key::kFirstChoices): a window or full screen,
+  // and the quality, preselected for this computer; opened by itself while
+  // it is due, once the game is set up.
+  void open_first_choices();
+  void draw_first_choices();
   // A page on parchment, filling what is left of the current window.
   void begin_paper(const char* id);
   void end_paper();
@@ -340,6 +346,10 @@ class Launcher {
   std::optional<std::uint32_t> previous_code_;
   std::string previous_name_;
   std::optional<std::uint32_t> town_source_code_;  // The code of the ROM the town builder opened.
+  // The first start's choices, as the page shows them (preselected once).
+  bool first_chosen_ready_ = false;
+  bool first_full_screen_ = false;
+  int first_quality_ = 0;  // ui::recommended::Quality.
   std::string save_result_;
   bool save_failed_ = false;
   std::filesystem::path program_;  // This program, which the library is built for.

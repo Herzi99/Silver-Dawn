@@ -6,6 +6,10 @@
 - PC portátiles: en una Steam Deck, ROG Ally o Ally X, Legion Go o MSI Claw los ajustes recomendados son más ligeros (3D a 2x, o 1x con una gráfica débil, sin MSAA, la frecuencia de imagen Original, hilos de trabajo activados, pantalla completa en la pantalla del dispositivo); el registro nombra el dispositivo encontrado. Los ajustes que elegiste se quedan como están.
 - Cuando tu ordenador no puede mantener el juego a velocidad completa durante medio minuto (sin contar el avance rápido, las pausas, las cargas ni el primer minuto), el juego lo dice una vez por inicio: la música se estira entonces. Su botón Usar ajustes más ligeros muestra qué ajustes cambiaría y solo los cambia tras tu sí, sin reiniciar (hilos de trabajo en el próximo inicio). Ajustes, Gráficos, Aviso cuando el juego va lento lo desactiva. Escape o el botón Guide de un mando detiene el juego y deja elegir sus botones con las flechas o la cruceta (Intro o A confirma, Escape o B cierra).
 
+## Mejorado
+
+- Primer inicio: una página breve tras la instalación pregunta cómo mostrar el juego, en ventana o a pantalla completa (en un ordenador de sobremesa se propone la ventana, la pantalla completa solo en un portátil de juego), y la calidad, Bonita, Equilibrada o Rápida (propuesta según la tarjeta gráfica y el dispositivo encontrado). Un ordenador de sobremesa ya no empieza a pantalla completa la primera vez. Ambos se cambian luego en Ajustes; un archivo de ajustes existente nunca se modifica por esto.
+
 ## Corregido
 
 - El grupo ya no flota en el aire detrás del líder en las nubes de la montaña: allí los compañeros no se muestran, y donde el líder salta de plataforma en plataforma esperan hasta que vuelve a caminar por el suelo. Después siguen como siempre.

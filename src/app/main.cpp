@@ -197,7 +197,8 @@ constexpr const char* kUsage =
     "  --record-sound FILE   keep the program's sound in FILE (WAV, 16-bit stereo,\n"
     "                        48,000 samples a second)\n"
     "  --launcher-page PAGE  without a ROM, show this page of the launcher, past the\n"
-    "                        setup (play, mods, settings, help, setup, debug); with\n"
+    "                        setup (play, mods, settings, help, setup, debug,\n"
+    "                        first); with\n"
     "                        --frames and --capture, the launcher's last frame\n"
     "  --launcher-file FILE  with --launcher-page, take FILE (a ROM, a patch or a mod\n"
     "                        package) as if dropped on the launcher's window\n"
@@ -882,6 +883,9 @@ int run(CommandLine& cl, int argc, char** argv) {
     Result<std::vector<std::string>> loaded = a.settings.load(a.settings_path);
     if (loaded) settings_problems = loaded.value();
     else settings_problems.push_back(loaded.error().message);
+    // A first start: the launcher asks for a window or full screen and the
+    // quality, once (key::kFirstChoices). A file of before never has it.
+    if (!settings_existed) (void)a.settings.set(ui::key::kFirstChoices, "due");
   }
   for (const auto& [key, value] : cl.overrides) {
     if (Status s = a.settings.set_for_run(key, value); !s) {
@@ -924,7 +928,7 @@ int run(CommandLine& cl, int argc, char** argv) {
                   m.device_type.empty() ? "unknown" : m.device_type.c_str(),
                   static_cast<unsigned long long>(m.vram_bytes >> 20), m.handheld.empty() ? "" : ", a handheld: ",
                   m.handheld.c_str());
-      const std::vector<ui::Recommendation> taken = ui::recommended::apply_at_start(a.settings, m);
+      const std::vector<ui::Recommendation> taken = ui::recommended::apply_at_start(a.settings, m, !settings_existed);
       for (const ui::Recommendation& r : taken)
         log::info("settings", "recommended: " + r.key + " = " + r.value + " (" + r.why + ")");
       if (taken.empty()) log::info("settings", "recommended: nothing to change");

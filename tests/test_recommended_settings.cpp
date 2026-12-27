@@ -480,3 +480,61 @@ TEST(the_slow_hints_buttons_work_with_keys_and_a_controller) {
   CHECK(hint.press(B::Take) == O::Asking);
   CHECK(hint.press(B::No) == O::Closed);
 }
+
+TEST(the_first_start_suggests_a_window_on_a_desktop_and_a_quality_by_device) {
+  using Quality = recommended::Quality;
+  Machine deck = machine(1280, 800, "integrated", 8, 1024);
+  deck.handheld = "Steam Deck";
+  CHECK(!recommended::suggested_full_screen(machine(1920, 1080)));
+  CHECK(recommended::suggested_full_screen(deck));
+  CHECK(recommended::suggested_quality(machine(1920, 1080)) == Quality::Beautiful);
+  CHECK(recommended::suggested_quality(machine(1920, 1080, "integrated")) == Quality::Balanced);
+  CHECK(recommended::suggested_quality(machine(1920, 1080, "discrete", 8, 1536)) == Quality::Balanced);
+  CHECK(recommended::suggested_quality(machine(1920, 1080, "cpu")) == Quality::Fast);
+  CHECK(recommended::suggested_quality(deck) == Quality::Fast);
+
+  // A fresh settings file on a desktop: no full screen is forced at the
+  // start; on a handheld it is.
+  Settings fresh(bd::ui::game_setting_definitions());
+  recommended::apply_at_start(fresh, machine(1920, 1080), true);
+  CHECK(fresh.value(key::kFullscreen) != "on");
+  Settings fresh_deck(bd::ui::game_setting_definitions());
+  recommended::apply_at_start(fresh_deck, deck, true);
+  CHECK(fresh_deck.value(key::kFullscreen) == "on");
+  // An update from before kFullScreenColumnVersion still gets it once.
+  Settings older(bd::ui::game_setting_definitions());
+  CHECK(older.set(key::kRecommended, "2").ok());
+  recommended::apply_at_start(older, machine(1920, 1080), false);
+  CHECK(older.value(key::kFullscreen) == "on");
+}
+
+TEST(the_first_start_choices_set_the_display_and_the_quality) {
+  using Quality = recommended::Quality;
+  const Machine pc = machine(1920, 1080);
+  Settings s(bd::ui::game_setting_definitions());
+  recommended::apply_at_start(s, pc, true);
+  recommended::apply_first_start(s, pc, false, Quality::Beautiful);
+  CHECK(s.value(key::kFullscreen) == "off" && s.value(key::k3DResolution) == "auto" &&
+        s.value(key::kAntiAliasing) == "msaa4");
+  recommended::apply_first_start(s, pc, true, Quality::Balanced);
+  CHECK(s.value(key::kFullscreen) == "on" && s.value(key::k3DResolution) == "3" && s.value(key::kAntiAliasing) == "msaa2" &&
+        s.value(key::kFrameRate) == "original");
+  recommended::apply_first_start(s, pc, false, Quality::Fast);
+  CHECK(s.value(key::k3DResolution) == "2" && s.value(key::kAntiAliasing) == "off" && s.value(key::kFrameRate) == "original");
+  // The program's, not the player's: a slow computer may lower them again.
+  CHECK(recommended::programs(s, key::k3DResolution) && recommended::programs(s, key::kAntiAliasing));
+  // Beautiful again after Fast: the 3D to fit the window again.
+  recommended::apply_first_start(s, pc, false, Quality::Beautiful);
+  CHECK(s.value(key::k3DResolution) == "auto");
+  // An integrated device: Balanced keeps its 2x.
+  Settings i(bd::ui::game_setting_definitions());
+  recommended::apply_first_start(i, machine(1920, 1080, "integrated"), false, Quality::Beautiful);
+  CHECK(i.value(key::kAntiAliasing) == "msaa2");
+}
+
+TEST(the_first_choices_are_asked_only_of_a_new_settings_file) {
+  // A file of before has no such line: never asked, nothing changed.
+  Settings s(bd::ui::game_setting_definitions());
+  CHECK(s.value(key::kFirstChoices).empty());
+  CHECK(s.find(key::kFirstChoices) != nullptr && s.find(key::kFirstChoices)->chapter.empty());
+}

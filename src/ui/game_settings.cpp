@@ -393,6 +393,13 @@ std::vector<SettingDef> game_setting_definitions() {
   noted.kind = SettingKind::Toggle;
   noted.default_value = "off";
   defs.push_back(noted);
+  SettingDef first;
+  first.key = std::string(key::kFirstChoices);
+  first.label = "First choices";
+  first.help = "Holds whether the first start's choices (a window or full screen, the quality) are still to be made.";
+  first.kind = SettingKind::Text;
+  first.default_value = "";
+  defs.push_back(first);
   SettingDef seen;
   seen.key = std::string(key::kSeenVersion);
   seen.label = "Version seen";
