@@ -170,6 +170,8 @@ void GameScreen::detach() {
   }
   if (music_) music_->stop_all();
   if (dump_) dump_->finish_recordings();
+  // The game ended (or starts anew): so does a clip, saved.
+  if (clip_.recording() && clip_.stop(ClipRecorder::End::GameEnded).ok() && record_started_) record_status_ = Status{};
   console_ = nullptr;
 }
 
@@ -490,7 +492,8 @@ void GameScreen::apply_settings(bool first) {
   bottom_only_button_ =
       bottom_button.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(bottom_button.c_str());
   window_keys_.clear();
-  for (const ui::Hotkey h : {ui::Hotkey::FullScreen, ui::Hotkey::TopScreenPicture, ui::Hotkey::Scaling, ui::Hotkey::Screenshot}) {
+  for (const ui::Hotkey h : {ui::Hotkey::FullScreen, ui::Hotkey::TopScreenPicture, ui::Hotkey::Scaling, ui::Hotkey::Screenshot,
+                             ui::Hotkey::RecordClip}) {
     const std::string k = ui::hotkey_binding(s, h, true), b = ui::hotkey_binding(s, h, false);
     window_keys_.push_back({h, k.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(k.c_str()),
                             b.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(b.c_str())});
@@ -907,10 +910,6 @@ bool GameScreen::present_frame(bool capture_now, bool capture_last, bool rate_on
     if (capture_here && !capture_notes) capture(capture_last);
     if (first && capture_asked_) capture_this_frame();
     if (screenshot_asked_) save_screenshot();
-    if (overlay_shown_) {
-      frame_log::Scope frame_log_scope(frame_log::kFilter);
-      draw_overlay();
-    }
     draw_speed();
     if (capture_here && capture_notes) capture(capture_last);
     if (frame_log::enabled() && app_.gpu != nullptr) {
@@ -1122,7 +1121,6 @@ void GameScreen::run_pipelined() {
             frame_log::Scope frame_log_scope(frame_log::kFilter);
             draw();
           }
-          if (overlay_shown_) draw_overlay();
           draw_speed();
           wait_for_swapchain();
           {
@@ -1173,7 +1171,6 @@ void GameScreen::show_packet(FramePacket& packet, bool unthrottled) {
   }
   if (capture_asked_) capture_this_frame();
   if (screenshot_asked_) save_screenshot();
-  if (overlay_shown_) draw_overlay();
   draw_speed();
   wait_for_swapchain();
   {
@@ -1438,6 +1435,7 @@ void GameScreen::window_hotkey(ui::Hotkey hotkey) {
       app_.set_setting(key::kScaling, app_.settings.choice(key::kScaling) == "whole" ? "fill" : "whole");
       break;
     case ui::Hotkey::Screenshot: screenshot_asked_ = true; break;
+    case ui::Hotkey::RecordClip: toggle_clip(); break;
     default: break;
   }
 }
@@ -1488,6 +1486,12 @@ void GameScreen::write_menu_shot() {
 }
 
 bool GameScreen::handle_events() {
+  // --record: its clip is done (by its length, or it could not go on): so
+  // is the run.
+  if (record_started_ && !clip_.recording()) {
+    end_ = GameEnd::Quit;
+    return false;
+  }
   // --menu-page: the menu opened on its pages for their pictures, at the
   // last frame.
   if (!app_.options.menu_page.empty() && !menu_shot_ && app_.options.frames != 0 &&
@@ -1594,6 +1598,13 @@ bool GameScreen::handle_events() {
       case SDL_EVENT_MOUSE_BUTTON_DOWN: {
         // On the hint that the game runs slowly: its buttons, not the game.
         if (event.button.button == SDL_BUTTON_LEFT && slow_hint_click(event.button.x, event.button.y)) break;
+        // The toast of a saved video: its button opens the videos folder;
+        // a click elsewhere on it does nothing (it is not the touch screen).
+        if (clip_.on_toast(event.button.x, event.button.y)) {
+          if (event.button.button == SDL_BUTTON_LEFT && clip_.on_button(event.button.x, event.button.y))
+            clip_.open_folder_of_toast();
+          break;
+        }
         // The middle button: the game's own camera again, and in the game's
         // menu a press of the wheel closes it (game/menu_wheel.h).
         if (event.button.button == SDL_BUTTON_MIDDLE) {
@@ -1844,9 +1855,13 @@ GameScreen::LiveInput GameScreen::sample_input(const nds::HudPlan& plan) {
     buttons = scripted_mouse_.left ? SDL_BUTTON_LMASK : 0;
     has_mouse = true;
   }
-  // Over the quick heal's slot the mouse shows a hand: a click there heals.
+  // The toast of a saved video is not the touch screen.
+  const bool on_toast = has_mouse && clip_.on_toast(wx, wy);
+  if (on_toast) has_mouse = false;
+  // Over the quick heal's slot the mouse shows a hand: a click there heals;
+  // so it does over the toast's button.
   {
-    bool over = false;
+    bool over = on_toast && clip_.on_button(wx, wy);
     const std::uint64_t box = slot_box_.load();
     float rx = 0, ry = 0;
     if (box != 0 && has_mouse && SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry))
@@ -3406,6 +3421,9 @@ bool GameScreen::run_menu() {
     if (app_.settings.toggle(key::kHdText)) hd_text_.draw(app_.renderer, screens_);
     draw_menu();
     app_.gui.end_frame();
+    // A video clip goes on while the menu shows: its picture, with the menu.
+    clip_picture();
+    draw_clip(false);
     // --menu-page: each page's picture once the menu has settled (ImGui
     // lays out a window in its first frames); after the last, the end.
     if (menu_shot_ && !menu_shots_.empty() && ++menu_shot_frames_ == 4) {
@@ -4390,6 +4408,11 @@ void GameScreen::draw_hd_text() {
 
 void GameScreen::draw_speed() {
   draw_psynergy_wheel();
+  clip_picture();
+  if (overlay_shown_) {
+    frame_log::Scope frame_log_scope(frame_log::kFilter);
+    draw_overlay();
+  }
   // A note at the foot of the window, in the program's own text (umlauts
   // too): the graphics lowered (count_rates()), or the settings set anew at
   // this start (App::settings_note).
@@ -4428,8 +4451,52 @@ void GameScreen::draw_speed() {
   }
   draw_slow_hint();
   const unsigned speed = speed_now();
-  if (speed <= 1 || overlay_shown_) return;
-  draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
+  if (speed > 1 && !overlay_shown_) draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
+  draw_clip(!menu_open_);
+}
+
+std::uint64_t GameScreen::game_ns(std::uint64_t frame) const {
+  return static_cast<std::uint64_t>(static_cast<double>(frame) * 1e9 *
+                                    static_cast<double>(platform::FrameClock::kCyclesPerFrame) /
+                                    static_cast<double>(platform::FrameClock::kCyclesPerSecond));
+}
+
+void GameScreen::toggle_clip() {
+  if (clip_.recording()) {
+    (void)clip_.stop(ClipRecorder::End::Asked);
+    return;
+  }
+  ClipRecorder::Start start;
+  start.folder = ClipRecorder::folder_of(app_.user_data);
+  start.high = app_.settings.choice(key::kClipQuality) == "high";
+  start.longest_ns = static_cast<std::uint64_t>(std::max(1, std::atoi(app_.settings.choice(key::kClipLongest).c_str()))) *
+                     60000000000ull;
+  start.game_clock = app_.options.unthrottled;
+  clip_.start(app_.renderer, start, game_ns(view_.frame));
+}
+
+// The window's picture as drawn, for the clip; --record's clip started at
+// its frame.
+void GameScreen::clip_picture() {
+  if (!app_.options.record.file.empty() && !record_started_ && view_.frame >= app_.options.record.from) {
+    record_started_ = true;
+    ClipRecorder::Start start;
+    start.file = app_.options.record.file;
+    start.high = app_.settings.choice(key::kClipQuality) == "high";
+    start.longest_ns = static_cast<std::uint64_t>(app_.options.record.seconds * 1e9);
+    start.game_clock = app_.options.unthrottled;
+    clip_.start(app_.renderer, start, game_ns(view_.frame));
+  }
+  const bool was = clip_.recording();
+  clip_.picture(app_.renderer, game_ns(view_.frame));
+  if (was && !clip_.recording() && record_started_ && !clip_.saved().empty()) record_status_ = Status{};
+}
+
+void GameScreen::draw_clip(bool toast) {
+  if (!clip_.recording() && !toast) return;
+  app_.gui.begin_frame();
+  clip_.draw(app_.window, toast, game_ns(view_.frame));
+  app_.gui.end_frame();
 }
 
 namespace {
@@ -4691,6 +4758,7 @@ void GameScreen::play_sound() {
   const std::vector<float>& mix = mixer_.mix();
   const unsigned speed = speed_now();
   if (speed <= 1) {
+    clip_.sound(mix, game_ns(frames_run_));
     audio_.play(mix);
     return;
   }
@@ -4700,6 +4768,7 @@ void GameScreen::play_sound() {
     fast.push_back(mix[i]);
     fast.push_back(mix[i + 1]);
   }
+  clip_.sound(fast, game_ns(frames_run_));
   audio_.play(fast);
 }
 

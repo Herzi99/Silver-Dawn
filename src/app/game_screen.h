@@ -40,6 +40,7 @@
 #include "app/build_tools.h"
 #include "app/frame_packet.h"
 #include "app/character_layer.h"
+#include "app/clip_recorder.h"
 #include "app/side_menu.h"
 #include "app/texture_pack.h"
 #include "app/frame_pipe.h"
@@ -110,6 +111,8 @@ class GameScreen {
   // hotkeys read, and nothing of the game runs. False if the run is to end.
   bool hold_if_paused();
   bool captured() const { return captured_; }
+  // --record: whether its video was saved (an error if not, or not yet).
+  const Status& record_status() const { return record_status_; }
 
   // Worker threads (docs/DEVELOPMENT.md, "The thread model"). Pipelined:
   // the game runs on a thread of its own (main.cpp), which calls
@@ -762,7 +765,6 @@ class GameScreen {
   void watch_battle();         // At each frame's end, on the emulation thread.
   unsigned speed_now() const { return std::max(speed_.load(), battle_boost_.load()); }
   void set_speed(unsigned speed);
-  void draw_speed();  // ">> 2x" in the corner while faster.
   // The hint that the computer cannot keep the game at full speed
   // (ui::recommended::SlowHint): a box at the window's top with a button
   // that offers the light settings, then asks before it changes them.
@@ -780,6 +782,20 @@ class GameScreen {
   bool slow_hint_key(const SDL_Event& event);
   void slow_hint_outcome(ui::recommended::SlowHintButtons::Outcome outcome);
   void take_light_settings();
+  // After the window's picture is drawn: the Psynergy wheel, the video
+  // clip's picture, the debug overlay, the notes, ">> 2x" in the corner
+  // while faster, and the clip's red dot and toast.
+  void draw_speed();
+  // Video clips (app/clip_recorder.h): the Record a video hotkey, the
+  // picture of the window as drawn (taken before Silver Dawn's notes over
+  // it), and the game's time for a clip that runs by it (--unthrottled).
+  ClipRecorder clip_;
+  bool record_started_ = false;  // --record: its clip was started.
+  Status record_status_ = Error{ErrorCode::NotFound, "no video was recorded"};
+  void toggle_clip();
+  void clip_picture();
+  void draw_clip(bool toast);
+  std::uint64_t game_ns(std::uint64_t frame) const;
   // Unsaved play (Settings, Quality of life): the frames run since the game
   // last wrote its save (the chip's writes and erases), counted on the
   // thread that runs the game; a quit or a way back to the launcher after

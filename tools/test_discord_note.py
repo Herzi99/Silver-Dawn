@@ -6,6 +6,9 @@ Run with: python3 -m pytest tools/test_discord_note.py
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -82,6 +85,30 @@ class DiscordNoteTest(unittest.TestCase):
         text = dn.announcement(dn.NEXT.read_text(encoding="utf-8"), "v0.0.0")
         bullets = [line for line in text.splitlines() if line.startswith("- ")]
         self.assertTrue(dn.FEWEST <= len(bullets) <= dn.MOST)
+
+    def test_webhook_message_is_the_announcement_mentioning_nobody(self) -> None:
+        text = dn.announcement(NOTES, "v1") + "@everyone"
+        message = json.loads(dn.webhook_message(text))
+        self.assertEqual(message["content"], text)
+        self.assertEqual(message["username"], "Silver Dawn")
+        self.assertEqual(message["allowed_mentions"], {"parse": []})
+
+    def test_webhook_message_fits_discord(self) -> None:
+        text = "".join(f"- Point number {n} of a very long list.\n" for n in range(200))
+        content = json.loads(dn.webhook_message(text))["content"]
+        self.assertLessEqual(len(content), dn.DISCORD_MOST)
+        self.assertTrue(content.endswith("..."))
+
+    def test_dry_run_on_the_next_release_notes(self) -> None:
+        # What CI's release job sends, made from the notes as they are now,
+        # without sending it.
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(dn.main(["--notes", str(dn.NEXT), "--version", "v0.0.0-pre.0", "--webhook-json"]), 0)
+        message = json.loads(out.getvalue())
+        self.assertTrue(message["content"].startswith("**Silver Dawn v0.0.0-pre.0 is out!**"))
+        self.assertIn("releases/tag/v0.0.0-pre.0", message["content"])
+        self.assertLessEqual(len(message["content"]), dn.DISCORD_MOST)
 
 
 if __name__ == "__main__":

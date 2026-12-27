@@ -158,7 +158,7 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
     CHECK(!def.label.empty() && !def.help.empty());
   }
   CHECK((s.chapters() ==
-         std::vector<std::string>{"Picture", "Graphics", "Sound", "Game", "Controls", "Program", "Advanced"}));
+         std::vector<std::string>{"Picture", "Graphics", "Sound", "Videos", "Game", "Controls", "Program", "Advanced"}));
   // Sharp pixels with smooth edges, the look of melonDS's display, by
   // default; 3D textures as on the DS.
   CHECK(bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::SharpSmoothEdges &&
@@ -241,8 +241,9 @@ TEST(control_bindings_default_to_input_defaults) {
   CHECK(same(bd::ui::controller_bindings(s), bd::input::default_controller_bindings()));
   // Every DS button has a row, and no control is bound twice.
   // And the hotkeys: Bottom screen only, the top screen's picture, full
-  // screen, scaling, a screenshot, three speeds, five debug ones.
-  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 13);
+  // screen, scaling, a screenshot, three speeds, a video clip, five debug ones.
+  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 14);
+  CHECK(s.value("controls.keyboard.record_clip") == "F9" && s.value("controls.keyboard.bottom_screen_only") == "F2");
   CHECK(s.value("controls.keyboard.full_screen") == "F11" && s.value("controls.keyboard.top_screen_picture") == "F10" &&
         s.value("controls.keyboard.scaling") == "F12" && s.value("controls.keyboard.screenshot") == "F4");
   CHECK(s.value("controls.controller.screenshot").empty());
@@ -294,11 +295,11 @@ TEST(control_bindings_are_read_and_saved_in_the_settings_file) {
 TEST(bottom_screen_only_is_an_arrangement_and_a_hotkey) {
   Settings s(bd::ui::game_setting_definitions());
   using bd::ui::Hotkey;
-  CHECK(bd::ui::hotkey_binding(s, Hotkey::BottomScreenOnly, true) == "F9");
+  CHECK(bd::ui::hotkey_binding(s, Hotkey::BottomScreenOnly, true) == "F2");
   CHECK(bd::ui::hotkey_binding(s, Hotkey::BottomScreenOnly, false) == "rightstick");
   CHECK(bd::ui::hotkey_binding(s, Hotkey::None, true).empty());
   // A hotkey is not a DS button's binding.
-  for (const bd::input::Binding& b : bd::ui::keyboard_bindings(s)) CHECK(b.control != "F9");
+  for (const bd::input::Binding& b : bd::ui::keyboard_bindings(s)) CHECK(b.control != "F2" && b.control != "F4" && b.control != "F9");
   // From side by side to the touch screen alone, and back.
   CHECK(s.set(bd::ui::key::kArrangement, "side_by_side").ok());
   const auto apply = [&] {

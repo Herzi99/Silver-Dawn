@@ -67,6 +67,10 @@ inline constexpr std::string_view kSoundQuality = "sound.quality";
 inline constexpr std::string_view kInterpolation = "sound.interpolation";
 inline constexpr std::string_view kReplaceMusic = "sound.music_pack";
 inline constexpr std::string_view kMusicVolume = "sound.music_volume";
+// Video clips (app/clip_recorder.h): Normal or High, and the longest a
+// clip runs, in minutes.
+inline constexpr std::string_view kClipQuality = "videos.quality";
+inline constexpr std::string_view kClipLongest = "videos.longest";
 inline constexpr std::string_view kPlayBuilt = "game.play_built";
 inline constexpr std::string_view kLanguage = "game.language";
 inline constexpr std::string_view kProgramLanguage = "game.program_language";
@@ -142,6 +146,8 @@ inline constexpr std::string_view kSoundChapter = "Sound";
 // The chapter of what most players never need to change; it ends with the
 // debug keys. The game's menu may leave it out.
 inline constexpr std::string_view kAdvancedChapter = "Advanced";
+// The chapter of the video clips' settings, which ends with their folder.
+inline constexpr std::string_view kVideosChapter = "Videos";
 
 // Something the window does, bound like a DS button.
 enum class Hotkey {
@@ -156,6 +162,9 @@ enum class Hotkey {
   SpeedNormal,
   SpeedTwice,
   SpeedThrice,
+  // A video clip of the window and the game's sound: started, or ended and
+  // saved (app/clip_recorder.h).
+  RecordClip,
   // Debug (launcher, Debug page), each only while its setting is on.
   PauseFrame,    // Pause and step: hold the game after the current frame.
   StepFrame,     // While held: run exactly one frame.
@@ -201,6 +210,11 @@ std::vector<std::pair<std::string, std::string>> bottom_screen_switch(const plat
 // The keys of the bindings (keyboard or controller) whose control is also
 // bound to another DS button.
 std::vector<std::string> bound_twice(const platform::Settings& settings, bool keyboard);
+// The key of the video clip, F9, was Bottom screen only's before clips
+// came: a settings file of then has F9 for it and no key for the clip. Its
+// Bottom screen only moves to its new default (F2), so that F9 records.
+// True if it changed something (then the file is to be saved).
+bool move_bottom_screen_key(platform::Settings& settings);
 // Every binding back to its default; of the debug hotkeys only, or of the
 // rest only.
 void reset_controls(platform::Settings& settings, bool debug);
