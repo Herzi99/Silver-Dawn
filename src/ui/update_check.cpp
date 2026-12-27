@@ -426,6 +426,8 @@ const ReleaseAsset* package_for(const Release& release, std::string_view system)
   return nullptr;
 }
 
+const ReleaseAsset* appimage_for(const Release& release) { return asset_named(release, kAppImageName); }
+
 std::optional<std::string> sha256_listed(std::string_view sums, std::string_view name) {
   std::size_t from = 0;
   while (from < sums.size()) {

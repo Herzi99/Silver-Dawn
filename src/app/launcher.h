@@ -343,6 +343,9 @@ class Launcher {
   std::string save_result_;
   bool save_failed_ = false;
   std::filesystem::path program_;  // This program, which the library is built for.
+  // The AppImage this program was started from, if it was: an update
+  // replaces that file (app/self_update.h).
+  std::optional<std::filesystem::path> appimage_;
   std::optional<std::filesystem::path> builder_;
   FoundTool python_;
   bool tools_checked_ = false;

@@ -124,3 +124,60 @@ TEST(self_update_refuses_a_package_of_before_the_rename) {
   CHECK(!fs::exists(install / kOldProgram) && !fs::exists(install / "SilverDusk.exe"));
   CHECK(!fs::exists(install / "update-old.txt"));
 }
+
+TEST(self_update_puts_a_new_appimage_in_place_under_the_same_name) {
+  bd_test::TempDir dir;
+  // The player's own name for it, as a shortcut (Steam's) names it.
+  const fs::path appimage = dir.path() / "Silver Dawn.AppImage";
+  const fs::path downloaded = dir.path() / bd::app::kAppImageWork / "silver-dawn-linux-x86_64.AppImage";
+  write(appimage, "old AppImage");
+  write(downloaded, "new AppImage");
+  std::string error;
+  REQUIRE(bd::app::install_appimage(downloaded, appimage, error));
+  CHECK(error.empty());
+  CHECK(read(appimage) == "new AppImage");
+  CHECK(!fs::exists(downloaded));
+#if !defined(_WIN32)
+  // A program to be started.
+  CHECK((fs::status(appimage).permissions() & fs::perms::owner_exec) != fs::perms::none);
+  CHECK((fs::status(appimage).permissions() & fs::perms::others_write) == fs::perms::none);
+#endif
+  // The one before is kept until the new one has started, which removes it
+  // and what is left of the download.
+  fs::path old = appimage;
+  old += ".old";
+  CHECK(read(old) == "old AppImage");
+  CHECK(bd::app::finish_appimage_update(appimage));
+  CHECK(!fs::exists(old) && !fs::exists(dir.path() / bd::app::kAppImageWork));
+  CHECK(read(appimage) == "new AppImage");
+  CHECK(!bd::app::finish_appimage_update(appimage));
+}
+
+TEST(self_update_leaves_the_appimage_as_it_was_when_it_fails) {
+  bd_test::TempDir dir;
+  const fs::path appimage = dir.path() / "silver-dawn-linux-x86_64.AppImage";
+  write(appimage, "this one");
+  std::string error;
+  // Nothing downloaded.
+  CHECK(!bd::app::install_appimage(dir.path() / "missing.AppImage", appimage, error));
+  CHECK(!error.empty());
+  CHECK(read(appimage) == "this one");
+  fs::path old = appimage;
+  old += ".old";
+  CHECK(!fs::exists(old));
+}
+
+TEST(self_update_takes_the_appimage_for_an_appimage) {
+  bd::ui::Release release;
+  release.assets = {{"silver-dawn-linux-x86_64.tar.gz", "tar", 1, ""},
+                    {"silver-dawn-windows-x86_64.zip", "zip", 2, ""},
+                    {"silver-dawn-linux-x86_64.AppImage", "appimage", 3, ""}};
+  REQUIRE(bd::app::update_asset(release, true) != nullptr);
+  CHECK(bd::app::update_asset(release, true)->url == "appimage");
+  REQUIRE(bd::app::update_asset(release, false) != nullptr);
+  CHECK(bd::app::update_asset(release, false)->url == (bd::app::kPackageSystem == std::string("windows") ? "zip" : "tar"));
+  // A release of before the AppImage: none for it (its page is offered),
+  // never the archive in its place.
+  release.assets.pop_back();
+  CHECK(bd::app::update_asset(release, true) == nullptr);
+}

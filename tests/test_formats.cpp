@@ -1,9 +1,12 @@
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "codecs.h"
 #include "platform/paths.h"
 #include "rom/export_path.h"
 #include "rom/file_format.h"
+#include "temp_dir.h"
 #include "test.h"
 
 using bd::rom::FileFormat;
@@ -138,4 +141,28 @@ TEST(user_data_dir_is_absolute) {
     // Only acceptable when the environment gives us nothing to go on.
     CHECK(dir.error().code == bd::ErrorCode::Io);
   }
+}
+
+TEST(appimage_is_known_by_its_runtime_and_the_program_inside_it) {
+  namespace fs = std::filesystem;
+  // A real file for the AppImage: this test's own source folder is no
+  // AppImage, but any existing file stands for one.
+  bd_test::TempDir dir;
+  const fs::path file = dir.path() / "Silver Dawn.AppImage";
+  { std::ofstream(file) << "x"; }
+  const std::string image = file.string(), mount = (dir.path() / ".mount_SilverX").string();
+  const fs::path program = dir.path() / ".mount_SilverX" / "usr" / "lib" / "silver-dawn" / "silver-dawn";
+  CHECK(bd::platform::appimage_file_of(program, image.c_str(), mount.c_str()) == file);
+  CHECK(bd::platform::appimage_file_of(program, image.c_str(), (mount + "/").c_str()) == file);
+  // Not started by the runtime, or a program outside its image (started by
+  // another AppImage, which hands its values on): no AppImage.
+  CHECK(!bd::platform::appimage_file_of(program, nullptr, mount.c_str()));
+  CHECK(!bd::platform::appimage_file_of(program, image.c_str(), nullptr));
+  CHECK(!bd::platform::appimage_file_of(program, "", mount.c_str()));
+  CHECK(!bd::platform::appimage_file_of(dir.path() / "Silver Dawn" / "silver-dawn", image.c_str(), mount.c_str()));
+  CHECK(!bd::platform::appimage_file_of(dir.path() / ".mount_SilverXY" / "silver-dawn", image.c_str(), mount.c_str()));
+  CHECK(!bd::platform::appimage_file_of(program, "relative.AppImage", mount.c_str()));
+  // The AppImage's file must be there.
+  const std::string gone = (dir.path() / "gone.AppImage").string();
+  CHECK(!bd::platform::appimage_file_of(program, gone.c_str(), mount.c_str()));
 }
