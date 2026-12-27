@@ -11,6 +11,7 @@
 ## Amélioré
 
 - Premier démarrage : une courte page après l'installation demande comment afficher le jeu, en fenêtre ou en plein écran (la fenêtre est proposée sur un ordinateur de bureau, le plein écran seulement sur une console portable), et la qualité, Belle, Équilibrée ou Rapide (proposée selon la carte graphique et l'appareil trouvé). Un ordinateur de bureau ne démarre plus en plein écran la première fois. Les deux se changent plus tard dans les Paramètres ; un fichier de paramètres existant n'est jamais modifié par cela.
+- Les boutons de manette sont affichés tels qu'imprimés sur ta manette : A, B, X et Y sur Xbox et la plupart des manettes, les quatre formes sur PlayStation, la disposition Nintendo (A à droite, B en bas) et celle du Steam Deck, dans Paramètres, Commandes et dans les indications du lanceur. Les symboles sont dessinés par Silver Dawn lui-même. Si une manette a servi en dernier, l'indication du lanceur nomme son bouton Start, qui ouvre maintenant les paramètres comme Échap ; au clavier, les noms des touches restent comme avant.
 
 ## Corrigé
 

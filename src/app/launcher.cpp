@@ -1009,8 +1009,9 @@ void Launcher::draw(LauncherChoice& choice, bool& done) {
   }
   // Escape goes between the first page and the others, unless the settings
   // wait for a key to bind.
-  if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::GetIO().WantTextInput && !book_.waiting_for_input() &&
-      !update_popup_)
+  // A controller's Start (Menu, Options, +) as Escape.
+  if ((ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false)) &&
+      !ImGui::GetIO().WantTextInput && !book_.waiting_for_input() && !update_popup_)
     page_ = page_ == Page::Play ? Page::Settings : Page::Play;
   // A page just opened: what it shows is looked at again.
   if (page_ != shown_page_) {
@@ -1420,7 +1421,21 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
   ImGui::SetCursorPos(ImVec2(std::max(0.0f, room.x - width - em - text_size.x), row_y + std::max(0.0f, (button_height - text_size.y) / 2)));
   ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + text_room);
   ImGui::PushStyleColor(ImGuiCol_Text, look() != nullptr ? colour::kPaper : ImGui::GetStyleColorVec4(ImGuiCol_Text));
-  ImGui::TextUnformatted(beside.c_str());
+  if (blocked.empty() && app_.gui.controller_last()) {
+    // With a controller used last: its Start button's glyph, then the page.
+    const input::Glyph start = input::pad_glyph("start", app_.gui.pad_style());
+    const float h = ImGui::GetTextLineHeight() * 1.15f;
+    const char* settings = i18n::tr("Settings");
+    const float w = menu::pad_glyph_width(h, start) + em * 0.4f + ImGui::CalcTextSize(settings).x;
+    ImGui::SetCursorPosX(std::max(0.0f, room.x - width - em - w));
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float gw = menu::pad_glyph(ImGui::GetWindowDrawList(), ImVec2(at.x, at.y - (h - ImGui::GetTextLineHeight()) / 2), h, start);
+    ImGui::Dummy(ImVec2(gw + em * 0.4f, ImGui::GetTextLineHeight()));
+    ImGui::SameLine(0.0f, 0.0f);
+    ImGui::TextUnformatted(settings);
+  } else {
+    ImGui::TextUnformatted(beside.c_str());
+  }
   ImGui::PopStyleColor();
   ImGui::PopTextWrapPos();
   ImGui::PopFont();
@@ -2039,6 +2054,9 @@ std::string Launcher::standing_hint() const {
   switch (page_) {
     case Page::Play:
       if (update_found()) return i18n::trf("Silver Dawn {0} is out: click here.", {app_.update.result().latest.tag});
+      if (app_.gui.controller_last())
+        return i18n::trf("Choose a page on the left; {0} goes to the settings.",
+                         {i18n::tr(input::pad_button_name("start", app_.gui.pad_style()).c_str())});
       return i18n::tr("Choose a page on the left; Escape goes to the settings.");
     case Page::Mods: return i18n::tr("A mod changes the game; each game keeps a save of its own.");
     case Page::Settings: return i18n::tr("Point at a setting to see what it does.");

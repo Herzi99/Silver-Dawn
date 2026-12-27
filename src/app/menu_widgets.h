@@ -86,6 +86,12 @@ void progress(const Look* look, float fraction, float height);
 // A ◆ at `centre`.
 void diamond(ImDrawList* list, ImVec2 centre, float radius, ImU32 colour);
 
+// A controller's button as printed on it (input/pad_glyphs.h), drawn from
+// simple shapes `height` high with its left edge at `at` (its top). Returns
+// its width; pad_glyph_width() gives it without drawing.
+float pad_glyph(ImDrawList* list, ImVec2 at, float height, const input::Glyph& glyph);
+float pad_glyph_width(float height, const input::Glyph& glyph);
+
 // A line of a list on a card, across its width, that can be clicked: in
 // gold when `chosen`. `detail`, if any, at its right in softer text. The
 // label is shown as it is given (already in the program's language).

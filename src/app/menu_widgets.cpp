@@ -555,6 +555,100 @@ void diamond(ImDrawList* list, ImVec2 c, float r, ImU32 colour) {
   list->AddQuadFilled(ImVec2(c.x, c.y - r), ImVec2(c.x + r, c.y), ImVec2(c.x, c.y + r), ImVec2(c.x - r, c.y), colour);
 }
 
+namespace {
+
+ImU32 glyph_colour(std::uint32_t rgb, ImU32 otherwise) {
+  if (rgb == 0) return otherwise;
+  return IM_COL32((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, 255);
+}
+
+}  // namespace
+
+float pad_glyph_width(float h, const input::Glyph& g) {
+  using Shape = input::Glyph::Shape;
+  ImFont* font = ImGui::GetFont();
+  const float text = g.text.empty() ? 0.0f : font->CalcTextSizeA(h * 0.62f, FLT_MAX, 0.0f, g.text.c_str()).x;
+  switch (g.shape) {
+    case Shape::Shoulder:
+    case Shape::Small: return std::max(h * 1.5f, text + h * 0.8f);
+    case Shape::Plain: return font->CalcTextSizeA(h * 0.8f, FLT_MAX, 0.0f, g.text.c_str()).x;
+    case Shape::Stick: return std::max(h, text + h * 0.4f);
+    default: return h;
+  }
+}
+
+float pad_glyph(ImDrawList* list, ImVec2 at, float h, const input::Glyph& g) {
+  using Shape = input::Glyph::Shape;
+  const float w = pad_glyph_width(h, g);
+  const ImVec2 c(at.x + w / 2, at.y + h / 2);
+  const ImU32 body = IM_COL32(48, 44, 52, 255), light = IM_COL32(240, 236, 228, 255), soft = IM_COL32(120, 114, 124, 255);
+  const float line = std::max(1.5f, h / 12);
+  ImFont* font = ImGui::GetFont();
+  const auto centred = [&](float size, ImU32 colour) {
+    const ImVec2 t = font->CalcTextSizeA(size, FLT_MAX, 0.0f, g.text.c_str());
+    list->AddText(font, size, ImVec2(std::floor(c.x - t.x / 2), std::floor(c.y - t.y / 2)), colour, g.text.c_str());
+  };
+  const float r = h * 0.48f, s = h * 0.24f;  // The button's radius, and its shape's.
+  switch (g.shape) {
+    case Shape::Face:
+      list->AddCircleFilled(c, r, body);
+      centred(h * 0.66f, glyph_colour(g.colour, light));
+      break;
+    case Shape::Cross:
+      list->AddCircleFilled(c, r, body);
+      list->AddLine(ImVec2(c.x - s, c.y - s), ImVec2(c.x + s, c.y + s), glyph_colour(g.colour, light), line * 1.4f);
+      list->AddLine(ImVec2(c.x - s, c.y + s), ImVec2(c.x + s, c.y - s), glyph_colour(g.colour, light), line * 1.4f);
+      break;
+    case Shape::Circle:
+      list->AddCircleFilled(c, r, body);
+      list->AddCircle(c, s * 1.05f, glyph_colour(g.colour, light), 0, line * 1.4f);
+      break;
+    case Shape::Square:
+      list->AddCircleFilled(c, r, body);
+      list->AddRect(ImVec2(c.x - s, c.y - s), ImVec2(c.x + s, c.y + s), glyph_colour(g.colour, light), 0.0f, 0, line * 1.4f);
+      break;
+    case Shape::Triangle:
+      list->AddCircleFilled(c, r, body);
+      list->AddTriangle(ImVec2(c.x, c.y - s * 1.15f), ImVec2(c.x + s * 1.1f, c.y + s * 0.8f), ImVec2(c.x - s * 1.1f, c.y + s * 0.8f),
+                        glyph_colour(g.colour, light), line * 1.4f);
+      break;
+    case Shape::DpadUp:
+    case Shape::DpadDown:
+    case Shape::DpadLeft:
+    case Shape::DpadRight: {
+      // A cross of two bars; the arm meant in the light colour.
+      const float a = h * 0.17f, b = h * 0.48f;
+      list->AddRectFilled(ImVec2(c.x - a, c.y - b), ImVec2(c.x + a, c.y + b), body, a * 0.4f);
+      list->AddRectFilled(ImVec2(c.x - b, c.y - a), ImVec2(c.x + b, c.y + a), body, a * 0.4f);
+      const float k = a * 0.7f;
+      ImVec2 p0, p1;
+      if (g.shape == Shape::DpadUp) p0 = ImVec2(c.x - k, c.y - b + a * 0.4f), p1 = ImVec2(c.x + k, c.y - a);
+      if (g.shape == Shape::DpadDown) p0 = ImVec2(c.x - k, c.y + a), p1 = ImVec2(c.x + k, c.y + b - a * 0.4f);
+      if (g.shape == Shape::DpadLeft) p0 = ImVec2(c.x - b + a * 0.4f, c.y - k), p1 = ImVec2(c.x - a, c.y + k);
+      if (g.shape == Shape::DpadRight) p0 = ImVec2(c.x + a, c.y - k), p1 = ImVec2(c.x + b - a * 0.4f, c.y + k);
+      list->AddRectFilled(p0, p1, light, a * 0.3f);
+      break;
+    }
+    case Shape::Shoulder:
+      list->AddRectFilled(ImVec2(at.x, at.y + h * 0.12f), ImVec2(at.x + w, at.y + h * 0.88f), body, h * 0.3f);
+      centred(h * 0.56f, light);
+      break;
+    case Shape::Stick:
+      list->AddCircleFilled(c, r, body);
+      list->AddCircle(c, r * 0.78f, soft, 0, line);
+      centred(h * 0.46f, light);
+      break;
+    case Shape::Small:
+      list->AddRectFilled(ImVec2(at.x, at.y + h * 0.18f), ImVec2(at.x + w, at.y + h * 0.82f), body, h * 0.32f);
+      centred(h * 0.5f, light);
+      break;
+    case Shape::Plain:
+      list->AddText(font, h * 0.8f, ImVec2(at.x, at.y + h * 0.1f), ImGui::GetColorU32(ImGuiCol_Text), g.text.c_str());
+      break;
+  }
+  return w;
+}
+
 bool list_button(const Look* look, const char* id, const std::string& label, bool chosen, const std::string& detail) {
   if (look == nullptr)
     return ImGui::Selectable((label + (detail.empty() ? std::string() : "   " + detail) + id).c_str(), chosen);

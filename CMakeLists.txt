@@ -311,7 +311,7 @@ else()
 endif()
 add_library(bd_gfx STATIC src/gfx/png_file.cpp src/gfx/text_finder.cpp src/gfx/text_reader.cpp src/gfx/screen_image.cpp src/gfx/screen_layout.cpp)
 target_link_libraries(bd_gfx PUBLIC bd_core bd_assets PRIVATE bd_stb_image_write)
-add_library(bd_input STATIC src/input/bindings.cpp)
+add_library(bd_input STATIC src/input/bindings.cpp src/input/pad_glyphs.cpp)
 target_link_libraries(bd_input PUBLIC bd_core)
 # What Silver Dawn knows of the game itself: the skip of the opening,
 # walking with the stick and the party walking behind the leader.

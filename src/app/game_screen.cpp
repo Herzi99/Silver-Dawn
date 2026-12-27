@@ -1536,6 +1536,8 @@ bool GameScreen::handle_events() {
   send_scripted_clicks();
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
+    // The device used last, for the menus' glyphs and hints.
+    app_.gui.note_input(event);
     switch (event.type) {
       case SDL_EVENT_QUIT:
         if (!leave_anyway(false)) break;

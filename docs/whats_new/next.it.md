@@ -11,6 +11,7 @@
 ## Migliorato
 
 - Primo avvio: una breve pagina dopo l'installazione chiede come mostrare il gioco, in finestra o a schermo intero (la finestra è proposta su un desktop, lo schermo intero solo su un portatile da gioco), e la qualità, Bella, Bilanciata o Veloce (proposta in base alla scheda grafica e al dispositivo trovato). Un desktop non parte più a schermo intero la prima volta. Entrambi si cambiano più tardi nelle Impostazioni; un file di impostazioni esistente non viene mai modificato da questo.
+- I pulsanti del controller sono mostrati come stampati sul tuo controller: A, B, X e Y su Xbox e sulla maggior parte dei controller, le quattro forme su PlayStation, la disposizione Nintendo (A a destra, B in basso) e quella dello Steam Deck, in Impostazioni, Comandi e nei suggerimenti del launcher. I simboli li disegna Silver Dawn stesso. Se l'ultimo usato è un controller, il suggerimento del launcher nomina il suo pulsante Start, che ora apre le impostazioni come Esc; con la tastiera restano i nomi dei tasti come prima.
 
 ## Corretto
 

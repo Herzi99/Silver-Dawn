@@ -11,6 +11,7 @@
 ## Mejorado
 
 - Primer inicio: una página breve tras la instalación pregunta cómo mostrar el juego, en ventana o a pantalla completa (en un ordenador de sobremesa se propone la ventana, la pantalla completa solo en un portátil de juego), y la calidad, Bonita, Equilibrada o Rápida (propuesta según la tarjeta gráfica y el dispositivo encontrado). Un ordenador de sobremesa ya no empieza a pantalla completa la primera vez. Ambos se cambian luego en Ajustes; un archivo de ajustes existente nunca se modifica por esto.
+- Los botones del mando se muestran como vienen impresos en tu mando: A, B, X e Y en Xbox y la mayoría de mandos, las cuatro formas en PlayStation, la disposición de Nintendo (A a la derecha, B abajo) y la propia de la Steam Deck, en Ajustes, Controles y en las indicaciones del lanzador. Los símbolos los dibuja el propio Silver Dawn. Si lo último usado es un mando, la indicación del lanzador nombra su botón Start, que ahora abre los ajustes como Escape; con el teclado siguen los nombres de las teclas como antes.
 
 ## Corregido
 
