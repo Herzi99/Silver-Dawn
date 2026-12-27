@@ -310,6 +310,42 @@ else()
 endif()
 add_library(bd_gfx STATIC src/gfx/png_file.cpp src/gfx/text_finder.cpp src/gfx/text_reader.cpp src/gfx/screen_image.cpp src/gfx/screen_layout.cpp)
 target_link_libraries(bd_gfx PUBLIC bd_core bd_assets PRIVATE bd_stb_image_write)
+# Video clips (F9, src/app/clip_recorder.h): the window and the game's sound
+# as a WebM file, its pictures VP9 (libvpx) and its sound Opus (libopus),
+# both under the BSD-3-Clause licence and free of royalties (libvpx with
+# Google's patent grant). They are taken as installed and linked
+# statically: on Linux the distribution's (libvpx-dev, libopus-dev), on
+# Windows vcpkg's (libvpx and opus, x64-windows-static; their folder in
+# CMAKE_PREFIX_PATH). BD_VIDEO_CLIPS: AUTO builds with them where they are
+# found, ON requires them (the release packages), OFF leaves clips out.
+set(BD_VIDEO_CLIPS AUTO CACHE STRING "Video clips with libvpx and libopus: AUTO, ON or OFF")
+set(BD_HAVE_VIDEO_CLIPS OFF)
+if(NOT BD_VIDEO_CLIPS STREQUAL "OFF")
+  find_path(BD_VPX_INCLUDE_DIR vpx/vp8cx.h)
+  find_library(BD_VPX_LIBRARY NAMES ${CMAKE_STATIC_LIBRARY_PREFIX}vpx${CMAKE_STATIC_LIBRARY_SUFFIX} vpx vpxmt libvpx)
+  find_path(BD_OPUS_INCLUDE_DIR opus/opus.h)
+  find_library(BD_OPUS_LIBRARY NAMES ${CMAKE_STATIC_LIBRARY_PREFIX}opus${CMAKE_STATIC_LIBRARY_SUFFIX} opus libopus)
+  if(BD_VPX_INCLUDE_DIR AND BD_VPX_LIBRARY AND BD_OPUS_INCLUDE_DIR AND BD_OPUS_LIBRARY)
+    set(BD_HAVE_VIDEO_CLIPS ON)
+    message(STATUS "Video clips: ${BD_VPX_LIBRARY}, ${BD_OPUS_LIBRARY}")
+  elseif(BD_VIDEO_CLIPS STREQUAL "ON")
+    message(FATAL_ERROR "BD_VIDEO_CLIPS is ON, but libvpx or libopus was not found (see docs/DEVELOPMENT.md)")
+  else()
+    message(STATUS "Video clips: left out (libvpx or libopus not found)")
+  endif()
+endif()
+add_library(bd_media STATIC src/media/webm_writer.cpp src/media/clip_plan.cpp src/media/clip_encoder.cpp)
+target_link_libraries(bd_media PUBLIC bd_core)
+if(BD_HAVE_VIDEO_CLIPS)
+  target_compile_definitions(bd_media PUBLIC BD_HAVE_VIDEO_CLIPS=1)
+  target_include_directories(bd_media SYSTEM PRIVATE ${BD_VPX_INCLUDE_DIR} ${BD_OPUS_INCLUDE_DIR})
+  target_link_libraries(bd_media PRIVATE ${BD_VPX_LIBRARY} ${BD_OPUS_LIBRARY})
+  if(UNIX)
+    target_link_libraries(bd_media PRIVATE m)
+  endif()
+else()
+  target_compile_definitions(bd_media PUBLIC BD_HAVE_VIDEO_CLIPS=0)
+endif()
 add_library(bd_input STATIC src/input/bindings.cpp)
 target_link_libraries(bd_input PUBLIC bd_core)
 # What Silver Dawn knows of the game itself: the skip of the opening,
@@ -417,6 +453,7 @@ if(BD_BUILD_APP)
     src/app/settings_book.cpp
     src/app/system_info.cpp
     src/app/frame_overlay.cpp
+    src/app/clip_recorder.cpp
     src/app/controls_page.cpp
     src/app/update_check.cpp
     src/app/mod_install.cpp
@@ -427,7 +464,7 @@ if(BD_BUILD_APP)
   target_include_directories(bd_app PUBLIC src)
   # The build type, for the performance report (empty when none was named).
   target_compile_definitions(bd_app PRIVATE "BD_BUILD_TYPE=\"$<CONFIG>\"")
-  target_link_libraries(bd_app PUBLIC bd_audio bd_nds bd_gfx bd_input bd_game bd_platform bd_ui bd_imgui bd_game_library_host bd_assets bd_debug bd_asset_dump
+  target_link_libraries(bd_app PUBLIC bd_audio bd_nds bd_gfx bd_input bd_game bd_platform bd_ui bd_imgui bd_game_library_host bd_assets bd_debug bd_asset_dump bd_media
                         ${BD_SDL_TARGET})
 
   # The game runs on the main thread, and translated code nests native calls
@@ -502,6 +539,10 @@ if(TARGET silver-dawn)
   install(FILES ${bd_libvorbis_SOURCE_DIR}/COPYING DESTINATION licenses RENAME libvorbis.txt)
   install(FILES third_party/melonds/NOTICE.txt DESTINATION licenses RENAME melonDS.txt)
   install(FILES third_party/mplus1p/OFL.txt DESTINATION licenses RENAME MPLUS1p.txt)
+  if(BD_HAVE_VIDEO_CLIPS)
+    install(FILES third_party/libvpx/LICENSE.txt DESTINATION licenses RENAME libvpx.txt)
+    install(FILES third_party/opus/COPYING.txt DESTINATION licenses RENAME opus.txt)
+  endif()
   if(NOT BD_SYSTEM_SDL)
     install(FILES ${sdl3_SOURCE_DIR}/LICENSE.txt DESTINATION licenses RENAME SDL3.txt)
   endif()

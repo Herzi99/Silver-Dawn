@@ -8,6 +8,7 @@ add_executable(bd_tests
   test_main.cpp
   test_assets.cpp
   test_audio.cpp
+  test_clip.cpp
   test_sdat.cpp
   test_checksum.cpp
   test_vcdiff.cpp
@@ -99,7 +100,7 @@ add_executable(bd_tests
   test_rom.cpp
 )
 target_compile_definitions(bd_tests PRIVATE BD_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/data")
-target_link_libraries(bd_tests PRIVATE bd_test_support bd_audio bd_platform bd_nds bd_gfx bd_input bd_game bd_ui bd_assets bd_debug bd_asset_dump)
+target_link_libraries(bd_tests PRIVATE bd_test_support bd_audio bd_platform bd_nds bd_gfx bd_input bd_game bd_ui bd_assets bd_debug bd_asset_dump bd_media)
 add_test(NAME unit COMMAND bd_tests)
 # Every text the program shows has a German translation (src/core/i18n_de.cpp).
 find_package(Python3 COMPONENTS Interpreter QUIET)

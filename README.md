@@ -162,6 +162,7 @@ Bright Dawn, and with it Silver Dawn, stands on the work of these projects and p
 | [SDL 3](https://libsdl.org), by Sam Lantinga and the SDL contributors | The window, drawing (Vulkan and the system's renderers), input, controllers; downloaded and built in by the build | zlib |
 | [stb_vorbis and stb_image_write](https://github.com/nothings/stb), by Sean Barrett and the stb contributors | Reads the Ogg Vorbis files of a music pack; writes the PNG files of the asset dump (`third_party/stb`) | MIT or public domain |
 | [libogg and libvorbis](https://xiph.org/vorbis/), by the Xiph.Org Foundation | Write the Ogg Vorbis files of the asset dump; downloaded and built in by the build | BSD-3-Clause |
+| [libvpx](https://www.webmproject.org/code/), by the WebM Project, and [Opus](https://opus-codec.org), by the Xiph.Org Foundation and its contributors | Encode the video clips (F9): VP9 pictures and Opus sound in a WebM file; linked in from the system's or vcpkg's libraries | BSD-3-Clause (libvpx with Google's patent grant) |
 | [Zig](https://ziglang.org), by the Zig Software Foundation | The compiler the game builder downloads to build the game from your ROM (from the [`ziglang`](https://pypi.org/project/ziglang/) package) | MIT |
 | [LLVM and Clang](https://llvm.org), by the LLVM project | The C++ compiler inside Zig; also used by the tests to build ARM test programs | Apache-2.0 with LLVM exceptions |
 | [Python](https://www.python.org), by the Python Software Foundation | Runs the game builder and the translator; downloaded for the build on Windows if not installed | PSF License |
@@ -182,7 +183,9 @@ Silver Dawn, like Bright Dawn, is under the GPL-3.0; see [LICENSE](LICENSE). Bri
 and `third_party/imgui` are under the MIT licence, each with its licence
 alongside; `third_party/stb` is under the MIT licence or in the public
 domain. libogg and libvorbis, which the build downloads, are under the
-BSD-3-Clause licence. `src/nds/sound_interpolation.cpp` is adapted from melonDS
+BSD-3-Clause licence, as are libvpx (with Google's patent grant, in
+`third_party/libvpx`) and Opus (`third_party/opus`), which encode the video
+clips. `src/nds/sound_interpolation.cpp` is adapted from melonDS
 (Copyright 2016-2025 melonDS team, GPL-3.0-or-later), as its header says.
 
 ## Deutsch
@@ -345,6 +348,7 @@ Menschen. Danke.
 | [SDL 3](https://libsdl.org), von Sam Lantinga und den SDL-Mitwirkenden | Fenster, Zeichnen (Vulkan und die Renderer des Systems), Eingabe, Controller; beim Bauen heruntergeladen und eingebaut | zlib |
 | [stb_vorbis und stb_image_write](https://github.com/nothings/stb), von Sean Barrett und den stb-Mitwirkenden | Liest die Ogg-Vorbis-Dateien eines Musikpakets; schreibt die PNG-Dateien des Asset-Dumps (`third_party/stb`) | MIT oder gemeinfrei |
 | [libogg und libvorbis](https://xiph.org/vorbis/), von der Xiph.Org Foundation | Schreiben die Ogg-Vorbis-Dateien des Asset-Dumps; beim Bauen heruntergeladen und eingebaut | BSD-3-Clause |
+| [libvpx](https://www.webmproject.org/code/), vom WebM-Projekt, und [Opus](https://opus-codec.org), von der Xiph.Org Foundation und ihren Mitwirkenden | Kodieren die Videoclips (F9): VP9-Bilder und Opus-Ton in einer WebM-Datei; aus den Bibliotheken des Systems oder von vcpkg eingebaut | BSD-3-Clause (libvpx mit Googles Patentgewährung) |
 | [Zig](https://ziglang.org), von der Zig Software Foundation | Der Compiler, den der Spiel-Builder herunterlädt, um das Spiel aus deiner ROM zu bauen (aus dem Paket [`ziglang`](https://pypi.org/project/ziglang/)) | MIT |
 | [LLVM und Clang](https://llvm.org), vom LLVM-Projekt | Der C++-Compiler in Zig; außerdem von den Tests benutzt, um ARM-Testprogramme zu bauen | Apache-2.0 mit LLVM-Ausnahmen |
 | [Python](https://www.python.org), von der Python Software Foundation | Führt den Spiel-Builder und den Übersetzer aus; unter Windows für den Bau heruntergeladen, falls nicht installiert | PSF-Lizenz |
@@ -365,6 +369,8 @@ Silver Dawn steht wie Bright Dawn unter der GPL-3.0; siehe [LICENSE](LICENSE).
 `third_party/skyemu` und `third_party/imgui` stehen unter der MIT-Lizenz, jeweils
 mit ihrer Lizenz daneben; `third_party/stb` steht unter der MIT-Lizenz oder ist
 gemeinfrei. libogg und libvorbis, die beim Bauen heruntergeladen werden, stehen
-unter der BSD-3-Clause-Lizenz. `src/nds/sound_interpolation.cpp` ist aus melonDS
+unter der BSD-3-Clause-Lizenz, ebenso libvpx (mit Googles Patentgewährung, in
+`third_party/libvpx`) und Opus (`third_party/opus`), die die Videoclips
+kodieren. `src/nds/sound_interpolation.cpp` ist aus melonDS
 angepasst (Copyright 2016-2025 melonDS team, GPL-3.0-or-later), wie sein Kopf
 sagt.

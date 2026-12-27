@@ -235,9 +235,11 @@ features stay off.
 
 Escape, or a controller's guide button, pauses the game and opens its menu:
 continue, the settings, report a problem, back to the launcher, quit. F11 or Alt+Enter switches
-full screen, Tab puts the screens side by side or one above the other, F9
-shows the touch screen alone or goes back (a binding of Settings, Controls), F12
-switches between whole-number scaling and filling the window. The title bar
+full screen, Tab puts the screens side by side or one above the other, F4
+shows the touch screen alone or goes back (a binding of Settings, Controls;
+F9 until video clips came, and moved from it once in a settings file that
+still has it), F9 records a video clip (below), F12 switches between
+whole-number scaling and filling the window. The title bar
 shows the game's frames a second (the console's rate is 59.83) and the
 pictures shown a second.
 
@@ -423,6 +425,49 @@ and the button then says that the pack is not available yet. Set
 `kMusicPackSha256` there too to have the download checked.
 `--music-pack-url URL` (a Drive link, `https://` or `file://`) tries a pack
 before its link is in.
+
+### Video clips (F9, `--record`)
+
+*Record a video* (F9; a key or controller button of Settings, Controls)
+starts a clip of the window and the game's sound, and ends it; it is saved
+in the user data folder's `videos` as `Silver Dawn YYYY-MM-DD HH-MM-SS.webm`,
+and a toast says so, with a button that opens the folder
+(`src/app/clip_recorder.h`). While it records, a red dot and the clip's time
+show in the window's corner; like the toast, the speed's mark, the notes and
+the debug overlay they are drawn after the picture is taken, so they are not
+in the video (the Psynergy wheel and the menu are). Settings, Videos: the
+quality (Normal or High: the bit rate, and the most the window's height may
+be before the picture is halved, 1080 or 2160) and the longest a clip runs
+(5 minutes by default; then it ends and is saved by itself), and the folder.
+
+A clip is a WebM file: VP9 pictures (libvpx, in its real-time mode, a key
+picture every two seconds) and Opus sound (libopus, 48,000 a second, stereo),
+both free of royalties under the BSD-3-Clause licence, which browsers,
+Discord and video players play (`src/media/clip_encoder.h`; the file is
+written by `src/media/webm_writer.h`). It runs at real time, a picture each
+slot of the game's frame rate (59.83 a second) by the clock: fast forward is
+recorded as it is shown, a pause (the menu) as its picture and silence. The
+game's sound of each frame, as played, is laid where it was played; pauses
+are filled with silence (`src/media/clip_plan.h`). Encoding runs on a thread
+of its own and the game never waits for it: where it falls behind, a picture
+is left out and the clip steps down, to a faster setting of the encoder,
+then to 30, 20 and 15 pictures a second, which the log says.
+
+`--record FILE` records a clip as the key does, from the first frame (or
+`--record-from N`) for `--record-seconds S` (or until the game ends), and
+then ends the run; with `--unthrottled` the game's frames are the clock, so
+that a test records the game at its own speed. For example, a field of 768
+by 576 without a window (`SDL_VIDEODRIVER=offscreen`):
+
+    silver-dawn --windowed --bottom-only --scale 3 --unthrottled \
+      --record clip.webm --record-from 1200 --record-seconds 10 game.nds
+
+The encoders are taken as installed: on Linux `libvpx-dev` and
+`libopus-dev`; on Windows vcpkg's `libvpx` and `opus` for
+`x64-windows-static`, with `-DCMAKE_PREFIX_PATH=<vcpkg>/installed/x64-windows-static`.
+`-DBD_VIDEO_CLIPS=AUTO` (the default) builds with them where found and
+without clips where not (the key then says so), `ON` requires them (the
+release packages), `OFF` leaves clips out.
 
 To find out what makes a frame slow, switch on the *Frame log* on the
 launcher's Debug page (or start with `--frame-log`). From the next start of
@@ -1730,6 +1775,9 @@ ctest --test-dir build --output-on-failure
 Developer options: `-DBD_SANITIZE=ON` (AddressSanitizer + UBSan on GCC/Clang),
 `-DBD_WERROR=ON` (warnings as errors), `-DBD_BUILD_TESTS=OFF`,
 `-DBD_STATIC_RUNTIME=ON` (self-contained binaries, as used for releases).
+Video clips need libvpx and libopus (Ubuntu: `libvpx-dev libopus-dev`;
+Windows: vcpkg, see "Video clips" above); without them the build leaves
+clips out.
 
 ## Using bdtool
 
@@ -1861,12 +1909,14 @@ src/gfx        Where the screens go in a window; their pixels for the window sys
 src/input      Bindings of keys and controller buttons, scripted input
 src/ui         Silver Dawn's settings, described; following the game builder
 src/debug      The frame log, the frame stepper, the performance report, the known GPU issues and the asset dump
+src/media      Video clips: the WebM file, the VP9 and Opus encoders, timing and step-downs
 src/app        silver-dawn: the window (SDL 3), launcher, settings book, game screen
 tools/gamebuilder  Builds bright-dawn-game from the user's ROM
 tools/translator   Machine code to C++
 tools/release      Writes the description of each pre-release
 tools/status       The project map: its data, and what makes the README's part and the page
-third_party    SkyEmu's ARM core (the interpreter) and Dear ImGui, MIT licence
+third_party    SkyEmu's ARM core (the interpreter) and Dear ImGui, MIT licence; the licences
+               of libvpx and Opus, which are linked in
 tools/bdtool   Command-line inspection tool
 tests          Unit and end-to-end tests, with a synthetic ROM generator
 tests/guest    Guest test corpus: reference results for executors of DS code

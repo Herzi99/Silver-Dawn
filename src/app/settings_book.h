@@ -73,6 +73,8 @@ class SettingsBook {
   // music folder with a button that opens it.
   void draw_music_pack();
   void draw_music_folder();
+  // The Videos chapter's last line: the videos folder, opened.
+  void draw_videos_folder();
   // At the top of the Picture chapter: the recommended settings for the
   // picture and the graphics (ui::recommended::apply_all), after asking.
   void draw_recommended(platform::Settings& settings, std::vector<std::string>& changed);
