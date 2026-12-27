@@ -33,6 +33,7 @@ add_executable(bd_tests
   test_texture_filter.cpp
   test_console.cpp
   test_program.cpp
+  test_save_backups.cpp
   test_save_keeper.cpp
   test_save_memory.cpp
   test_sequence_player.cpp
