@@ -174,6 +174,15 @@ Status Console::direct_boot() {
   const std::uint32_t code_address = reference_ != nullptr ? reference_->arm9_load_address : program_.arm9_load_address;
   for (const rom::Arm9Block& block : rom::arm9_blocks(code_arm9, code_address))
     machine_.add_program_code(block.address, code_arm9.data() + block.offset, block.size);
+  // The program was put in memory before its code was watched, so no
+  // translation knows yet whether what it was made from is there. Counted
+  // as written now: each translation of the main program is compared with
+  // the code in memory before it next runs, also when translated code calls
+  // it directly. With the release's translations for a mod (a reference),
+  // those of the functions the mod changed, their literals included (as the
+  // arena's start a mod moves to put code in the fast code memory), are
+  // then not run.
+  machine_.note_memory_written(program_.arm9_load_address, arm9.size());
 
   // Processor: System mode with interrupts masked, and a stack for each of
   // the three modes a program uses.

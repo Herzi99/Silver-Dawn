@@ -77,6 +77,15 @@ struct Options {
   std::vector<input::ScriptedTouch> touches;
   std::vector<input::ScriptedStick> sticks;
   std::vector<input::ScriptedWheel> wheel;
+  // The Psynergy wheel held open by a script (--psynergy-wheel): from frame
+  // `first` to `last` as if the right button were held at the window's
+  // middle, the pointer at x, y (window pixels); let go after `last`, what
+  // it points at is cast. For tests.
+  struct WheelHold {
+    int x = 0, y = 0;
+    std::uint64_t first = 0, last = 0;
+  };
+  std::vector<WheelHold> psynergy_wheel;
 };
 
 struct App {
