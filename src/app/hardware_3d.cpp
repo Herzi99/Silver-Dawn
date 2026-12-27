@@ -1289,6 +1289,9 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
         if (t < places.size() && hd_placed[t]) {
           v.info[0] = hd_places[t].x | std::uint32_t{hd_places[t].y} << 16;
           v.info[2] |= static_cast<std::uint32_t>(scene.textures[t].hd_scale) << Scene::kHdScaleShift;
+          // A smoothed background's picture (nds/backdrop_smoothing.h):
+          // its texels mixed, as bilinear textures are, four at a time.
+          if (scene.textures[t].hd_smooth) v.info[2] = (v.info[2] & ~Scene::kThreePoint) | Scene::kSmooth;
         } else if (t < places.size() && placed[t]) {
           v.info[0] = places[t].x | std::uint32_t{places[t].y} << 16;
         } else {

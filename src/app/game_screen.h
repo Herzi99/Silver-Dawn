@@ -368,6 +368,9 @@ class GameScreen {
   FramePacket* shown_packet_ = nullptr;  // The newest packet drawn, kept while pictures between are made of it.
   // The pictures between, made on the main thread from a packet.
   nds::PolygonRenderer between_renderer_;
+  // Smoothed backgrounds' larger pictures, made on a thread of their own and
+  // shared by the renderers (nds/backdrop_smoothing.h).
+  std::shared_ptr<nds::backdrop::BackdropSmoother> backdrop_smoother_ = std::make_shared<nds::backdrop::BackdropSmoother>();
   // Silver Dawn, SideColumn: a second camera on the bottom screen's 3D,
   // shown in the panel (nds::Display::scene_from_view).
   bool side_camera_ = false;

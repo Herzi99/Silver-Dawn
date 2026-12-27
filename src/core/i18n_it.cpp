@@ -1108,6 +1108,15 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Coordinate ad alta risoluzione"},
       {"Above 1x, places 3D models between the DS's pixels, so that they move smoothly.",
        "Sopra 1x, colloca i modelli 3D tra i pixel del DS, così che si muovano in modo fluido."},
+      {"Smooth backgrounds",
+       "Sfondi levigati"},
+      {"Above 1x, draws the game's skies, far landscapes, ground and battle backgrounds smoothly "
+       "instead of as large squares: they are made four times as large while the game runs, from "
+       "your own ROM, keeping their edges. Characters, text and menus stay as they are.",
+       "Sopra 1x, disegna in modo uniforme i cieli, i paesaggi lontani, il terreno e gli sfondi "
+       "delle battaglie del gioco invece che a grandi quadrati: vengono resi quattro volte più "
+       "grandi mentre il gioco gira, dalla tua ROM, mantenendone i bordi. Personaggi, testo e "
+       "menu restano come sono."},
       {"Textures in 3D scenes",
        "Texture nelle scene 3D"},
       {"Sets whether 3D textures are drawn sharp, as on the DS, or smoothed: from the four nearest texels, "

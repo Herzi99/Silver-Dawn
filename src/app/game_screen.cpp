@@ -329,6 +329,9 @@ void GameScreen::add_rom_textures(const std::filesystem::path& rom) {
 
 void GameScreen::use_texture_pack() {
   const auto find = [this](std::uint64_t hash, int width, int height) { return texture_pack_.find(hash, width, height); };
+  // Smoothed backgrounds (nds/backdrop_smoothing.h): one smoother for all.
+  for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
+    r->smoother = backdrop_smoother_;
   for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
     r->find_replacement = texture_pack_.size() != 0 ? std::function<nds::PolygonRenderer::Replacement(std::uint64_t, int, int)>(find)
                                                     : nullptr;
@@ -456,6 +459,10 @@ void GameScreen::apply_settings(bool first) {
     const int levels = smooth == "2" ? 2 : smooth == "1" ? 1 : 0;
     for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
       r->smooth_levels.store(levels);
+    // Smoothed backgrounds (nds/backdrop_smoothing.h), one smoother for all.
+    const bool backdrops = s.toggle(ui::key::kSmoothBackdrops);
+    for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
+      r->smooth_backdrops.store(backdrops);
   }
   console_->polygon_renderer().set_threads(
       ui::worker_threads(s, static_cast<unsigned>(std::max(SDL_GetNumLogicalCPUCores(), 1))));

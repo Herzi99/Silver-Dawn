@@ -49,6 +49,7 @@ inline constexpr std::string_view k3DResolution = "graphics.resolution_3d";
 inline constexpr std::string_view kFineCoordinates = "graphics.fine_coordinates";
 inline constexpr std::string_view kPolygonRoom = "graphics.polygon_room";
 inline constexpr std::string_view kSmoothModels = "graphics.smooth_models";
+inline constexpr std::string_view kSmoothBackdrops = "graphics.smooth_backdrops";
 // (a new name: before, outlines were on unless turned off; at the high
 // resolutions they came out as broken black dashes around every figure)
 inline constexpr std::string_view kEdgeMarking = "graphics.outlines";
