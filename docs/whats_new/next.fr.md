@@ -10,3 +10,4 @@
 ## Corrigé
 
 - Plein écran au premier démarrage : l'image remplit maintenant l'écran tout de suite ; plus besoin de désactiver puis réactiver le plein écran (F11).
+- Mods : Silver Dawn exécute désormais toujours le code modifié d'un mod. Avant, certaines modifications pouvaient encore exécuter le code du jeu d'origine, ce qui pouvait planter avec des boss personnalisés, des portraits qui parlent ou de nouvelles Psynergies.

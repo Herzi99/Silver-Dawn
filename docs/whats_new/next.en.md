@@ -10,3 +10,4 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 ## Fixed
 
 - Full screen at the first start: the picture now fills the screen right away; you no longer need to switch full screen off and on again (F11).
+- Mods: Silver Dawn now always runs a mod's changed code. Before, some mod changes could still run the original game's code, which could crash with things like own bosses, speaking portraits or new Psynergy.

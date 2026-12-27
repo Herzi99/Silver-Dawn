@@ -10,3 +10,4 @@
 ## Corretti
 
 - Schermo intero al primo avvio: l'immagine ora riempie subito lo schermo; non serve più disattivare e riattivare lo schermo intero (F11).
+- Mod: Silver Dawn ora esegue sempre il codice modificato di una mod. Prima alcune modifiche potevano ancora eseguire il codice del gioco originale, con possibili blocchi con boss propri, ritratti parlanti o nuove Psinergie.

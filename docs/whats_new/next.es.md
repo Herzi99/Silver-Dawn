@@ -10,3 +10,4 @@
 ## Corregido
 
 - Pantalla completa en el primer inicio: la imagen ahora llena la pantalla enseguida; ya no hace falta desactivar y volver a activar la pantalla completa (F11).
+- Mods: Silver Dawn ahora ejecuta siempre el código modificado de un mod. Antes, algunos cambios podían seguir ejecutando el código del juego original, lo que podía colgar el juego con jefes propios, retratos que hablan o Psinergías nuevas.

@@ -10,3 +10,4 @@ nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unte
 ## Behoben
 
 - Vollbild beim ersten Start: Das Bild füllt den Bildschirm jetzt sofort; Vollbild aus- und wieder einschalten (F11) ist nicht mehr nötig.
+- Mods: Silver Dawn führt den geänderten Code eines Mods jetzt immer aus. Vorher lief bei manchen Mod-Änderungen noch der Code des Originalspiels, was etwa bei eigenen Bossen, sprechenden Porträts oder neuen Psynergien zum Absturz führen konnte.
