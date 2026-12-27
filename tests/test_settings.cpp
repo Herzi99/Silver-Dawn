@@ -434,3 +434,14 @@ TEST(frame_rate_screen_asks_for_as_many_as_the_screen_refreshes) {
   // Capped by the screen's refresh where the pictures are shown (vsync).
   CHECK(s.from_text("graphics.frame_rate = screen\n").empty() && bd::ui::frame_rate(s) == bd::ui::kMostFrameRate);
 }
+
+TEST(worker_threads_stay_few_on_computers_with_many_processors) {
+  // Auto: one for each processor, but never more than 8, however many the
+  // computer has (beyond 64 they are in several processor groups on Windows).
+  Settings s(bd::ui::game_setting_definitions());
+  CHECK(bd::ui::worker_threads(s, 1) == 1);
+  CHECK(bd::ui::worker_threads(s, 6) == 6);
+  for (unsigned cores : {8u, 24u, 62u, 64u, 65u, 128u, 256u, 1024u}) CHECK(bd::ui::worker_threads(s, cores) == 8);
+  CHECK(s.from_text("graphics.worker_threads = 4\n").empty() && bd::ui::worker_threads(s, 128) == 4);
+  CHECK(s.from_text("graphics.worker_threads = off\n").empty() && bd::ui::worker_threads(s, 128) == 1);
+}

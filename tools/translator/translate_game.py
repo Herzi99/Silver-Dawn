@@ -318,7 +318,14 @@ def lift(task: dict) -> dict:
     }
 
 
+# The most processes at once. Python's process pool on Windows takes at most
+# 61 (Windows waits on at most 64 handles at once, and the pool needs some of
+# them itself), and more than 32 would not make the translation faster.
+MOST_JOBS = 32
+
+
 def run_all(function, tasks: list, jobs: int) -> list:
+    jobs = min(jobs, MOST_JOBS)
     if jobs <= 1 or len(tasks) < 4:
         return [function(t) for t in tasks]
     with ProcessPoolExecutor(max_workers=jobs) as pool:

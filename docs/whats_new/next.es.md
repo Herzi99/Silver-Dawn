@@ -1,6 +1,6 @@
 <!-- Las novedades de la próxima versión, para los jugadores (tools/release/whats_new.py).
 -->
 
-## Mejoras
+## Corregido
 
-- Silver Dusk 0.2.12 incluido: con la opción «Abierto tras el final» de un mod, el hielo a la deriva del mapa del mundo desaparece tras los créditos y el barco vuelve a llegar al puerto de Rago, la costa de la Gran Muralla, la costa norte de Kolima y la bahía de Belinsk.
+- En los PC con Windows de más de 61 hilos de procesador, la creación del juego o de un mod ya no falla en el paso de traducción: el constructor ahora ejecuta como máximo 32 tareas a la vez.
