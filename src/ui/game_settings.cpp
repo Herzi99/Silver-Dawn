@@ -114,7 +114,9 @@ std::vector<SettingDef> game_setting_definitions() {
                         "Sets what draws 3D scenes: the graphics hardware (fast, sharper) or the processor (exact).",
                         {{"hardware", "Graphics hardware"}, {"processor", "Processor"}}, "hardware"));
   defs.push_back(choice(key::k3DResolution, "Graphics", "3D resolution",
-                        "Sets how many times the DS's resolution the graphics hardware draws 3D scenes at.",
+                        "Sets how many times the DS's resolution the graphics hardware draws 3D scenes at. To fit the window,"
+                        " the default, follows the window's size. Where the game runs too slowly, Silver Dawn may lower it a "
+                        "step; a step that does not make the game faster is taken back. A value you choose is never changed.",
                         {{"auto", "To fit the window"},
                          {"1", "1x (256 by 192)"},
                          {"2", "2x"},

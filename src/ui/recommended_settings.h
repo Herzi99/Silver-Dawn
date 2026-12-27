@@ -47,7 +47,15 @@ namespace recommended {
 // at the next start (for the settings still as the program had them).
 // With Screen as the default frame rate (kScreenFrameRateByDefault), once
 // more: for the frame rate's new default.
-inline constexpr int kVersion = 3;
+inline constexpr int kVersion = 4;
+// The last version whose recommendations changed: from it on, a start of a
+// later version takes only what that version adds (below).
+inline constexpr int kRecommendationsVersion = 3;
+// From this version on (Silver Dawn): a 3D resolution the program lowered
+// (StepDown) goes back to To fit the window, once; never one the player
+// chose. StepDown now takes a lowered resolution back where it did not make
+// the game faster, so it is lowered again only where that helps.
+inline constexpr int kResolution3dBackVersion = 4;
 // From this version on (Silver Dawn): every player once in full screen, with
 // the side column (the top screen and the menu at the left, the touch screen
 // large at the right; not on a display too narrow for it), whatever was
@@ -95,11 +103,28 @@ class StepDown {
   std::vector<Recommendation> second(platform::Settings& settings, double frames, int scale);
   // A second that does not count (loading, the menu open, fast forward,
   // the game held): the seconds in a row start again.
-  void skip() { slow_ = 0; }
+  void skip() {
+    slow_ = 0;
+    slow_frames_ = 0;
+  }
+  // The frames a second more that a lower 3D resolution must bring, over
+  // kSlowSeconds seconds after it settled, to be kept; else it is taken
+  // back, and the resolution is not lowered again in this run (the game is
+  // slow for another reason: the processor, not the graphics).
+  static constexpr double kHelped = 2.0;
 
  private:
   int slow_ = 0;
+  double slow_frames_ = 0;  // The frames of the slow seconds in a row, summed.
   int settle_ = 0;
+  // A lowered resolution being judged: the value before and after, the
+  // frames a second before it (the mean of the slow seconds), the seconds
+  // since it settled and their frames.
+  bool judging_ = false;
+  std::string before_, lowered_to_;
+  double frames_before_ = 0, judged_frames_ = 0;
+  int judged_seconds_ = 0;
+  bool resolution_done_ = false;  // Lowering it did not help: left alone.
 };
 
 }  // namespace recommended

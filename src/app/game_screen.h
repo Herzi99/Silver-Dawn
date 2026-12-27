@@ -530,6 +530,8 @@ class GameScreen {
   std::vector<WindowKey> window_keys_;
   // Does what a window hotkey does.
   void window_hotkey(ui::Hotkey hotkey);
+  void log_window_sizes(const char* when);
+  void check_fullscreen();
   std::array<std::uint8_t, gfx::kScreenWidth * gfx::kScreenHeight * 4> pixels_{};
   bool touching_ = false;
   gfx::Point touch_at_;
@@ -538,6 +540,11 @@ class GameScreen {
   std::uint64_t settings_seen_ = 0;
   long long scale_applied_ = 0;
   bool fullscreen_applied_ = false;
+  // Full screen checked this many frames after it was set (check_fullscreen()).
+  static constexpr std::uint64_t kFullscreenCheckFrames = 30;
+  std::uint64_t fullscreen_check_at_ = 0;  // The frame to check it at; 0: none due.
+  bool fullscreen_redone_ = false;
+  bool resize_logged_ = false;
   std::string title_;
   std::uint64_t frames_run_ = 0, frames_this_second_ = 0, pictures_this_second_ = 0, second_started_ = 0;
   std::uint64_t rates_logged_ = 0, drops_logged_ = 0, drops_logged_at_ = 0;

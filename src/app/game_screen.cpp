@@ -693,7 +693,15 @@ void GameScreen::apply_settings(bool first) {
     fullscreen_applied_ = full;
     if (!first || full) {
       SDL_SetWindowFullscreen(app_.window, full);
+      // The change waits for the system (asynchronous on some): settled
+      // before the window's size is looked at or set below.
+      SDL_SyncWindow(app_.window);
       log::info("window", full ? "full screen" : "in a window");
+      log_window_sizes(first ? "at the start" : "after the change");
+      // Full screen checked once more a little later (check_fullscreen()).
+      fullscreen_check_at_ = full ? frames_run_ + kFullscreenCheckFrames : 0;
+    } else {
+      log_window_sizes("at the start");
     }
   }
   const long long scale = s.number(key::kScale);
@@ -727,8 +735,53 @@ void GameScreen::apply_settings(bool first) {
   }
 }
 
+// The window's sizes for the log: in the system's units, in pixels, the
+// renderer's output (what the screens are laid out in) and the display's.
+void GameScreen::log_window_sizes(const char* when) {
+  int w = 0, h = 0, pw = 0, ph = 0, ow = 0, oh = 0;
+  SDL_GetWindowSize(app_.window, &w, &h);
+  SDL_GetWindowSizeInPixels(app_.window, &pw, &ph);
+  SDL_GetCurrentRenderOutputSize(app_.renderer, &ow, &oh);
+  SDL_Rect bounds{};
+  const SDL_DisplayID display = SDL_GetDisplayForWindow(app_.window);
+  SDL_GetDisplayBounds(display, &bounds);
+  log::writef(log::Level::Info, "window",
+              "sizes %s: window %d by %d, %d by %d pixels, drawn at %d by %d; display %d by %d, scale %.2f%s", when, w,
+              h, pw, ph, ow, oh, bounds.w, bounds.h, static_cast<double>(SDL_GetWindowDisplayScale(app_.window)),
+              (SDL_GetWindowFlags(app_.window) & SDL_WINDOW_FULLSCREEN) != 0 ? ", full screen" : "");
+}
+
+// Some time after the window was made full screen: where it does not cover
+// its display, or is drawn at another size than it has (a change the
+// system had not finished when the window was set up, as after the
+// launcher's fixed-size window), it is made full screen once more, as
+// switching it off and on does by hand.
+void GameScreen::check_fullscreen() {
+  if (fullscreen_check_at_ == 0 || frames_run_ < fullscreen_check_at_) return;
+  fullscreen_check_at_ = 0;
+  if (!fullscreen_applied_ || (SDL_GetWindowFlags(app_.window) & SDL_WINDOW_FULLSCREEN) == 0) return;
+  int w = 0, h = 0, pw = 0, ph = 0, ow = 0, oh = 0;
+  SDL_GetWindowSize(app_.window, &w, &h);
+  SDL_GetWindowSizeInPixels(app_.window, &pw, &ph);
+  SDL_GetCurrentRenderOutputSize(app_.renderer, &ow, &oh);
+  SDL_Rect bounds{};
+  if (!SDL_GetDisplayBounds(SDL_GetDisplayForWindow(app_.window), &bounds)) return;
+  if (!gfx::fullscreen_wrong(w, h, bounds.w, bounds.h, pw, ph, ow, oh)) return;
+  log_window_sizes("full screen, not covering the display");
+  if (fullscreen_redone_) return;  // Once: never back and forth.
+  fullscreen_redone_ = true;
+  log::warning("window", "full screen did not cover the display; made full screen once more");
+  SDL_SetWindowFullscreen(app_.window, false);
+  SDL_SyncWindow(app_.window);
+  SDL_SetWindowFullscreen(app_.window, true);
+  SDL_SyncWindow(app_.window);
+  enlarged_stale_ = {true, true};
+  log_window_sizes("full screen once more");
+}
+
 bool GameScreen::frame() {
   ++frames_run_;
+  check_fullscreen();
   view_ = FrameView::of(*console_, frames_run_);
   update_music();
   play_sound();
@@ -1619,6 +1672,13 @@ bool GameScreen::handle_events() {
         break;
       case SDL_EVENT_WINDOW_RESIZED:
         log::writef(log::Level::Debug, "window", "%d by %d", event.window.data1, event.window.data2);
+        break;
+      case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        // The first only, in the log as Info: the sizes after it.
+        if (!resize_logged_) {
+          resize_logged_ = true;
+          log_window_sizes("after the first resize");
+        }
         break;
       default:
         break;
