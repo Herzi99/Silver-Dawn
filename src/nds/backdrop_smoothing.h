@@ -16,6 +16,12 @@
 // texel to a pixel, and keep the setting "Textures in 3D scenes", as do the
 // HUD and the menus drawn in 3D (polygons without perspective).
 //
+// The pictures behind the 3D scene that are 2D (a battle's sky and land, a
+// field's far view: a background layer under the 3D layer) are smoothed
+// where the screens are put together (app/shaders/compose.frag,
+// backdrop()), between the DS's pixels; the layers over the 3D (text, the
+// HUD, menus) stay sharp.
+//
 // The work is done on a thread of its own (BackdropSmoother), so that a
 // scene comes in without a pause: the texture is drawn as it is until its
 // larger picture is ready, a few frames later. What is made is kept by the
@@ -60,7 +66,7 @@ inline constexpr double kScreen = 256.0 * 192.0;
 // kMagnified DS pixels a texel. Textures of fewer than kSmallest texels
 // (dots, gradients, small effects) are not.
 inline constexpr double kTiled = 1.6, kTiledCover = 0.05;
-inline constexpr double kMagnified = 4.0, kMagnifiedCover = 0.02;
+inline constexpr double kMagnified = 2.5, kMagnifiedCover = 0.02;
 inline constexpr int kSmallest = 32 * 32;
 bool looks_like_backdrop(const Use& use, int width, int height);
 

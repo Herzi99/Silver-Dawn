@@ -1680,6 +1680,9 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
     uniforms.edge[1] = static_cast<std::uint32_t>(kScreenHeight * scale_);
     uniforms.edge[3] = 1;
   }
+  // Silver Dawn, smoothed backgrounds: on a screen above 1x, the 2D under
+  // the 3D layer between the DS's pixels (shaders/compose.frag, backdrop()).
+  uniforms.edge[2] = smooth_backdrops_ && scale_ > 1 && given_uniforms.options[0] < 0.5f ? 1u : 0u;
   // MSAA: u_coverage holds how much of each pixel opaque polygons cover.
   uniforms.outline[1] = covered_now_ ? 1u : 0u;
   // Above the DS's resolution, outlines where the scene is put in, as

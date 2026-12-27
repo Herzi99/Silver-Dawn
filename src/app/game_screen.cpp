@@ -463,6 +463,7 @@ void GameScreen::apply_settings(bool first) {
     const bool backdrops = s.toggle(ui::key::kSmoothBackdrops);
     for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
       r->smooth_backdrops.store(backdrops);
+    hardware_.set_smooth_backdrops(backdrops);
   }
   console_->polygon_renderer().set_threads(
       ui::worker_threads(s, static_cast<unsigned>(std::max(SDL_GetNumLogicalCPUCores(), 1))));
