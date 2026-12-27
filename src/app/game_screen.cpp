@@ -1500,6 +1500,13 @@ bool GameScreen::handle_events() {
     scripted_menu_pictures_ = 10;
     log::info("game", "the menu is opened, for a test");
   }
+  // For tests: the Screenshot hotkey pressed at this frame (SD_SCREENSHOT_AT).
+  if (!screenshot_tested_)
+    if (const char* e = std::getenv("SD_SCREENSHOT_AT"); e != nullptr && view_.frame >= std::strtoull(e, nullptr, 10)) {
+      screenshot_tested_ = true;
+      window_hotkey(ui::Hotkey::Screenshot);
+      log::info("game", "the Screenshot hotkey is pressed, for a test");
+    }
   if (practice_wanted_.load() && std::getenv("SD_PRACTICE") != nullptr) {
     // For tests: the choice given (enemy,count,strength) in place of the
     // window, which waits for the player.

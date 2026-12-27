@@ -723,7 +723,7 @@ class GameScreen {
   // Debug (launcher, Debug page; debug/frame_stepper.h).
   frame_log::FrameStepper stepper_;
   bool pause_step_ = false, overlay_allowed_ = false, overlay_shown_ = false, capture_hotkey_ = false;
-  bool capture_asked_ = false, screenshot_asked_ = false;
+  bool capture_asked_ = false, screenshot_asked_ = false, screenshot_tested_ = false;
   std::filesystem::path capture_row_pending_;  // Written by log_frame() once the row is there.
   struct DebugKey {
     ui::Hotkey hotkey;
