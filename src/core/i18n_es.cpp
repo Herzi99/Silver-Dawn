@@ -985,6 +985,8 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "Pantalla completa"},
       {"Starts full screen; F11 switches it.",
        "Inicia en pantalla completa; F11 lo cambia."},
+      {"Screenshot",
+       "Captura de pantalla"},
       {"Scaling",
        "Escalado"},
       {"Scales the screens by whole numbers, or to fill the window.",
@@ -1865,6 +1867,17 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "sin partida guardada"},
       {"{1}/{2}/{0}, {3}:{4}",
        "{2}/{1}/{0}, {3}:{4}"},
+      // Bildschirmfotos (Taste Screenshot)
+      {"Open the screenshots folder",
+       "Abrir la carpeta de capturas"},
+      {"Picture saved",
+       "Imagen guardada"},
+      {"Screenshots",
+       "Capturas de pantalla"},
+      {"Screenshots folder",
+       "Carpeta de capturas"},
+      {"The pictures the Screenshot key takes (F4 unless bound otherwise): PNG files with the date and time in their names.",
+       "Las imágenes que toma la tecla de captura (F4 si no se asigna otra): archivos PNG con la fecha y la hora en el nombre."},
   };
   return table;
 }

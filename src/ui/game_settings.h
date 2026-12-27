@@ -149,6 +149,7 @@ enum class Hotkey {
   FullScreen,        // Full screen or a window (Alt+Enter too).
   TopScreenPicture,  // The top screen's picture in the corner, on or off.
   Scaling,           // Whole-number scaling or filling the window.
+  Screenshot,        // The picture shown now, as a PNG in the screenshots folder.
   // Fast forward: the game at its own speed, twice or three times as fast;
   // the speed stays until another is chosen.
   SpeedNormal,
@@ -183,6 +184,16 @@ std::vector<input::Binding> controller_bindings(const platform::Settings& settin
 // The key or controller button bound to a hotkey, as SDL names it; empty
 // for none.
 std::string hotkey_binding(const platform::Settings& settings, Hotkey hotkey, bool keyboard);
+
+// Where the Screenshot hotkey keeps its pictures: "screenshots" in the user
+// data folder.
+inline std::filesystem::path screenshot_folder(const std::filesystem::path& user_data) {
+  return user_data / "screenshots";
+}
+// The file name of a picture the Screenshot hotkey keeps, from the local date
+// and time it was taken ("Silver Dawn 2026-12-27 19-13-33.png"); `number`
+// above 1 for a second one in the same second ("... (2).png").
+std::string screenshot_file_name(int year, int month, int day, int hour, int minute, int second, int number = 1);
 // What the BottomScreenOnly hotkey sets, in order: to the touch screen
 // alone, remembering the arrangement before; or from it, back to that one.
 std::vector<std::pair<std::string, std::string>> bottom_screen_switch(const platform::Settings& settings);

@@ -45,6 +45,7 @@ constexpr ImGuiWindowFlags kWholeWindow = ImGuiWindowFlags_NoDecoration | ImGuiW
 Launcher::Launcher(App& app) : app_(app) {
   look_ = menu::Look{&skin_, app_.renderer, &app_.gui};
   book_.set_music_folder(music_folder(app_.user_data));
+  if (!app_.user_data.empty()) book_.set_screenshot_folder(ui::screenshot_folder(app_.user_data));
   book_.set_app(&app_);
   book_.set_music_pack(&music_, music_pack_link(), app_.user_data);
   if (!app_.user_data.empty()) library_ = game_library_path(app_.user_data);

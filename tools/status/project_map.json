@@ -420,7 +420,7 @@
     {
       "part": "input",
       "status": "done",
-      "now": "Keyboard, any number of controllers, the mouse as the stylus. Keys and buttons can be bound in Settings, Controls, also those of full screen (F11), the top screen's picture (F10) and scaling (F12). The mouse wheel opens the game's own menu on the field and turns its pages. On the field the left stick walks in any direction, at any pace from a walk to a run, and climbs ladders up and down (a stick near straight up or down climbs, and does not slide past)."
+      "now": "Keyboard, any number of controllers, the mouse as the stylus. Keys and buttons can be bound in Settings, Controls, also those of full screen (F11), the top screen's picture (F10), scaling (F12) and screenshots (F4, as PNG files in the user data folder's `screenshots`). The mouse wheel opens the game's own menu on the field and turns its pages. On the field the left stick walks in any direction, at any pace from a walk to a run, and climbs ladders up and down (a stick near straight up or down climbs, and does not slide past)."
     },
     {
       "part": "ui, app",
