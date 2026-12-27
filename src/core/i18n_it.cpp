@@ -1785,6 +1785,27 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Riduci le animazioni"},
       {"Shows the launcher and the menus without movement: switches, pages and menus change at once, or fade, instead of sliding and growing. Automatic: as Windows is set (Animation effects); elsewhere off.",
        "Mostra il launcher e i menu senza movimento: interruttori, pagine e menu cambiano subito, o in dissolvenza, invece di scorrere e crescere. Automatico: come è impostato Windows (Effetti di animazione); altrove disattivato."},
+      // Handhelds und langsame PCs (ui/recommended_settings.h)
+      {"Change these settings? {0}",
+       "Cambiare queste impostazioni? {0}"},
+      {"Close",
+       "Chiudi"},
+      {"Lighter settings taken.",
+       "Impostazioni più leggere applicate."},
+      {"Lighter settings taken; the worker threads follow at the next start.",
+       "Impostazioni più leggere applicate; i thread di lavoro seguono al prossimo avvio."},
+      {"Use lighter settings",
+       "Usa impostazioni più leggere"},
+      {"Arrows or d-pad: choose. Enter or A: confirm. Escape or B: close.",
+       "Frecce o croce direzionale: scegli. Invio o A: conferma. Esc o B: chiudi."},
+      {"Escape or the Guide button of a controller: choose without the mouse.",
+       "Esc o il tasto Guide di un controller: scegli senza mouse."},
+      {"Your PC cannot quite keep the game at full speed, so the music is stretched.",
+       "Il tuo PC non riesce a mantenere del tutto la piena velocità del gioco, perciò la musica viene allungata."},
+      {"Hint when the game runs slowly",
+       "Avviso quando il gioco è lento"},
+      {"Tells once a game, after half a minute below full speed, that this computer cannot quite keep the game at full speed (its music is then stretched), and offers lighter settings.",
+       "Avvisa una volta per partita, dopo mezzo minuto sotto la piena velocità, che questo computer non riesce del tutto a mantenere il gioco a piena velocità (la musica viene allora allungata), e propone impostazioni più leggere."},
   };
   return table;
 }

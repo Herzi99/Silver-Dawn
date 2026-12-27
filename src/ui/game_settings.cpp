@@ -140,6 +140,10 @@ std::vector<SettingDef> game_setting_definitions() {
                         kScreenFrameRateByDefault ? "screen" : "original"));
   defs.push_back(toggle(key::kVsync, "Graphics", "Wait for the screen's refresh",
                         "Shows each picture when the screen refreshes, without tearing.", true));
+  defs.push_back(toggle(key::kSlowHint, "Graphics", "Hint when the game runs slowly",
+                        "Tells once a game, after half a minute below full speed, that this computer cannot quite "
+                        "keep the game at full speed (its music is then stretched), and offers lighter settings.",
+                        true));
   // Once a toggle: an older file's "on" is 16:9.
   // Silver Dawn: Automatic by default, as wide as the window lets it be.
   SettingDef wide = choice(key::kWidescreen, "Graphics", "Widescreen (3D)",

@@ -57,6 +57,9 @@ inline constexpr std::string_view kWidescreen = "graphics.widescreen";
 inline constexpr std::string_view kFrameRate = "graphics.frame_rate";
 inline constexpr std::string_view kWidescreenHud = "graphics.widescreen_hud";
 inline constexpr std::string_view kWorkerThreads = "graphics.worker_threads";
+// Whether the game tells, once a run, that the computer cannot keep it at
+// full speed, and offers the light settings (ui::recommended::SlowHint).
+inline constexpr std::string_view kSlowHint = "graphics.slow_hint";
 inline constexpr std::string_view kSound = "sound.enabled";
 inline constexpr std::string_view kVolume = "sound.volume";
 inline constexpr std::string_view kSoundQuality = "sound.quality";

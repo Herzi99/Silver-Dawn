@@ -1794,6 +1794,27 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "Réduire les animations"},
       {"Shows the launcher and the menus without movement: switches, pages and menus change at once, or fade, instead of sliding and growing. Automatic: as Windows is set (Animation effects); elsewhere off.",
        "Affiche le lanceur et les menus sans mouvement : interrupteurs, pages et menus changent aussitôt, ou en fondu, au lieu de glisser et de grandir. Automatique : comme Windows est réglé (Effets d'animation) ; ailleurs désactivé."},
+      // Handhelds und langsame PCs (ui/recommended_settings.h)
+      {"Change these settings? {0}",
+       "Changer ces paramètres ? {0}"},
+      {"Close",
+       "Fermer"},
+      {"Lighter settings taken.",
+       "Paramètres plus légers appliqués."},
+      {"Lighter settings taken; the worker threads follow at the next start.",
+       "Paramètres plus légers appliqués ; les threads de travail suivent au prochain démarrage."},
+      {"Use lighter settings",
+       "Utiliser des paramètres plus légers"},
+      {"Arrows or d-pad: choose. Enter or A: confirm. Escape or B: close.",
+       "Flèches ou croix directionnelle : choisir. Entrée ou A : valider. Échap ou B : fermer."},
+      {"Escape or the Guide button of a controller: choose without the mouse.",
+       "Échap ou la touche Guide d'une manette : choisir sans la souris."},
+      {"Your PC cannot quite keep the game at full speed, so the music is stretched.",
+       "Ton PC n'arrive pas tout à fait à tenir la pleine vitesse du jeu, la musique est donc étirée."},
+      {"Hint when the game runs slowly",
+       "Avertir quand le jeu est lent"},
+      {"Tells once a game, after half a minute below full speed, that this computer cannot quite keep the game at full speed (its music is then stretched), and offers lighter settings.",
+       "Indique une fois par partie, après une demi-minute sous la pleine vitesse, que cet ordinateur n'arrive pas tout à fait à tenir le jeu à pleine vitesse (sa musique est alors étirée), et propose des paramètres plus légers."},
   };
   return table;
 }
