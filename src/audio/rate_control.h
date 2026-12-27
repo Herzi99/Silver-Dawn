@@ -25,10 +25,16 @@
 //   forgotten and the speed is 1 at once; the queue may run dry, and the
 //   device waits for it to fill again (app/audio_out). So is a pause
 //   (reset()).
+// - A queue run empty though no frame was late by a stall (an underrun:
+//   frames came in bunches, the device's own buffer larger than thought)
+//   makes the target a half larger, up to kLargestTarget times the first,
+//   so that it does not happen again and again; heard as a short gap each
+//   time, which a player can take for the music slowing down.
 //
 // No device here: the caller asks and passes the answer on (app/audio_out).
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <deque>
 
@@ -48,9 +54,24 @@ class RateControl {
   static constexpr double kRecent = 0.1;     // Seconds at the rate that tell the game is at speed again.
   static constexpr double kSmoothing = 0.1;  // Seconds the speed takes to move most of the way.
   static constexpr double kStall = 0.1;      // A gap between frames longer than this is a stall.
+  static constexpr std::size_t kLargestTarget = 2;  // The target grows to at most this many times the first.
 
   // `target`: the frames the device should have queued.
-  explicit RateControl(std::size_t target) : target_(target) {}
+  explicit RateControl(std::size_t target) : target_(target), first_target_(target) {}
+
+  // The device ran empty (an underrun), with `seconds` since the frame
+  // before: unless after a stall, the target a half larger (up to
+  // kLargestTarget times the first). Returns whether it grew.
+  bool ran_empty(double seconds) {
+    ++underruns_;
+    if (seconds > kStall || target_ >= first_target_ * kLargestTarget) return false;
+    target_ = std::min(target_ + first_target_ / 2, first_target_ * kLargestTarget);
+    return true;
+  }
+  // The frames the device is kept ahead by now.
+  std::size_t target() const { return target_; }
+  // The times the device ran empty.
+  std::size_t underruns() const { return underruns_; }
 
   // A frame of sound: the frames the device had queued before it, how many
   // it brings, and the seconds since the frame before. The speed to play
@@ -78,7 +99,8 @@ class RateControl {
   }
 
  private:
-  std::size_t target_;
+  std::size_t target_, first_target_;
+  std::size_t underruns_ = 0;
   double supply_ = 1, speed_ = 1;
   double stretch_ = 1;   // The speed sound is stretched to (1: not).
   double stretched_ = 1;  // stretch_, smoothed as speed_ is.

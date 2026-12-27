@@ -673,3 +673,23 @@ TEST(music_replacer_follows_the_sequence_it_replaces) {
   frame();
   CHECK(music.take_failed() == 4u && music.take_failed() == 0 && mixer.voices() == 0);
 }
+
+TEST(rate_control_keeps_more_queued_after_the_device_ran_empty) {
+  using bd::audio::RateControl;
+  RateControl rate(Mixer::kTargetQueued);
+  // After a stall: counted, the target as it was.
+  CHECK(!rate.ran_empty(0.3) && rate.target() == Mixer::kTargetQueued && rate.underruns() == 1);
+  // Frames in time but the device empty: a half more each time, up to twice.
+  CHECK(rate.ran_empty(0.016) && rate.target() == Mixer::kTargetQueued * 3 / 2);
+  CHECK(rate.ran_empty(0.016) && rate.target() == Mixer::kTargetQueued * RateControl::kLargestTarget);
+  CHECK(!rate.ran_empty(0.016) && rate.target() == Mixer::kTargetQueued * RateControl::kLargestTarget);
+  CHECK(rate.underruns() == 4);
+  // A pause keeps what was learnt.
+  rate.reset();
+  CHECK(rate.target() == Mixer::kTargetQueued * RateControl::kLargestTarget);
+  // At the console's speed the queue then settles near the larger target.
+  Device device{static_cast<double>(rate.target())};
+  const Played p = play_for(rate, device, 59.8261, 30);
+  CHECK(p.empty == 0 && p.slowest > 0.99 && p.fastest < 1.01);
+  CHECK(p.lowest > rate.target() * 0.5 && p.highest < rate.target() * 1.5);
+}

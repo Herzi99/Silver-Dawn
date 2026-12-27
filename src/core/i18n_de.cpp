@@ -1107,8 +1107,13 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Prozessor"},
       {"3D resolution",
        "3D-Auflösung"},
-      {"Sets how many times the DS's resolution the graphics hardware draws 3D scenes at.",
-       "Legt fest, mit dem Wievielfachen der DS-Auflösung die Grafikkarte 3D-Szenen zeichnet."},
+      {"Sets how many times the DS's resolution the graphics hardware draws 3D scenes at. To fit the window,"
+       " the default, follows the window's size. Where the game runs too slowly, Silver Dawn may lower it a "
+       "step; a step that does not make the game faster is taken back. A value you choose is never changed.",
+       "Legt fest, mit dem Wievielfachen der DS-Auflösung die Grafikkarte 3D-Szenen zeichnet. Passend zum Fe"
+       "nster, die Voreinstellung, richtet sich nach der Fenstergröße. Läuft das Spiel zu langsam, kann Silv"
+       "er Dawn sie eine Stufe senken; eine Stufe, die das Spiel nicht schneller macht, wird zurückgenommen."
+       " Ein Wert, den du wählst, wird nie geändert."},
       {"1x (256 by 192)",
        "1x (256 mal 192)"},
       {"8x (2048 by 1536)",

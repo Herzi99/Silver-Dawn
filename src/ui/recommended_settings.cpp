@@ -183,6 +183,25 @@ bool due(const platform::Settings& settings) { return settings.number(key::kReco
 
 std::vector<Recommendation> apply_at_start(platform::Settings& settings, const Machine& machine) {
   std::vector<Recommendation> changed;
+  const long long was = settings.number(key::kRecommended);
+  // A 3D resolution StepDown lowered (in the program's list, not the
+  // default): To fit the window again, once (kResolution3dBackVersion).
+  if (was < kResolution3dBackVersion && !settings.overridden(key::k3DResolution) &&
+      !settings.is_default(key::k3DResolution)) {
+    const std::vector<std::string> mine = set_by_program(settings);
+    if (std::find(mine.begin(), mine.end(), key::k3DResolution) != mine.end()) {
+      const std::string lowered = settings.value(key::k3DResolution);
+      settings.reset(key::k3DResolution);
+      changed.push_back({std::string(key::k3DResolution), settings.value(key::k3DResolution),
+                         "To fit the window again, in place of " + lowered + "x, which the program had set"});
+    }
+  }
+  // The recommendations themselves are as at the version before: nothing
+  // else taken anew (a setting StepDown lowered stays lowered).
+  if (was >= kRecommendationsVersion) {
+    if (!settings.overridden(key::kRecommended)) (void)settings.set(key::kRecommended, std::to_string(kVersion));
+    return changed;
+  }
   const auto note = [&](std::string_view k, const std::string& why) {
     changed.erase(std::remove_if(changed.begin(), changed.end(), [&](const Recommendation& r) { return r.key == k; }),
                   changed.end());
@@ -253,9 +272,34 @@ std::vector<Recommendation> StepDown::second(platform::Settings& settings, doubl
     --settle_;
     return changed;
   }
-  slow_ = frames < kSlowBelow ? slow_ + 1 : 0;
+  // A lowered resolution, judged over the seconds after it settled.
+  if (judging_) {
+    judged_frames_ += frames;
+    if (++judged_seconds_ < kSlowSeconds) return changed;
+    judging_ = false;
+    const double after = judged_frames_ / judged_seconds_;
+    if (after < kSlowBelow && after < frames_before_ + kHelped && programs(settings, key::k3DResolution) &&
+        settings.value(key::k3DResolution) == lowered_to_ && settings.set(key::k3DResolution, before_).ok()) {
+      mark_set_by_program(settings, key::k3DResolution);
+      resolution_done_ = true;
+      changed.push_back({std::string(key::k3DResolution), before_,
+                         text("the lower 3D resolution did not make the game faster (%.1f frames a second before, "
+                              "%.1f after): taken back",
+                              frames_before_, after)});
+      settle_ = kSettleSeconds;
+      skip();
+      return changed;
+    }
+  }
+  if (frames < kSlowBelow) {
+    ++slow_;
+    slow_frames_ += frames;
+  } else {
+    skip();
+  }
   if (slow_ < kSlowSeconds) return changed;
-  slow_ = 0;
+  const double slow_mean = slow_frames_ / slow_;
+  skip();
   const std::string why = text("the game ran at %.0f frames a second", frames);
   const auto lower = [&](std::string_view k, const std::string& value, const std::string& reason) {
     if (!programs(settings, k) || settings.value(k) == value || !settings.set(k, value).ok()) return;
@@ -265,12 +309,21 @@ std::vector<Recommendation> StepDown::second(platform::Settings& settings, doubl
   // First the extras.
   lower(key::kFrameRate, "original", why + ": the 3D at the game's own rate");
   lower(key::kAntiAliasing, "off", why + ": no MSAA");
-  if (changed.empty() && programs(settings, key::k3DResolution)) {
-    // Then the resolution, a step at a time, down to 2x.
+  if (changed.empty() && !resolution_done_ && programs(settings, key::k3DResolution)) {
+    // Then the resolution, a step at a time, down to 2x; each step judged
+    // (above), and taken back where it did not help.
     const std::string now = settings.value(key::k3DResolution);
     const int in_use = now == "auto" ? scale : std::atoi(now.c_str());
     const int next = now == "auto" ? std::min(in_use - 1, 3) : in_use - 1;
     if (next >= 2) lower(key::k3DResolution, std::to_string(next), why + text(": 3D at %.0fx", next));
+    if (!changed.empty()) {
+      judging_ = true;
+      before_ = now;
+      lowered_to_ = std::to_string(next);
+      frames_before_ = slow_mean;
+      judged_frames_ = 0;
+      judged_seconds_ = 0;
+    }
   }
   if (!changed.empty()) settle_ = kSettleSeconds;
   return changed;

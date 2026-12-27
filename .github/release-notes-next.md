@@ -1,9 +1,9 @@
 ## What's new
 
-- **A livelier launcher:** the column's highlight glides from button to button, buttons light up under the pointer and give way when clicked, and pages and settings chapters glide in softly. Prefer less movement? Settings, Program, Reduce animations: Off (default), On, or Automatic (follows Windows' animation effects).
-- **Silver Dusk 0.2.11 included:** gentle animations in the builder and editors, and deleting is one click again (undo brings it back).
-- **Psynergy wheel:** if it does not open on a right click, the log now says why (for example because the game's menu is open).
-- **What's new window:** after this update the launcher shows everything since the big US update in one list.
+- Full screen at the first start: the picture now fills the screen right away; you no longer need to switch full screen off and on again (F11).
+- The 3D resolution stays at To fit the window (the default) unless lowering it really helps: when the game runs too slowly, Silver Dawn lowers it a step, and now takes that step back if the game does not get faster. If Silver Dawn had lowered it for you (for example to 2x), it is set back to To fit the window once; a value you chose yourself is kept.
+- The music keeps a steadier pace: if the sound ever runs out because frames come late, Silver Dawn keeps a little more sound ready so it does not happen again.
+- The log now says how fast the game's sound played over each minute and how often it ran out, so a report about the music can be checked.
 
 Works the same with the European (BO5P) and the American (BO5E) ROM.
 
@@ -11,9 +11,9 @@ Works the same with the European (BO5P) and the American (BO5E) ROM.
 
 ## Was ist neu
 
-- **Lebendigerer Launcher:** Die Auswahl in der Spalte gleitet von Knopf zu Knopf, Knöpfe leuchten unter der Maus auf und geben beim Klicken nach, Seiten und Einstellungs-Kapitel gleiten weich herein. Lieber weniger Bewegung? Einstellungen, Programm, Animationen verringern: Aus (Standard), An oder Automatisch (folgt den Animationseffekten von Windows).
-- **Silver Dusk 0.2.11 dabei:** sanfte Animationen in Baukasten und Editoren, und Löschen geht wieder mit einem Klick (Rückgängig holt es zurück).
-- **Psynergie-Rad:** Geht es mit einem Rechtsklick nicht auf, steht jetzt im Protokoll, warum (etwa weil das Menü des Spiels offen ist).
-- **Fenster „Neu in dieser Version“:** Nach diesem Update zeigt der Launcher alles seit dem großen US-Update in einer Liste.
+- Vollbild beim ersten Start: Das Bild füllt den Bildschirm jetzt sofort; Vollbild aus- und wieder einschalten (F11) ist nicht mehr nötig.
+- Die 3D-Auflösung bleibt auf Passend zum Fenster (Voreinstellung), wenn Senken nicht wirklich hilft: Läuft das Spiel zu langsam, senkt Silver Dawn sie eine Stufe und nimmt diese Stufe jetzt zurück, wenn das Spiel dadurch nicht schneller wird. Hatte Silver Dawn sie bei dir gesenkt (etwa auf 2x), steht sie einmalig wieder auf Passend zum Fenster; einen Wert, den du selbst gewählt hast, behält sie.
+- Die Musik hält ihr Tempo besser: Reißt der Ton ab, weil Bilder zu spät kommen, hält Silver Dawn etwas mehr Ton bereit, damit es nicht wieder passiert.
+- Das Protokoll sagt jetzt für jede Minute, wie schnell der Ton des Spiels lief und wie oft er abriss, damit sich eine Meldung zur Musik prüfen lässt.
 
 Funktioniert gleich mit der europäischen (BO5P) und der amerikanischen (BO5E) ROM.

@@ -960,6 +960,9 @@ int run(CommandLine& cl, int argc, char** argv) {
           if (choice.kind == app::LauncherChoice::Quit) break;
           source = choice.rom;
           SDL_SetWindowResizable(a.window, true);
+          // The launcher's fixed size and style settled before the game
+          // makes the window full screen.
+          SDL_SyncWindow(a.window);
         }
         const Played played = play(a, source, from_launcher);
         status = played.status;
