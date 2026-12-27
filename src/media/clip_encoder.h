@@ -59,7 +59,9 @@ class ClipEncoder {
   ClipSize size() const;
 
   // Hands a picture over; false if it was left out (the encoder behind).
-  bool add_picture(ClipPicture&& picture);
+  // With `wait`, waits for room instead (up to a few seconds): for a clip
+  // that runs by the game's own clock, which may wait.
+  bool add_picture(ClipPicture&& picture, bool wait = false);
   // A buffer of an earlier picture, to take the next into.
   std::vector<std::uint8_t> spare_pixels();
   // Sound, placed already: `frames` samples of both channels, the next of

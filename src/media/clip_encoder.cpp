@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <deque>
@@ -44,6 +45,7 @@ struct ClipEncoder::Impl {
 
   mutable std::mutex mutex;
   std::condition_variable wake;
+  std::condition_variable room;  // A picture was taken from the queue.
   std::deque<ClipPicture> pictures;
   std::vector<std::vector<std::uint8_t>> spares;
   std::vector<float> sound;  // Waiting to be encoded.
@@ -160,6 +162,7 @@ struct ClipEncoder::Impl {
           picture = std::move(pictures.front());
           pictures.pop_front();
           have_picture = true;
+          room.notify_all();
         }
         pending.insert(pending.end(), sound.begin(), sound.end());
         sound.clear();
@@ -258,10 +261,13 @@ bool ClipEncoder::running() const { return impl_ && impl_->running; }
 
 ClipSize ClipEncoder::size() const { return impl_ ? impl_->size : ClipSize{}; }
 
-bool ClipEncoder::add_picture(ClipPicture&& picture) {
+bool ClipEncoder::add_picture(ClipPicture&& picture, bool wait) {
   if (!running()) return false;
   {
-    const std::lock_guard<std::mutex> lock(impl_->mutex);
+    std::unique_lock<std::mutex> lock(impl_->mutex);
+    if (wait)
+      impl_->room.wait_for(lock, std::chrono::seconds(5),
+                           [&] { return impl_->pictures.size() < kQueue || !impl_->failure.empty(); });
     if (impl_->pictures.size() >= kQueue) return false;
     impl_->pictures.push_back(std::move(picture));
   }

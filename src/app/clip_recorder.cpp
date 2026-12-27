@@ -186,16 +186,19 @@ void ClipRecorder::picture(SDL_Renderer* renderer, std::uint64_t game_ns) {
                 static_cast<std::size_t>(p.stride));
   SDL_DestroySurface(read);
   const double cost = static_cast<double>(SDL_GetTicksNS() - before);
-  const std::lock_guard<std::mutex> lock(mutex_);
+  // The rest is the main thread's alone (the game's thread uses only the
+  // encoder's sound and the timeline, under the lock).
   read_ns_ = pictures_ + left_out_ == 0 ? cost : 0.95 * read_ns_ + 0.05 * cost;
   last_ns_ = ns;
-  if (encoder_->add_picture(std::move(p))) {
+  // By the game's clock the game may wait for the encoder, as it waits for
+  // nothing else; by the real one never.
+  if (encoder_->add_picture(std::move(p), start_.game_clock)) {
     ++pictures_;
   } else {
     ++left_out_;
     step_down(ns, "the video's encoder fell behind");
   }
-  if (read_ns_ > kMostReadNs && pictures_ > 30) {
+  if (read_ns_ > kMostReadNs && pictures_ > 30 && !start_.game_clock) {
     step_down(ns, "reading the window back is slow");
     read_ns_ = 0;
   }
