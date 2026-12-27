@@ -238,7 +238,7 @@ std::vector<Recommendation> for_machine(const Machine& machine, const platform::
 
 bool due(const platform::Settings& settings) { return settings.number(key::kRecommended) < kVersion; }
 
-std::vector<Recommendation> apply_at_start(platform::Settings& settings, const Machine& machine) {
+std::vector<Recommendation> apply_at_start(platform::Settings& settings, const Machine& machine, bool fresh) {
   std::vector<Recommendation> changed;
   const long long was = settings.number(key::kRecommended);
   // A 3D resolution StepDown lowered (in the program's list, not the
@@ -312,7 +312,10 @@ std::vector<Recommendation> apply_at_start(platform::Settings& settings, const M
                     changed.end());
       changed.push_back({std::string(k), std::string(value), why});
     };
-    once(key::kFullscreen, "on", "full screen for everybody, once");
+    // Not at the very first start on a desktop: the first start's page asks
+    // (a window is what it suggests there).
+    if (!fresh || !machine.handheld.empty()) once(key::kFullscreen, "on", "full screen for everybody, once");
+    else if (programs(settings, key::kFullscreen)) once(key::kFullscreen, "off", "a window at the first start on a desktop");
     // On a display too narrow for the column (4:3, 5:4), its own
     // recommendation stays.
     const bool narrow = machine.display_width > 0 && machine.display_height > 0 &&
@@ -398,6 +401,58 @@ std::vector<Recommendation> StepDown::second(platform::Settings& settings, doubl
     }
   }
   if (!changed.empty()) settle_ = kSettleSeconds;
+  return changed;
+}
+
+Quality suggested_quality(const Machine& machine) {
+  const bool software_device = machine.device_type == "cpu" || machine.device_type == "virtual";
+  if (!machine.handheld.empty() || software_device || !machine.graphics_hardware ||
+      (machine.vram_bytes != 0 && machine.vram_bytes < (1ull << 30)))
+    return Quality::Fast;
+  if (machine.device_type == "integrated" || (machine.vram_bytes != 0 && machine.vram_bytes < (2ull << 30)))
+    return Quality::Balanced;
+  return Quality::Beautiful;
+}
+
+bool suggested_full_screen(const Machine& machine) { return !machine.handheld.empty(); }
+
+std::vector<Recommendation> apply_quality(platform::Settings& settings, const Machine& machine, Quality quality) {
+  std::vector<Recommendation> want;
+  if (quality == Quality::Fast) {
+    want = light_values(machine);
+  } else {
+    // The recommendations of a computer that is no handheld: the costly
+    // ones as for_machine() has them, the 3D to fit the window.
+    Machine desktop = machine;
+    desktop.handheld.clear();
+    want.push_back({std::string(key::k3DResolution), "auto", "the 3D to fit the window"});
+    want.push_back({std::string(key::kWorkerThreads), "auto", "the game and its pictures on threads of their own"});
+    for (const Recommendation& r : for_machine(desktop, settings))
+      if (r.key == key::kAntiAliasing || r.key == key::kFrameRate) replace(want, r);
+    if (quality == Quality::Balanced) {
+      replace(want, {std::string(key::k3DResolution), "3", "balanced: the 3D at most 3x"});
+      for (Recommendation& r : want)
+        if (r.key == key::kAntiAliasing && (r.value == "msaa4" || r.value == "msaa8")) r = {r.key, "msaa2", "balanced: MSAA 2x"};
+      replace(want, {std::string(key::kFrameRate), "original", "balanced: the 3D at the game's own rate"});
+    }
+  }
+  std::vector<Recommendation> changed;
+  for (const Recommendation& r : want) {
+    if (settings.overridden(r.key) || settings.value(r.key) == r.value || !settings.set(r.key, r.value).ok()) continue;
+    mark_set_by_program(settings, r.key);
+    changed.push_back(r);
+  }
+  return changed;
+}
+
+std::vector<Recommendation> apply_first_start(platform::Settings& settings, const Machine& machine, bool full_screen,
+                                              Quality quality) {
+  std::vector<Recommendation> changed;
+  const std::string value = full_screen ? "on" : "off";
+  if (!settings.overridden(key::kFullscreen) && settings.value(key::kFullscreen) != value &&
+      settings.set(key::kFullscreen, value).ok())
+    changed.push_back({std::string(key::kFullscreen), value, "chosen at the first start"});
+  for (Recommendation& r : apply_quality(settings, machine, quality)) changed.push_back(std::move(r));
   return changed;
 }
 

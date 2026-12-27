@@ -89,13 +89,35 @@ std::vector<Recommendation> for_machine(const Machine& machine, const platform::
 // as they are.
 std::vector<Recommendation> light_profile(const Machine& machine, const platform::Settings& settings);
 
+// The first start's choices (the launcher's page of them): how the game is
+// shown, and how fine its graphics are against how fast they are drawn.
+enum class Quality { Beautiful, Balanced, Fast };
+// What suits the machine: Fast on a handheld, on a graphics device that is
+// a program or has less than 1 GB; Balanced on an integrated one or one with
+// less than 2 GB; else Beautiful.
+Quality suggested_quality(const Machine& machine);
+// Full screen is suggested only on a handheld: never on a desktop.
+bool suggested_full_screen(const Machine& machine);
+// The quality's settings: Beautiful the recommendations (the 3D to fit the
+// window, MSAA and the frame rate as for_machine() has them); Balanced the
+// same with the 3D at most 3x, MSAA at most 2x and the frame rate Original;
+// Fast the light profile. Taken as the program's (StepDown may lower them).
+// Returns what changed.
+std::vector<Recommendation> apply_quality(platform::Settings& settings, const Machine& machine, Quality quality);
+// The page's choices taken: full screen or a window, then the quality.
+std::vector<Recommendation> apply_first_start(platform::Settings& settings, const Machine& machine, bool full_screen,
+                                              Quality quality);
+
 // At a start: whether the recommendations are due (key::kRecommended
 // below kVersion).
 bool due(const platform::Settings& settings);
 // Takes the recommendations for the settings still as the program had them
 // (not overridden for this run), and records that they were taken. Returns
 // those it changed.
-std::vector<Recommendation> apply_at_start(platform::Settings& settings, const Machine& machine);
+// `fresh`: there was no settings file before this start; then a desktop
+// starts in a window (full screen only on a handheld), and the first
+// start's page asks.
+std::vector<Recommendation> apply_at_start(platform::Settings& settings, const Machine& machine, bool fresh = false);
 // The settings book's button: every picture and graphics setting back to
 // its default (but full screen, which F11 switches), then the
 // recommendations. Returns those that differ from the defaults.

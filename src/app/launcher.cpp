@@ -108,6 +108,7 @@ Launcher::Launcher(App& app) : app_(app) {
             : wanted == "setup"    ? Page::Setup
             : wanted == "debug"    ? Page::Debug
             : wanted == "news"     ? Page::WhatsNew
+            : wanted == "first"    ? Page::FirstChoices
                                    : Page::Play;
     if (!app_.options.launcher_file.empty()) rom_asked_ = from_utf8(app_.options.launcher_file);
     // For looking at it: as after an update, with this version's changes.
@@ -131,7 +132,14 @@ Launcher::Launcher(App& app) : app_(app) {
                                                            : "the setup: the game built before cannot be used");
   // After an update: what is new, opened by itself the first time the
   // launcher shows in this run (after the setup, if there is one).
+  if (!setup_) open_first_choices();
   if (!setup_) open_whats_new();
+}
+
+void Launcher::open_first_choices() {
+  if (app_.settings.value(ui::key::kFirstChoices) != "due" || !app_.options.launcher_page.empty()) return;
+  log::info("launcher", "the first start: its choices are asked");
+  page_ = Page::FirstChoices;
 }
 
 void Launcher::open_whats_new() {
@@ -1067,7 +1075,8 @@ void Launcher::draw_setup() {
       log::info("launcher", "the setup is done");
       setup_ = false;
       page_ = Page::Play;
-      open_whats_new();
+      open_first_choices();
+      if (page_ == Page::Play) open_whats_new();
     }
   }
   ImGui::Spacing();
@@ -1245,6 +1254,12 @@ void Launcher::draw_page(LauncherChoice& choice, bool& done) {
   // longer than the window.
   if (page_ == Page::WhatsNew) {
     draw_whats_new();
+    return;
+  }
+  if (page_ == Page::FirstChoices) {
+    ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+    draw_first_choices();
+    ImGui::EndChild();
     return;
   }
   if (page_ == Page::Setup || page_ == Page::Debug) {
@@ -1687,6 +1702,81 @@ void Launcher::draw_update_popup() {
 }
 
 
+void Launcher::draw_first_choices() {
+  using ui::recommended::Quality;
+  const float em = ImGui::GetFontSize();
+  if (!first_chosen_ready_) {
+    // Preselected for this computer: a window on a desktop (full screen
+    // only on a handheld), the quality by its graphics device.
+    const ui::Machine& machine = app_.machine();
+    first_full_screen_ = ui::recommended::suggested_full_screen(machine);
+    first_quality_ = static_cast<int>(ui::recommended::suggested_quality(machine));
+    first_chosen_ready_ = true;
+    log::info("launcher", std::string("the first choices suggested: ") + (first_full_screen_ ? "full screen" : "a window") +
+                              ", quality " + std::to_string(first_quality_) +
+                              (machine.handheld.empty() ? std::string() : ", a handheld: " + machine.handheld));
+  }
+  menu::begin_card(look(), menu::Card::Paper);
+  menu::title(look(), "WELCOME");
+  ImGui::PushFont(nullptr, em * 1.45f);
+  menu::label(look(), "How should the game be shown?");
+  ImGui::PopFont();
+  menu::small_text(look(), "Chosen for this computer. Both can be changed later in Settings.");
+  ImGui::Dummy(ImVec2(0, em * 0.4f));
+
+  menu::heading(look(), "Display");
+  menu::begin_glide(look(), "first display");
+  if (menu::choice_button(look(), "Window", !first_full_screen_)) first_full_screen_ = false;
+  explain("The game in a window of its own, beside your other programs. F11 switches to full screen.");
+  ImGui::SameLine();
+  if (menu::choice_button(look(), "Full screen", first_full_screen_)) first_full_screen_ = true;
+  explain("The game fills the screen. F11 switches back to a window.");
+  menu::end_glide();
+  ImGui::Dummy(ImVec2(0, em * 0.4f));
+
+  menu::heading(look(), "Quality");
+  struct Option {
+    Quality quality;
+    const char* label;
+    const char* text;
+  };
+  static constexpr Option kOptions[] = {
+      {Quality::Beautiful, "Beautiful", "Sharp 3D that fits the window, smooth edges and as many pictures as the screen shows."},
+      {Quality::Balanced, "Balanced", "Sharp 3D up to 3 times the DS's, lighter smooth edges, the game's own frame rate."},
+      {Quality::Fast, "Fast", "Light graphics for handhelds and older computers: the game keeps its full speed."}};
+  menu::begin_glide(look(), "first quality");
+  for (const Option& o : kOptions) {
+    if (&o != &kOptions[0]) ImGui::SameLine();
+    if (menu::choice_button(look(), o.label, first_quality_ == static_cast<int>(o.quality)))
+      first_quality_ = static_cast<int>(o.quality);
+    explain(o.text);
+  }
+  menu::end_glide();
+  for (const Option& o : kOptions)
+    if (first_quality_ == static_cast<int>(o.quality)) menu::small_text(look(), o.text);
+  ImGui::Dummy(ImVec2(0, em * 0.6f));
+  const bool go_on = menu::gold_button(look(), "Continue", ImVec2(std::max(em * 11, button_width("Continue") + em * 1.5f), std::floor(em * 2.6f)), false);
+  ImGui::SetItemDefaultFocus();
+  explain("Takes these choices and goes on to the Play page.");
+  menu::end_card(look());
+  if (!go_on) return;
+  const std::vector<ui::Recommendation> taken = ui::recommended::apply_first_start(
+      app_.settings, app_.machine(), first_full_screen_, static_cast<Quality>(first_quality_));
+  std::vector<std::string> keys;
+  for (const ui::Recommendation& r : taken) {
+    log::info("settings", "first choices: " + r.key + " = " + r.value + " (" + r.why + ")");
+    keys.push_back(r.key);
+  }
+  (void)app_.settings.set(ui::key::kFirstChoices, "done");
+  keys.emplace_back(ui::key::kFirstChoices);
+  // Set by the program from the player's choice: it may lower them again
+  // on a slow computer (ui::recommended::StepDown) until the player changes
+  // one in the settings.
+  app_.settings_changed(keys, false);
+  page_ = Page::Play;
+  open_whats_new();
+}
+
 void Launcher::begin_paper(const char* id) {
   const ImVec2 size = ImGui::GetContentRegionAvail();
   if (look() == nullptr) {
@@ -1788,6 +1878,7 @@ std::string Launcher::standing_hint() const {
     case Page::Setup: return i18n::tr("The game is set up from your ROM, and its code then runs natively.");
     case Page::Debug: return i18n::tr("Point at a switch to see what it does.");
     case Page::WhatsNew: return i18n::tr("What changed in this update. Got it takes you on to the game.");
+    case Page::FirstChoices: return i18n::tr("Two choices for this computer; both can be changed later in Settings.");
   }
   return name;
 }

@@ -109,6 +109,11 @@ inline constexpr std::string_view kSetByProgram = "program.set_by_program";
 // Whether the note that the graphics were lowered was shown. Not in the
 // settings book.
 inline constexpr std::string_view kLoweredNoted = "program.lowered_noted";
+// Whether the launcher's page of first choices (window or full screen, the
+// quality) is still to be shown: "due" in a settings file made at this
+// start, "done" once chosen; empty (in a file of before) it is never shown.
+// Not in the settings book.
+inline constexpr std::string_view kFirstChoices = "program.first_choices";
 // The version the last run was (BD_VERSION): after an update, the launcher
 // shows once what is new since it (ui/whats_new.h).
 inline constexpr std::string_view kSeenVersion = "updates.seen_version";

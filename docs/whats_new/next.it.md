@@ -6,6 +6,10 @@
 - PC portatili da gioco: su uno Steam Deck, ROG Ally o Ally X, Legion Go o MSI Claw le impostazioni consigliate sono più leggere (3D a 2x, o 1x con una grafica debole, niente MSAA, frequenza dei fotogrammi Originale, thread di lavoro attivi, schermo intero sullo schermo del dispositivo); il registro nomina il dispositivo trovato. Le impostazioni scelte da te restano come sono.
 - Quando il computer non riesce a mantenere il gioco a piena velocità per mezzo minuto (senza contare l'avanzamento veloce, le pause, i caricamenti e il primo minuto), il gioco lo dice una volta per avvio: la musica viene allora allungata. Il suo pulsante Usa impostazioni più leggere mostra quali impostazioni cambierebbe e le cambia solo dopo il tuo sì, senza riavvio (thread di lavoro al prossimo avvio). Impostazioni, Grafica, Avviso quando il gioco è lento lo disattiva.
 
+## Migliorato
+
+- Primo avvio: una breve pagina dopo l'installazione chiede come mostrare il gioco, in finestra o a schermo intero (la finestra è proposta su un desktop, lo schermo intero solo su un portatile da gioco), e la qualità, Bella, Bilanciata o Veloce (proposta in base alla scheda grafica e al dispositivo trovato). Un desktop non parte più a schermo intero la prima volta. Entrambi si cambiano più tardi nelle Impostazioni; un file di impostazioni esistente non viene mai modificato da questo.
+
 ## Corretto
 
 - Il gruppo non fluttua più in aria dietro al capo sulla Via delle nuvole: lì i compagni non vengono mostrati, e dove il capo salta da una piattaforma all'altra aspettano che torni a camminare a terra. Poi seguono di nuovo come al solito.

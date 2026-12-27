@@ -6,6 +6,10 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 - Handheld PCs: on a Steam Deck, ROG Ally or Ally X, Legion Go or MSI Claw the recommended settings are lighter (3D at 2x, or 1x with a weak graphics device, no MSAA, the frame rate Original, worker threads on, full screen on the handheld's own screen); the log names the device found. Settings you chose stay as they are.
 - When your computer cannot keep the game at full speed for half a minute (not counting fast forward, pauses, loading or the first minute), the game says so once a run: the music is then stretched. Its button Use lighter settings shows which settings it would change and changes them only after you say yes, without a restart (worker threads at the next start). Settings, Graphics, Hint when the game runs slowly turns it off.
 
+## Better
+
+- First start: a short page after the setup asks how the game should be shown, a window or full screen (a window is suggested on a desktop, full screen only on a handheld), and the quality, Beautiful, Balanced or Fast (suggested by the graphics card and the handheld found). A desktop no longer starts in full screen the first time. Both can be changed later in Settings; an existing settings file is never changed by this.
+
 ## Fixed
 
 - The party no longer floats in the air behind the leader in the clouds above the mountain path (Wolkenpfad in the German game): there the companions are not shown, and wherever the leader jumps from platform to platform they wait until it walks on the ground again. They follow again as usual afterwards.
