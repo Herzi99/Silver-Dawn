@@ -66,6 +66,40 @@ void AudioOut::restart() {
   last_ns_ = 0;
 }
 
+// The device ran empty while playing (an underrun): heard as a short gap,
+// which can sound like the music slowing down. The queue's target grows
+// (audio::RateControl::ran_empty); told the first time and then at most
+// every kUnderrunLogEvery, with the count.
+void AudioOut::note_underrun(double seconds, std::uint64_t now) {
+  const bool grew = rate_.ran_empty(seconds);
+  const bool stall = seconds > audio::RateControl::kStall;
+  if (underrun_logged_at_ != 0 && now - underrun_logged_at_ < kUnderrunLogEvery && !grew) return;
+  underrun_logged_at_ = now;
+  log::writef(log::Level::Info, "sound",
+              "the sound ran out %zu times so far (%s); the device is kept %.0f ms ahead%s", rate_.underruns(),
+              stall ? "a frame came late, after a stall" : "frames came late or in bunches",
+              rate_.target() * 1000.0 / Mixer::kRate, grew ? ", more than before" : "");
+}
+
+// The game's sound against the clock: over each kMeterSeconds of play (no
+// stalls), how much of its speed the sound came at, as the music's tempo is
+// heard. Below kSlowTempo, in the log as Info (the game ran behind the
+// console: the music played slower); else as Debug.
+void AudioOut::meter(std::size_t added, double seconds) {
+  if (seconds <= 0 || seconds > audio::RateControl::kStall) return;
+  meter_added_ += static_cast<double>(added);
+  meter_seconds_ += seconds;
+  if (rate_.stretching()) meter_stretched_ += seconds;
+  if (meter_seconds_ < kMeterSeconds) return;
+  const double tempo = meter_added_ / (meter_seconds_ * Mixer::kRate);
+  log::writef(tempo < kSlowTempo ? log::Level::Info : log::Level::Debug, "sound",
+              "over the last %.0f s the game's sound came at %.1f %% of its speed%s; stretched for %.0f s; "
+              "ran out %zu times so far",
+              meter_seconds_, tempo * 100, tempo < kSlowTempo ? " (the game ran behind the console)" : "",
+              meter_stretched_, rate_.underruns());
+  meter_added_ = meter_seconds_ = meter_stretched_ = 0;
+}
+
 void AudioOut::play(const std::vector<float>& samples) {
   if (!on_ || samples.empty()) return;
   const int queued_bytes = SDL_GetAudioStreamQueued(stream_);
@@ -85,6 +119,7 @@ void AudioOut::play(const std::vector<float>& samples) {
   if (playing_ && queued == 0) {
     SDL_PauseAudioStreamDevice(stream_);
     playing_ = false;
+    note_underrun(seconds, now);
   }
   // The speed as two parts: the stretch, made by a longer sound at its own
   // pitch; the rest (at most 1.5 % from 1, not heard) by the rate it plays.
@@ -95,7 +130,8 @@ void AudioOut::play(const std::vector<float>& samples) {
   stretch_.process(samples.data(), added, stretch, stretched_);
   if (!stretched_.empty())
     SDL_PutAudioStreamData(stream_, stretched_.data(), static_cast<int>(stretched_.size() * sizeof(float)));
-  if (!playing_ && queued + stretched_.size() / 2 >= Mixer::kTargetQueued) {
+  meter(added, seconds);
+  if (!playing_ && queued + stretched_.size() / 2 >= rate_.target()) {
     SDL_ResumeAudioStreamDevice(stream_);
     playing_ = true;
   }

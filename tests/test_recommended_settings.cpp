@@ -180,17 +180,69 @@ TEST(step_down_lowers_the_graphics_the_program_set_on_a_slow_computer) {
   CHECK(s.value(key::kAntiAliasing) == "off" && s.value(key::kFrameRate) == "original");
   CHECK(s.value(key::k3DResolution) == "auto");
   // Then, after the settling seconds, the resolution: to 3x from 5x, then 2x,
-  // and no further.
+  // and no further, as long as each step makes the game faster.
+  double fps = 40;
   const auto slow_until_changed = [&](int scale) {
     for (int i = 0; i < 100; ++i)
-      if (!down.second(s, 40, scale).empty()) return true;
+      if (!down.second(s, fps, scale).empty()) return true;
     return false;
   };
   CHECK(slow_until_changed(5) && s.value(key::k3DResolution) == "3");
+  fps = 45;
   CHECK(slow_until_changed(3) && s.value(key::k3DResolution) == "2");
+  fps = 50;
   CHECK(!slow_until_changed(2) && s.value(key::k3DResolution) == "2");
   // The program set them: kept in the file as its own.
   CHECK(recommended::programs(s, key::k3DResolution) && recommended::programs(s, key::kAntiAliasing));
+}
+
+TEST(step_down_takes_back_a_lower_resolution_that_did_not_help) {
+  // A computer slow for another reason (the processor): the game as slow
+  // with less 3D resolution.
+  Settings s(bd::ui::game_setting_definitions());
+  recommended::apply_at_start(s, machine(1920, 1080));
+  CHECK(s.set(key::kAntiAliasing, "off").ok() && s.set(key::kFrameRate, "original").ok());
+  recommended::StepDown down;
+  std::vector<bd::ui::Recommendation> steps;
+  for (int i = 0; i < 200; ++i)
+    for (const bd::ui::Recommendation& r : down.second(s, 55, 5)) steps.push_back(r);
+  // Lowered to 3x, judged, taken back to To fit the window; then left alone.
+  CHECK(steps.size() == 2 && steps[0].value == "3" && steps[1].value == "auto");
+  CHECK(s.value(key::k3DResolution) == "auto");
+}
+
+TEST(a_resolution_the_program_lowered_fits_the_window_again_once) {
+  // A file of version 3: the 3D resolution lowered by the program (2x), the
+  // anti-aliasing too; another file with 2x the player chose.
+  Settings s(bd::ui::game_setting_definitions());
+  recommended::apply_at_start(s, machine(1920, 1080));
+  CHECK(s.set(key::kRecommended, "3").ok() && s.set(key::k3DResolution, "2").ok() &&
+        s.set(key::kAntiAliasing, "off").ok());
+  CHECK(s.set(key::kSetByProgram, s.value(key::kSetByProgram) + ",graphics.resolution_3d").ok());
+  CHECK(recommended::due(s));
+  const std::vector<bd::ui::Recommendation> changed = recommended::apply_at_start(s, machine(1920, 1080));
+  CHECK(s.value(key::k3DResolution) == "auto");
+  CHECK(changed.size() == 1);
+  // What StepDown lowered besides stays lowered; and only once.
+  CHECK(s.value(key::kAntiAliasing) == "off");
+  CHECK(!recommended::due(s));
+  Settings chosen(bd::ui::game_setting_definitions());
+  recommended::apply_at_start(chosen, machine(1920, 1080));
+  CHECK(chosen.set(key::kRecommended, "3").ok() && chosen.set(key::k3DResolution, "2").ok());
+  recommended::chosen_by_player(chosen, {std::string(key::k3DResolution)});
+  recommended::apply_at_start(chosen, machine(1920, 1080));
+  CHECK(chosen.value(key::k3DResolution) == "2");
+}
+
+TEST(full_screen_that_does_not_cover_the_display_is_wrong) {
+  using bd::gfx::fullscreen_wrong;
+  CHECK(!fullscreen_wrong(1920, 1080, 1920, 1080, 2400, 1350, 2400, 1350));
+  CHECK(!fullscreen_wrong(1919, 1080, 1920, 1080, 0, 0, 0, 0));
+  // The launcher's size, left as it was; drawn at an old size.
+  CHECK(fullscreen_wrong(1024, 768, 1920, 1080, 1024, 768, 1024, 768));
+  CHECK(fullscreen_wrong(1920, 1080, 1920, 1080, 1920, 1080, 1024, 768));
+  // Nothing known: right.
+  CHECK(!fullscreen_wrong(0, 0, 1920, 1080, 0, 0, 0, 0));
 }
 
 TEST(step_down_never_changes_what_the_player_chose) {

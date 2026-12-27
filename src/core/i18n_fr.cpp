@@ -1091,8 +1091,13 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "Processeur"},
       {"3D resolution",
        "Résolution 3D"},
-      {"Sets how many times the DS's resolution the graphics hardware draws 3D scenes at.",
-       "Règle à combien de fois la résolution de la DS la carte graphique dessine les scènes 3D."},
+      {"Sets how many times the DS's resolution the graphics hardware draws 3D scenes at. To fit the window,"
+       " the default, follows the window's size. Where the game runs too slowly, Silver Dawn may lower it a "
+       "step; a step that does not make the game faster is taken back. A value you choose is never changed.",
+       "Règle à combien de fois la résolution de la DS la carte graphique dessine les scènes 3D. Adaptée à l"
+       "a fenêtre, le réglage par défaut, suit la taille de la fenêtre. Si le jeu tourne trop lentement, Sil"
+       "ver Dawn peut la baisser d'un cran ; un cran qui ne rend pas le jeu plus rapide est annulé. Une vale"
+       "ur que vous choisissez n'est jamais changée."},
       {"1x (256 by 192)",
        "1x (256 sur 192)"},
       {"8x (2048 by 1536)",

@@ -191,4 +191,11 @@ std::optional<Point> touch_point(const ScreenLayout& layout, double x, double y,
 // where nothing was moved.
 std::optional<Point> wide_touch(double x, double y, const std::vector<TouchMove>& moves);
 
+// Whether a window made full screen is not as it should be: smaller than
+// its display (in the system's units, a pixel or two allowed for rounding),
+// or drawn at another size than it has in pixels (the renderer's output
+// left at an earlier size). Sizes of 0 are not known and count as right.
+bool fullscreen_wrong(int window_w, int window_h, int display_w, int display_h, int pixels_w, int pixels_h,
+                      int output_w, int output_h);
+
 }  // namespace bd::gfx

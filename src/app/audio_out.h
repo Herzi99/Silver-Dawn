@@ -39,7 +39,16 @@ class AudioOut {
   void play(const std::vector<float>& samples);
 
  private:
+  // Every this long at most, an underrun is told in the log again.
+  static constexpr std::uint64_t kUnderrunLogEvery = 10'000'000'000ull;
+  // The sound's speed is measured over this many seconds of play, and told
+  // as Info below kSlowTempo of it.
+  static constexpr double kMeterSeconds = 60;
+  static constexpr double kSlowTempo = 0.98;
+
   bool open();
+  void note_underrun(double seconds, std::uint64_t now);
+  void meter(std::size_t added, double seconds);
 
   SDL_AudioStream* stream_ = nullptr;
   bool tried_ = false;
@@ -51,6 +60,8 @@ class AudioOut {
   std::uint64_t last_ns_ = 0;  // When the frame before came (SDL_GetTicksNS), 0 before any.
   bool told_stretching_ = false;
   int stretch_notes_ = 0;
+  std::uint64_t underrun_logged_at_ = 0;  // SDL_GetTicksNS of the last underrun told; 0 before.
+  double meter_added_ = 0, meter_seconds_ = 0, meter_stretched_ = 0;
 };
 
 }  // namespace bd::app

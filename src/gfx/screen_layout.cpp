@@ -281,4 +281,13 @@ std::vector<RimSide> rim_light(const Rect& screen, const Rect& picture) {
   return sides;
 }
 
+bool fullscreen_wrong(int window_w, int window_h, int display_w, int display_h, int pixels_w, int pixels_h,
+                      int output_w, int output_h) {
+  constexpr int kRounding = 2;
+  if (window_w > 0 && window_h > 0 && display_w > 0 && display_h > 0 &&
+      (window_w + kRounding < display_w || window_h + kRounding < display_h))
+    return true;
+  return pixels_w > 0 && pixels_h > 0 && output_w > 0 && output_h > 0 && (pixels_w != output_w || pixels_h != output_h);
+}
+
 }  // namespace bd::gfx
