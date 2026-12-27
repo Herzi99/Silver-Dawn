@@ -280,6 +280,7 @@ add_library(bd_nds STATIC
   src/nds/keypad.cpp
   src/nds/math_unit.cpp
   src/nds/program.cpp
+  src/nds/save_backups.cpp
   src/nds/save_keeper.cpp
   src/nds/save_memory.cpp
   src/nds/second_processor.cpp

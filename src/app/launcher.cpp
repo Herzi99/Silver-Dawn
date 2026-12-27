@@ -19,6 +19,7 @@
 #include "core/sha256.h"
 #include "game_library_host.h"
 #include "nds/program.h"
+#include "nds/save_backups.h"
 #include "imgui.h"
 #include "platform/paths.h"
 #include "rom/game_id.h"
@@ -111,6 +112,8 @@ Launcher::Launcher(App& app) : app_(app) {
             : wanted == "first"    ? Page::FirstChoices
                                    : Page::Play;
     if (!app_.options.launcher_file.empty()) rom_asked_ = from_utf8(app_.options.launcher_file);
+    // The Play page with its popup of the save's backups open.
+    if (wanted == "backups") backups_asked_ = ImRect(0, 0, 1, 1);
     // For looking at it: as after an update, with this version's changes.
     if (page_ == Page::WhatsNew && !app_.whats_new.plan.show) {
       app_.whats_new.plan = whats_new_view();
@@ -1152,6 +1155,7 @@ void Launcher::draw_dressed(LauncherChoice& choice, bool& done) {
                       hint_.empty() ? standing_hint() : hint_);
   }
   if (page_ == Page::Play) draw_update_popup();
+  if (page_ == Page::Play) draw_backups_popup();
   ImGui::End();
 }
 
@@ -1321,6 +1325,23 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
                               i18n::trf("{0} coins", {std::to_string(save_->coins)}))
                                  .c_str());
   ImGui::EndGroup();
+  // The save's backups, at the card's right.
+  if (rom_check_.ok && !save_path(code_id_).empty()) {
+    const float width = button_width("Backups...");
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowContentRegionMax().x - width));
+    ImGui::BeginDisabled(dialog_open() || building() || rebuilding());
+    if (button("Backups...")) {
+      read_backups();
+      backup_chosen_ = backups_.empty() ? -1 : 0;
+      backup_confirm_ = false;
+      // Opened where the popups are drawn, outside this page's child window.
+      backups_asked_ = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+    }
+    ImGui::EndDisabled();
+    explain("The last ten versions of this game's save, each kept before the game saved over it: one can be "
+            "taken back.");
+  }
   if (menu::end_card(look()))
     hint_ = i18n::tr(save_ ? "Your saved game, as the game's own list of saves shows it."
                            : "Your saved game shows here once the game has saved.");
@@ -1775,6 +1796,152 @@ void Launcher::draw_first_choices() {
   app_.settings_changed(keys, false);
   page_ = Page::Play;
   open_whats_new();
+}
+
+void Launcher::read_backups() {
+  backups_.clear();
+  const std::filesystem::path save = save_path(code_id_);
+  if (save.empty()) return;
+  for (const nds::SaveBackup& backup : nds::list_save_backups(save)) {
+    BackupEntry entry;
+    entry.file = backup.file;
+    const auto two = [](int n) { return (n < 10 ? "0" : "") + std::to_string(n); };
+    entry.when = i18n::trf("{1}/{2}/{0}, {3}:{4}", {std::to_string(backup.time.year), two(backup.time.month),
+                                                    two(backup.time.day), two(backup.time.hour), two(backup.time.minute)});
+    std::ifstream in(backup.file, std::ios::binary);
+    if (in) {
+      const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+      entry.summary = ui::read_save_summary(bytes);
+    }
+    backups_.push_back(std::move(entry));
+  }
+  if (backup_chosen_ >= static_cast<int>(backups_.size())) backup_chosen_ = backups_.empty() ? -1 : 0;
+}
+
+void Launcher::draw_backups_popup() {
+  if (backups_asked_) {
+    read_backups();
+    if (backup_chosen_ < 0 && !backups_.empty()) backup_chosen_ = 0;
+    menu::open_popup("save backups", *backups_asked_);
+    backups_asked_.reset();
+  }
+  if (!ImGui::IsPopupOpen("save backups")) {
+    menu::popup_closed("save backups");
+    return;
+  }
+  const float em = ImGui::GetFontSize();
+  const ImGuiViewport* view = ImGui::GetMainViewport();
+  const ImVec2 padding(em * 1.3f, em * 1.1f);
+  const float width = std::min(view->Size.x * 0.84f, em * 36);
+  ImGui::SetNextWindowPos(view->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, view->Size.y * 0.9f));
+  // A scrollbar only where what it holds did not fit the last frame, as in
+  // draw_update_popup().
+  const ImGuiWindow* last = ImGui::FindWindowByName("save backups");
+  const bool fits = last != nullptr && last->ContentSize.y + padding.y * 2 <= view->Size.y * 0.9f;
+  ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0.0f, 0.0f, 0.0f, 0.45f));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, padding);
+  if (look() != nullptr) {
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, menu::colour::kPaper);
+    ImGui::PushStyleColor(ImGuiCol_Border, menu::colour::kPaperEdge);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, em * 0.8f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, std::max(2.0f, std::floor(em / 6)));
+  }
+  const bool open = menu::begin_popup_modal("save backups", nullptr,
+                                           ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
+                                               (fits ? ImGuiWindowFlags_NoScrollbar : 0));
+  if (look() != nullptr) {
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(2);
+  }
+  ImGui::PopStyleVar();
+  ImGui::PopStyleColor();
+  if (!open) return;
+  menu::begin_card(look(), menu::Card::Inside);
+  menu::title(look(), "BACKUPS");
+  ImGui::PushFont(nullptr, em * 1.3f);
+  menu::label(look(), game_name({rom_, game_code_, code_id_, mod_}).c_str());
+  ImGui::PopFont();
+  note("Before the game saves over your save, the save as it was is kept here: the last ten of this game. Each game "
+       "and each mod has its own.");
+  ImGui::Spacing();
+  const std::filesystem::path save = save_path(code_id_);
+  const bool running = nds::save_in_use(save);
+  bool close = false;
+  if (backups_.empty()) {
+    menu::small_text(look(), "No backups yet: one is kept each time the game saves over your save.");
+  } else if (!backup_confirm_) {
+    // The list, the newest first; it scrolls where the window is small.
+    const float row = em * 1.9f;
+    const float height = std::min(row * static_cast<float>(backups_.size()) + em * 0.4f, view->Size.y * 0.45f);
+    ImGui::BeginChild("backup list", ImVec2(0, height), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+    for (std::size_t i = 0; i < backups_.size(); ++i) {
+      const BackupEntry& entry = backups_[i];
+      std::string detail;
+      if (!entry.summary) detail = i18n::tr("no saved game in it");
+      else
+        detail = entry.summary->name + " · " + i18n::trf("Level {0}", {std::to_string(entry.summary->level)}) + " · " +
+                 i18n::trf("{0} played", {ui::play_time(entry.summary->frames_played)});
+      const std::string id = "##backup" + std::to_string(i);
+      if (menu::list_button(look(), id.c_str(), entry.when, backup_chosen_ == static_cast<int>(i), detail))
+        backup_chosen_ = static_cast<int>(i);
+      if (i == 0) ImGui::SetItemDefaultFocus();
+    }
+    ImGui::EndChild();
+  }
+  ImGui::Spacing();
+  if (running) menu::small_text(look(), "The game is running with this save: close it first to restore a backup.");
+  if (backup_confirm_ && backup_chosen_ >= 0 && backup_chosen_ < static_cast<int>(backups_.size())) {
+    const BackupEntry& entry = backups_[static_cast<std::size_t>(backup_chosen_)];
+    ImGui::PushFont(nullptr, em * 1.1f);
+    menu::label(look(), i18n::trf("Restore the backup of {0}?", {entry.when}).c_str());
+    ImGui::PopFont();
+    note("Your save as it is now is kept as a backup first, so this can be undone.");
+    ImGui::Spacing();
+    ImGui::BeginDisabled(running);
+    const bool yes = button("Yes, restore");
+    ImGui::SetItemDefaultFocus();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (button("Cancel")) backup_confirm_ = false;
+    if (yes) {
+      const nds::BackupTime now = nds::backup_time_now();
+      if (Status status = nds::restore_save_backup(save, entry.file, now); status) {
+        constexpr const char* kRestored = "The backup of {0} is restored; the save of before is kept as a backup.";
+        save_failed_ = false;
+        save_result_ = i18n::trf(kRestored, {entry.when});
+        log::info("launcher", i18n::fill(kRestored, {entry.when}) + " (" + utf8(entry.file) + ")");
+      } else {
+        constexpr const char* kFailed = "The backup could not be restored: {0}.";
+        save_failed_ = true;
+        save_result_ = i18n::trf(kFailed, {status.error().message});
+        log::warning("launcher", i18n::fill(kFailed, {status.error().message}));
+      }
+      read_save(game_code_);
+      games_read_ = false;
+      close = true;
+    }
+  } else {
+    ImGui::BeginDisabled(running || backup_chosen_ < 0);
+    if (button("Restore...")) backup_confirm_ = true;
+    explain("Puts the chosen backup in the place of your save, after asking. Your save as it is now is kept as a "
+            "backup first.");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (button("Close")) close = true;
+    if (backups_.empty()) ImGui::SetItemDefaultFocus();
+  }
+  menu::end_card(look());
+  if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+    if (backup_confirm_) backup_confirm_ = false;
+    else close = true;
+  }
+  if (close) {
+    backup_confirm_ = false;
+    ImGui::CloseCurrentPopup();
+  }
+  menu::end_popup();
 }
 
 void Launcher::begin_paper(const char* id) {

@@ -1287,8 +1287,16 @@ in the game: X, then Left once to the Travel Log, A, a slot, A, then Left to
 The game's save is kept in `saves` in the user data directory, one file for
 each release (`BO5E.sav`, `BO5P.sav` or `BO5J.sav`): the chip's 256 KiB as
 they are, as many emulators keep a DS save. Beside it, `.sav.backup` is the
-save as it was before the last run that changed it. A save file that cannot
-be used is said so at the start and never written over.
+save as it was before the last run that changed it. Each time the file is
+about to be replaced, the save as it was is also copied into
+`saves/backups/<name>/<name> YYYY-MM-DD HH-MM-SS.sav` (one folder for each
+save, so the original and every mod keep their own; the newest ten are kept,
+and one that holds the same as the newest is not copied again:
+`src/nds/save_backups.h`). The launcher's *Backups...* on the Play page lists
+them and restores one, after first copying the save as it is; while a game
+runs with a save, `<name>.sav.in-use` (renewed every ten seconds) keeps a
+launcher from restoring over it. A save file that cannot be used is said so
+at the start and never written over.
 
 ## Performance: threads and where the time goes
 

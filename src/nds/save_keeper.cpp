@@ -1,5 +1,8 @@
 #include "nds/save_keeper.h"
 
+#include "core/log.h"
+#include "nds/save_backups.h"
+
 #include <fstream>
 #include <string>
 #include <system_error>
@@ -21,13 +24,16 @@ std::string text(const std::filesystem::path& path) {
 SaveKeeper::SaveKeeper(SaveMemory& save, std::filesystem::path path) : save_(save), path_(std::move(path)) {}
 
 SaveKeeper::~SaveKeeper() {
-  if (!thread_.joinable()) return;
-  {
-    std::lock_guard<std::mutex> lock(mutex_);
-    stopping_ = true;
+  if (thread_.joinable()) {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      stopping_ = true;
+    }
+    changed_.notify_all();
+    thread_.join();
   }
-  changed_.notify_all();
-  thread_.join();
+  // Every write done: the save is no longer in use.
+  if (marked_) unmark_save_in_use(path_);
 }
 
 std::filesystem::path SaveKeeper::backup_path() const {
@@ -49,7 +55,11 @@ Status SaveKeeper::load() {
     keeping_ = false;
     return Error{ErrorCode::Io, "cannot look for the save file " + text(path_) + ": " + ec.message()};
   }
-  if (!exists) return {};
+  if (!exists) {
+    mark_save_in_use(path_);
+    marked_ = true;
+    return {};
+  }
   const std::uintmax_t size = std::filesystem::file_size(path_, ec);
   if (ec || size != SaveMemory::kSize) {
     keeping_ = false;
@@ -68,10 +78,18 @@ Status SaveKeeper::load() {
     keeping_ = false;
     return status;
   }
+  mark_save_in_use(path_);
+  marked_ = true;
   return {};
 }
 
 Status SaveKeeper::frame() {
+  // The mark that the game runs with this save, renewed now and then.
+  if (keeping_ && ++mark_frames_ >= kMarkFrames) {
+    mark_frames_ = 0;
+    mark_save_in_use(path_);
+    marked_ = true;
+  }
   const std::uint64_t now = edits();
   if (now != seen_edits_) {
     seen_edits_ = now;
@@ -153,6 +171,14 @@ Status SaveKeeper::write_file(const std::vector<std::uint8_t>& contents) {
     if (ec) return Error{ErrorCode::Io, "cannot keep a copy of the save file as " + text(backup_path()) + ": " + ec.message()};
     backed_up_ = true;
   }
+  // The save as it was before this one, among the backups the launcher
+  // offers to restore (save_backups.h). A backup that cannot be taken does
+  // not stop the save.
+  bool taken = false;
+  if (Status status = take_save_backup(path_, backup_time_now(), kSaveBackups, &taken); !status)
+    log::warning("save", "no backup of the save was taken: " + status.error().message);
+  else if (taken)
+    log::info("save", "a backup of the save as it was is kept in " + text(save_backup_folder(path_)));
   std::filesystem::path temporary = path_;
   temporary += ".new";
   {

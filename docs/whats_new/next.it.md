@@ -5,6 +5,7 @@
 
 - PC portatili da gioco: su uno Steam Deck, ROG Ally o Ally X, Legion Go o MSI Claw le impostazioni consigliate sono più leggere (3D a 2x, o 1x con una grafica debole, niente MSAA, frequenza dei fotogrammi Originale, thread di lavoro attivi, schermo intero sullo schermo del dispositivo); il registro nomina il dispositivo trovato. Le impostazioni scelte da te restano come sono.
 - Quando il computer non riesce a mantenere il gioco a piena velocità per mezzo minuto (senza contare l'avanzamento veloce, le pause, i caricamenti e il primo minuto), il gioco lo dice una volta per avvio: la musica viene allora allungata. Il suo pulsante Usa impostazioni più leggere mostra quali impostazioni cambierebbe e le cambia solo dopo il tuo sì, senza riavvio (thread di lavoro al prossimo avvio). Impostazioni, Grafica, Avviso quando il gioco è lento lo disattiva. Esc o il tasto Guide di un controller mette in pausa il gioco e permette di scegliere i suoi pulsanti con le frecce o la croce direzionale (Invio o A conferma, Esc o B chiude).
+- Backup del salvataggio: prima che il gioco sovrascriva il tuo salvataggio, quello vecchio viene tenuto con data e ora. Backup... nella pagina Gioca mostra gli ultimi dieci del gioco scelto (l'originale e ogni mod hanno i propri), con nome, livello e tempo di gioco, e ne ripristina uno dopo una conferma; il salvataggio di quel momento viene prima conservato. Non mentre il gioco è in esecuzione.
 
 ## Migliorato
 

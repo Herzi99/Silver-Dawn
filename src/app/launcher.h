@@ -207,6 +207,11 @@ class Launcher {
   // it is due, once the game is set up.
   void open_first_choices();
   void draw_first_choices();
+  // The popup of the backups of the chosen game's save (nds/save_backups.h):
+  // when each was taken and what it holds, and one restored after the player
+  // has confirmed it. read_backups() reads the list again.
+  void draw_backups_popup();
+  void read_backups();
   // A page on parchment, filling what is left of the current window.
   void begin_paper(const char* id);
   void end_paper();
@@ -352,6 +357,15 @@ class Launcher {
   int first_quality_ = 0;  // ui::recommended::Quality.
   std::string save_result_;
   bool save_failed_ = false;
+  struct BackupEntry {
+    std::filesystem::path file;
+    std::string when;                       // The date and time, as shown.
+    std::optional<ui::SaveSummary> summary; // What it holds, where it can be read.
+  };
+  std::vector<BackupEntry> backups_;
+  int backup_chosen_ = -1;
+  bool backup_confirm_ = false;  // Restoring the chosen one is being confirmed.
+  std::optional<ImRect> backups_asked_;  // The button that asked for the popup, until it is opened.
   std::filesystem::path program_;  // This program, which the library is built for.
   std::optional<std::filesystem::path> builder_;
   FoundTool python_;
