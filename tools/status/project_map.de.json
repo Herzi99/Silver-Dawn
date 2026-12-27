@@ -1,9 +1,9 @@
 {
-  "title": "Projektkarte von Bright Dawn",
+  "title": "Projektkarte von Silver Dawn",
   "artifact": "https://claude.ai/artifact/Gt9rSTaUus5uaPnmhWNwN8",
   "last_change": {
-    "what": "Breitbild-Seiten auf dem Feld und in Menüs: Jeder Hintergrund geht an den Seiten mit eigenem Scrollen, eigener Priorität, eigenen Fenstern und Überblendungen weiter, und Sprites, die über den Bildschirmrand reichen, werden gezeichnet, von der Grafikkarte wie vom Prozessor (--check-2d vergleicht auch die Seiten); ein am Bildschirm festgemachter Hintergrund geht dort weiter, wo das, was der DS herumwickeln würde, einfarbig ist (der Verlauf des Statusbildschirms), sonst zeigt sich der Hintergrund. Der Kasten mit den Werten einer Figur auf dem Statusbildschirm rückt mit ihrem Porträt und den Dschinn-Symbolen an den linken Rand.",
-    "date": "2026-12-11"
+    "what": "Die Gruppe schwebt auf dem Wolkenpfad nicht mehr hinter dem Anführer in der Luft: Dort werden die Begleiter nicht gezeigt, und wo der Anführer von Plattform zu Plattform springt, warten sie, bis er wieder auf dem Boden läuft. Gleich mit der europäischen und der amerikanischen Fassung.",
+    "date": "2026-12-27"
   },
   "statuses": {
     "done": "Funktioniert",
@@ -102,7 +102,7 @@
         "lines": [
           {
             "y": 93,
-            "text": "bis Namenseingabe, 2x"
+            "text": "ganzes Spiel, etwa 2x"
           }
         ]
       },
@@ -117,12 +117,12 @@
         "lines": [
           {
             "y": 157,
-            "text": "nur Menübilder"
+            "text": "Menüs, Dumps, Pakete"
           }
         ]
       },
       {
-        "status": "none",
+        "status": "done",
         "x": 420,
         "y": 120,
         "w": 160,
@@ -132,7 +132,7 @@
         "lines": [
           {
             "y": 157,
-            "text": "Spieldateien ersetzen"
+            "text": "Silver Dusk, .xdelta, Updates"
           }
         ]
       },
@@ -208,11 +208,11 @@
           },
           {
             "y": 402,
-            "text": "Teilweise: Ersatz für den zweiten Prozessor (4 seiner Dienste, der Speicherchip in einer Datei; keine Musiksequenzen),"
+            "text": "Teilweise: Ersatz für den zweiten Prozessor (Modul, Speicherchip in einer Datei, Touch, Ton; Musikspieler nativ; keine Uhr),"
           },
           {
             "y": 420,
-            "text": "Zeit (ein Takt pro Befehl). Das Spiel läuft bis zur Namenseingabe, gebaut oder interpretiert."
+            "text": "Zeit (ein Takt pro Befehl). Gespielt vom Vorspann bis zur ersten Ankunft in Belinsk (mittleres bis spätes Spiel)."
           }
         ]
       },
@@ -232,7 +232,7 @@
         ]
       },
       {
-        "status": "none",
+        "status": "done",
         "x": 350,
         "y": 468,
         "w": 290,
@@ -265,14 +265,29 @@
         "status": "done",
         "x": 30,
         "y": 556,
-        "w": 610,
+        "w": 290,
         "h": 56,
         "label": "platform",
         "label_y": 579,
         "lines": [
           {
             "y": 597,
-            "text": "Fenster, Pfade, Einstellungen, Bildtakt, Absturz- und Hänger-Notizen"
+            "text": "Fenster, Pfade, Einstellungen, Bildtakt"
+          }
+        ]
+      },
+      {
+        "status": "done",
+        "x": 350,
+        "y": 556,
+        "w": 290,
+        "h": 56,
+        "label": "Spiel",
+        "label_y": 579,
+        "lines": [
+          {
+            "y": 597,
+            "text": "Schnellheilung, Rad, Gruppe, Tracker"
           }
         ]
       },
@@ -287,7 +302,7 @@
         "lines": [
           {
             "y": 597,
-            "text": "Fehler, Log, Prüfsummen"
+            "text": "Fehler, Log, Prüfsummen, Absturz-Notizen"
           }
         ]
       }
@@ -360,12 +375,12 @@
     {
       "part": "Assets",
       "status": "part",
-      "now": "Entschlüsselt die Menübilder und die Schrift des Spiels (NFTR) für den Launcher. Texturen, Modelle und Klänge: noch nicht."
+      "now": "Entschlüsselt die Menübilder und die Schrift des Spiels (NFTR) für den Launcher. Texturpakete ersetzen die Texturen des Spiels, auch mit Bildern in doppelter, vierfacher oder achtfacher Größe. Die Seite Fehlersuche speichert die 3D-Texturen, gesampelten Klänge und die Musik des Spiels. Modelle: noch nicht."
     },
     {
       "part": "Mods",
-      "status": "none",
-      "now": "Geplant: Spieldateien ersetzen, ohne die ROM zu ändern."
+      "status": "done",
+      "now": "Silver Dusk, der Mod-Baukasten, ist im Paket und öffnet sich aus dem Launcher; die ROM, die er schreibt, wird gebaut und gestartet. Der Patch (.xdelta) oder das Paket (.sdmod) einer Mod, aufs Fenster gezogen, wird auf deine unveränderte ROM angewendet (unter deinen ROMs gesucht, wenn eine andere eingerichtet ist), über seine SHA-1 geprüft, gebaut und gestartet, mit eigenem Spielstand. Ein Paket enthält einen Patch für jede Fassung, die europäische und die amerikanische. Eine Mod mit Update-Quelle wird mit einem Klick aktualisiert, ihr Spielstand vorher gesichert. Silver Dawn führt immer den geänderten Code einer Mod aus."
     },
     {
       "part": "Übersetzer",
@@ -375,12 +390,12 @@
     {
       "part": "Spiel-Builder",
       "status": "done",
-      "now": "Lädt für den Bau seinen Compiler (und unter Windows Python) herunter und löscht ihn danach. Der heruntergeladene Compiler ist an einem echten Bau noch nicht erprobt."
+      "now": "Lädt für den Bau seinen Compiler (und unter Windows Python) herunter und löscht ihn danach. Spieler bauen damit das Spiel und ihre Mods; auf einem Computer mit vielen Prozessor-Threads laufen höchstens 32 Aufträge gleichzeitig."
     },
     {
       "part": "Spielbibliothek",
       "status": "done",
-      "now": "Wird gebaut, geladen und läuft: erreicht die Namenseingabe wie das interpretierte Spiel, etwa doppelt so schnell (600 Bilder in 11 s statt 24)."
+      "now": "Wird gebaut, geladen und lässt das ganze Spiel laufen, etwa doppelt so schnell wie interpretiert. Mit der europäischen Fassung ohne Probleme gespielt vom Vorspann bis zur ersten Ankunft in Belinsk (mittleres bis spätes Spiel); spätere Teile sind noch nicht erprobt."
     },
     {
       "part": "Laufzeit",
@@ -390,7 +405,7 @@
     {
       "part": "nds",
       "status": "part",
-      "now": "Das Konsolenmodell lässt das Spiel vom Titelbildschirm bis zu Kämpfen laufen, mit einem Spielstand von etwa zwei Dritteln des Spiels. Der Spielstand bleibt zwischen den Läufen erhalten, auch einer, der im Spiel angelegt wurde; die Sprache der Konsole ist eine Einstellung. Der Musikspieler des zweiten Prozessors ist nativ geschrieben."
+      "now": "Das Konsolenmodell lässt das Spiel vom Vorspann bis zur ersten Ankunft in Belinsk laufen, mit der europäischen und der amerikanischen Fassung. Der Spielstand bleibt zwischen den Läufen erhalten, mit einer Kopie vor jedem Lauf, der ihn geändert hat; die Sprache der Konsole ist eine Einstellung. Der Musikspieler des zweiten Prozessors ist nativ geschrieben. Seine Dienste für Uhr und Stromversorgung: noch nicht."
     },
     {
       "part": "gfx",
@@ -413,6 +428,11 @@
       "now": "Der Launcher sieht aus wie der Baukasten Silver Dusk: Holzbretter, die vier Seiten auf Bändern in einer Spalte links, darunter die Karte der Updates (eine neuere Version mit Jetzt aktualisieren, das sie lädt, einsetzt und startet, Spielstände und Mods bleiben; oder auf dem neuesten Stand, mit Nach Updates suchen) und die Version an ihrem Fuß, und die Karten aus Pergament der Seiten; Maus, Tasten oder Controller. Spielen: dein Spielstand, das gewählte Spiel (das Original oder eine Mod) mit Anderes Spiel wählen und Mod (Patch) hinzufügen, ein Balken, während das Spiel eingerichtet oder eine Mod an ein neueres Silver Dusk angepasst wird, und der Knopf Spielen. Mods: eine Mod aus ihrem Patch spielen (gewählt oder aufs Fenster gezogen), eine im Baukasten Silver Dusk machen, und Meine Spiele, jedes mit eigenem Spielstand (ein Spielstand lässt sich von einem anderen übernehmen). Einstellungen: das Einstellungsbuch, in den Kapiteln Bild, Grafik, Ton, Spiel, Steuerung, Programm und Erweitert. Hilfe & Info: die Version und ob auf GitHub ein neueres Release da ist (einmal bei jedem Start gefragt, ohne darauf zu warten; die Meldungsleiste der ersten Seite sagt es auch, und ein Fenster einmal pro Start zeigt die Version und den Anfang ihrer Notizen: Download-Seite öffnen, Später oder Diese Version überspringen), Problem melden (ein ausgefülltes Fehlerformular auf GitHub) und der Protokollordner; Änderungen dieser Version; unter Erweitert die Einrichtung des Spiels und die Seite Fehlersuche. Nach einem Update öffnet der Launcher beim ersten Start eine eigene Seite, Neu in dieser Version, über den anderen gelistet, bis Weiter sie wegklickt: die Änderungen seit der Version, die der Spieler vorher hatte (alle übersprungenen Versionen), nach neu, besser und behoben geordnet, ins Programm gebaut aus Notizen für Spieler in ihrer Sprache (sonst auf Englisch) oder aus den Versionshinweisen. Die Einrichtung vor dem ersten Spiel hat das eigene Aussehen des Programms. Pausenmenü. Die Seite Fehlersuche schaltet das Bild-Log ein (was jedes Bild kostet, Teil für Teil), Pause und Einzelbild, eine Bild-Einblendung, eine Aufnahmetaste, einen Leistungsbericht zum Einfügen bei Claude, die Umgehungen bekannter GPU-Probleme und Assets dumpen: die 3D-Texturen des Spiels (PNG), seine gesampelten Klänge und seine Musik, jede Sequenz so aufgenommen, wie sie zu hören ist (Ogg Vorbis, mit libvorbis), in den Ordner dumps im Benutzerdatenordner geschrieben, sobald sie zum ersten Mal benutzt werden."
     },
     {
+      "part": "Spiel",
+      "status": "done",
+      "now": "Die eigenen Funktionen von Silver Dawn, jede mit einer Tabelle von Adressen für die europäische und die amerikanische Fassung: Schnellheilung (R oder das Heilsymbol), das Psynergy-Rad (rechte Maustaste halten), die Gruppe, die hinter dem Anführer läuft, die Dschinn- und Truhen-Tracker, Übungskämpfe beim Trainingsplatz, KP-Balken der Gegner im Kampf, Klicks und das Mausrad in den Menüs des Spiels, Laufen mit dem Stick, Kampf- und Laufgeschwindigkeit, Begegnungsrate, Überspringen des Vorspanns und eine Frage vor dem Beenden ohne Speichern. Jede wird unter Einstellungen, Spiel eingestellt (der Stick unter Einstellungen, Steuerung)."
+    },
+    {
       "part": "platform, core",
       "status": "done",
       "now": "Fenster, Dateien, Einstellungen, Bildtakt, Log, Prüfsummen. Ein Absturz wird mit seinem Ort notiert, ein Spiel, das keine Bilder mehr fertigstellt, ebenfalls. Die Spielstanddatei wird in einem eigenen Thread geschrieben und vor dem Programmende fertig."
@@ -424,6 +444,7 @@
     }
   ],
   "next": [
-    "Danach Mods."
+    "Von Belinsk bis zum Ende des Spiels weiterspielen, mit der europäischen und der amerikanischen Fassung, und beheben, was dabei auffällt.",
+    "Modelle und Klänge bei den Assets: Texturen ersetzen Texturpakete schon."
   ]
 }

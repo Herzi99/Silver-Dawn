@@ -55,6 +55,12 @@ checks shows in its summary the description a release made from it would
 get; the changes listed are those since the last pre-release, however many
 pushes to `main` there were in between.
 
+For a post on Discord, `tools/discord_note.py` prints a short announcement
+from the notes written for players: the version, the download link and three
+to six short points. It reads `.github/release-notes-next.md` by default, a
+file with `--notes`, or a published release's description with `--tag`
+(`python3 tools/discord_note.py --tag v0.1.0-pre.436`).
+
 The same entries are built into the program, for the launcher's page *What's
 new*, shown once after an update with the changes since the version the
 player had before (`src/ui/whats_new.h`). `tools/release/whats_new.py` writes
