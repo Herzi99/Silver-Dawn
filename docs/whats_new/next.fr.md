@@ -9,3 +9,4 @@
 ## Corrigé
 
 - Le groupe ne flotte plus dans les airs derrière le meneur sur le Chemin de nuages : les compagnons n'y sont pas affichés, et là où le meneur saute de plateforme en plateforme, ils attendent qu'il marche de nouveau au sol. Ils suivent ensuite comme d'habitude.
+- Une longue note au bas de la fenêtre du jeu (comme celle sur les paramètres choisis pour cet ordinateur) passe maintenant à la ligne au lieu de dépasser le bord de la fenêtre.

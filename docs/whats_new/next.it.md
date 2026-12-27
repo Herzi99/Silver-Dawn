@@ -9,3 +9,4 @@
 ## Corretto
 
 - Il gruppo non fluttua più in aria dietro al capo sulla Via delle nuvole: lì i compagni non vengono mostrati, e dove il capo salta da una piattaforma all'altra aspettano che torni a camminare a terra. Poi seguono di nuovo come al solito.
+- Una nota lunga in fondo alla finestra del gioco (come quella sulle impostazioni scelte per questo computer) ora va a capo su più righe invece di uscire dal bordo della finestra.

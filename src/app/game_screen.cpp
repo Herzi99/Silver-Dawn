@@ -4372,13 +4372,16 @@ void GameScreen::draw_speed() {
                               ImGuiCond_Always, ImVec2(0.5f, 1.0f));
       ImGui::SetNextWindowBgAlpha(0.85f);
       ImGui::PushStyleVar(ImGuiStyleVar_Alpha, shown);
-      ImGui::PushTextWrapPos(view->WorkSize.x * 0.8f);
+      ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(view->WorkSize.x * 0.9f, FLT_MAX));
       ImGui::Begin("##note", nullptr,
                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize |
                        ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
+      // Wrapped within the window's own width (the wrap is the window's: set
+      // after Begin).
+      ImGui::PushTextWrapPos(view->WorkSize.x * 0.8f);
       ImGui::TextUnformatted(note_.c_str());
-      ImGui::End();
       ImGui::PopTextWrapPos();
+      ImGui::End();
       ImGui::PopStyleVar();
       app_.gui.end_frame();
     }
@@ -4421,10 +4424,10 @@ void GameScreen::draw_slow_hint() {
                           ImVec2(0.5f, 0.0f));
   ImGui::SetNextWindowBgAlpha(0.9f);
   ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(std::min(view->WorkSize.x * 0.9f, em * 34), FLT_MAX));
-  ImGui::PushTextWrapPos(std::min(view->WorkSize.x * 0.85f, em * 32));
   ImGui::Begin("##slow hint", nullptr,
                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize |
                    ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
+  ImGui::PushTextWrapPos(std::min(view->WorkSize.x * 0.85f, em * 32));
   const auto rect = [] { return SDL_FRect{ImGui::GetItemRectMin().x, ImGui::GetItemRectMin().y,
                                           ImGui::GetItemRectSize().x, ImGui::GetItemRectSize().y}; };
   slow_hint_take_ = slow_hint_yes_ = slow_hint_no_ = slow_hint_close_ = SDL_FRect{};
@@ -4450,8 +4453,8 @@ void GameScreen::draw_slow_hint() {
   }
   slow_hint_box_ = SDL_FRect{ImGui::GetWindowPos().x, ImGui::GetWindowPos().y, ImGui::GetWindowSize().x,
                              ImGui::GetWindowSize().y};
-  ImGui::End();
   ImGui::PopTextWrapPos();
+  ImGui::End();
   app_.gui.end_frame();
   float mx = 0, my = 0;
   SDL_GetMouseState(&mx, &my);

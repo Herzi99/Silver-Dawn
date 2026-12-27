@@ -9,3 +9,4 @@
 ## Corregido
 
 - El grupo ya no flota en el aire detrás del líder en las nubes de la montaña: allí los compañeros no se muestran, y donde el líder salta de plataforma en plataforma esperan hasta que vuelve a caminar por el suelo. Después siguen como siempre.
+- Una nota larga al pie de la ventana del juego (como la de los ajustes elegidos para este ordenador) ahora pasa a varias líneas en lugar de salirse del borde de la ventana.

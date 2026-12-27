@@ -9,3 +9,4 @@ nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unte
 ## Behoben
 
 - Die Gruppe schwebt auf dem Wolkenpfad nicht mehr hinter dem Anführer in der Luft: Dort werden die Begleiter nicht gezeigt, und wo der Anführer von Plattform zu Plattform springt, warten sie, bis er wieder auf dem Boden läuft. Danach folgen sie wie gewohnt.
+- Ein langer Hinweis am unteren Rand des Spielfensters (etwa der über die für diesen Computer gesetzten Einstellungen) bricht jetzt in mehrere Zeilen um, statt über den Fensterrand hinauszulaufen.

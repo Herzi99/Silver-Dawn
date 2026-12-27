@@ -9,3 +9,4 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 ## Fixed
 
 - The party no longer floats in the air behind the leader in the clouds above the mountain path (Wolkenpfad in the German game): there the companions are not shown, and wherever the leader jumps from platform to platform they wait until it walks on the ground again. They follow again as usual afterwards.
+- A long note at the foot of the game's window (such as the one about the settings set for this computer) now wraps onto more lines instead of running off the window's edge.
