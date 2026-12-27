@@ -303,7 +303,23 @@ void Gui::note_input(const SDL_Event& event) {
   }
 }
 
+namespace {
+
+// For tests (SD_PAD_STYLE=xbox, ps, nintendo or deck): as if a controller of
+// that kind had been used last.
+const char* tested_pad_style() { return std::getenv("SD_PAD_STYLE"); }
+
+}  // namespace
+
+bool Gui::controller_last() const { return controller_last_ || tested_pad_style() != nullptr; }
+
 input::PadStyle Gui::pad_style() const {
+  if (const char* t = tested_pad_style()) {
+    const std::string style = t;
+    return style == "ps" ? input::PadStyle::PlayStation : style == "nintendo" ? input::PadStyle::Nintendo
+           : style == "deck"                                                  ? input::PadStyle::SteamDeck
+                                                                              : input::PadStyle::Xbox;
+  }
   if (controller_used_) return pad_style_;
   int count = 0;
   input::PadStyle style = input::PadStyle::Xbox;

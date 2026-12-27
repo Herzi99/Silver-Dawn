@@ -54,7 +54,7 @@ class Gui {
   // controller used, or of the first one connected before any was used
   // (Xbox when none ever was).
   void note_input(const SDL_Event& event);
-  bool controller_last() const { return controller_last_; }
+  bool controller_last() const;
   input::PadStyle pad_style() const;
 
  private:
