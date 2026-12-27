@@ -239,7 +239,7 @@ constexpr const char* kUsage =
     "position, as on the DS. The left mouse\n"
     "button on the touch screen is the stylus. Escape (or a controller's guide\n"
     "button): the menu. F11 or Alt+Enter: full screen. Tab: the screens' arrangements in turn.\n"
-    "F12: whole-number scaling or fill. F2: the touch screen alone, or back. F4: a screenshot. F9: record a video clip, or end and save it.\nF10: the top screen's small picture on or off (with the large touch screen).\n";
+    "F12: whole-number scaling or fill. F9: the touch screen alone, or back. F4: a screenshot. F8: record a video clip, or end and save it.\nF10: the top screen's small picture on or off (with the large touch screen).\n";
 
 struct CommandLine {
   app::Options options;
@@ -898,11 +898,10 @@ int run(CommandLine& cl, int argc, char** argv) {
     // A first start: the launcher asks for a window or full screen and the
     // quality, once (key::kFirstChoices). A file of before never has it.
     if (!settings_existed) (void)a.settings.set(ui::key::kFirstChoices, "due");
-    // F9 records a video now; Bottom screen only had it before.
-    if (loaded && settings_existed && ui::move_bottom_screen_key(a.settings)) {
-      settings_problems.push_back("Bottom screen only moves from F9 to " +
-                                  a.settings.value("controls.keyboard.bottom_screen_only") +
-                                  ": F9 records a video now");
+    // F8 records a video now; the debug key Capture this frame had it before.
+    if (loaded && settings_existed && ui::move_capture_frame_key(a.settings)) {
+      settings_problems.push_back("Capture this frame (debug) moves from F8 to " +
+                                  a.settings.value("controls.keyboard.debug_capture") + ": F8 records a video now");
       if (Status saved = a.settings.save(a.settings_path); !saved) settings_problems.push_back(saved.error().message);
     }
   }

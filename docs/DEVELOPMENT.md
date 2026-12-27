@@ -245,10 +245,9 @@ features stay off.
 
 Escape, or a controller's guide button, pauses the game and opens its menu:
 continue, the settings, report a problem, back to the launcher, quit. F11 or Alt+Enter switches
-full screen, Tab puts the screens side by side or one above the other, F2
-shows the touch screen alone or goes back (a binding of Settings, Controls;
-F9 until video clips came, and moved from it once in a settings file that
-still has it), F9 records a video clip (below), F12 switches between
+full screen, Tab puts the screens side by side or one above the other, F9
+shows the touch screen alone or goes back (a binding of Settings, Controls),
+F8 records a video clip (below), F12 switches between
 whole-number scaling and filling the window. The title bar
 shows the game's frames a second (the console's rate is 59.83) and the
 pictures shown a second.
@@ -460,9 +459,9 @@ and the button then says that the pack is not available yet. Set
 `--music-pack-url URL` (a Drive link, `https://` or `file://`) tries a pack
 before its link is in.
 
-### Video clips (F9, `--record`)
+### Video clips (F8, `--record`)
 
-*Record a video* (F9; a key or controller button of Settings, Controls)
+*Record a video* (F8; a key or controller button of Settings, Controls)
 starts a clip of the window and the game's sound, and ends it; it is saved
 in the user data folder's `videos` as `Silver Dawn YYYY-MM-DD HH-MM-SS.webm`,
 and a toast says so, with a button that opens the folder
@@ -538,7 +537,8 @@ brackets) and work only while their setting is on.
   the frame number, the host's time for the last frame, its three costliest
   frame-log parts in ms and the GPU's name (F3 shows or hides it;
   `src/app/frame_overlay.h`).
-- *Capture this frame* (F8): writes the picture shown and that frame's
+- *Capture this frame* (F2; F8 until video clips came, moved from it once
+  in a settings file that still has it): writes the picture shown and that frame's
   frame-log row to `captures/frame-N.bmp` and `frame-N.csv` in the user data
   folder (never next to the program or in the repository).
 - *Performance report* (or `--perf-report FILE`): at the end, one JSON file,

@@ -388,30 +388,35 @@ TEST(clip_encoder_makes_a_webm_of_pictures_and_sound) {
   CHECK(p.duration == 1000.0);
 }
 
-TEST(the_video_key_moves_bottom_screen_only_off_f9_once) {
+TEST(the_video_key_moves_capture_this_frame_off_f8_once) {
   using bd::platform::Settings;
-  const std::string bottom = "controls.keyboard.bottom_screen_only", clip = "controls.keyboard.record_clip";
-  // A new player: F9 records, F2 is Bottom screen only.
+  const std::string capture = "controls.keyboard.debug_capture", clip = "controls.keyboard.record_clip",
+                    bottom = "controls.keyboard.bottom_screen_only";
+  // A new player: F8 records, F9 stays Bottom screen only, F2 is the debug
+  // key Capture this frame.
   Settings fresh(bd::ui::game_setting_definitions());
-  CHECK(fresh.value(clip) == "F9");
-  CHECK(fresh.value(bottom) == "F2");
-  CHECK(!bd::ui::move_bottom_screen_key(fresh));
+  CHECK(fresh.value(clip) == "F8");
+  CHECK(fresh.value(bottom) == "F9");
+  CHECK(fresh.value(capture) == "F2");
+  CHECK(!bd::ui::move_capture_frame_key(fresh));
   CHECK(bd::ui::bound_twice(fresh, true).empty());
-  // A file of before video clips: F9 for Bottom screen only, nothing for the clip.
+  // A file of before video clips: F8 for Capture this frame, nothing for the
+  // clip. Bottom screen only keeps F9.
   Settings old(bd::ui::game_setting_definitions());
-  CHECK(old.from_text(bottom + " = F9\n").empty());
-  CHECK(bd::ui::move_bottom_screen_key(old));
-  CHECK(old.value(bottom) == "F2");
-  CHECK(old.value(clip) == "F9");
+  CHECK(old.from_text(capture + " = F8\n" + bottom + " = F9\n").empty());
+  CHECK(bd::ui::move_capture_frame_key(old));
+  CHECK(old.value(capture) == "F2");
+  CHECK(old.value(clip) == "F8");
+  CHECK(old.value(bottom) == "F9");
   CHECK(bd::ui::bound_twice(old, true).empty());
   // Read again as saved: the clip's key is in the file now; nothing moves.
   Settings again(bd::ui::game_setting_definitions());
   CHECK(again.from_text(old.to_text()).empty());
-  CHECK(!bd::ui::move_bottom_screen_key(again));
-  // A player who chose F9 for Bottom screen only and another key for the
+  CHECK(!bd::ui::move_capture_frame_key(again));
+  // A player who chose F8 for Capture this frame and another key for the
   // clip keeps both.
   Settings chosen(bd::ui::game_setting_definitions());
-  CHECK(chosen.from_text(bottom + " = F9\n" + clip + " = F1\n").empty());
-  CHECK(!bd::ui::move_bottom_screen_key(chosen));
-  CHECK(chosen.value(bottom) == "F9");
+  CHECK(chosen.from_text(capture + " = F8\n" + clip + " = F1\n").empty());
+  CHECK(!bd::ui::move_capture_frame_key(chosen));
+  CHECK(chosen.value(capture) == "F8");
 }

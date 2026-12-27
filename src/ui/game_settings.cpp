@@ -223,7 +223,7 @@ std::vector<SettingDef> game_setting_definitions() {
   music_volume.shown_with = std::string(key::kReplaceMusic);
   defs.push_back(music_volume);
   defs.push_back(choice(key::kClipQuality, "Videos", "Video quality",
-                        "F9 records a video of the window with the game's sound, and F9 again saves it in the "
+                        "F8 records a video of the window with the game's sound, and F8 again saves it in the "
                         "videos folder. Normal makes smaller files, easy to share (about 10 MB a minute in a "
                         "window of the usual size); High keeps more detail in larger files. The videos are WebM "
                         "files, which browsers, Discord and video players play.",
@@ -446,7 +446,7 @@ std::vector<SettingDef> game_setting_definitions() {
                         "card in a corner of the window, over the game's screens. F3 shows or hides it.",
                         false));
   defs.push_back(toggle(key::kCaptureHotkey, "", "Capture this frame",
-                        "F8 writes the picture shown and the frame's row of the frame log to the captures "
+                        "F2 writes the picture shown and the frame's row of the frame log to the captures "
                         "folder in the user data folder.",
                         false));
   defs.push_back(toggle(key::kPerfReport, "", "Performance report",
@@ -466,11 +466,11 @@ std::vector<SettingDef> game_setting_definitions() {
   // The bindings: not in a chapter of their own, as the Controls page draws
   // them; their defaults are input's.
   const auto bound_by_default = [](const Control& c, bool keyboard) {
-    // Hotkeys: F2, F4, F9 to F12, and the right stick's button, which the DS has no
-    // use for; the debug ones on keys only.
+    // Hotkeys: F4, F8 to F12, and the right stick's button, which the DS has
+    // no use for; the debug ones on keys only.
     switch (c.hotkey) {
-      case Hotkey::BottomScreenOnly: return std::string(keyboard ? "F2" : "rightstick");
-      case Hotkey::RecordClip: return std::string(keyboard ? "F9" : "");
+      case Hotkey::BottomScreenOnly: return std::string(keyboard ? "F9" : "rightstick");
+      case Hotkey::RecordClip: return std::string(keyboard ? "F8" : "");
       case Hotkey::TopScreenPicture: return std::string(keyboard ? "F10" : "");
       case Hotkey::FullScreen: return std::string(keyboard ? "F11" : "");
       case Hotkey::Scaling: return std::string(keyboard ? "F12" : "");
@@ -482,7 +482,7 @@ std::vector<SettingDef> game_setting_definitions() {
       case Hotkey::StepFrame: return std::string(keyboard ? "F6" : "");
       case Hotkey::ResumeFrame: return std::string(keyboard ? "F7" : "");
       case Hotkey::FrameOverlay: return std::string(keyboard ? "F3" : "");
-      case Hotkey::CaptureFrame: return std::string(keyboard ? "F8" : "");
+      case Hotkey::CaptureFrame: return std::string(keyboard ? "F2" : "");
       case Hotkey::None: break;
     }
     for (const input::Binding& b :
@@ -611,17 +611,17 @@ std::vector<std::pair<std::string, std::string>> bottom_screen_switch(const plat
   return {{std::string(key::kPreviousArrangement), current}, {std::string(key::kArrangement), "bottom_only"}};
 }
 
-bool move_bottom_screen_key(platform::Settings& settings) {
+bool move_capture_frame_key(platform::Settings& settings) {
   const std::string clip_key = "controls.keyboard.record_clip";
-  const std::string bottom_key = "controls.keyboard.bottom_screen_only";
-  if (settings.has_value(clip_key) || !same_name(settings.value(bottom_key), "F9")) return false;
-  const platform::SettingDef* def = settings.find(bottom_key);
+  const std::string capture_key = "controls.keyboard.debug_capture";
+  if (settings.has_value(clip_key) || !same_name(settings.value(capture_key), "F8")) return false;
+  const platform::SettingDef* def = settings.find(capture_key);
   if (def == nullptr) return false;
   // Where F2 is the key of something else already, none.
   bool taken = false;
   for (const Control& c : controls())
-    if (c.keyboard_key != bottom_key && same_name(settings.value(c.keyboard_key), def->default_value)) taken = true;
-  return settings.set(bottom_key, taken ? std::string() : def->default_value).ok();
+    if (c.keyboard_key != capture_key && same_name(settings.value(c.keyboard_key), def->default_value)) taken = true;
+  return settings.set(capture_key, taken ? std::string() : def->default_value).ok();
 }
 
 bool debug_hotkey(Hotkey hotkey) {
