@@ -148,6 +148,10 @@ struct HardwareScene {
     // and high (2 to 8), or none (0).
     int hd_scale = 0;
     std::shared_ptr<const std::vector<std::uint32_t>> hd_pixels;
+    // Silver Dawn, smoothed backgrounds (nds/backdrop_smoothing.h): the
+    // larger picture is drawn with its texels mixed (as kSmooth), whatever
+    // the polygons ask.
+    bool hd_smooth = false;
     // Silver Dawn: its name in the asset dump and texture packs
     // (PolygonRenderer::texture_pack_hash), by which a figure is known.
     std::uint64_t pack_hash = 0;

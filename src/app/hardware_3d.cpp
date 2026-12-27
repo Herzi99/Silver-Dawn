@@ -1289,6 +1289,9 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
         if (t < places.size() && hd_placed[t]) {
           v.info[0] = hd_places[t].x | std::uint32_t{hd_places[t].y} << 16;
           v.info[2] |= static_cast<std::uint32_t>(scene.textures[t].hd_scale) << Scene::kHdScaleShift;
+          // A smoothed background's picture (nds/backdrop_smoothing.h):
+          // its texels mixed, as bilinear textures are, four at a time.
+          if (scene.textures[t].hd_smooth) v.info[2] = (v.info[2] & ~Scene::kThreePoint) | Scene::kSmooth;
         } else if (t < places.size() && placed[t]) {
           v.info[0] = places[t].x | std::uint32_t{places[t].y} << 16;
         } else {
@@ -1677,6 +1680,11 @@ bool Hardware3D::run(const nds::HardwareScene* given, const Picture& picture, SD
     uniforms.edge[1] = static_cast<std::uint32_t>(kScreenHeight * scale_);
     uniforms.edge[3] = 1;
   }
+  // Silver Dawn, smoothed backgrounds: above 1x, the 2D under the 3D layer
+  // between the DS's pixels (shaders/compose.frag, backdrop()), on a
+  // screen and in a capture made at that scale (a battle shows its sky and
+  // land through one).
+  uniforms.edge[2] = smooth_backdrops_ && scale_ > 1 ? 1u : 0u;
   // MSAA: u_coverage holds how much of each pixel opaque polygons cover.
   uniforms.outline[1] = covered_now_ ? 1u : 0u;
   // Above the DS's resolution, outlines where the scene is put in, as

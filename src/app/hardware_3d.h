@@ -158,6 +158,10 @@ class Hardware3D {
   // Silver Dawn: how strongly creases and corners are shaded above 1x, in
   // 255ths; 0 for not.
   void set_depth_shading(std::uint32_t strength) { depth_shading_ = std::min<std::uint32_t>(strength, 511); }
+  // Silver Dawn, smoothed backgrounds (nds/backdrop_smoothing.h): above 1x,
+  // a screen's 2D under the 3D layer (the pictures behind the scene, as a
+  // battle's sky and land) drawn smoothly between the DS's pixels.
+  void set_smooth_backdrops(bool on) { smooth_backdrops_ = on; }
 
   struct Picture {
     const std::vector<std::uint32_t>* pixels = nullptr;
@@ -431,6 +435,7 @@ class Hardware3D {
   // At the scale in use, and how wide the pictures are (picture_width()).
   int scale_ = 0;
   std::uint32_t depth_shading_ = 0;
+  bool smooth_backdrops_ = false;
   int width_ = 0;
   SDL_GPUTexture* scene_target_ = nullptr;
   SDL_GPUTexture* fog_marks_ = nullptr;  // The scene's depths, and where fog is taken.

@@ -182,6 +182,11 @@ std::vector<SettingDef> game_setting_definitions() {
                         "nearest texels, or from three of them, as the N64 does.",
                         {{"sharp", "Sharp (nearest)"}, {"smooth", "Smooth (bilinear)"}, {"n64", "N64 (3-point)"}},
                         "sharp"));
+  defs.push_back(toggle(key::kSmoothBackdrops, "Graphics", "Smooth backgrounds",
+                        "Above 1x, draws the game's skies, far landscapes, ground and battle backgrounds smoothly "
+                        "instead of as large squares: they are made four times as large while the game runs, from "
+                        "your own ROM, keeping their edges. Characters, text and menus stay as they are.",
+                        true));
   defs.push_back(toggle(key::kFineCoordinates, "Graphics", "High-resolution coordinates",
                         "Above 1x, places 3D models between the DS's pixels, so that they move smoothly.", true));
   defs.push_back(choice(key::kPolygonRoom, "Graphics", "Polygons in a picture",

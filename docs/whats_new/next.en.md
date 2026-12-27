@@ -12,6 +12,7 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 
 - First start: a short page after the setup asks how the game should be shown, a window or full screen (a window is suggested on a desktop, full screen only on a handheld), and the quality, Beautiful, Balanced or Fast (suggested by the graphics card and the handheld found). A desktop no longer starts in full screen the first time. Both can be changed later in Settings; an existing settings file is never changed by this.
 - Controller buttons are shown as printed on your controller: A, B, X and Y on Xbox and most controllers, the four shapes on PlayStation, Nintendo's layout (A on the right, B at the bottom) and the Steam Deck's own, in Settings, Controls and in the launcher's hints. The glyphs are drawn by Silver Dawn itself. With a controller used last, the launcher's hint names its Start button, which now opens the settings as Escape does; with the keyboard, key names are shown as before.
+- Smooth backgrounds (Settings, Graphics, on by default): skies, far landscapes, ground and battle backgrounds no longer show large blocks at high 3D resolution. They are made four times as large and smooth while the game runs, from your own ROM; characters, text and menus stay as they are.
 
 ## Fixed
 

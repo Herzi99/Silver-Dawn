@@ -12,6 +12,7 @@ nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unte
 
 - Erster Start: Eine kurze Seite nach der Einrichtung fragt, wie das Spiel angezeigt werden soll, im Fenster oder im Vollbild (auf einem Desktop wird das Fenster vorgeschlagen, Vollbild nur auf einem Handheld), und nach der Qualität, Schön, Ausgewogen oder Schnell (vorgeschlagen nach Grafikkarte und erkanntem Handheld). Ein Desktop startet beim ersten Mal nicht mehr im Vollbild. Beides lässt sich später in den Einstellungen ändern; eine vorhandene Einstellungsdatei wird dadurch nie geändert.
 - Controllerknöpfe werden so angezeigt, wie sie auf deinem Controller stehen: A, B, X und Y bei Xbox und den meisten Controllern, die vier Formen bei PlayStation, die Nintendo-Anordnung (A rechts, B unten) und die eigene des Steam Deck, in Einstellungen, Steuerung und in den Hinweisen des Launchers. Die Symbole zeichnet Silver Dawn selbst. Wurde zuletzt ein Controller benutzt, nennt der Hinweis des Launchers dessen Start-Knopf, der jetzt wie Escape die Einstellungen öffnet; mit der Tastatur stehen wie bisher die Tastennamen da.
+- Hintergründe glätten (Einstellungen, Grafik, standardmäßig an): Himmel, ferne Landschaften, Böden und Kampfhintergründe sind bei hoher 3D-Auflösung keine großen Klötzchen mehr. Sie werden während des Spiels aus deiner eigenen ROM viermal so groß und glatt gemacht; Figuren, Text und Menüs bleiben, wie sie sind.
 
 ## Behoben
 
