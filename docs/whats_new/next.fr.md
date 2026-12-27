@@ -1,10 +1,6 @@
 <!-- Les nouveautés de la prochaine version, pour les joueurs (tools/release/whats_new.py).
 -->
 
-## Nouveautés
-
-- Silver Dusk 0.2.13 est inclus : les mods peuvent maintenant aussi être construits pour les émulateurs et les téléphones (onglet Projet, cible « Pour émulateurs / téléphone » ou « Les deux »). Cette version respecte les limites d'une vraie DS et a été testée dans melonDS, DeSmuME et NooDS.
-
 ## Corrigé
 
-- Sur les PC Windows de plus de 61 threads processeur, la construction du jeu ou d'un mod n'échoue plus à l'étape de traduction : le constructeur exécute désormais au plus 32 tâches à la fois.
+- Le groupe ne flotte plus dans les airs derrière le meneur sur le Chemin de nuages : les compagnons n'y sont pas affichés, et là où le meneur saute de plateforme en plateforme, ils attendent qu'il marche de nouveau au sol. Ils suivent ensuite comme d'habitude.

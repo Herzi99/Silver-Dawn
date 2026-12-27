@@ -1,10 +1,6 @@
 <!-- What's new in the coming version, for players: shown by the launcher
 after the update (tools/release/whats_new.py). One "- " line a change, under its group. -->
 
-## New
-
-- Silver Dusk 0.2.13 is included: mods can now also be built for emulators and phones (project tab, target "For emulators / phone" or "Both"). That build keeps within a real DS's limits and was tested in melonDS, DeSmuME and NooDS.
-
 ## Fixed
 
-- On Windows PCs with more than 61 processor threads, building the game or a mod no longer fails at the translation step: the builder now runs at most 32 jobs at once.
+- The party no longer floats in the air behind the leader in the clouds above the mountain path (Wolkenpfad in the German game): there the companions are not shown, and wherever the leader jumps from platform to platform they wait until it walks on the ground again. They follow again as usual afterwards.

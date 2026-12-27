@@ -335,6 +335,9 @@ class GameScreen {
   void set_fought_file(std::filesystem::path file) { fought_.open(std::move(file)); }
   void set_practice_file(std::filesystem::path file) { practice_.set_file(std::move(file)); }
   void set_place_names(std::vector<std::string> names) { place_names_ = std::move(names); }
+  // The map folder of each area (game/treasure.h's area_maps), for the
+  // places the party does not walk behind the leader in.
+  void set_area_folders(const std::vector<std::string>& folders) { party_follow_.set_area_folders(folders); }
   // The texture pack beside a ROM (<ROM>.textures), added to the player's.
   void add_rom_textures(const std::filesystem::path& rom);
 

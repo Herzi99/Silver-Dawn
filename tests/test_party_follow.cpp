@@ -244,3 +244,34 @@ TEST(a_companion_goes_into_the_last_of_the_others_slots_not_among_the_townspeopl
   none[38] = true;
   CHECK(bd::game::companion_slot(full, none) == 0);
 }
+
+TEST(a_single_jump_is_copied_but_a_chain_of_jumps_hides_the_companions) {
+  using bd::game::RideWatch;
+  RideWatch ride;
+  // One jump, and a walk on: no chain.
+  for (int i = 0; i < 10; ++i) CHECK(!ride.update(0x100, 0x200, true, false, true, true));
+  for (int i = 0; i < 5; ++i) CHECK(!ride.update(0x100, 0, true, false, true, false));  // Landing.
+  for (int i = 0; i < RideWatch::kChainFrames; ++i) CHECK(!ride.update(0x200, 0, true, false, false, false));
+  // A jump long after it: still none.
+  for (int i = 0; i < 10; ++i) CHECK(!ride.update(0x100, 0x200, true, false, true, true));
+  CHECK(!ride.chained());
+  // Landed, and the next jump at once: a chain, away while it lasts.
+  for (int i = 0; i < 5; ++i) ride.update(0x100, 0, true, false, true, false);
+  CHECK(ride.update(0x100, 0x200, true, false, true, true));
+  CHECK(ride.chained());
+  for (int i = 0; i < 10; ++i) CHECK(ride.update(0x100, 0x200, true, false, true, true));
+  for (int i = 0; i < 5; ++i) CHECK(ride.update(0x100, 0, true, false, true, false));
+  // Walked on the ground long enough after the last one: back.
+  for (int i = 0; i < RideWatch::kWalkedFrames - 1; ++i) CHECK(ride.update(0x200, 0, true, false, false, false));
+  CHECK(!ride.update(0x200, 0, true, false, false, false));
+  CHECK(!ride.chained());
+}
+
+TEST(the_companions_are_not_shown_on_the_wolkenpfad) {
+  CHECK(bd::game::no_follow_reason("trya_ph_1") != nullptr);
+  CHECK(bd::game::no_follow_reason("trya_vlg") != nullptr);
+  CHECK(bd::game::no_follow_reason("trya") != nullptr);
+  CHECK(bd::game::no_follow_reason("tryal") == nullptr);
+  CHECK(bd::game::no_follow_reason("tink_shop") == nullptr);
+  CHECK(bd::game::no_follow_reason("") == nullptr);
+}

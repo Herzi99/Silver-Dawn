@@ -87,6 +87,15 @@
 //   game's people have stayed the same for kSettleFrames (a scene may end
 //   in a battle: the game stopped in Ayuthay, before the generals of
 //   Kaocho, when the companions came out at the end of the scene).
+// - where the companions cannot sensibly walk behind, they are hidden: in
+//   the places of kNoFollow (by their map's folder, the same in both
+//   releases: the Wolkenpfad's small clouds, where the leader jumps from one
+//   to the next), for as long as the leader is there; and wherever the
+//   leader jumps again soon after a jump (a chain of jumps from one platform
+//   to the next, RideWatch::kChainFrames: the trail is then mostly through
+//   the air), until it has walked on the ground again for
+//   RideWatch::kWalkedFrames, as after a ride. They come out at the leader's
+//   place;
 // The game makes the area's people afresh when an area loads, and the
 // companions with them: a slot that no longer holds the companion put there
 // means it is gone, and it is made again (within an area, after the game's
@@ -103,7 +112,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <mutex>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "game/release.h"
@@ -162,6 +173,10 @@ class RideWatch {
   static constexpr int kRideEndFrames = 90;
   // More in one frame than a run or a jump goes: put elsewhere.
   static constexpr double kMostStep = 0x2000;
+  // A jump through the air that begins within this many frames of the end
+  // of the one before: a chain of jumps (from one cloud or platform to the
+  // next). The companions are away from it as during a ride.
+  static constexpr int kChainFrames = 90;
 
   // The leader's move this frame: `along` the ground and `up` (either way);
   // `walking` in an animation of its own moving (kWalks, kMoves); `held` in
@@ -170,7 +185,9 @@ class RideWatch {
   // thought to be carried in, not one held). True while the companions are to be away: riding, or put
   // elsewhere (that frame only, so that they come out where the leader is
   // then).
-  bool update(double along, double up, bool walking, bool held, bool move);
+  bool update(double along, double up, bool walking, bool held, bool move, bool air = false);
+  // Away for a chain of jumps (riding() is true too).
+  bool chained() const { return chained_; }
   // Riding or climbing (not only put elsewhere).
   bool riding() const { return riding_; }
   void reset() { *this = RideWatch{}; }
@@ -178,6 +195,9 @@ class RideWatch {
  private:
   bool riding_ = false;
   bool held_ = false;      // Riding in something, or climbing (not only carried).
+  bool chained_ = false;   // Away for a chain of jumps (held: a jump does not end it).
+  bool in_air_ = false;    // In a jump through the air last frame.
+  int since_air_ = kChainFrames;  // Frames since a jump through the air ended, up to kChainFrames.
   int since_move_ = kAfterMoveFrames;  // Frames since a move of kMoves, up to kAfterMoveFrames.
   int moved_frames_ = 0;   // Frames in a row moved in no walk.
   int walked_frames_ = 0;  // Frames in a row walked on the ground while riding.
@@ -289,6 +309,21 @@ class PartyFollow : public runtime::Machine::CallHook {
   // cart, going into a pipe): the companions are away from the first frame.
   static constexpr std::array<const char*, 4> kRides = {"CHAIR", "ENG_CHAIR", "TRUCK_JUMP", "PIPE_IN"};
 
+  // Places where the companions are not shown at all, by the first part of
+  // their map's folder (as game/treasure.h's area_maps finds it in the ROM;
+  // the same in both releases), and why.
+  struct NoFollow {
+    const char* folder;
+    const char* reason;
+  };
+  static constexpr std::array<NoFollow, 1> kNoFollow = {{
+      // Wolkenpfad: small clouds and tiles high over the sky, the leader
+      // jumping from one to the next; the trail behind it is mostly air.
+      {"trya", "small clouds over the sky: the trail goes through the air"},
+  }};
+  // In the game's state: the area the party is in (16 bits).
+  static constexpr std::uint32_t kAreaOffset = 0x2C00;
+
   static constexpr std::int32_t kTrailStep = 0x600;   // 0.375 units.
   static constexpr std::int32_t kSpacing = 0x1800;    // 1.5 units.
   // A frame's move: up to kStillStep is standing; a walk turns into a run
@@ -305,6 +340,10 @@ class PartyFollow : public runtime::Machine::CallHook {
 
   // Up to how many walk behind the leader, 0 for none. Any thread.
   void set_count(int count) { count_.store(count); }
+
+  // The map folder of each area (by number, as game/treasure.h's area_maps
+  // reads them from the ROM), for kNoFollow. Before the game runs.
+  void set_area_folders(const std::vector<std::string>& folders);
 
   // A battle ended: the game makes the field again around the same leader,
   // without the companions, which are made again then (not taken for the
@@ -371,6 +410,10 @@ class PartyFollow : public runtime::Machine::CallHook {
   // The name of the animation `actor` plays now ("" when there is none).
   static std::string playing(runtime::Bus& bus, std::uint32_t actor);
 
+  // By area number: why the companions are not shown there (kNoFollow), or
+  // nullptr. Set from another thread (set_area_folders): under areas_mutex_.
+  std::vector<const char*> no_follow_;
+  mutable std::mutex areas_mutex_;
   const Addresses* at_ = nullptr;  // The release's, as the last field frame found it (nothing for another).
   std::atomic<int> count_{0};
   std::array<Companion, kMostCompanions> companions_{};
@@ -400,6 +443,11 @@ class PartyFollow : public runtime::Machine::CallHook {
   int settled_ = 0;               // Field frames they have stayed the same, up to kSettleFrames.
   FieldPoint last_leader_;
 };
+
+// Why the companions are not shown in the place of map folder `folder`
+// (PartyFollow::kNoFollow: its first part, as "trya" of "trya_ph_1"), or
+// nullptr.
+const char* no_follow_reason(std::string_view folder);
 
 // The slot for a companion, of the slots `slots` (by slot; 0 for none, and
 // `companions` those of companions): the last free one of
