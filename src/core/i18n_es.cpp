@@ -546,9 +546,9 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "esquina de la ventana, sobre las pantallas del juego. F3 lo muestra u oculta."},
       {"Capture this frame",
        "Capturar este fotograma"},
-      {"F8 writes the picture shown and the frame's row of the frame log to the captures folder in the user "
+      {"F2 writes the picture shown and the frame's row of the frame log to the captures folder in the user "
        "data folder.",
-       "F8 escribe la imagen mostrada y la fila del fotograma en el registro de fotogramas en la carpeta de "
+       "F2 escribe la imagen mostrada y la fila del fotograma en el registro de fotogramas en la carpeta de "
        "capturas de la carpeta de datos de usuario."},
       {"Performance report",
        "Informe de rendimiento"},
@@ -1787,8 +1787,8 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "Vídeos"},
       {"Video quality",
        "Calidad de vídeo"},
-      {"F9 records a video of the window with the game's sound, and F9 again saves it in the videos folder. Normal makes smaller files, easy to share (about 10 MB a minute in a window of the usual size); High keeps more detail in larger files. The videos are WebM files, which browsers, Discord and video players play.",
-       "F9 graba un vídeo de la ventana con el sonido del juego, y F9 otra vez lo guarda en la carpeta de vídeos. Normal crea archivos más pequeños, fáciles de compartir (unos 10 MB por minuto con una ventana del tamaño habitual); Alta conserva más detalle en archivos más grandes. Los vídeos son archivos WebM, que los navegadores, Discord y los reproductores de vídeo reproducen."},
+      {"F8 records a video of the window with the game's sound, and F8 again saves it in the videos folder. Normal makes smaller files, easy to share (about 10 MB a minute in a window of the usual size); High keeps more detail in larger files. The videos are WebM files, which browsers, Discord and video players play.",
+       "F8 graba un vídeo de la ventana con el sonido del juego, y F8 otra vez lo guarda en la carpeta de vídeos. Normal crea archivos más pequeños, fáciles de compartir (unos 10 MB por minuto con una ventana del tamaño habitual); Alta conserva más detalle en archivos más grandes. Los vídeos son archivos WebM, que los navegadores, Discord y los reproductores de vídeo reproducen."},
       {"High",
        "Alta"},
       {"Longest video",

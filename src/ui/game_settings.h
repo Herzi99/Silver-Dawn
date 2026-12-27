@@ -190,11 +190,12 @@ std::vector<std::pair<std::string, std::string>> bottom_screen_switch(const plat
 // The keys of the bindings (keyboard or controller) whose control is also
 // bound to another DS button.
 std::vector<std::string> bound_twice(const platform::Settings& settings, bool keyboard);
-// The key of the video clip, F9, was Bottom screen only's before clips
-// came: a settings file of then has F9 for it and no key for the clip. Its
-// Bottom screen only moves to its new default (F4), so that F9 records.
+// The key of the video clip, F8, was the debug key Capture this frame's
+// before clips came: a settings file of then has F8 for it and no key for
+// the clip. Capture this frame moves to its new default (F2), so that F8
+// records and no two controls share a key.
 // True if it changed something (then the file is to be saved).
-bool move_bottom_screen_key(platform::Settings& settings);
+bool move_capture_frame_key(platform::Settings& settings);
 // Every binding back to its default; of the debug hotkeys only, or of the
 // rest only.
 void reset_controls(platform::Settings& settings, bool debug);

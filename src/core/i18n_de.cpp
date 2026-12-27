@@ -564,9 +564,9 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Bildes, seine drei teuersten Teile und die Grafikkarte. F3 zeigt oder verbirgt sie."},
       {"Capture this frame",
        "Dieses Bild festhalten"},
-      {"F8 writes the picture shown and the frame's row of the frame log to the captures folder in the user "
+      {"F2 writes the picture shown and the frame's row of the frame log to the captures folder in the user "
        "data folder.",
-       "F8 schreibt das gezeigte Bild und die Zeile des Bildes aus dem Bildprotokoll in den Ordner captures "
+       "F2 schreibt das gezeigte Bild und die Zeile des Bildes aus dem Bildprotokoll in den Ordner captures "
        "im Benutzerdatenordner."},
       {"Performance report",
        "Leistungsbericht"},
@@ -1807,8 +1807,8 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Videos"},
       {"Video quality",
        "Videoqualität"},
-      {"F9 records a video of the window with the game's sound, and F9 again saves it in the videos folder. Normal makes smaller files, easy to share (about 10 MB a minute in a window of the usual size); High keeps more detail in larger files. The videos are WebM files, which browsers, Discord and video players play.",
-       "F9 nimmt ein Video des Fensters mit dem Ton des Spiels auf, F9 noch einmal speichert es im Videoordner. Normal macht kleinere Dateien, leicht zu teilen (etwa 10 MB pro Minute bei einem Fenster üblicher Größe); Hoch behält mehr Details in größeren Dateien. Die Videos sind WebM-Dateien, die Browser, Discord und Videoplayer abspielen."},
+      {"F8 records a video of the window with the game's sound, and F8 again saves it in the videos folder. Normal makes smaller files, easy to share (about 10 MB a minute in a window of the usual size); High keeps more detail in larger files. The videos are WebM files, which browsers, Discord and video players play.",
+       "F8 nimmt ein Video des Fensters mit dem Ton des Spiels auf, F8 noch einmal speichert es im Videoordner. Normal macht kleinere Dateien, leicht zu teilen (etwa 10 MB pro Minute bei einem Fenster üblicher Größe); Hoch behält mehr Details in größeren Dateien. Die Videos sind WebM-Dateien, die Browser, Discord und Videoplayer abspielen."},
       {"High",
        "Hoch"},
       {"Longest video",

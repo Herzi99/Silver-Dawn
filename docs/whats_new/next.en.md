@@ -7,4 +7,4 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 
 ## New
 
-- Record a video: F9 starts a video of the window with the game's sound, F9 again saves it in the videos folder (a WebM file that Discord and browsers play), and a message opens the folder. A red dot shows while it records; quality and longest length (5 minutes) are in Settings, Videos, and the key can be changed in Settings, Controls. Bottom screen only moves from F9 to F4.
+- Record a video: F8 starts a video of the window with the game's sound, F8 again saves it in the videos folder (a WebM file that Discord and browsers play), and a message opens the folder. A red dot shows while it records; quality and longest length (5 minutes) are in Settings, Videos, and the key can be changed in Settings, Controls.

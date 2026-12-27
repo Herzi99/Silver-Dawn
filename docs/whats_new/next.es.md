@@ -7,4 +7,4 @@
 
 ## Nuevo
 
-- Grabar un vídeo: F9 inicia un vídeo de la ventana con el sonido del juego, F9 otra vez lo guarda en la carpeta de vídeos (un archivo WebM que Discord y los navegadores reproducen), y un mensaje abre la carpeta. Un punto rojo indica la grabación; la calidad y la duración máxima (5 minutos) están en Ajustes, Vídeos, y la tecla se cambia en Ajustes, Controles. Solo la pantalla táctil pasa de F9 a F4.
+- Grabar un vídeo: F8 inicia un vídeo de la ventana con el sonido del juego, F8 otra vez lo guarda en la carpeta de vídeos (un archivo WebM que Discord y los navegadores reproducen), y un mensaje abre la carpeta. Un punto rojo indica la grabación; la calidad y la duración máxima (5 minutos) están en Ajustes, Vídeos, y la tecla se cambia en Ajustes, Controles.

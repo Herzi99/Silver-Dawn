@@ -1,7 +1,9 @@
 // Settings: values checked against their descriptions, the file, one-run
 // overrides; Silver Dawn's own settings; following the game builder.
 #include <algorithm>
+#include <cctype>
 #include <string>
+#include <vector>
 
 #include "core/i18n.h"
 #include "platform/settings.h"
@@ -243,7 +245,8 @@ TEST(control_bindings_default_to_input_defaults) {
   // And the hotkeys: Bottom screen only, the top screen's picture, full
   // screen, scaling, three speeds, a video clip, five debug ones.
   CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 13);
-  CHECK(s.value("controls.keyboard.record_clip") == "F9" && s.value("controls.keyboard.bottom_screen_only") == "F4");
+  CHECK(s.value("controls.keyboard.record_clip") == "F8" && s.value("controls.keyboard.bottom_screen_only") == "F9");
+  CHECK(s.value("controls.keyboard.debug_capture") == "F2");
   CHECK(s.value("controls.keyboard.full_screen") == "F11" && s.value("controls.keyboard.top_screen_picture") == "F10" &&
         s.value("controls.keyboard.scaling") == "F12");
   CHECK(bd::ui::bound_twice(s, true).empty() && bd::ui::bound_twice(s, false).empty());
@@ -288,11 +291,11 @@ TEST(control_bindings_are_read_and_saved_in_the_settings_file) {
 TEST(bottom_screen_only_is_an_arrangement_and_a_hotkey) {
   Settings s(bd::ui::game_setting_definitions());
   using bd::ui::Hotkey;
-  CHECK(bd::ui::hotkey_binding(s, Hotkey::BottomScreenOnly, true) == "F4");
+  CHECK(bd::ui::hotkey_binding(s, Hotkey::BottomScreenOnly, true) == "F9");
   CHECK(bd::ui::hotkey_binding(s, Hotkey::BottomScreenOnly, false) == "rightstick");
   CHECK(bd::ui::hotkey_binding(s, Hotkey::None, true).empty());
   // A hotkey is not a DS button's binding.
-  for (const bd::input::Binding& b : bd::ui::keyboard_bindings(s)) CHECK(b.control != "F4" && b.control != "F9");
+  for (const bd::input::Binding& b : bd::ui::keyboard_bindings(s)) CHECK(b.control != "F8" && b.control != "F9");
   // From side by side to the touch screen alone, and back.
   CHECK(s.set(bd::ui::key::kArrangement, "side_by_side").ok());
   const auto apply = [&] {
@@ -445,4 +448,26 @@ TEST(worker_threads_stay_few_on_computers_with_many_processors) {
   for (unsigned cores : {8u, 24u, 62u, 64u, 65u, 128u, 256u, 1024u}) CHECK(bd::ui::worker_threads(s, cores) == 8);
   CHECK(s.from_text("graphics.worker_threads = 4\n").empty() && bd::ui::worker_threads(s, 128) == 4);
   CHECK(s.from_text("graphics.worker_threads = off\n").empty() && bd::ui::worker_threads(s, 128) == 1);
+}
+
+TEST(no_two_controls_share_a_default_key_or_button) {
+  // Every control's default, the hotkeys and the debug ones included: no
+  // key or controller button is the default of two of them, so that
+  // Settings, Controls shows none bound twice in a new settings file.
+  Settings s(bd::ui::game_setting_definitions());
+  for (const bool keyboard : {true, false}) {
+    std::vector<std::string> seen;
+    for (const bd::ui::Control& c : bd::ui::controls()) {
+      const std::string& key = keyboard ? c.keyboard_key : c.controller_key;
+      const bd::platform::SettingDef* def = s.find(key);
+      CHECK(def != nullptr);
+      if (def == nullptr || def->default_value.empty()) continue;
+      std::string lower = def->default_value;
+      for (char& ch : lower) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+      for (const std::string& other : seen) CHECK(other != lower);
+      seen.push_back(lower);
+    }
+    CHECK(seen.size() > 10);
+  }
+  CHECK(bd::ui::bound_twice(s, true).empty() && bd::ui::bound_twice(s, false).empty());
 }

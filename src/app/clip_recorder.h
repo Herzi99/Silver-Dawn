@@ -1,7 +1,7 @@
 // Video clips: the window as the player sees it, with the game's sound,
 // recorded into a WebM file (media/clip_encoder.h) in the user data
 // folder's "videos", named after the date and time. The Record a video
-// hotkey (F9, Settings, Controls; a controller button can be bound too)
+// hotkey (F8, Settings, Controls; a controller button can be bound too)
 // starts a clip and ends it; a clip also ends by itself at its longest
 // (Settings, Videos), and when the game ends.
 //

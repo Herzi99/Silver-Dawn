@@ -7,4 +7,4 @@
 
 ## Nouveau
 
-- Enregistrer une vidéo : F9 lance une vidéo de la fenêtre avec le son du jeu, F9 à nouveau la sauvegarde dans le dossier des vidéos (un fichier WebM que Discord et les navigateurs lisent), et un message ouvre le dossier. Un point rouge s'affiche pendant l'enregistrement ; la qualité et la durée maximale (5 minutes) sont dans Paramètres, Vidéos, et la touche se change dans Paramètres, Commandes. Écran tactile seul passe de F9 à F4.
+- Enregistrer une vidéo : F8 lance une vidéo de la fenêtre avec le son du jeu, F8 à nouveau la sauvegarde dans le dossier des vidéos (un fichier WebM que Discord et les navigateurs lisent), et un message ouvre le dossier. Un point rouge s'affiche pendant l'enregistrement ; la qualité et la durée maximale (5 minutes) sont dans Paramètres, Vidéos, et la touche se change dans Paramètres, Commandes.

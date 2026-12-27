@@ -7,4 +7,4 @@
 
 ## Novità
 
-- Registra un video: F9 avvia un video della finestra con l'audio del gioco, di nuovo F9 lo salva nella cartella dei video (un file WebM che Discord e i browser riproducono), e un messaggio apre la cartella. Un punto rosso indica la registrazione; qualità e durata massima (5 minuti) sono in Impostazioni, Video, e il tasto si cambia in Impostazioni, Comandi. Solo lo schermo inferiore passa da F9 a F4.
+- Registra un video: F8 avvia un video della finestra con l'audio del gioco, di nuovo F8 lo salva nella cartella dei video (un file WebM che Discord e i browser riproducono), e un messaggio apre la cartella. Un punto rosso indica la registrazione; qualità e durata massima (5 minuti) sono in Impostazioni, Video, e il tasto si cambia in Impostazioni, Comandi.

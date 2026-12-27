@@ -7,4 +7,4 @@ nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unte
 
 ## Neu
 
-- Video aufnehmen: F9 startet ein Video des Fensters mit dem Ton des Spiels, F9 noch einmal speichert es im Videoordner (eine WebM-Datei, die Discord und Browser abspielen), und eine Meldung öffnet den Ordner. Ein roter Punkt zeigt die laufende Aufnahme; Qualität und Höchstlänge (5 Minuten) stehen unter Einstellungen, Videos, die Taste lässt sich unter Einstellungen, Steuerung ändern. Nur unterer Bildschirm liegt jetzt auf F4 statt F9.
+- Video aufnehmen: F8 startet ein Video des Fensters mit dem Ton des Spiels, F8 noch einmal speichert es im Videoordner (eine WebM-Datei, die Discord und Browser abspielen), und eine Meldung öffnet den Ordner. Ein roter Punkt zeigt die laufende Aufnahme; Qualität und Höchstlänge (5 Minuten) stehen unter Einstellungen, Videos, die Taste lässt sich unter Einstellungen, Steuerung ändern.

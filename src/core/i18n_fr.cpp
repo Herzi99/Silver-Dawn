@@ -551,9 +551,9 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "dans un coin de la fenêtre, par-dessus les écrans du jeu. F3 l'affiche ou la masque."},
       {"Capture this frame",
        "Capturer cette image"},
-      {"F8 writes the picture shown and the frame's row of the frame log to the captures folder in the user "
+      {"F2 writes the picture shown and the frame's row of the frame log to the captures folder in the user "
        "data folder.",
-       "F8 écrit l'image affichée et la ligne de l'image dans le journal des images dans le dossier des "
+       "F2 écrit l'image affichée et la ligne de l'image dans le journal des images dans le dossier des "
        "captures du dossier des données utilisateur."},
       {"Performance report",
        "Rapport de performances"},
@@ -1799,8 +1799,8 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "Vidéos"},
       {"Video quality",
        "Qualité vidéo"},
-      {"F9 records a video of the window with the game's sound, and F9 again saves it in the videos folder. Normal makes smaller files, easy to share (about 10 MB a minute in a window of the usual size); High keeps more detail in larger files. The videos are WebM files, which browsers, Discord and video players play.",
-       "F9 enregistre une vidéo de la fenêtre avec le son du jeu, et F9 à nouveau la sauvegarde dans le dossier des vidéos. Normale donne des fichiers plus petits, faciles à partager (environ 10 Mo par minute pour une fenêtre de taille habituelle) ; Élevée garde plus de détails dans des fichiers plus grands. Les vidéos sont des fichiers WebM, que les navigateurs, Discord et les lecteurs vidéo lisent."},
+      {"F8 records a video of the window with the game's sound, and F8 again saves it in the videos folder. Normal makes smaller files, easy to share (about 10 MB a minute in a window of the usual size); High keeps more detail in larger files. The videos are WebM files, which browsers, Discord and video players play.",
+       "F8 enregistre une vidéo de la fenêtre avec le son du jeu, et F8 à nouveau la sauvegarde dans le dossier des vidéos. Normale donne des fichiers plus petits, faciles à partager (environ 10 Mo par minute pour une fenêtre de taille habituelle) ; Élevée garde plus de détails dans des fichiers plus grands. Les vidéos sont des fichiers WebM, que les navigateurs, Discord et les lecteurs vidéo lisent."},
       {"High",
        "Élevée"},
       {"Longest video",
