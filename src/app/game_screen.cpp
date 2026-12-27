@@ -4580,10 +4580,33 @@ void GameScreen::slow_hint_box(bool focused) {
     ImGui::SameLine();
     button(Button::No, i18n::tr("No"), slow_hint_no_);
   }
-  // How to reach the buttons without the mouse, and, held, how to use them.
+  // How to reach the buttons without the mouse, and, held, how to use them:
+  // with a controller used last, its buttons as printed on it
+  // (input/pad_glyphs.h), else the keys.
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-  ImGui::TextUnformatted(focused ? i18n::tr("Arrows or d-pad: choose. Enter or A: confirm. Escape or B: close.")
-                                 : i18n::tr("Escape or the Guide button of a controller: choose without the mouse."));
+  if (app_.gui.controller_last()) {
+    const input::PadStyle style = app_.gui.pad_style();
+    const float line = ImGui::GetTextLineHeight(), h = line * 1.15f;
+    const auto glyph_and = [&](const char* pad_button, const char* text, bool first) {
+      if (!first) ImGui::SameLine(0.0f, em);
+      const input::Glyph glyph = input::pad_glyph(pad_button, style);
+      const ImVec2 at = ImGui::GetCursorScreenPos();
+      const float w = menu::pad_glyph(ImGui::GetWindowDrawList(), ImVec2(at.x, at.y - (h - line) / 2), h, glyph);
+      ImGui::Dummy(ImVec2(w + em * 0.3f, line));
+      ImGui::SameLine(0.0f, 0.0f);
+      ImGui::TextUnformatted(text);
+    };
+    if (focused) {
+      glyph_and("dpleft", i18n::tr("Choose"), true);
+      glyph_and("a", i18n::tr("Confirm"), false);
+      glyph_and("b", i18n::tr("Close"), false);
+    } else {
+      glyph_and("guide", i18n::tr("Choose without the mouse"), true);
+    }
+  } else {
+    ImGui::TextUnformatted(focused ? i18n::tr("Arrows or d-pad: choose. Enter or A: confirm. Escape or B: close.")
+                                   : i18n::tr("Escape or the Guide button of a controller: choose without the mouse."));
+  }
   ImGui::PopStyleColor();
   slow_hint_box_ = SDL_FRect{ImGui::GetWindowPos().x, ImGui::GetWindowPos().y, ImGui::GetWindowSize().x,
                              ImGui::GetWindowSize().y};
