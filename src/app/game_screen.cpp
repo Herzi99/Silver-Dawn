@@ -890,13 +890,18 @@ bool GameScreen::present_frame(bool capture_now, bool capture_last, bool rate_on
       draw();
       if (frame_log::enabled()) SDL_FlushRenderer(app_.renderer);
     }
-    if ((first || (rate != 0 && app_.options.unthrottled)) && capture_now) capture(capture_last);
+    // For tests (SD_CAPTURE_NOTES): the capture with the notes and hints
+    // drawn over the picture, after draw_speed().
+    const bool capture_here = (first || (rate != 0 && app_.options.unthrottled)) && capture_now;
+    static const bool capture_notes = std::getenv("SD_CAPTURE_NOTES") != nullptr;
+    if (capture_here && !capture_notes) capture(capture_last);
     if (first && capture_asked_) capture_this_frame();
     if (overlay_shown_) {
       frame_log::Scope frame_log_scope(frame_log::kFilter);
       draw_overlay();
     }
     draw_speed();
+    if (capture_here && capture_notes) capture(capture_last);
     if (frame_log::enabled() && app_.gpu != nullptr) {
       frame_log::Scope frame_log_scope(frame_log::kVsyncWait);
       SDL_WaitForGPUSwapchain(app_.gpu, app_.window);
