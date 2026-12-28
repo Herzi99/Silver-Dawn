@@ -324,6 +324,53 @@ def explore(img: Image, addr: int, thumb: bool, known: set) -> Function:
     return fn
 
 
+def resume_places(fn: Function, twice: set | frozenset = frozenset()) -> set:
+    """{(address, thumb)}: the places inside `fn` where a thread can be
+    resumed, which are where the translated code may stop for an interrupt
+    or where control comes back after another thread ran.
+
+    The translation polls for interrupts before each branch back (to the
+    branch's target, the head of a loop), after "mcr" and after "msr" to the
+    control bits (to the next instruction), and a BIOS call ("swi") can
+    switch threads before it returns to the next instruction. An interrupt
+    taken there can switch to another thread; the one stopped is resumed
+    later by an exception return to that place, where no call site waits.
+    Without a translation starting there, it ran in the interpreter (each
+    such loop head was harvested as a known entry before). The places are
+    the same as arm_lift.py's polls.
+
+    A call can come back the same way: the callee saved the thread's
+    context to be resumed later (it returns twice, see find_functions), and
+    the call that waited for it was given up meanwhile. Here that is where a
+    call returns to after a call through a register ("blx rX", or "mov lr,
+    pc" before a jump), whose callee the analysis does not know, and after
+    a call to a function of `twice` ((address, thumb), functions that return
+    twice, of any module): find_functions already starts a function after
+    a call to one of its own module's.
+    """
+    places = set()
+    for i in fn.insns.values():
+        f = i.f
+        if i.kind == "bx" and f["link"]:
+            places.add((i.end, fn.thumb))
+            continue
+        if i.kind == "b" and f["link"]:
+            if (f["target"], fn.thumb != f["exchange"]) in twice:
+                places.add((i.end, fn.thumb))
+            continue
+        point = return_point(i)
+        if point is not None:
+            places.add((point, fn.thumb))
+        if i.kind == "b":
+            target, thumb = f["target"], fn.thumb != f["exchange"]
+            if target <= i.addr and target in fn.insns and thumb == fn.thumb and (target, thumb) not in fn.tails:
+                places.add((target, thumb))
+        elif i.kind == "swi" or (i.kind == "cop" and f["op"] == "mcr") or \
+                (i.kind == "msr" and not f["spsr"] and f["mask"] & 1):
+            places.add((i.end, fn.thumb))
+    return {p for p in places if p[0] in fn.insns and p != (fn.addr, fn.thumb)}
+
+
 def complete_code(img: Image, addr: int, thumb: bool):
     """The code at `addr` if the bytes there read as a complete piece of code, else None.
 

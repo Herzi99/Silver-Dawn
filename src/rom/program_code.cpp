@@ -46,6 +46,16 @@ Result<std::size_t> write_program_code(const Rom& rom, const std::filesystem::pa
   const auto& h = rom.header();
   std::string manifest = "# Silver Dawn code manifest, version 1\n";
   char line[200];
+  // The game code and version tell the translator which release this is:
+  // the places it was told of (tools/translator/known_entries.txt) lie at
+  // other addresses in each.
+  // Only letters and digits: any other character of a header becomes '_'.
+  std::string code = h.game_code.substr(0, 4);
+  for (char& ch : code)
+    if (!((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9'))) ch = '_';
+  std::snprintf(line, sizeof line, "game code=%s version=%u\n", code.empty() ? "_" : code.c_str(),
+                static_cast<unsigned>(h.rom_version));
+  manifest += line;
   std::snprintf(line, sizeof line, "arm9 load=0x%08" PRIx32 " entry=0x%08" PRIx32 " file=arm9.bin\n",
                 h.arm9.ram_address, h.arm9.entry_address);
   manifest += line;

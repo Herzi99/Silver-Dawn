@@ -401,22 +401,42 @@ class Emitter:
         return ["{"] + ["    " + b for b in body] + ["}"]
 
 
-def lift_function(fn, names: dict, image=None) -> str:
-    """C++ source of one function. `image` (arm_analysis.Image) lets constants be read."""
+def lift_function(fn, names: dict, image=None, resumes: dict | None = None) -> str:
+    """C++ source of one function. `image` (arm_analysis.Image) lets constants be read.
+
+    `resumes` ({address: name}) are places inside the function where it can
+    also be entered (arm_analysis.resume_places): each gets a function of
+    that name which runs the same code from there. The code is then written
+    once, as `<name>_from(c, at)`, which goes to the place `at` first. Only
+    the run-time enters at these places, after comparing the code (the
+    table's entries for them have no flag "changed")."""
     e = Emitter(fn, names, image)
     kind = "Thumb" if fn.thumb else "ARM"
     name = names[(fn.addr, fn.thumb)]
+    resumes = resumes or {}
+    marker = 1 if fn.thumb else 0
     # Set by the run-time when the program writes over this code (the table
     # points to it, TranslatedEntry::changed): the code in memory is then
     # reached through the run-time, which checks it again.
     lines = [f"// {kind} function at 0x{fn.addr:08x}, {len(fn.insns)} instructions"
-             + (f" - note: {fn.bad}" if fn.bad else ""),
-             f"ds::u8 {name}_changed = 0;",
-             f"void {name}(Cpu& c) {{",
-             f"    if ({name}_changed != 0) {{ ds::jump(c, {hexc(fn.addr | (1 if fn.thumb else 0))}); return; }}"]
+             + (f" - note: {fn.bad}" if fn.bad else "")]
+    if resumes:
+        lines += [f"static void {name}_from(Cpu& c, u32 at);", f"ds::u8 {name}_changed = 0;",
+                  f"void {name}(Cpu& c) {{",
+                  f"    if ({name}_changed != 0) {{ ds::jump(c, {hexc(fn.addr | marker)}); return; }}",
+                  f"    {name}_from(c, 0u);", "}"]
+        # Entered only by the run-time, which compares the code first: no
+        # flag "changed" of their own.
+        lines += [f"void {entry}(Cpu& c) {{ {name}_from(c, {hexc(at)}); }}" for at, entry in sorted(resumes.items())]
+        lines += [f"static void {name}_from(Cpu& c, u32 at) {{", "    switch (at) {"]
+        lines += [f"    case {hexc(at)}: goto L_{at:08x};" for at in sorted(resumes)]
+        lines += ["    default: break;", "    }"]
+    else:
+        lines += [f"ds::u8 {name}_changed = 0;", f"void {name}(Cpu& c) {{",
+                  f"    if ({name}_changed != 0) {{ ds::jump(c, {hexc(fn.addr | marker)}); return; }}"]
     prev = None
     addresses = sorted(fn.insns)
-    labels = set(fn.labels)
+    labels = set(fn.labels) | set(resumes)
     # The code is written out in address order, but a function can be
     # entered above its lowest address (code before the entry point, reached
     # by a branch back): then it starts with a jump to the entry.

@@ -89,6 +89,7 @@ def strip_comments(text: str) -> str:
 
 
 def check_text(path: str, text: str) -> list[str]:
+    path = path.replace("\\", "/")
     problems: list[str] = []
     code = strip_comments(text)
     tables = {"Europe": [], "Usa": []}

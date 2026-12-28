@@ -49,6 +49,11 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(check.check_text("src/app/x.cpp", 'if (code == "BO5P" || code == "BO5E") build();'), [])
         self.assertEqual(check.check_text("src/app/x.cpp", '// both-releases: only a name\nif (code == "BO5P") x();'), [])
 
+    def test_windows_paths_match_allowed_european_defaults(self):
+        path = r"src\app\build_tools.cpp"
+        text = 'if (game_code == "BO5P" && size == kReleaseRomSize && file_crc == kReleaseRomCrc) return {};'
+        self.assertEqual(check.check_text(path, text), [])
+
     def test_the_sources_pass(self):
         self.assertEqual(check.main(["check"]), 0)
 
