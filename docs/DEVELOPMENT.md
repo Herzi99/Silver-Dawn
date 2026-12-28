@@ -474,6 +474,8 @@ in the video (the Psynergy wheel and the menu are). Settings, Videos: the
 quality (Normal or High: the bit rate, and the most the window's height may
 be before the picture is halved, 1080 or 2160) and the longest a clip runs
 (5 minutes by default; then it ends and is saved by itself), and the folder.
+For tests, `SD_CLIP_AT=START,END` presses the hotkey at the game's frame
+START and again at END, as a player does.
 
 A clip is a WebM file: VP9 pictures (libvpx, in its real-time mode, a key
 picture every two seconds) and Opus sound (libopus, 48,000 a second, stereo),

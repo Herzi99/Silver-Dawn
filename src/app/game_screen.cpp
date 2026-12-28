@@ -1529,6 +1529,18 @@ bool GameScreen::handle_events() {
       window_hotkey(ui::Hotkey::Screenshot);
       log::info("game", "the Screenshot hotkey is pressed, for a test");
     }
+  // For tests: the Record a video hotkey (F8) pressed at the first frame and
+  // again at the second (SD_CLIP_AT=START,END), as a player does.
+  if (clip_presses_tested_ < 2)
+    if (const char* e = std::getenv("SD_CLIP_AT"); e != nullptr) {
+      unsigned long long first = 0, second = 0;
+      if (std::sscanf(e, "%llu,%llu", &first, &second) == 2 &&
+          view_.frame >= (clip_presses_tested_ == 0 ? first : second)) {
+        ++clip_presses_tested_;
+        window_hotkey(ui::Hotkey::RecordClip);
+        log::info("game", "the Record a video hotkey is pressed, for a test");
+      }
+    }
   if (practice_wanted_.load() && std::getenv("SD_PRACTICE") != nullptr) {
     // For tests: the choice given (enemy,count,strength) in place of the
     // window, which waits for the player.
