@@ -1833,6 +1833,8 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "Ta propre copie de Golden Sun: Dark Dawn, un fichier .nds (la version européenne ou américaine). Tu peux aussi la déposer sur cette fenêtre."},
       {"{0} min {1} s so far",
        "{0} min {1} s jusqu'ici"},
+      {"The game is not set up yet: Set it up again, above.",
+       "Le jeu n'est pas encore préparé : Préparer à nouveau, ci-dessus."},
   };
   return table;
 }

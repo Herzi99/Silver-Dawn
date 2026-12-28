@@ -82,7 +82,7 @@ Found a problem? *Report a problem*, in the launcher (Log) or the pause menu
 filled in with your version and system, and the folder of the logs: attach
 the log, never the ROM, saves or other game files.
 
-Everything Bright Dawn takes from the game is read from your own ROM on your
+Everything Silver Dawn takes from the game is read from your own ROM on your
 own computer, while it runs: the launcher's pictures and font, and the game's
 code that the game builder translates and compiles. What it makes from your
 ROM stays in your per-user data directory. 

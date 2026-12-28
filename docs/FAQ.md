@@ -133,7 +133,7 @@ In the `saves` folder of Silver Dawn's user data folder:
 - If a file `portable.txt` lies next to `silver-dawn.exe`: the folder
   `user data\saves` next to it.
 
-The game's save is `BO5P.sav` (European ROM) or `BO5E.sav` (American); a
+The game's save is `BO5P.sav` (European ROM) or `BO5E-9bcb2552.sav` (American); a
 mod's has the mod's code after the name. Each run keeps the save as it was
 before in `.sav.backup`, and each update first copies all saves into a folder
 `before-<version>`.
@@ -300,7 +300,7 @@ Im Ordner `saves` im Benutzerdatenordner von Silver Dawn:
 - Liegt eine Datei `portable.txt` neben `silver-dawn.exe`: der Ordner
   `user data\saves` daneben.
 
-Der Spielstand heißt `BO5P.sav` (europäische ROM) oder `BO5E.sav`
+Der Spielstand heißt `BO5P.sav` (europäische ROM) oder `BO5E-9bcb2552.sav`
 (amerikanische); der einer Mod hat den Code der Mod hinter dem Namen. Jeder
 Lauf behält den Spielstand von vorher als `.sav.backup`, und jedes Update
 kopiert zuerst alle Spielstände in einen Ordner `before-<Version>`.

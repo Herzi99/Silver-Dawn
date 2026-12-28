@@ -3,16 +3,13 @@
 //
 // Everything is in the launcher's own look (app/menu_widgets.h): wooden
 // planks, ribbons and cards of parchment, drawn by the program itself, with
-// nothing read from a ROM. At the very first start, with no game set up
-// before on this computer, it is the first start's page instead: the name,
-// a card that says what happens, the ROM chosen, and the game set up on a
-// card with its bar, before the player goes on to the launcher. A player
-// who set up a game before never sees that page again: when the game has to
-// be set up again (after an update that changed the builder's files, or for
-// a mod built again with changed code; app::launcher_opening), it is done on
-// the Play page, on a card with its bar, steps, time, Stop and the log behind
-// Details, and Play can be pressed once it is done. The window is 4 by 3 and
-// is not resized.
+// nothing read from a ROM, from the very first start on: there the Play
+// page asks for the ROM. The game is set up on the Play page, on a card with
+// its bar, step, time, Stop and the log behind Details: at the first start
+// once the ROM is chosen, and again by itself when it must be (an update that
+// changed the game key, a mod built again with changed code that cannot
+// borrow the release's library; app::launcher_opening). Play can be pressed
+// once it is done. The window is 4 by 3 and is not resized.
 //
 // The launcher's pages, listed down the board's left side on each of them,
 // with the version below them:
@@ -200,9 +197,6 @@ class Launcher {
   void play(LauncherChoice& choice);
 
   void draw(LauncherChoice& choice, bool& done);
-  // The first start, with no game set up before: the ROM chosen and the
-  // game set up, on the launcher's planks and cards.
-  void draw_setup();
   // In the launcher's look: on wooden planks, the column of pages on the
   // left, the page beside it, and on all but the first page the message bar
   // below it.
@@ -225,7 +219,10 @@ class Launcher {
   // The card of the setup, on the Play page and on the first start's page:
   // why it is set up, its bar, step, time and Stop while it runs, what came
   // of it, what is missing, and the log behind Details.
-  void draw_setup_card(bool first);
+  void draw_setup_card();
+  // Update now, with its bar, or the release's page where this program
+  // cannot update itself.
+  void draw_update_now();
   // What the setup printed, `height` tall, scrolled to its end as it grows.
   void draw_log(float height);
   bool play_button(LauncherChoice& choice, bool& done, ImVec2 size);
@@ -318,7 +315,7 @@ class Launcher {
 
   App& app_;
   Page page_ = Page::Play;
-  bool setup_ = false;  // The first start's page is shown instead of the launcher.
+  bool first_start_ = false;  // Nothing was set up on this computer before (launcher_opening).
   MenuSkin skin_;
   menu::Look look_;
   std::string hint_;           // For the message bar, this frame.

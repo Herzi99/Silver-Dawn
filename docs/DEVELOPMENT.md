@@ -121,7 +121,7 @@ mod's ROM replaced in place (written whole first). The mod is then chosen
 again: its save goes on with it as for a mod built again in Silver Dusk.
 
 A mod of either release without a game library of its own plays with its
-release's: a European mod with `game/bright-dawn-game.*`, an American mod
+release's: a European mod with `game/silver-dawn-game.*`, an American mod
 with the American game's (`game/9bcb2552/`), compared with that release's
 code kept when the original was played (`game/release-code.bin`,
 `game/release-code-BO5E.bin`); what the mod changed is interpreted.
@@ -151,13 +151,13 @@ or `http://localhost` (for tests with a local server only).
 
 ## Using silver-dawn
 
-Start `silver-dawn` without anything else. The very first time it opens the
-first start's page, in the launcher's look: choose your ROM (it is
-remembered), and build the game from it (next section) on its card, with the
-log behind Details. When the game has to be set up again later (after an
-update that changed the builder's files, or for a mod built again with
-changed code), the launcher does it on its Play page instead (see *When the
-game is set up again*). Then it opens its launcher, in a 4 by 3 window that is not resized: its
+Start `silver-dawn` without anything else. It opens its launcher; the very
+first time, its Play page asks for your ROM (it is remembered), and the game
+is built from it (next section) on a card of the Play page, with the log
+behind Details. When the game has to be set up again later (after an update
+that changed the game key, or for a mod built again with changed code), the
+launcher does it on the same card (see *When the game is set up again*). The
+launcher is in a 4 by 3 window that is not resized: its
 pages are listed down the left of its wooden board: Play, Build (building
 the game again), Settings, Updates, Log (where the log is) and Debug. Play,
 the first, shows what your save holds (name, level, time played, coins) and
@@ -407,11 +407,10 @@ about what music files are made to. *Replacement music* (`sound.music_pack`,
 (`sound.music_volume`) sets its level. Files are decoded as they play by
 stb_vorbis (`third_party/stb`).
 
-The first start's page and the settings' Sound chapter offer the music pack: *Download*
+The setup at the first start and the settings' Sound chapter offer the music pack: *Download*
 fetches a ZIP archive of such files from Google Drive and puts
-it in the music folder (`src/app/music_download.h`). On the first start's page, *Download
-the music pack too* (ticked at first, shown while the pack has a link) starts
-that download together with the build, where the music folder has no music
+it in the music folder (`src/app/music_download.h`). At the first start, the music pack
+is downloaded together with the build, where the music folder has no music
 in it yet. curl downloads it into
 `music.download` in the user data folder; Windows's tar, or elsewhere
 Python's `zipfile` (or `unzip`), unpacks it there. The music is the folder
@@ -1264,7 +1263,7 @@ in the game: X, then Left once to the Travel Log, A, a slot, A, then Left to
 *Yes* and A.
 
 The game's save is kept in `saves` in the user data directory, one file for
-each release (`BO5E.sav`, `BO5P.sav` or `BO5J.sav`): the chip's 256 KiB as
+each release (`BO5P.sav`, `BO5E-9bcb2552.sav` or `BO5J.sav`): the chip's 256 KiB as
 they are, as many emulators keep a DS save. Beside it, `.sav.backup` is the
 save as it was before the last run that changed it. A save file that cannot
 be used is said so at the start and never written over.
@@ -1656,8 +1655,8 @@ millisecond at most, on the emulation thread.
 ## Building the game from your ROM
 
 `silver-dawn` interprets every instruction of the game. The game builder makes
-the game library instead (`bright-dawn-game.dll` on Windows,
-`bright-dawn-game.so` on Linux): the game's code translated to C++ and
+the game library instead (`silver-dawn-game.dll` on Windows,
+`silver-dawn-game.so` on Linux): the game's code translated to C++ and
 compiled for your computer, which `silver-dawn` loads when it plays, with the
 interpreter behind it for whatever was not translated. The translation is
 made from your ROM, on your computer; it is the game's own code, so it is
@@ -1680,10 +1679,25 @@ The build needs about 2 GB of free space while it runs, and a few minutes on
 four cores. Only the library stays, in `game` in the user data folder, with
 `build.log`, everything the build printed, beside it. A library is used only
 by a `silver-dawn` with the same game key (`silver-dawn --game-key`): a key
-of the builder's files the library is made from (the translator, the game
-builder and the runtime files under `builder/src/runtime`). An update that
-changes none of them needs no new build; one that changes any of them does,
-and the launcher asks for it. Settings, Advanced, *Play the built game* turns it off; `--interpret-only`
+of what the library is made from: the translator's files (`tools/translator`,
+but its README and `check_runtime_header.py`), the runtime files compiled into
+it (`ds_cpu.h`, `translated_table.h`, `game_library.h`,
+`game_library_glue.cpp` under `builder/src/runtime`), and the builder's
+`LIBRARY_REVISION` (`tools/gamebuilder/build_game.py`), each with its lines
+ended in LF. The rest of the builder's script (its steps, messages and jobs)
+is not part of it: raise `LIBRARY_REVISION` by one when a change to it makes
+a library other than before (the compiler's flags, how the files are put
+together). An update that changes none of them needs no new build; one that
+changes any of them does, and the launcher sets the game up again.
+`tools/ci/game_key.py` makes the same key (CI compares it with the
+program's), and the keys of earlier releases, which were made from every
+builder file byte for byte (so that a Windows checkout had a key of its own):
+`src/runtime/earlier_game_keys.h` lists them with the key of now their files
+make, and a library built for one of them is used while that is this
+program's key (`tools/ci/test_game_key.py` checks the table against the
+releases). Until v0.1.0-pre.469 the library was called `bright-dawn-game.dll`
+(`.so`): the program renames it at its start
+(`app::rename_old_game_libraries`) and uses it as it is. Settings, Advanced, *Play the built game* turns it off; `--interpret-only`
 does the same for one run.
 
 ### When the game is set up again
@@ -1699,15 +1713,23 @@ A game library is set up again only when one of two things changed:
   interpreted (the release's code is kept for it in `release-code.bin`), so a
   mod built again in Silver Dusk needs no setup either while the release's
   library is usable.
-- **The game key** (`BD_GAME_KEY`, above): the builder's files. A new version
-  of the program that changes none of them keeps every library.
+- **The game key** (`BD_GAME_KEY`, above): the translator, the runtime files
+  compiled into the library and the builder's `LIBRARY_REVISION`. A new
+  version of the program that changes none of them keeps every library, and
+  so does one that changes only the builder's steps or messages.
 
 When a setup is needed (`app::launcher_opening`), the launcher decides where:
 
 | Before on this computer | The launcher opens |
 | --- | --- |
-| nothing (no game known, no ROM remembered, no game library in `game/`) | the first start's page: name, ROM, setup card, in the launcher's look |
-| a game known, a ROM remembered, or a game library of any version | the Play page, the setup started by itself on its card (bar, step, time, Stop, log behind Details); Play once it is done |
+| nothing (no game known, no ROM remembered, no game library in `game/`) | the Play page, which asks for the ROM; the setup starts on its card once one is chosen, with the music pack |
+| a game known, a ROM remembered, or a game library of any version | the Play page, the setup started by itself on its card (bar, step, time, Stop, log behind Details) |
+
+Either way Play waits until the game is set up: while it runs, and after it
+failed or was stopped (the card then has *Set it up again* and what went
+wrong). Only *Play the built game* switched off in the settings lets the game
+be played interpreted. A newer version found meanwhile is offered on the card
+with *Update now*.
 
 For a mod without a library of its own whose release's library is of an
 older game key, the release's library is set up again from the player's
@@ -1715,13 +1737,6 @@ unchanged ROM (from the games known), not the mod's: the mod borrows it as
 before. *Translate the mod fully* sets up the mod's own. The launcher's look
 is drawn by the program itself and needs nothing of the ROM, so it is the
 same before and after a setup, with the European and the American ROM.
-
-Note for the key: every file under `tools/gamebuilder` and `tools/translator`
-counts, the translator's `README.md` and the helper scripts that the build
-does not run (`harvest_entries.py`, `check_runtime_header.py`) too. Leaving
-them out of `bd_game_inputs` would change the key once, and every player
-would set up the game again once: do it only together with a change that
-needs a new key anyway.
 
 From a source tree or a package, the same builder runs from the command line:
 

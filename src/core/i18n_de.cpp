@@ -1841,6 +1841,8 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Deine eigene Kopie von Golden Sun: Dark Dawn, eine .nds-Datei (die europäische oder die amerikanische Fassung). Du kannst sie auch auf dieses Fenster ziehen."},
       {"{0} min {1} s so far",
        "bisher {0} min {1} s"},
+      {"The game is not set up yet: Set it up again, above.",
+       "Das Spiel ist noch nicht eingerichtet: oben auf Neu einrichten klicken."},
   };
   return table;
 }
