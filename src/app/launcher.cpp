@@ -162,7 +162,9 @@ Launcher::Launcher(App& app) : app_(app) {
 }
 
 void Launcher::open_first_choices() {
-  if (app_.settings.value(ui::key::kFirstChoices) != "due" || !app_.options.launcher_page.empty()) return;
+  // Also with --launcher-page play: the first page as at any start.
+  const std::string& wanted = app_.options.launcher_page;
+  if (app_.settings.value(ui::key::kFirstChoices) != "due" || (!wanted.empty() && wanted != "play")) return;
   log::info("launcher", "the first start: its choices are asked");
   page_ = Page::FirstChoices;
 }
