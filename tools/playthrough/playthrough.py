@@ -58,6 +58,9 @@ LIBRARY_DIRS = {"BO5P": "", "BO5E": "9bcb2552"}
 # The game library's file names: silver-dawn-game from v0.1.0-pre.470 on,
 # bright-dawn-game before (the program renames an old one at its start).
 LIBRARY_NAMES = ("silver-dawn-game", "bright-dawn-game")
+# Settings every run has (ui/game_settings.h): a window, not full screen,
+# and the recommended settings taken as applied (the highest version).
+FIXED = {"display.fullscreen": "off", "program.recommended": "1000"}
 
 # The program's sound recording: 48,000 samples a second, the game's frames
 # at the console's rate.
@@ -255,8 +258,21 @@ def run_program(args, code: str, save: str, frames: int, extra: list[str], out: 
     for name in SAVE_NAMES.get(code, ["BO5P.sav"]):
         with open(save, "rb") as f, open(os.path.join(data, "saves", name), "wb") as g:
             g.write(f.read())
+    # The settings given, and a window of the size asked for: the program
+    # starts full screen unless its settings say otherwise (it has no
+    # --windowed any more), and the pictures and the Psynergy wheel's
+    # pointer are counted in a 256 by 384 window. The recommended settings
+    # are marked as applied, else a first start changes the settings given
+    # (full screen and the side column, once for everybody).
+    settings = ""
     if args.settings:
-        shutil.copy(args.settings, os.path.join(data, "settings.txt"))
+        with open(args.settings, encoding="utf-8") as f:
+            settings = f.read()
+    settings = "".join(l for l in settings.splitlines(keepends=True) if not l.startswith(tuple(FIXED)))
+    if settings and not settings.endswith("\n"):
+        settings += "\n"
+    with open(os.path.join(data, "settings.txt"), "w", encoding="utf-8") as f:
+        f.write(settings + "".join(f"{k} = {v}\n" for k, v in FIXED.items()))
     command = [args.binary, "--unthrottled", "--threads", "off", "--log-level", "debug", "--frames", str(frames),
                "--window-size", "256x384", "--capture", out + ".bmp"]
     for hold in BOOT:
