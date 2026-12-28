@@ -31,6 +31,15 @@ LOOP = [0xE3A00003, 0xE2500001, 0x1AFFFFFD, 0xEF010000, 0xE12FFF1E]
 CALLER = [0xEBFFFFFA, 0xE12FFF1E]
 
 
+# Calls whose callee can save the thread's context to be resumed later:
+#   0x02000000  push {r4, lr}
+#   0x02000004  blx r1              through a register: the callee is not known
+#   0x02000008  bl 0x02100000       a function of another module
+#   0x0200000C  pop {r4, pc}
+CALLS = [0xE92D4010, 0xE12FFF31, 0xEB03FFFC, 0xE8BD8010]
+ELSEWHERE = (0x02100000, False)
+
+
 def module(words: list, entries: list) -> dict:
     data = struct.pack(f"<{len(words)}I", *words)
     return {"name": "arm9", "prefix": "f", "overlay": -1, "regions": [("main", BASE, data)],
@@ -46,12 +55,21 @@ class ResumePlacesTest(unittest.TestCase):
         fn = functions(module(LOOP, [(BASE, False)]))[(BASE, False)]
         self.assertEqual(arm_analysis.resume_places(fn), {(BASE + 4, False), (BASE + 0x10, False)})
 
+    def test_where_a_call_through_a_register_returns(self):
+        fn = functions(module(CALLS, [(BASE, False)]))[(BASE, False)]
+        self.assertEqual(fn.calls, {ELSEWHERE})
+        self.assertEqual(arm_analysis.resume_places(fn), {(BASE + 8, False)})
+
+    def test_where_a_call_to_a_function_that_returns_twice_returns(self):
+        fn = functions(module(CALLS, [(BASE, False)]))[(BASE, False)]
+        self.assertEqual(arm_analysis.resume_places(fn, frozenset({ELSEWHERE})), {(BASE + 8, False), (BASE + 0xC, False)})
+
     def test_each_place_is_an_entry_of_the_functions_own_translation(self):
         m = module(LOOP, [(BASE, False)])
         with tempfile.TemporaryDirectory() as out:
             result = translate_game.lift({"module": m, "out": out, "direct": []})
             code = (Path(out) / "arm9" / "code_000.cpp").read_text(encoding="utf-8")
-        self.assertEqual([(a, name) for a, name, _ in result["table"]],
+        self.assertEqual([(a, name) for a, name, _, _ in result["table"]],
                          [(BASE, "f_02000000"), (BASE + 4, "f_02000004r"), (BASE + 0x10, "f_02000010r")])
         self.assertEqual(result["functions"], 1)
         self.assertEqual(result["resume_entries"], 2)
@@ -61,14 +79,18 @@ class ResumePlacesTest(unittest.TestCase):
         self.assertIn("case 0x02000004u: goto L_02000004;", code)
         self.assertIn("case 0x02000010u: goto L_02000010;", code)
         self.assertIn("void f_02000004r(Cpu& c) {", code)
-        runs = {a: r for a, _, r in result["table"]}
+        runs = {a: r for a, _, r, _ in result["table"]}
         self.assertEqual(runs[BASE + 4], runs[BASE])
+        # Only the function has a flag "changed": the run-time enters at
+        # the places, after comparing the code.
+        self.assertEqual([changed for _, _, _, changed in result["table"]], [True, False, False])
+        self.assertNotIn("f_02000004r_changed", code)
 
     def test_no_entry_where_a_function_starts(self):
         m = module(LOOP + CALLER, [(BASE, False), (BASE + 0x14, False)])
         with tempfile.TemporaryDirectory() as out:
             result = translate_game.lift({"module": m, "out": out, "direct": []})
-        names = {a: name for a, name, _ in result["table"]}
+        names = {a: name for a, name, _, _ in result["table"]}
         # The loop's head is a function of its own (it is called): entered
         # there, not as a place inside the function at 0x02000000.
         self.assertEqual(names[BASE + 4], "f_02000004")

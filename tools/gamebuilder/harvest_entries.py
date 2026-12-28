@@ -2,7 +2,7 @@
 """Collect known entries for the translator from Silver Dawn's not-native logs.
 
 Usage: harvest_entries.py --eu-code DIR --us-code DIR [--release BO5P|BO5E]
-                          [--least N] [--write] [BO5P:|BO5E:]LOG...
+                          [--least N] [--write] [--jobs N] [BO5P:|BO5E:]LOG...
 
 Each log (not-native-*.log, next to Silver Dawn's other logs) lists the places
 a run entered the interpreter. A place where "no translated code starts here"
@@ -14,8 +14,11 @@ into tools/translator/known_entries.txt for both. --eu-code and --us-code are
 the program code of both ROMs, as `silver-dawn --extract-code ROM DIR` writes
 it (keep it out of the repository).
 
-Places already known for that release are left out, and so is the copy
-protection's memory, whose code is decrypted while it runs. A place whose
+Places already known for that release are left out, and so are places the
+translator starts translated code at by itself (a function, or a place
+inside one where a thread can be resumed: a log of an earlier library can
+name them), and the copy protection's memory, whose code is decrypted while
+it runs. A place whose
 code is not found in the other release is listed but not written. Without
 --write the new entries are only listed; with it they are appended, under
 one comment line naming the logs.
@@ -61,6 +64,7 @@ def main(argv):
                         help="the release of the logs, when they do not name it")
     parser.add_argument("--least", type=int, default=0,
                         help="leave out places where fewer instructions were interpreted")
+    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     parser.add_argument("logs", nargs="+")
     args = parser.parse_args(argv)
     code = {"BO5P": release_match.Code(args.eu_code), "BO5E": release_match.Code(args.us_code)}
@@ -68,6 +72,8 @@ def main(argv):
         if code[release].release != release:
             print(f"error: {folder} is not the code of {release}", file=sys.stderr)
             return 1
+    starts = {"BO5P": translate_game.translated_starts(args.eu_code, args.jobs),
+              "BO5E": translate_game.translated_starts(args.us_code, args.jobs)}
     found, names = {}, []
     for path in args.logs:
         given, sep, rest = path.partition(":")
@@ -87,7 +93,7 @@ def main(argv):
                 continue
             addr = int(m.group(1), 16) & ~1
             thumb = m.group(2) == 'Thumb'
-            if (addr, thumb) in have or low <= addr < high:
+            if (addr, thumb) in have or (addr, thumb) in starts[release] or low <= addr < high:
                 continue
             key = (release, addr, thumb)
             n = int(m.group(4)) + found.get(key, (0, ''))[0]

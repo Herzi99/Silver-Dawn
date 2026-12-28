@@ -407,7 +407,9 @@ def lift_function(fn, names: dict, image=None, resumes: dict | None = None) -> s
     `resumes` ({address: name}) are places inside the function where it can
     also be entered (arm_analysis.resume_places): each gets a function of
     that name which runs the same code from there. The code is then written
-    once, as `<name>_from(c, at)`, which goes to the place `at` first."""
+    once, as `<name>_from(c, at)`, which goes to the place `at` first. Only
+    the run-time enters at these places, after comparing the code (the
+    table's entries for them have no flag "changed")."""
     e = Emitter(fn, names, image)
     kind = "Thumb" if fn.thumb else "ARM"
     name = names[(fn.addr, fn.thumb)]
@@ -423,10 +425,9 @@ def lift_function(fn, names: dict, image=None, resumes: dict | None = None) -> s
                   f"void {name}(Cpu& c) {{",
                   f"    if ({name}_changed != 0) {{ ds::jump(c, {hexc(fn.addr | marker)}); return; }}",
                   f"    {name}_from(c, 0u);", "}"]
-        for at, entry in sorted(resumes.items()):
-            lines += [f"ds::u8 {entry}_changed = 0;", f"void {entry}(Cpu& c) {{",
-                      f"    if ({entry}_changed != 0) {{ ds::jump(c, {hexc(at | marker)}); return; }}",
-                      f"    {name}_from(c, {hexc(at)});", "}"]
+        # Entered only by the run-time, which compares the code first: no
+        # flag "changed" of their own.
+        lines += [f"void {entry}(Cpu& c) {{ {name}_from(c, {hexc(at)}); }}" for at, entry in sorted(resumes.items())]
         lines += [f"static void {name}_from(Cpu& c, u32 at) {{", "    switch (at) {"]
         lines += [f"    case {hexc(at)}: goto L_{at:08x};" for at in sorted(resumes)]
         lines += ["    default: break;", "    }"]

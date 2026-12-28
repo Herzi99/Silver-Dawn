@@ -17,9 +17,14 @@ a little lower or higher. The check fails where a function of one release is
 translated and the same code in the other is not, so that one release would
 leave it to the interpreter: a known entry of one release only, say.
 
+The places inside functions where translated code is entered too (where a
+thread can be resumed) are compared the same way, of the functions
+translated in both.
+
 Exit status 1 when the releases differ by more than a few functions
-(--allowed), with the first differences (--most, default 40) listed. The known entries are checked too: each line's places
-must be the same code in both releases. Part of the check before a release
+(--allowed) or places (--allowed-places), with the first differences
+(--most, default 40) listed. The known entries are checked too: each line's
+places must be the same code in both releases. Part of the check before a release
 (tools/check_both_releases.sh); it needs both ROMs, so it does not run in CI.
 """
 from __future__ import annotations
@@ -47,6 +52,11 @@ from dslab import arm_analysis  # noqa: E402
 # makes hundreds (3,241 functions of the European release were not
 # translated in the American before the entries were given to both).
 ALLOWED = 40
+# The places inside functions where translated code is entered too (about
+# 30,000 of them) each release may have that the other has not: as many
+# for each as functions. They lie in the overlays that share memory
+# (overlay 344 to 363), whose code each release holds at other places.
+PLACES_ALLOWED = 60
 # How far from the place matched a function of the other release may start.
 NEAR = 8
 
@@ -81,16 +91,17 @@ def check_entries(eu, us) -> list:
     return out
 
 
-def resumes_of(module: dict) -> dict:
+def resumes_of(task: tuple) -> dict:
     """{(address, thumb): function}: where translated code is entered inside
-    the functions of `module` (with its entries as discovery left them), at
-    the places a thread can be resumed (translate_game.resume_entries), each
-    with the function (address, thumb) it is in; of functions that read as
-    code throughout."""
+    the functions of the task's module (with its entries as discovery left
+    them), at the places a thread can be resumed (translate_game.resume_entries,
+    with the task's functions that return twice), each with the function
+    (address, thumb) it is in; of functions that read as code throughout."""
+    module, twice = task
     found = arm_analysis.find_functions(translate_game.image_of(module), module["entries"], scan_pointers=True)
     # A function with an undefined instruction is bytes read as code (data,
     # or ARM code read as Thumb): its loops differ in each release.
-    return {(address, key[1]): key for key, places in translate_game.resume_entries(module, found).items()
+    return {(address, key[1]): key for key, places in translate_game.resume_entries(module, found, twice).items()
             if not any(i.kind == "undef" for i in found[key].insns.values()) for address in places}
 
 
@@ -108,7 +119,9 @@ def functions(folder: Path, jobs: int) -> tuple:
     offered = {name: set(map(tuple, r["entries"])) - own[name] for name, r in found.items()}
     for m in modules:
         m["entries"] = [tuple(e) for e in found[m["name"]]["entries"]]
-    resumes = dict(zip([m["name"] for m in modules], translate_game.run_all(resumes_of, modules, jobs)))
+    twice = frozenset(tuple(k) for r in found.values() for k in r["twice"])
+    resumes = dict(zip([m["name"] for m in modules],
+                       translate_game.run_all(resumes_of, [(m, twice) for m in modules], jobs)))
     return release_match.Code(folder), keys, offered, resumes
 
 
@@ -154,6 +167,8 @@ def main(argv: list) -> int:
     parser.add_argument("--most", type=int, default=40, help="differences listed of each release")
     parser.add_argument("--allowed", type=int, default=ALLOWED,
                         help=f"differences each release may have (default {ALLOWED})")
+    parser.add_argument("--allowed-places", type=int, default=PLACES_ALLOWED,
+                        help=f"places inside functions each release may enter alone (default {PLACES_ALLOWED})")
     # The release check (tools/check_both_releases.sh) passes its own options
     # too: those of no use here are left alone.
     args, _ = parser.parse_known_args(argv)
@@ -215,7 +230,7 @@ def main(argv: list) -> int:
             for module, address, thumb, there in places[:args.most]:
                 print(f"  {module} {address:#010x} {'thumb' if thumb else 'arm'}: "
                       f"not entered at {there:#010x} in the {other}")
-            failed = failed or len(places) > args.allowed
+            failed = failed or len(places) > args.allowed_places
         print("FAIL: the releases are not translated alike" if failed else "OK: both releases translated alike")
         return 1 if failed else 0
     finally:

@@ -67,7 +67,10 @@ the fallback interpreter (`src/runtime`), and each covered by `tests/guest`:
   function is translated once and can be entered at each such place
   (`<name>_from(c, at)`, and an entry `<name>r` in the table for each),
   so these places no longer run in the interpreter, and its size hardly
-  grows.
+  grows. So does the place a call returns to when its callee may have
+  saved the thread's context to be resumed later: after a call through a
+  register (the analysis does not know the callee), and after a call to a
+  function of another module that returns twice.
 
 ## Use
 
