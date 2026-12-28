@@ -276,6 +276,10 @@ jobs:
       # each address in a table of both (tools/ci/check_both_releases.py).
       - name: Check every feature has both releases
         run: python3 tools/ci/check_both_releases.py
+      # Players only ever get the dressed launcher: no path may show the
+      # plain page of before (tools/ci/check_dressed_launcher.py).
+      - name: Check the launcher is dressed on every path
+        run: python3 tools/ci/check_dressed_launcher.py
       # Players bring their own ROM: nothing taken or made from it may be in
       # the repository, whatever its name (tools/ci/check_no_game_data.py).
       - name: Check the repository holds no game data

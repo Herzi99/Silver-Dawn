@@ -1832,6 +1832,28 @@ before. *Translate the mod fully* sets up the mod's own. The launcher's look
 is drawn by the program itself and needs nothing of the ROM, so it is the
 same before and after a setup, with the European and the American ROM.
 
+### The launcher's look (a rule)
+
+Players only ever get the dressed launcher: wooden planks, the pages on
+ribbons, and cards of parchment. The first start, a setup needed again
+(after an update, for a mod built again with changed code, for a game
+library that is missing, of another game key or damaged), an update found
+and every page are drawn in that look; the plain full-window pages of
+before (the old setup page) never come back, not for a test build either.
+Something new on the way into the game is a card or a page of the dressed
+launcher. Two checks hold this, and no release is made while either fails:
+
+- `tools/ci/check_dressed_launcher.py` (CI, with its tests in
+  `tools/ci/test_check_dressed_launcher.py`) refuses a `look()` that can be
+  null, a `Launcher::draw` that draws anything but `draw_dressed`, a window
+  of its own (`ImGui::Begin`) in `launcher.cpp` outside `draw_dressed`, a
+  plain setup page (`draw_setup`, `setup_`) or its heading, and a way to
+  open the launcher (`app::LauncherOpening`) other than the three known ones.
+- `build_tools_always_opens_the_dressed_launcher` (`tests/test_build_tools.cpp`)
+  goes through every combination of a first start, no ROM, a missing
+  library, another game key, a damaged library, a mod with new code and an
+  update found, and checks that each opens one of those three ways.
+
 From a source tree or a package, the same builder runs from the command line:
 
 ```bash

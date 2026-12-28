@@ -544,6 +544,47 @@ TEST(build_tools_opens_the_first_start_page_only_when_nothing_was_set_up_before)
   CHECK(launcher_opening({false, false, true, true, true}) == LauncherOpening::SetUpInLauncher);
 }
 
+// Players only ever get the dressed launcher. Whatever this computer holds
+// (a first start, no ROM chosen, a game library missing, of another game
+// key or damaged, a mod built again with changed code, an update found),
+// the launcher opens in one of the three ways, each of which is the dressed
+// launcher: the Play page, the Play page with the setup's card, or the
+// first start's cards. A new way must be looked at before it is added here
+// and in tools/ci/check_dressed_launcher.py: never a plain page.
+TEST(build_tools_always_opens_the_dressed_launcher) {
+  using bd::app::LauncherFacts;
+  using bd::app::LauncherOpening;
+  using bd::app::SetupCause;
+  static_assert(static_cast<int>(LauncherOpening::Launcher) == 0 &&
+                    static_cast<int>(LauncherOpening::SetUpInLauncher) == 1 &&
+                    static_cast<int>(LauncherOpening::FirstSetup) == 2,
+                "a new way to open the launcher: it must open the dressed launcher (docs/DEVELOPMENT.md)");
+  int first = 0, again = 0, ready = 0;
+  for (int bits = 0; bits < 32; ++bits) {
+    const LauncherFacts facts{(bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, (bits & 8) != 0, (bits & 16) != 0};
+    for (int why = 0; why < 16; ++why) {
+      const bool other_key = (why & 1) != 0, broken = (why & 2) != 0, new_code = (why & 4) != 0, mod = (why & 8) != 0;
+      for (const bool update_found : {false, true}) {
+        (void)update_found;  // An update found only adds the updates' card; it never changes the opening.
+        const LauncherOpening opening = bd::app::launcher_opening(facts);
+        const SetupCause cause = bd::app::setup_cause(other_key, broken, new_code, mod);
+        CHECK(opening == LauncherOpening::Launcher || opening == LauncherOpening::SetUpInLauncher ||
+              opening == LauncherOpening::FirstSetup);
+        CHECK(cause == SetupCause::NotYet || cause == SetupCause::NewVersion || cause == SetupCause::ChangedMod ||
+              cause == SetupCause::Damaged);
+        // The first start's cards only with nothing of before on this computer.
+        CHECK((opening == LauncherOpening::FirstSetup) == (bits == 0));
+        // Ready (or the developers' build): nothing to set up at all.
+        CHECK((opening == LauncherOpening::Launcher) == (facts.built_in || facts.game_ready));
+        first += opening == LauncherOpening::FirstSetup;
+        again += opening == LauncherOpening::SetUpInLauncher;
+        ready += opening == LauncherOpening::Launcher;
+      }
+    }
+  }
+  CHECK(first > 0 && again > 0 && ready > 0 && first + again + ready == 32 * 16 * 2);
+}
+
 TEST(build_tools_says_why_the_game_is_set_up_again) {
   using bd::app::SetupCause;
   using bd::app::setup_cause;
