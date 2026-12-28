@@ -130,7 +130,9 @@ Launcher::Launcher(App& app) : app_(app) {
   // with changed code. It is done by itself, on the Play page's card with
   // its bar, never on the first start's page; the saves, settings and mods
   // stay as they were.
-  if (opening == LauncherOpening::SetUpInLauncher && app_.options.launcher_page.empty()) {
+  // (Also with --launcher-page play: the first page as at any start.)
+  if (opening == LauncherOpening::SetUpInLauncher &&
+      (app_.options.launcher_page.empty() || app_.options.launcher_page == "play")) {
     page_ = Page::Play;
     if (rom_check_.ok && can_build()) {
       log::info("launcher", std::string("the game is set up again in the launcher: ") +
