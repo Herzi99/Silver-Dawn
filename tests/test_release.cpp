@@ -73,7 +73,8 @@ TEST(release_tables_agree) {
   // As the features had the European addresses.
   CHECK(kEurope.party_order() == 0x0207DDF2 && kEurope.flags() == 0x0207BD0C);
   CHECK(kEurope.shortcut_l() == 0x0207DE64 && kEurope.shortcut_r() == 0x0207DE68);
-  CHECK(kEurope.djinn() == 0x0207BF9C && kEurope.first_name() == 0x0207B22C);
+  CHECK(kEurope.djinn() == 0x0207BF8C && kEurope.first_name() == 0x0207B22C);
+  CHECK(kUsa.djinn() == 0x0207BECC && kUsa.first_name() == 0x0207B16C);
   // The features' own tables use the same.
   using bd::game::PartyFollow;
   CHECK(PartyFollow::kUsa.state == kUsa.state && PartyFollow::kUsa.flags == kUsa.flags());

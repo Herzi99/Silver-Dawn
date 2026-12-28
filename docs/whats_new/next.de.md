@@ -22,3 +22,4 @@ nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unte
 
 - Ein langer Hinweis am unteren Rand des Spielfensters (etwa der über die für diesen Computer gesetzten Einstellungen) bricht jetzt in mehrere Zeilen um, statt über den Fensterrand hinauszulaufen.
 - Eine Mod, die nur Daten ändert, teilt sich den Spielstand nicht mehr mit dem Original: Sie hat einen eigenen, beim ersten Mal als Kopie angelegt, und der des Originals bleibt, wie er ist.
+- Der Dschinn-Zähler in der Seitenspalte und der Dschinn-Tracker im Menü ließen die Dschinn aus, die mit einem beitretenden Mitglied kommen (die von Rief, Amiti, Eoleo, Sveta und Himi): Sie zählen jetzt jeden Dschinn der Gruppe, wie das Dschinn-Menü des Spiels, gleich mit beiden Fassungen.

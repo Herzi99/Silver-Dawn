@@ -22,3 +22,4 @@
 
 - Una nota larga al pie de la ventana del juego (como la de los ajustes elegidos para este ordenador) ahora pasa a varias líneas en lugar de salirse del borde de la ventana.
 - Un mod que solo cambia datos ya no comparte la partida del original: tiene la suya, creada la primera vez como copia, y la del original queda como estaba.
+- El contador de Djinn de la columna lateral y el seguimiento de Djinn del menú no contaban los Djinn que llegan con un miembro que se une (los de Rief, Amiti, Eoleo, Sveta e Himi): ahora cuentan todos los Djinn del grupo, como el propio menú de Djinn del juego, igual con ambas versiones.

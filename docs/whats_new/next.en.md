@@ -22,3 +22,4 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 
 - A long note at the foot of the game's window (such as the one about the settings set for this computer) now wraps onto more lines instead of running off the window's edge.
 - A mod that changes only data no longer shares the original's save: it has its own, made the first time as a copy, and the original's stays as it is.
+- The Djinn counter in the side column and the menu's Djinn tracker left out the Djinn that come with a member who joins (Rief's, Amiti's, Eoleo's, Sveta's and Himi's): they now count every Djinn the party has, as the game's own Djinn menu does, the same with both releases.

@@ -11,6 +11,14 @@
 // none at the start, Matthew's Flint (bit 0), Tyrell's Forge (bit 53); a save
 // of the end has all.
 //
+// A bit is set for every Djinn the party has had: those caught in the field
+// and those that come with a member who joins (Rief's, Amiti's, Eoleo's,
+// Sveta's, Himi's), and Isaac's and Garet's of the start: what the game's
+// own Djinn guide counts (a save at Ouroboros: "25 / 83", the 14 Djinn the
+// party holds in the game's Djinn menu and Isaac's and Garet's eleven). The
+// game's second set of these bits, for the Djinn caught in the field only,
+// lacks the ones that came with a member (there: 10).
+//
 // They are at GameAddresses::djinn() (game/release.h), in the European and
 // the American release; for another, nothing is read.
 #pragma once

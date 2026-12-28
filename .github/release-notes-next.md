@@ -13,6 +13,7 @@
 - **Better:** errors and warnings (the save that cannot be read or written, the game that stopped, the question before quitting with unsaved play) now appear in Silver Dawn's own look, inside its window: a card of parchment over the dimmed game, chosen with the mouse, the keys or a controller, and without leaving full screen. When the game stops, the card has Report a problem and Open the log folder.
 - **Fixed:** A long note at the foot of the game's window (such as the one about the settings set for this computer) now wraps onto more lines instead of running off the window's edge.
 - **Fixed:** a mod that changes only data (towns, people, texts) shared the original's save and could overwrite it. Every mod now has a save of its own; the first time, it starts as a copy of the shared one, and the original's save stays as it is.
+- **Fixed:** the Djinn counter in the side column and the menu's Djinn tracker left out the Djinn that come with a member who joins (Rief's, Amiti's, Eoleo's, Sveta's and Himi's): they now count every Djinn the party has, as the game's own Djinn menu does, the same with both releases.
 
 Works the same with the European (BO5P) and the American (BO5E) ROM.
 
@@ -33,5 +34,6 @@ Works the same with the European (BO5P) and the American (BO5E) ROM.
 - **Besser:** Fehler und Warnungen (ein Spielstand, der sich nicht lesen oder schreiben lässt, ein angehaltenes Spiel, die Frage vor dem Beenden mit ungespeichertem Spiel) erscheinen jetzt im eigenen Look von Silver Dawn, im Fenster selbst: eine Pergamentkarte über dem abgedunkelten Spiel, bedienbar mit Maus, Tastatur oder Controller, ohne den Vollbildmodus zu verlassen. Hält das Spiel an, hat die Karte „Problem melden“ und „Protokollordner öffnen“.
 - **Behoben:** Ein langer Hinweis am unteren Rand des Spielfensters (etwa der über die für diesen Computer gesetzten Einstellungen) bricht jetzt in mehrere Zeilen um, statt über den Fensterrand hinauszulaufen.
 - **Behoben:** Eine Mod, die nur Daten ändert (Städte, Personen, Texte), teilte sich den Spielstand mit dem Original und konnte ihn überschreiben. Jede Mod hat jetzt einen eigenen Spielstand; beim ersten Mal beginnt er als Kopie des geteilten, und der Spielstand des Originals bleibt, wie er ist.
+- **Behoben:** Der Dschinn-Zähler in der Seitenspalte und der Dschinn-Tracker im Menü ließen die Dschinn aus, die mit einem beitretenden Mitglied kommen (die von Rief, Amiti, Eoleo, Sveta und Himi): Sie zählen jetzt jeden Dschinn der Gruppe, wie das Dschinn-Menü des Spiels, gleich mit beiden Fassungen.
 
 Funktioniert gleich mit der europäischen (BO5P) und der amerikanischen (BO5E) ROM.

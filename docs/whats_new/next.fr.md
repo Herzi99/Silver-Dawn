@@ -22,3 +22,4 @@
 
 - Une longue note au bas de la fenêtre du jeu (comme celle sur les paramètres choisis pour cet ordinateur) passe maintenant à la ligne au lieu de dépasser le bord de la fenêtre.
 - Un mod qui ne change que des données ne partage plus la sauvegarde de l'original : il a la sienne, créée la première fois comme copie, et celle de l'original reste telle quelle.
+- Le compteur de Djinn de la colonne latérale et le suivi des Djinn du menu oubliaient les Djinn qui viennent avec un membre qui rejoint le groupe (ceux de Rief, Amiti, Eoleo, Sveta et Himi) : ils comptent maintenant tous les Djinn du groupe, comme le menu des Djinn du jeu, de la même façon avec les deux versions.
