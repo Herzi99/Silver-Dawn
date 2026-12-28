@@ -78,7 +78,10 @@ struct GameAddresses {
 
   static constexpr std::uint32_t kFlagsOffset = 0xB08, kPartyOrderOffset = 0x2BEE;
   static constexpr std::uint32_t kShortcutLOffset = 0x2C60, kShortcutROffset = 0x2C64;
-  static constexpr std::uint32_t kDjinnOffset = 0xD98, kFirstNameOffset = 0x28;
+  // The Djinn the party has had (game/djinn_count.h). Behind it, at
+  // +0xD98, a second set of the same bits holds only the Djinn caught in
+  // the field, without those that come with a member who joins.
+  static constexpr std::uint32_t kDjinnOffset = 0xD88, kFirstNameOffset = 0x28;
   constexpr std::uint32_t flags() const { return state + kFlagsOffset; }
   constexpr std::uint32_t party_order() const { return state + kPartyOrderOffset; }
   constexpr std::uint32_t shortcut_l() const { return state + kShortcutLOffset; }
