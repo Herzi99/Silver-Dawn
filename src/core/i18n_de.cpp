@@ -21,7 +21,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"Updates",
        "Versionen"},
       {"Log",
-       "Protokoll"},
+       "Log"},
       {"Debug",
        "Fehlersuche"},
       {"Your save, and the Play button.",
@@ -35,9 +35,9 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"Whether a newer version of Silver Dawn is out.",
        "Ob eine neuere Version von Silver Dawn erschienen ist."},
       {"Where this run's log is, for when something goes wrong.",
-       "Wo das Protokoll dieses Starts liegt, falls etwas schiefgeht."},
+       "Wo das Log dieses Starts liegt, falls etwas schiefgeht."},
       {"The frame log: what each frame of the game costs.",
-       "Das Bildprotokoll: was jedes Bild des Spiels kostet."},
+       "Das Bild-Log: was jedes Bild des Spiels kostet."},
       {", the built game",
        ", das gebaute Spiel"},
       // Hinweisleiste
@@ -56,7 +56,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {": a newer version is out.",
        ": eine neuere Version ist erschienen."},
       {"Attach the log when you report a problem.",
-       "Häng das Protokoll an, wenn du ein Problem meldest."},
+       "Häng das Log an, wenn du ein Problem meldest."},
       {"Point at a switch to see what it does.",
        "Zeig auf einen Schalter, um zu sehen, was er bewirkt."},
       {"The Updates page: what is new, and where to download it.",
@@ -256,7 +256,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"Everything the build printed is in {0}.",
        "Alles, was der Bau ausgegeben hat, steht in {0}."},
       {"Build log",
-       "Bauprotokoll"},
+       "Bau-Log"},
       {"What the builder does is shown here.",
        "Hier steht, was der Bauer tut."},
       {"The game was built{0}.",
@@ -335,26 +335,26 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "builder. One saved anywhere else can be dropped on this window instead.",
        "Die ROM des Städtebauers wird in deinen Downloads, neben der ROM und neben dem Städtebauer gesucht. "
        "Eine woanders gespeicherte kannst du stattdessen auf dieses Fenster ziehen."},
-      // Protokoll
+      // Log
       {"Each run writes a log of what happened; attach it when you report a problem.",
-       "Jeder Start schreibt ein Protokoll dessen, was passiert ist; häng es an, wenn du ein Problem "
+       "Jeder Start schreibt ein Log dessen, was passiert ist; häng es an, wenn du ein Problem "
        "meldest."},
       {"This run has no log file.",
-       "Dieser Start hat keine Protokolldatei."},
+       "Dieser Start hat keine Log-Datei."},
       {"This run's log: %s",
-       "Protokoll dieses Starts: %s"},
+       "Log dieses Starts: %s"},
       {"Open the log folder",
-       "Protokollordner öffnen"},
+       "Log-Ordner öffnen"},
       {"Open the folder the logs are in. The newest log is this run's.",
-       "Den Ordner mit den Protokollen öffnen. Das neueste ist das dieses Starts."},
+       "Den Ordner mit den Logs öffnen. Das neueste ist das dieses Starts."},
       {"Open the folder the run logs are in. The newest log is this run's.",
-       "Den Ordner mit den Protokollen öffnen. Das neueste ist das dieses Starts."},
+       "Den Ordner mit den Logs öffnen. Das neueste ist das dieses Starts."},
       {"Report a problem",
        "Problem melden"},
       {"Open the form for a problem report on GitHub, filled in with this computer and version, and the log "
        "folder. Attach the log; never the ROM, saves or other game files.",
        "Das Formular für eine Problemmeldung auf GitHub öffnen, ausgefüllt mit diesem Computer und dieser "
-       "Version, und den Protokollordner. Häng das Protokoll an; nie die ROM, Spielstände oder andere "
+       "Version, und den Log-Ordner. Häng das Log an; nie die ROM, Spielstände oder andere "
        "Spieldateien."},
       // Neue Versionen
       {"This version: %s",
@@ -398,7 +398,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"The frame log writes what each frame of the game costs, part by part, a line a frame; at its end, "
        "the average and the 95th percentile of each part. It starts with the game, the next time the game "
        "starts.",
-       "Das Bildprotokoll schreibt, was jedes Bild des Spiels kostet, Teil für Teil, eine Zeile je Bild; am "
+       "Das Bild-Log schreibt, was jedes Bild des Spiels kostet, Teil für Teil, eine Zeile je Bild; am "
        "Ende Durchschnitt und 95. Perzentil jedes Teils. Es beginnt mit dem Spiel, beim nächsten Spielstart."},
       {"The dumps: %s",
        "Die Auszüge: %s"},
@@ -410,14 +410,14 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "geschrieben werden. Sie stammen aus deiner ROM: behalte sie für dich und häng sie nie an eine "
        "Meldung."},
       {"The frame log: %s",
-       "Das Bildprotokoll: %s"},
+       "Das Bild-Log: %s"},
       {"There is none yet.",
        "Es gibt noch keins."},
       {"Open the frame log's folder",
-       "Ordner des Bildprotokolls öffnen"},
+       "Ordner des Bild-Logs öffnen"},
       {"Open the folder the frame log is in, next to the program. Send silver-dawn-frames.csv with a report "
        "on how the game runs.",
-       "Den Ordner des Bildprotokolls öffnen, neben dem Programm. Schick silver-dawn-frames.csv mit einer "
+       "Den Ordner des Bild-Logs öffnen, neben dem Programm. Schick silver-dawn-frames.csv mit einer "
        "Meldung darüber, wie das Spiel läuft."},
       {"The performance report: %s",
        "Der Leistungsbericht: %s"},
@@ -500,8 +500,8 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Weiter"},
       {"Opens the form for a problem report on GitHub, and the log folder.\nAttach the log; never the ROM, "
        "saves or other game files.",
-       "Öffnet das Formular für eine Problemmeldung auf GitHub und den Protokollordner.\nHäng das Protokoll "
-       "an; nie die ROM, Spielstände oder andere Spieldateien."},
+       "Öffnet das Formular für eine Problemmeldung auf GitHub und den Log-Ordner.\nHäng das Log an; "
+       "nie die ROM, Spielstände oder andere Spieldateien."},
       {"Back to the launcher",
        "Zurück zum Startfenster"},
       {"Quit",
@@ -532,7 +532,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Fragt beim Start des Startfensters bei GitHub, ob eine neuere Version von Silver Dawn da ist. Nur "
        "die Liste der Versionen wird geholt; nichts über dich oder dein Spiel wird gesendet."},
       {"Frame log",
-       "Bildprotokoll"},
+       "Bild-Log"},
       {"Writes what each frame costs to silver-dawn-frames.csv, next to the program, from the next start of "
        "the game.",
        "Schreibt ab dem nächsten Spielstart, was jedes Bild kostet, in silver-dawn-frames.csv neben dem "
@@ -541,7 +541,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Synchroner Modus"},
       {"With the frame log: waits for the graphics hardware after each of its passes, so that the log has "
        "each pass's real time. The game runs slower.",
-       "Mit dem Bildprotokoll: wartet nach jedem Durchgang auf die Grafikkarte, damit das Protokoll die "
+       "Mit dem Bild-Log: wartet nach jedem Durchgang auf die Grafikkarte, damit das Log die "
        "echte Zeit jedes Durchgangs enthält. Das Spiel läuft langsamer."},
       {"2D by the processor",
        "2D durch den Prozessor"},
@@ -566,7 +566,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Dieses Bild festhalten"},
       {"F2 writes the picture shown and the frame's row of the frame log to the captures folder in the user "
        "data folder.",
-       "F2 schreibt das gezeigte Bild und die Zeile des Bildes aus dem Bildprotokoll in den Ordner captures "
+       "F2 schreibt das gezeigte Bild und die Zeile des Bildes aus dem Bild-Log in den Ordner captures "
        "im Benutzerdatenordner."},
       {"Performance report",
        "Leistungsbericht"},
@@ -759,7 +759,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"Setting up the game: getting Python...",
        "Das Spiel wird eingerichtet: Python wird geholt ..."},
       {"Setup log",
-       "Protokoll der Einrichtung"},
+       "Log der Einrichtung"},
       {"Silver Dawn sets the game up from your ROM once: it translates the game's code to C++ and compiles "
        "it for this computer, so that the game runs natively.",
        "Silver Dawn richtet das Spiel einmal aus deiner ROM ein: es übersetzt den Code des Spiels nach C++ "
@@ -779,7 +779,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"The compiler: Zig, about 95 MB, fetched once and kept for the next setups.",
        "Der Compiler: Zig, etwa 95 MB, wird einmal geholt und für die nächsten Einrichtungen behalten."},
       {"The frame log, the frame overlay and other tools to find out what is slow or wrong.",
-       "Das Bildprotokoll, die Bildanzeige und andere Werkzeuge, um herauszufinden, was langsam oder falsch "
+       "Das Bild-Log, die Bildanzeige und andere Werkzeuge, um herauszufinden, was langsam oder falsch "
        "ist."},
       {"The game chosen: Play starts it.",
        "Das gewählte Spiel: Spielen startet es."},
@@ -827,7 +827,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Dieses Spiel hat noch keinen Spielstand: starte es mit einer Kopie des Spielstands eines anderen "
        "Spiels. Jenes behält seinen eigenen."},
       {"This run's log: {0}",
-       "Das Protokoll dieses Laufs: {0}"},
+       "Das Log dieses Laufs: {0}"},
       {"To the Play page",
        "Zur Seite Spielen"},
       {"Version and updates",
@@ -851,7 +851,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Deine Mod konnte nicht an das neuere Silver Dusk angepasst werden: die ROM, aus der sie gemacht "
        "wurde, wurde nicht gefunden. Öffne diese ROM einmal in Silver Dusk."},
       {"Your mod could not be adapted to the newer Silver Dusk; see the log.",
-       "Deine Mod konnte nicht an das neuere Silver Dusk angepasst werden; siehe das Protokoll."},
+       "Deine Mod konnte nicht an das neuere Silver Dusk angepasst werden; siehe das Log."},
       {"Your mod was adapted to the newer Silver Dusk; your save goes on with it.",
        "Deine Mod wurde an das neuere Silver Dusk angepasst; dein Spielstand geht damit weiter."},
       {"Your own copy of Golden Sun: Dark Dawn, a .nds file. Drop it on this window, or a patch (.xdelta) "
@@ -973,7 +973,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"Plays the game built from your ROM, when there is one.",
        "Spielt das aus deiner ROM gebaute Spiel, wenn es eins gibt."},
       {"Sets how much the log records.",
-       "Legt fest, wie viel das Protokoll aufzeichnet."},
+       "Legt fest, wie viel das Log aufzeichnet."},
       {"Errors",
        "Fehler"},
       {"Warnings",
@@ -985,9 +985,9 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"Detail",
        "Ausführlich"},
       {"Logs kept",
-       "Aufbewahrte Protokolle"},
+       "Aufbewahrte Logs"},
       {"Sets how many runs' logs are kept.",
-       "Legt fest, wie viele Protokolle von Starts aufbewahrt werden."},
+       "Legt fest, wie viele Logs von Starts aufbewahrt werden."},
       {"Worker threads",
        "Rechenstränge"},
       {"Runs the game on one thread and draws and shows its pictures on another, and splits the drawing of "
@@ -1588,7 +1588,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "Deine Stadt konnte nicht mit dem neueren Städtebauer neu gebaut werden: Die ROM, aus der sie gebaut "
        "wurde, wurde nicht gefunden. Öffne diese ROM einmal in Silver Dusk."},
       {"Your town could not be built again with the newer town builder; see the log.",
-       "Deine Stadt konnte nicht mit dem neueren Städtebauer neu gebaut werden; siehe das Protokoll."},
+       "Deine Stadt konnte nicht mit dem neueren Städtebauer neu gebaut werden; siehe das Log."},
       // Rundere Modelle
       {"Rounder models (experiment)",
        "Rundere Modelle (Versuch)"},
@@ -1779,7 +1779,7 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"{0} is updated to {1}; its save goes on with it, a copy of it is kept.",
        "{0} ist auf {1} aktualisiert; sein Spielstand geht mit, eine Kopie davon wird aufbewahrt."},
       {"{0} of them could not be asked (the log says why).",
-       "{0} davon konnten nicht gefragt werden (das Protokoll sagt, warum)."},
+       "{0} davon konnten nicht gefragt werden (das Log sagt, warum)."},
       {"{0} {1} (for the {2} ROM)",
        "{0} {1} (für die {2}-ROM)"},
       {"A story patch: it goes on from a copy of your save of the original game (never of a mod's). The original keeps its own.",
@@ -1872,15 +1872,15 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"The game's save could not be written",
        "Der Spielstand konnte nicht geschrieben werden"},
       {"What was saved in the game since the last time it was written may be missing from the save file. The log tells more.",
-       "Was seit dem letzten Schreiben im Spiel gespeichert wurde, fehlt vielleicht in der Spielstanddatei. Das Protokoll sagt mehr."},
+       "Was seit dem letzten Schreiben im Spiel gespeichert wurde, fehlt vielleicht in der Spielstanddatei. Das Log sagt mehr."},
       {"The game stopped at {0}",
        "Das Spiel hat bei {0} angehalten"},
       {"It needed something Silver Dawn does not do yet. A problem report with the log helps to make it work.",
-       "Es brauchte etwas, das Silver Dawn noch nicht kann. Eine Problemmeldung mit dem Protokoll hilft, es zum Laufen zu bringen."},
+       "Es brauchte etwas, das Silver Dawn noch nicht kann. Eine Problemmeldung mit dem Log hilft, es zum Laufen zu bringen."},
       {"The game's program ended.",
        "Das Programm des Spiels hat sich beendet."},
       {"That should not happen. A problem report with the log helps to find out why.",
-       "Das sollte nicht passieren. Eine Problemmeldung mit dem Protokoll hilft herauszufinden, warum."},
+       "Das sollte nicht passieren. Eine Problemmeldung mit dem Log hilft herauszufinden, warum."},
       // Handhelds und langsame PCs (ui/recommended_settings.h)
       {"Change these settings? {0}",
        "Diese Einstellungen ändern? {0}"},
@@ -2046,9 +2046,9 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
       {"Opens the folder the videos are saved in: {0}.",
        "Öffnet den Ordner, in dem die Videos gespeichert werden: {0}."},
       {"The video could not be saved. The log says why.",
-       "Das Video konnte nicht gespeichert werden. Im Protokoll steht, warum."},
+       "Das Video konnte nicht gespeichert werden. Im Log steht, warum."},
       {"The video could not be started. The log says why.",
-       "Die Aufnahme konnte nicht gestartet werden. Im Protokoll steht, warum."},
+       "Die Aufnahme konnte nicht gestartet werden. Im Log steht, warum."},
       {"This build of Silver Dawn cannot record videos.",
        "Diese Version von Silver Dawn kann keine Videos aufnehmen."},
       {"Video saved",

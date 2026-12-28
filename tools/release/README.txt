@@ -41,7 +41,7 @@ Deutsch
    Spiel wird einmal für diesen Computer eingerichtet (einige Minuten),
    danach startet Spielen es.
 
-Spielstände, Einstellungen und Protokolle liegen in deinem Benutzerordner
+Spielstände, Einstellungen und Logs liegen in deinem Benutzerordner
 (%LOCALAPPDATA%\SilverDawn unter Windows, ~/.local/share/silver-dawn unter
 Linux), nicht hier: eine neue Version kann diesen Ordner ersetzen.
 
@@ -55,7 +55,7 @@ für deine ROM und aktualisiert den Mod mit dem Patch derselben Fassung.
 Ein Story-Patch kann mit deinem Spielstand des Originals weitergehen
 (einer Kopie), nie mit dem eines Mods.
 
-Probleme: Hilfe & Info, Problem melden. Das Protokoll anhängen, nie die ROM,
+Probleme: Hilfe & Info, Problem melden. Das Log anhängen, nie die ROM,
 Spielstände oder andere Spieldateien.
 
 Gemacht von Herzi99 mit einem KI-Programmierassistenten (Claude von
