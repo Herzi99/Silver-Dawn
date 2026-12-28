@@ -160,13 +160,14 @@ TEST(save_backups_of_a_mod_are_its_own_in_both_releases) {
     write(mod, "mod");
     CHECK(bd::nds::take_save_backup(original, at(1), 10));
     CHECK(bd::nds::take_save_backup(mod, at(2), 10));
+    write(mod, "mod, later");
     CHECK(bd::nds::take_save_backup(mod, at(3), 10));
     const std::vector<SaveBackup> mods = bd::nds::list_save_backups(mod);
     const std::vector<SaveBackup> originals = bd::nds::list_save_backups(original);
     CHECK(mods.size() == 2 && originals.size() == 1);
     if (mods.size() == 2) {
       CHECK((mods[0].time == at(3)));
-      CHECK(read(mods[0].file) == "mod");
+      CHECK(read(mods[0].file) == "mod, later" && read(mods[1].file) == "mod");
     }
     if (originals.size() == 1) CHECK(read(originals[0].file) == "original");
   }
