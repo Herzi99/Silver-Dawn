@@ -86,3 +86,16 @@ TEST(texture_picture_decodes_the_formats) {
   CHECK(q.value().rgba[3] == 255 && q.value().rgba[7] == 36);
   CHECK(!bd::assets::decode_texture(four, palette, 3, bd::assets::TextureFormat::Palette16));
 }
+
+// The side column's Djinn and chest counters: none before a game is loaded
+// (the title, where memory holds no game of the player's), as the party,
+// and none while a count is not known.
+TEST(side_counters_wait_for_a_loaded_game) {
+  using bd::ui::shown_count;
+  CHECK(shown_count(false, true, 0) == -1);  // The title: not "Djinn 0/72".
+  CHECK(shown_count(false, true, 14) == -1);
+  CHECK(shown_count(true, false, 14) == -1);
+  CHECK(shown_count(true, true, 0) == 0);
+  CHECK(shown_count(true, true, 14) == 14);
+  static_assert(shown_count(false, false, 3) == -1);
+}

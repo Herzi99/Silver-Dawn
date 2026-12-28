@@ -39,4 +39,10 @@ std::uint32_t game_state(std::span<const std::uint8_t> ram);
 // is there does not look like a party.
 std::vector<PartyMember> read_party(std::span<const std::uint8_t> ram);
 
+// A counter of the side column (the Djinn found, the chests opened) as it
+// is shown: `count` once a game is loaded and the count is known, else -1
+// for none. Before a game is loaded (the title) memory holds no game of the
+// player's, so the counters are hidden there, as the party is.
+constexpr int shown_count(bool game_loaded, bool known, int count) { return game_loaded && known ? count : -1; }
+
 }  // namespace bd::ui

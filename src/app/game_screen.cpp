@@ -3039,8 +3039,9 @@ void GameScreen::draw_panel() {
     // party of the player's (the title's scene is a field too: only one
     // reached after it counts).
     if (title_shown_) field_seen_.store(false);
+    const bool game_loaded = field_seen_.load();
     const std::vector<ui::PartyMember> party =
-        field_seen_.load() ? ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize))
+        game_loaded ? ui::read_party(std::span<const std::uint8_t>(console_->bus().main_memory(), nds::Arm9Bus::kMainRamSize))
                            : std::vector<ui::PartyMember>();
     if (side_menu_texture_ == nullptr) {
       side_menu_texture_ = SDL_CreateTexture(app_.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
@@ -3052,8 +3053,10 @@ void GameScreen::draw_panel() {
       side_menu_pixels_.clear();
     }
     if (side_menu_texture_ == nullptr) return;
-    const int djinn = djinn_known_.load() ? game::DjinnCount::staying(djinn_found()) : -1;
-    const int chests = treasure_known_.load() && !chests_.empty() ? treasure_found() : -1;
+    // The Djinn and the chests too: on the title they would count what
+    // memory holds there, no game of the player's.
+    const int djinn = ui::shown_count(game_loaded, djinn_known_.load(), game::DjinnCount::staying(djinn_found()));
+    const int chests = ui::shown_count(game_loaded, treasure_known_.load() && !chests_.empty(), treasure_found());
     if (side_menu_.draw(party, djinn, game::DjinnCount::kInGame, chests, static_cast<int>(chests_.size()), i18n::tr("Chests"),
                         side_menu_pixels_))
       SDL_UpdateTexture(side_menu_texture_, nullptr, side_menu_pixels_.data(), SideMenu::kWidth * 4);
