@@ -8,3 +8,4 @@
 ## Migliorato
 
 - Una nuova FAQ su GitHub risponde alle domande più frequenti: ROM, telefoni ed emulatori, console portatili, mod, salvataggi, aggiornamenti e segnalazione di un problema.
+- Quando il gioco va preparato di nuovo dopo un aggiornamento o per una mod modificata, ora succede nel launcher stesso: una scheda nella pagina Gioca mostra l'avanzamento, il passo, il tempo e un pulsante Stop, con il registro dietro Dettagli, e Gioca si può premere appena ha finito. Una mod ricostruita con codice cambiato gioca di nuovo con la preparazione dell'originale, senza una propria, e anche il primissimo avvio ha l'aspetto del launcher.

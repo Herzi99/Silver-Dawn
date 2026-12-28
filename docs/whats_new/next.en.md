@@ -8,3 +8,4 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 ## Better
 
 - A new FAQ on GitHub answers the questions asked most: ROMs, phones and emulators, handhelds, mods, saves, updates and reporting a problem.
+- When the game has to be set up again after an update or for a changed mod, that now happens in the launcher itself: a card on the Play page shows the progress, the step, the time and a Stop button, with the log behind Details, and Play can be pressed once it is done. A mod built again with changed code plays with the original's setup again without a setup of its own, and the very first start looks like the launcher too.

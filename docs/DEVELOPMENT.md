@@ -151,10 +151,13 @@ or `http://localhost` (for tests with a local server only).
 
 ## Using silver-dawn
 
-Start `silver-dawn` without anything else. The first time, and again after an
-update, it opens the setup, in the program's own look: choose your ROM (it is
-remembered), and build the game from it (next section), following the build's
-log. Then it opens its launcher, in a 4 by 3 window that is not resized: its
+Start `silver-dawn` without anything else. The very first time it opens the
+first start's page, in the launcher's look: choose your ROM (it is
+remembered), and build the game from it (next section) on its card, with the
+log behind Details. When the game has to be set up again later (after an
+update that changed the builder's files, or for a mod built again with
+changed code), the launcher does it on its Play page instead (see *When the
+game is set up again*). Then it opens its launcher, in a 4 by 3 window that is not resized: its
 pages are listed down the left of its wooden board: Play, Build (building
 the game again), Settings, Updates, Log (where the log is) and Debug. Play,
 the first, shows what your save holds (name, level, time played, coins) and
@@ -404,9 +407,9 @@ about what music files are made to. *Replacement music* (`sound.music_pack`,
 (`sound.music_volume`) sets its level. Files are decoded as they play by
 stb_vorbis (`third_party/stb`).
 
-The setup page and the settings' Sound chapter offer the music pack: *Download*
+The first start's page and the settings' Sound chapter offer the music pack: *Download*
 fetches a ZIP archive of such files from Google Drive and puts
-it in the music folder (`src/app/music_download.h`). On the setup page, *Download
+it in the music folder (`src/app/music_download.h`). On the first start's page, *Download
 the music pack too* (ticked at first, shown while the pack has a link) starts
 that download together with the build, where the music folder has no music
 in it yet. curl downloads it into
@@ -1682,6 +1685,43 @@ builder and the runtime files under `builder/src/runtime`). An update that
 changes none of them needs no new build; one that changes any of them does,
 and the launcher asks for it. Settings, Advanced, *Play the built game* turns it off; `--interpret-only`
 does the same for one run.
+
+### When the game is set up again
+
+A game library is set up again only when one of two things changed:
+
+- **The program's code in the ROM**: `program_code_id` (`src/app/build_tools.h`),
+  a CRC-32 over the main program and every overlay (number, load address and
+  bytes). Each code has its own library (`game/<id>/`) and save. A ROM whose
+  data alone changed (texts, maps, graphics, the header) keeps its code, its
+  library and its save: no setup. A mod whose code changed and that has no
+  library of its own plays with the release's library, what it changed
+  interpreted (the release's code is kept for it in `release-code.bin`), so a
+  mod built again in Silver Dusk needs no setup either while the release's
+  library is usable.
+- **The game key** (`BD_GAME_KEY`, above): the builder's files. A new version
+  of the program that changes none of them keeps every library.
+
+When a setup is needed (`app::launcher_opening`), the launcher decides where:
+
+| Before on this computer | The launcher opens |
+| --- | --- |
+| nothing (no game known, no ROM remembered, no game library in `game/`) | the first start's page: name, ROM, setup card, in the launcher's look |
+| a game known, a ROM remembered, or a game library of any version | the Play page, the setup started by itself on its card (bar, step, time, Stop, log behind Details); Play once it is done |
+
+For a mod without a library of its own whose release's library is of an
+older game key, the release's library is set up again from the player's
+unchanged ROM (from the games known), not the mod's: the mod borrows it as
+before. *Translate the mod fully* sets up the mod's own. The launcher's look
+is drawn by the program itself and needs nothing of the ROM, so it is the
+same before and after a setup, with the European and the American ROM.
+
+Note for the key: every file under `tools/gamebuilder` and `tools/translator`
+counts, the translator's `README.md` and the helper scripts that the build
+does not run (`harvest_entries.py`, `check_runtime_header.py`) too. Leaving
+them out of `bd_game_inputs` would change the key once, and every player
+would set up the game again once: do it only together with a change that
+needs a new key anyway.
 
 From a source tree or a package, the same builder runs from the command line:
 

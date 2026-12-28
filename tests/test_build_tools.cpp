@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "app/build_tools.h"
+#include "nds/program.h"
 #include "game_library_host.h"
 #include "test.h"
 
@@ -247,4 +248,89 @@ TEST(build_tools_removes_the_game_set_up_for_games_no_longer_known) {
   CHECK(fs::exists(game / "notacode" / library));
   CHECK(bd::app::remove_stale_game_files(game, {bd::app::kReleaseCode, 0x12ab34cdu}) == 0);
   CHECK(bd::app::remove_stale_game_files(dir.path / "none", {}) == 0);
+}
+
+// The launcher opens on the first start's page only when nothing was ever
+// set up on this computer; a player who set up a game before gets the
+// launcher, which sets the game up again itself (an update, a changed mod).
+TEST(build_tools_opens_the_first_start_page_only_when_nothing_was_set_up_before) {
+  using bd::app::LauncherFacts;
+  using bd::app::LauncherOpening;
+  using bd::app::launcher_opening;
+  CHECK(launcher_opening(LauncherFacts{}) == LauncherOpening::FirstSetup);
+  // Ready, or the developers' build: the launcher, with nothing to set up.
+  CHECK(launcher_opening({false, true, true, true, true}) == LauncherOpening::Launcher);
+  CHECK(launcher_opening({false, true, false, false, false}) == LauncherOpening::Launcher);
+  CHECK(launcher_opening({true, false, false, false, false}) == LauncherOpening::Launcher);
+  // Not ready, but anything of before: set up again in the launcher.
+  CHECK(launcher_opening({false, false, true, false, false}) == LauncherOpening::SetUpInLauncher);
+  CHECK(launcher_opening({false, false, false, true, false}) == LauncherOpening::SetUpInLauncher);
+  CHECK(launcher_opening({false, false, false, false, true}) == LauncherOpening::SetUpInLauncher);
+  CHECK(launcher_opening({false, false, true, true, true}) == LauncherOpening::SetUpInLauncher);
+}
+
+TEST(build_tools_says_why_the_game_is_set_up_again) {
+  using bd::app::SetupCause;
+  using bd::app::setup_cause;
+  CHECK(setup_cause(false, false, false, false) == SetupCause::NotYet);
+  CHECK(setup_cause(true, false, false, false) == SetupCause::NewVersion);
+  // An update and a changed mod at once: the update is what made it needed.
+  CHECK(setup_cause(true, false, true, true) == SetupCause::NewVersion);
+  CHECK(setup_cause(false, false, true, true) == SetupCause::ChangedMod);
+  CHECK(setup_cause(false, true, false, false) == SetupCause::Damaged);
+  CHECK(setup_cause(false, true, true, true) == SetupCause::ChangedMod);
+  // Another code at the same path that is not a mod is a new game.
+  CHECK(setup_cause(false, false, true, false) == SetupCause::NotYet);
+}
+
+TEST(build_tools_finds_a_game_set_up_before_in_the_user_data_folder) {
+  TempDir dir;
+  CHECK(!bd::app::any_game_library(dir.path));
+  CHECK(!bd::app::any_game_library({}));
+  fs::create_directories(dir.path / "game" / "fecd612b");
+  write(dir.path / "game" / "fecd612b" / "build.log", "log");
+  CHECK(!bd::app::any_game_library(dir.path));
+  // A mod's, in the folder of its code (of any version: it is not opened).
+  write(bd::app::game_library_build_path(dir.path, 0xfecd612bu), "old");
+  CHECK(bd::app::any_game_library(dir.path));
+  fs::remove(bd::app::game_library_build_path(dir.path, 0xfecd612bu));
+  // The release's (the American one's is in a folder of its code too).
+  fs::create_directories(bd::app::game_library_build_path(dir.path, bd::app::kAmericanReleaseCode).parent_path());
+  write(bd::app::game_library_build_path(dir.path, bd::app::kAmericanReleaseCode), "old");
+  CHECK(bd::app::any_game_library(dir.path));
+  fs::remove(bd::app::game_library_build_path(dir.path, bd::app::kAmericanReleaseCode));
+  write(bd::app::game_library_path(dir.path), "old");
+  CHECK(bd::app::any_game_library(dir.path));
+  // Deeper down it is not the builder's.
+  fs::remove(bd::app::game_library_path(dir.path));
+  fs::create_directories(dir.path / "game" / "a" / "b");
+  write(dir.path / "game" / "a" / "b" / bd::runtime::GameLibrary::file_name(), "x");
+  CHECK(!bd::app::any_game_library(dir.path));
+}
+
+// A new setup only for changed code: the code's id is over the main program
+// and the overlays alone, so a ROM whose data (or header) changed keeps it,
+// and its game library.
+TEST(build_tools_needs_a_new_setup_only_when_the_code_changed) {
+  bd::nds::Program program;
+  program.arm9 = {1, 2, 3, 4};
+  program.header = {9, 9};
+  bd::nds::OverlayCode overlay;
+  overlay.id = 3;
+  overlay.load_address = 0x02100000u;
+  overlay.image = {5, 6, 7};
+  program.overlays.push_back(overlay);
+  const std::uint32_t id = bd::app::program_code_id(program);
+  bd::nds::Program data_changed = program;
+  data_changed.header = {1, 2, 3};
+  data_changed.overlays[0].bss_size = 64;
+  CHECK(bd::app::program_code_id(data_changed) == id);
+  CHECK(bd::app::game_library_build_path("user", bd::app::program_code_id(data_changed)) ==
+        bd::app::game_library_build_path("user", id));
+  bd::nds::Program code_changed = program;
+  code_changed.overlays[0].image[1] = 0x60;
+  CHECK(bd::app::program_code_id(code_changed) != id);
+  bd::nds::Program main_changed = program;
+  main_changed.arm9.push_back(0);
+  CHECK(bd::app::program_code_id(main_changed) != id);
 }

@@ -8,3 +8,4 @@
 ## Amélioré
 
 - Une nouvelle FAQ sur GitHub répond aux questions les plus fréquentes : ROM, téléphones et émulateurs, consoles portables, mods, sauvegardes, mises à jour et signalement d'un problème.
+- Quand le jeu doit être préparé à nouveau après une mise à jour ou pour un mod modifié, cela se fait maintenant dans le lanceur même : une carte sur la page Jouer montre l'avancement, l'étape, le temps et un bouton Stop, avec le journal derrière Détails, et Jouer est possible dès que c'est fini. Un mod reconstruit avec du code modifié joue de nouveau avec la préparation de l'original, sans préparation à lui, et le tout premier lancement ressemble aussi au lanceur.

@@ -514,4 +514,31 @@ std::filesystem::path game_library_path(const std::filesystem::path& user_data, 
   return release_library_path(user_data, game_code);
 }
 
+LauncherOpening launcher_opening(const LauncherFacts& facts) {
+  if (facts.built_in || facts.game_ready) return LauncherOpening::Launcher;
+  if (facts.known_games || facts.rom_remembered || facts.library_kept) return LauncherOpening::SetUpInLauncher;
+  return LauncherOpening::FirstSetup;
+}
+
+SetupCause setup_cause(bool other_version, bool damaged, bool code_changed, bool mod) {
+  if (other_version) return SetupCause::NewVersion;
+  if (code_changed && mod) return SetupCause::ChangedMod;
+  if (damaged) return SetupCause::Damaged;
+  return SetupCause::NotYet;
+}
+
+bool any_game_library(const std::filesystem::path& user_data) {
+  if (user_data.empty()) return false;
+  const std::filesystem::path folder = user_data / "game";
+  const std::string name = runtime::GameLibrary::file_name();
+  std::error_code ec;
+  // The release's library at the top, those of changed codes a folder down.
+  for (std::filesystem::recursive_directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+    std::error_code ec2;
+    if (it.depth() >= 1 && it->is_directory(ec2)) it.disable_recursion_pending();
+    if (it->path().filename() == name && it->is_regular_file(ec2)) return true;
+  }
+  return false;
+}
+
 }  // namespace bd::app
