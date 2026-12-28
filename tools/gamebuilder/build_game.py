@@ -3,9 +3,10 @@
 translated to C++ and compiled for this computer, for Silver Dawn to load.
 
 usage: build_game.py <rom> --program PATH [--out FILE] [--jobs N]
-                     [--compiler COMMAND] [--temp DIR] [--keep-temp]
-                     [--stop-on-stdin-eof]
+                     [--compiler COMMAND] [--tools-dir DIR] [--temp DIR]
+                     [--keep-temp] [--stop-on-stdin-eof]
        build_game.py --code DIR --program PATH ...
+       build_game.py --only-compiler [--tools-dir DIR]
 
 --program is the Silver Dawn program the library is for (silver-dawn, or
 silver-dawn.exe): it checks the ROM and writes out its program code, and it
@@ -15,8 +16,9 @@ Steps, each announced as "== N/5. <name>":
 
   1. Getting the compiler: Zig, which contains Clang, downloaded from the
      Python Package Index (pinned below, its SHA-256 checked) into the
-     temporary folder; or --compiler, a GCC- or Clang-style C++ compiler
-     already on this computer (g++, clang++).
+     temporary folder; with --tools-dir, into DIR/zig-<version>/ once and
+     kept there for the next builds (see below); or --compiler, a GCC- or
+     Clang-style C++ compiler already on this computer (g++, clang++).
   2. Checking the ROM and extracting its program code (the program's
      --extract-code); or, with --code, taking the code already extracted
      (by bdtool extract --code-only, or --extract-code) from DIR.
@@ -26,14 +28,26 @@ Steps, each announced as "== N/5. <name>":
      .so) in the "game" folder of Silver Dawn's per-user data directory.
 
 Everything else happens in a temporary folder that is removed afterwards,
-however the build ends (--keep-temp keeps it): the compiler, the extracted
-and translated code (the game's own, from your ROM) and the compiled
-objects. A record of the whole build, everything printed by it and by the
+however the build ends (--keep-temp keeps it): the extracted and translated
+code (the game's own, from your ROM), the compiled objects and, without
+--tools-dir, the compiler.
+
+--tools-dir (Silver Dawn's launcher gives "tools" in its user data folder)
+keeps the compiler between builds: Zig is unpacked once into
+DIR/zig-<version>/, with a mark holding the SHA-256 of the archive it came
+from, and used again while the mark is that of the pinned archive, so that a
+second build downloads nothing. Zig's own cache (its C++ library, built for
+itself on the first build) is kept in that folder too. When the pinned
+version changes, the new one is downloaded and the folders of the others
+(zig-*) are removed. Nothing from the ROM is ever put there. A record of the whole build, everything printed by it and by the
 programs it runs, is written to build.log next to the library.
 
 Needs Python 3.10 or later, an internet connection for the compiler (about
-95 MB) unless --compiler is given, and about 2 GB of free space for the
+95 MB; with --tools-dir only the first time) unless --compiler is given, and about 2 GB of free space for the
 temporary folder.
+
+--only-compiler gets the compiler as step 1 does and stops: for checking
+that a second build finds it kept (no ROM or program is needed then).
 
 --stop-on-stdin-eof is for a program that runs the builder and reads its
 output (Silver Dawn's own builder page): the build stops, with the programs
@@ -308,30 +322,85 @@ def download(url: str, sha256: str, target: Path) -> None:
                          f"expected {sha256}): try again")
 
 
-def get_zig(temp: Path) -> tuple:
-    """Downloads Zig into `temp`. Returns the command that compiles C++ and
-    the environment to run it in."""
-    key = (platform.system(), platform.machine())
-    if key not in ZIG_WHEELS:
-        raise BuildError(f"no compiler can be downloaded for {key[0]} on {key[1]}: give --compiler")
-    url, sha256 = ZIG_WHEELS[key]
-    wheel = temp / "zig.whl"
+ZIG_MARK = ".silver-dawn-sha256"
+
+
+def zig_program(folder: Path) -> Path:
+    return folder / "ziglang" / ("zig.exe" if WINDOWS else "zig")
+
+
+def unpack_zig(url: str, sha256: str, work: Path, folder: Path) -> None:
+    """Downloads Zig's archive into `work` and unpacks it into `folder`."""
+    wheel = work / "zig.whl"
     download(url, sha256, wheel)
-    folder = temp / "zig"
     with zipfile.ZipFile(wheel) as archive:
         members = [m for m in archive.namelist() if m.startswith("ziglang/")]
         archive.extractall(folder, members)
     wheel.unlink()
-    zig = folder / "ziglang" / ("zig.exe" if WINDOWS else "zig")
+    zig = zig_program(folder)
     if not zig.is_file():
         raise BuildError("the downloaded compiler is not complete")
     if not WINDOWS:
         zig.chmod(0o755)
+
+
+def kept_zig(tools: Path, url: str, sha256: str, temp: Path) -> Path:
+    """Zig in tools/zig-<version>/: the one kept there when its mark names
+    the pinned archive's SHA-256, else downloaded and unpacked there, and
+    the folders of other versions removed. Returns the folder."""
+    folder = tools / f"zig-{ZIG_VERSION}"
+    mark = folder / ZIG_MARK
+    try:
+        kept = mark.read_text(encoding="ascii").strip() == sha256 and zig_program(folder).is_file()
+    except (OSError, UnicodeDecodeError):
+        kept = False
+    if kept:
+        OUT.say(f"  kept from an earlier build, nothing downloaded: {folder}")
+        return folder
+    tools.mkdir(parents=True, exist_ok=True)
+    # Unpacked beside it under another name first and renamed when whole, so
+    # that a build stopped halfway never leaves a folder that looks kept.
+    partial = tools / f"zig-{ZIG_VERSION}.partial-{os.getpid()}"
+    shutil.rmtree(partial, ignore_errors=True)
+    try:
+        unpack_zig(url, sha256, temp, partial)
+        (partial / ZIG_MARK).write_text(sha256 + "\n", encoding="ascii")
+        shutil.rmtree(folder, ignore_errors=True)
+        os.replace(partial, folder)
+    finally:
+        shutil.rmtree(partial, ignore_errors=True)
+    OUT.say(f"  kept for the next builds: {folder}")
+    # The versions pinned before are no longer used.
+    for other in tools.glob("zig-*"):
+        if other != folder and other.is_dir():
+            shutil.rmtree(other, ignore_errors=True)
+            OUT.say(f"  an older compiler removed: {other}")
+    return folder
+
+
+def get_zig(temp: Path, tools=None) -> tuple:
+    """Zig: downloaded into `temp`, or with `tools` kept there between
+    builds (kept_zig). Returns the command that compiles C++ and the
+    environment to run it in."""
+    key = (platform.system(), platform.machine())
+    if key not in ZIG_WHEELS:
+        raise BuildError(f"no compiler can be downloaded for {key[0]} on {key[1]}: give --compiler")
+    url, sha256 = ZIG_WHEELS[key]
     env = dict(os.environ)
-    # Zig keeps what it builds for itself (its C++ library, for one) in its
-    # caches: here, so that they go with the temporary folder.
-    env["ZIG_GLOBAL_CACHE_DIR"] = str(temp / "zig-cache")
+    if tools is None:
+        folder = temp / "zig"
+        unpack_zig(url, sha256, temp, folder)
+        # Zig keeps what it builds for itself (its C++ library, for one) in its
+        # caches: here, so that they go with the temporary folder.
+        env["ZIG_GLOBAL_CACHE_DIR"] = str(temp / "zig-cache")
+    else:
+        folder = kept_zig(tools, url, sha256, temp)
+        # Its global cache, what it builds for itself once (its C++ library),
+        # is kept with it; the local one, of this build, goes with the
+        # temporary folder.
+        env["ZIG_GLOBAL_CACHE_DIR"] = str(folder / "cache")
     env["ZIG_LOCAL_CACHE_DIR"] = str(temp / "zig-cache")
+    zig = zig_program(folder)
     OUT.say(f"  Zig {ZIG_VERSION}: {zig}")
     return [str(zig), "c++"], env
 
@@ -392,16 +461,41 @@ def remove_folder(folder: Path) -> None:
     OUT.say(f"warning: some temporary files could not be removed: {folder}", error=True)
 
 
+def only_compiler(args, tools) -> int:
+    """--only-compiler: step 1 alone, in a temporary folder of its own."""
+    if args.compiler:
+        OUT.say("error: --only-compiler gets Zig; there is nothing to get for --compiler", error=True)
+        return 1
+    if args.temp:
+        args.temp.mkdir(parents=True, exist_ok=True)
+    temp = Path(tempfile.mkdtemp(prefix="silver-dawn-build-", dir=args.temp))
+    try:
+        OUT.say("== 1/1. Getting the compiler")
+        compiler, env = get_zig(temp, tools)
+        text = output_of(compiler + ["--version"], "running the compiler")
+        OUT.say("  " + text.strip().splitlines()[0])
+    except (BuildError, OSError) as error:
+        OUT.say(f"error: {error}", error=True)
+        return 1
+    finally:
+        remove_folder(temp)
+    return 0
+
+
 def main(argv: list) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("rom", type=Path, nargs="?", help="your Golden Sun: Dark Dawn ROM")
     parser.add_argument("--code", type=Path, help="program code already extracted, instead of a ROM")
-    parser.add_argument("--program", type=Path, required=True, help="the Silver Dawn program the library is for")
+    parser.add_argument("--program", type=Path, help="the Silver Dawn program the library is for")
     parser.add_argument("--out", type=Path, help=f"the library to write (default: game/{LIBRARY_NAME} in the "
                                                  "user data directory)")
     parser.add_argument("--jobs", type=int, help=f"files translated and compiled at once, at most {MOST_JOBS} "
                                                  "(default: one for each processor)")
     parser.add_argument("--compiler", help="a GCC- or Clang-style C++ compiler to use instead of downloading Zig")
+    parser.add_argument("--tools-dir", type=Path, help="where to keep the compiler between builds "
+                                                       "(default: none, it is downloaded for each build)")
+    parser.add_argument("--only-compiler", action="store_true",
+                        help="get the compiler (into --tools-dir) and stop, for checking")
     parser.add_argument("--temp", type=Path, help="where to make the temporary folder (default: the system's)")
     parser.add_argument("--keep-temp", action="store_true", help="keep the temporary folder")
     parser.add_argument("--stop-on-stdin-eof", action="store_true",
@@ -418,6 +512,12 @@ def main(argv: list) -> int:
         return 1
     processors = processor_count()
     jobs = jobs_to_run(args.jobs, processors)
+    tools = args.tools_dir.resolve() if args.tools_dir else None
+    if args.only_compiler:
+        return only_compiler(args, tools)
+    if args.program is None:
+        OUT.say("error: give --program", error=True)
+        return 1
     if (args.rom is None) == (args.code is None):
         OUT.say("error: give a ROM, or --code", error=True)
         return 1
@@ -446,6 +546,8 @@ def main(argv: list) -> int:
         OUT.say(f"Program: {program}")
         OUT.say(f"ROM: {rom}" if rom else f"Program code: {given_code}")
         OUT.say(f"Library: {out}")
+        if not args.compiler:
+            OUT.say(f"Compiler kept in: {tools}" if tools else "Compiler: downloaded for this build")
         OUT.say(f"Jobs at once: {jobs} ({processors} processors"
                 + (f", {args.jobs} asked" if args.jobs is not None else "") + f", at most {MOST_JOBS})")
 
@@ -485,7 +587,7 @@ def main(argv: list) -> int:
                 text = output_of([args.compiler, "--version"], f"running the compiler {args.compiler}")
                 OUT.say("  " + text.strip().splitlines()[0])
                 return [args.compiler], None
-            return get_zig(temp)
+            return get_zig(temp, tools)
 
         compiler, env = step("Getting the compiler", get_compiler)
         if given_code is None:

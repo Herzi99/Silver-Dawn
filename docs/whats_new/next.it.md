@@ -1,11 +1,14 @@
 <!-- Le novità della prossima versione, per i giocatori (tools/release/whats_new.py).
 -->
 
+## Novità
+
+- Il compilatore (circa 95 MB) e, su Windows senza Python, Python vengono scaricati una volta e tenuti; la preparazione successiva non scarica nulla.
+
 ## Migliorato
 
-- Gli aggiornamenti non ti fanno più preparare di nuovo il gioco, a meno che sia cambiato il modo in cui il gioco viene costruito: i giochi preparati dalle versioni precedenti restano. E se va preparato di nuovo, succede nel launcher stesso, su una scheda della pagina Gioca con avanzamento, passo, tempo, un pulsante Stop e il registro dietro Dettagli; Gioca si può premere appena ha finito.
-- Anche il primissimo avvio, quando il gioco viene preparato per la prima volta, ha l'aspetto del launcher.
+- Le copie dei salvataggi prima di un aggiornamento includono i nemici affrontati e i record di allenamento, prendono il nome della versione da cui si aggiorna e si tengono solo le ultime 10.
 
 ## Corretto
 
-- Una mod ricostruita in Silver Dusk con codice cambiato chiedeva una preparazione tutta sua: ora gioca subito di nuovo con la preparazione del gioco originale.
+- Una mod che cambia solo dati non condivide più il salvataggio dell'originale: ne ha uno suo, creato la prima volta come copia, e quello dell'originale resta com'è.

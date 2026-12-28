@@ -114,7 +114,8 @@ jobs:
           fi
           # The builder: the translator and what the translated code is
           # compiled with, and nothing else (the program reads the code out of
-          # the ROM itself; the compiler, and Python on Windows, are fetched).
+          # the ROM itself; the compiler, and Python on Windows, are fetched
+          # once and kept in the user data folder's tools/, never packaged).
           builder_expected=$( (printf '%s\n' LICENSE src/runtime/ds_cpu.h src/runtime/translated_table.h \
             src/runtime/game_library.h src/runtime/game_library_glue.cpp; git ls-files tools/gamebuilder tools/translator) \
             | LC_ALL=C sort)
@@ -142,6 +143,22 @@ jobs:
           fi
           cd package
           cmake -E tar ${{ matrix.tar }} ${{ matrix.asset }} ${{ matrix.format }} -- "Silver Dawn"
+      # The builder keeps its compiler between builds (--tools-dir, as the
+      # launcher gives it): the first run downloads Zig, the second finds it
+      # kept and downloads nothing, and the compiler kept runs.
+      - name: Check the builder downloads its compiler only once
+        run: |
+          py=python3; if [ "$RUNNER_OS" = Windows ]; then py=python; fi
+          builder="package/Silver Dawn/builder/tools/gamebuilder/build_game.py"
+          tools="$RUNNER_TEMP/silver-dawn-tools"
+          "$py" "$builder" --only-compiler --tools-dir "$tools" | tee first.log
+          grep -q "files.pythonhosted.org" first.log
+          "$py" "$builder" --only-compiler --tools-dir "$tools" | tee second.log
+          grep -q "nothing downloaded" second.log
+          if grep -q "files.pythonhosted.org" second.log; then echo "The second run downloaded the compiler again"; exit 1; fi
+          grep -qi "clang version" second.log
+          ls "$tools"
+          test "$(ls "$tools")" = "zig-$(sed -n 's/^ZIG_VERSION = "\(.*\)"/\1/p' "$builder")"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}

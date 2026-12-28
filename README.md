@@ -21,7 +21,8 @@ and new ways to see the game on a wide screen. It runs on Windows and Linux.
    Dusk's town builder (`SilverDusk.exe`, next to it) is started from inside.
 3. Drop your own ROM of *Golden Sun: Dark Dawn* (Europe, BO5P, or USA, BO5E)
    on the window. The first time, the game is built from it for your computer
-   (some minutes; Python and the compiler are fetched by themselves), then
+   (some minutes; Python and the compiler are fetched by themselves, once, and
+   kept for later builds), then
    **Play**.
 
 - **Playing a mod:** drop the mod's patch (`.xdelta`) on the window after your
@@ -49,7 +50,7 @@ reporting a problem)? See the [FAQ](docs/FAQ.md).
 | | Bright Dawn | Silver Dawn |
 | --- | --- | --- |
 | **Mods** | Not part of it: a patched ROM is played like any other | Silver Dusk's town builder and editors come with it and open from the menu; a mod's `.xdelta` or `.sdmod` package dropped on the window is applied, built and played; mods with an update source are updated with one click |
-| **Saves and built games** | One of each | One of each per game: the original and every mod keep their own save and their own built game, so they never mix |
+| **Saves and built games** | One of each | One of each per game: the original and every mod keep their own save, so they never mix; a mod that changes only data plays with the original's built game |
 | **Native code** | The translator finds what it can by itself | It also knows the places the game was seen to jump to through tables and pointers, and the game's own patched branches are taken natively: in a test in the Goma cave, the instructions left to the interpreter fell from 2.5 million to 1.1 million, nearly all of them the copy protection's, which decrypts itself as it runs |
 | **Wide screens** | The two screens side by side or stacked | Also a side column: the field large, beside it the party as the game's menus show it (faces, HP and PP) and the field seen from above; one screen above the other with the touch screen larger; the 2D sides filled at 21:9 |
 | **Mouse wheel** | | Opens the game's own menu on the field and turns its pages; there, and in battles, a left click beside the game's icons confirms (A), on one it is a touch, and a right click goes back (B) |
@@ -118,7 +119,7 @@ the state of each, and what comes next.
 | `assets` | 🟡 Partly works | Decodes the menus' pictures and the game's font (NFTR) for the launcher. Texture packs replace the game's textures, also with pictures 2, 4 or 8 times their size. The Debug page dumps the game's 3D textures, sampled sounds and music. Models: not yet. |
 | `mods` | 🟢 Works | Silver Dusk, the mod builder, comes with the package and opens from the launcher; the ROM it writes is built and played. A mod's patch (.xdelta) or package (.sdmod) dropped on the window is applied to your unchanged ROM (found among your ROMs if another is set up), checked by its SHA-1, built and played, with a save of its own. A package holds a patch for each release, European and American. A mod with an update source is updated with one click, its save backed up first. Silver Dawn always runs a mod's changed code. |
 | `translator` | 🟢 Works | Translates 18,271 functions of the game's code, and the interrupt entry of Bright Dawn's own BIOS, to C++, on your computer, with interrupt polls and instruction counts. Where code puts its own return address in lr before a jump, that address is translated too, and so is the place a saved thread context is resumed at, and code whose address the program loads as a constant (its interrupt handler, for example). |
-| `game builder` | 🟢 Works | Downloads its compiler (and Python on Windows) for the build and deletes it after. Players build the game and their mods with it; on a computer with many processor threads it runs at most 32 jobs at once. |
+| `game builder` | 🟢 Works | Downloads its compiler (and Python on Windows) once and keeps it in the user data folder (`tools`) for the next builds. Players build the game and their mods with it; on a computer with many processor threads it runs at most 32 jobs at once. |
 | `game library` | 🟢 Works | Builds, loads and runs the whole game, about twice as fast as interpreted. Played without problems from the opening to the first arrival in Belinsk (mid to late game) with the European release; later parts have not been tried yet. |
 | `runtime` | 🟢 Works | Runs translated code with the interpreter behind it. Interrupts are taken where translated code polls for them. Calls that never return no longer pile up until the program crashes (the Windows crash after about 7 minutes). Each run writes a log of the places run in the interpreter, with why. |
 | `nds` | 🟡 Partly works | The console model runs the game from its opening to the first arrival in Belinsk, with the European and the American release. The game's save is kept between runs, with a copy before each run that changed it; the console's language is a setting. The second processor's music player is written natively. Its clock and power services: not yet. |
@@ -164,7 +165,7 @@ Bright Dawn, and with it Silver Dawn, stands on the work of these projects and p
 | [libogg and libvorbis](https://xiph.org/vorbis/), by the Xiph.Org Foundation | Write the Ogg Vorbis files of the asset dump; downloaded and built in by the build | BSD-3-Clause |
 | [Zig](https://ziglang.org), by the Zig Software Foundation | The compiler the game builder downloads to build the game from your ROM (from the [`ziglang`](https://pypi.org/project/ziglang/) package) | MIT |
 | [LLVM and Clang](https://llvm.org), by the LLVM project | The C++ compiler inside Zig; also used by the tests to build ARM test programs | Apache-2.0 with LLVM exceptions |
-| [Python](https://www.python.org), by the Python Software Foundation | Runs the game builder and the translator; downloaded for the build on Windows if not installed | PSF License |
+| [Python](https://www.python.org), by the Python Software Foundation | Runs the game builder and the translator; downloaded once on Windows if not installed, and kept | PSF License |
 | [NooDS](https://github.com/Hydr8gon/NooDS), by Hydr8gon | A reference for the console's behaviour, such as the second processor's start-up handshake; no code taken | GPL-3.0-or-later |
 | [melonDS](https://melonds.kuribo64.net), by Arisotura and the melonDS team | The sound interpolation (None, Linear, Cosine, Cubic and Gaussian), adapted from its sound unit, `src/SPU.cpp` (`src/nds/sound_interpolation.cpp`); and the model for the default screen filter, sharp pixels with smooth edges | GPL-3.0-or-later |
 | [GBATEK](https://problemkaputt.de/gbatek.htm), by Martin Korth | The documentation of the DS hardware that much of the console model is written from | No licence stated; used as documentation only |
@@ -205,7 +206,8 @@ Es läuft unter Windows und Linux.
    Silver Dusk (`SilverDusk.exe`, liegt daneben) wird von innen geöffnet.
 3. Die eigene ROM von *Golden Sun: Dark Dawn* (Europa, BO5P, oder USA, BO5E)
    ins Fenster ziehen. Beim ersten Mal wird das Spiel daraus für deinen PC gebaut (ein paar
-   Minuten; Python und den Compiler lädt Silver Dawn selbst), dann **Play**.
+   Minuten; Python und den Compiler lädt Silver Dawn selbst, einmal, und behält
+   sie für spätere Bauten), dann **Play**.
 
 - **Einen Mod spielen:** Nach der ROM die `.xdelta` des Mods ins Fenster
   ziehen. Silver Dawn wendet den Patch selbst an (kein Patch-Programm nötig),
@@ -227,7 +229,7 @@ Probleme melden)? Siehe die [FAQ](docs/FAQ.md#deutsch).
 | | Bright Dawn | Silver Dawn |
 | --- | --- | --- |
 | **Mods** | Nicht dabei: eine gepatchte ROM wird wie jede andere gespielt | Silver Dusks Baukasten und Editoren sind dabei und öffnen sich aus dem Menü; eine `.xdelta` oder ein `.sdmod`-Paket ins Fenster gezogen wird angewendet, gebaut und gestartet; Mods mit Update-Quelle werden mit einem Klick aktualisiert |
-| **Spielstände und gebaute Spiele** | Je eins | Je eins pro Spiel: Original und jeder Mod haben ihren eigenen Spielstand und ihr eigenes gebautes Spiel, nichts vermischt sich |
+| **Spielstände und gebaute Spiele** | Je eins | Je eins pro Spiel: Original und jeder Mod haben ihren eigenen Spielstand, nichts vermischt sich; ein Mod, der nur Daten ändert, spielt mit dem gebauten Spiel des Originals |
 | **Nativer Code** | Der Übersetzer findet, was er selbst findet | Er kennt zusätzlich die Stellen, die das Spiel über Tabellen und Zeiger anspringt, und vom Spiel umgeschriebene Sprünge laufen nativ: In einem Test in der Goma-Höhle fielen die interpretierten Befehle von 2,5 auf 1,1 Millionen, fast nur noch der Kopierschutz, der sich erst beim Laufen entschlüsselt |
 | **Breitbild** | Die beiden Bildschirme neben- oder übereinander | Dazu eine Seitenspalte: das Feld groß, daneben die Gruppe wie in den Menüs des Spiels (Gesichter, KP und PP) und das Feld von oben; übereinander mit größerem Touchscreen; die 2D-Seiten bei 21:9 gefüllt |
 | **Mausrad** | | Öffnet auf dem Feld das Menü des Spiels und blättert seine Seiten um; dort und in Kämpfen bestätigt ein Linksklick neben den Symbolen des Spiels (A), auf einem ist er eine Berührung, und ein Rechtsklick geht zurück (B) |
@@ -300,7 +302,7 @@ zusammenhängen, wie weit jeder ist und was als Nächstes kommt.
 | `Assets` | 🟡 Teilweise | Entschlüsselt die Menübilder und die Schrift des Spiels (NFTR) für den Launcher. Texturpakete ersetzen die Texturen des Spiels, auch mit Bildern in doppelter, vierfacher oder achtfacher Größe. Die Seite Fehlersuche speichert die 3D-Texturen, gesampelten Klänge und die Musik des Spiels. Modelle: noch nicht. |
 | `Mods` | 🟢 Funktioniert | Silver Dusk, der Mod-Baukasten, ist im Paket und öffnet sich aus dem Launcher; die ROM, die er schreibt, wird gebaut und gestartet. Der Patch (.xdelta) oder das Paket (.sdmod) einer Mod, aufs Fenster gezogen, wird auf deine unveränderte ROM angewendet (unter deinen ROMs gesucht, wenn eine andere eingerichtet ist), über seine SHA-1 geprüft, gebaut und gestartet, mit eigenem Spielstand. Ein Paket enthält einen Patch für jede Fassung, die europäische und die amerikanische. Eine Mod mit Update-Quelle wird mit einem Klick aktualisiert, ihr Spielstand vorher gesichert. Silver Dawn führt immer den geänderten Code einer Mod aus. |
 | `Übersetzer` | 🟢 Funktioniert | Übersetzt 18.271 Funktionen des Spielcodes und den Interrupt-Einsprung von Bright Dawns eigenem BIOS nach C++, auf deinem Computer, mit Interrupt-Abfragen und Befehlszählern. Wo Code vor einem Sprung seine eigene Rücksprungadresse in lr legt, wird diese Adresse ebenfalls übersetzt, ebenso die Stelle, an der ein gesicherter Thread-Zustand fortgesetzt wird, und Code, dessen Adresse das Programm als Konstante lädt (zum Beispiel sein Interrupt-Handler). |
-| `Spiel-Builder` | 🟢 Funktioniert | Lädt für den Bau seinen Compiler (und unter Windows Python) herunter und löscht ihn danach. Spieler bauen damit das Spiel und ihre Mods; auf einem Computer mit vielen Prozessor-Threads laufen höchstens 32 Aufträge gleichzeitig. |
+| `Spiel-Builder` | 🟢 Funktioniert | Lädt seinen Compiler (und unter Windows Python) einmal herunter und behält ihn im Benutzerdatenordner (`tools`) für die nächsten Bauten. Spieler bauen damit das Spiel und ihre Mods; auf einem Computer mit vielen Prozessor-Threads laufen höchstens 32 Aufträge gleichzeitig. |
 | `Spielbibliothek` | 🟢 Funktioniert | Wird gebaut, geladen und lässt das ganze Spiel laufen, etwa doppelt so schnell wie interpretiert. Mit der europäischen Fassung ohne Probleme gespielt vom Vorspann bis zur ersten Ankunft in Belinsk (mittleres bis spätes Spiel); spätere Teile sind noch nicht erprobt. |
 | `Laufzeit` | 🟢 Funktioniert | Führt übersetzten Code aus, mit dem Interpreter dahinter. Interrupts werden dort angenommen, wo übersetzter Code sie abfragt. Aufrufe, die nie zurückkehren, stapeln sich nicht mehr, bis das Programm abstürzt (der Windows-Absturz nach etwa 7 Minuten). Jeder Lauf schreibt ein Log der Stellen, die im Interpreter liefen, mit Grund. |
 | `nds` | 🟡 Teilweise | Das Konsolenmodell lässt das Spiel vom Vorspann bis zur ersten Ankunft in Belinsk laufen, mit der europäischen und der amerikanischen Fassung. Der Spielstand bleibt zwischen den Läufen erhalten, mit einer Kopie vor jedem Lauf, der ihn geändert hat; die Sprache der Konsole ist eine Einstellung. Der Musikspieler des zweiten Prozessors ist nativ geschrieben. Seine Dienste für Uhr und Stromversorgung: noch nicht. |
@@ -347,7 +349,7 @@ Menschen. Danke.
 | [libogg und libvorbis](https://xiph.org/vorbis/), von der Xiph.Org Foundation | Schreiben die Ogg-Vorbis-Dateien des Asset-Dumps; beim Bauen heruntergeladen und eingebaut | BSD-3-Clause |
 | [Zig](https://ziglang.org), von der Zig Software Foundation | Der Compiler, den der Spiel-Builder herunterlädt, um das Spiel aus deiner ROM zu bauen (aus dem Paket [`ziglang`](https://pypi.org/project/ziglang/)) | MIT |
 | [LLVM und Clang](https://llvm.org), vom LLVM-Projekt | Der C++-Compiler in Zig; außerdem von den Tests benutzt, um ARM-Testprogramme zu bauen | Apache-2.0 mit LLVM-Ausnahmen |
-| [Python](https://www.python.org), von der Python Software Foundation | Führt den Spiel-Builder und den Übersetzer aus; unter Windows für den Bau heruntergeladen, falls nicht installiert | PSF-Lizenz |
+| [Python](https://www.python.org), von der Python Software Foundation | Führt den Spiel-Builder und den Übersetzer aus; unter Windows einmal heruntergeladen, falls nicht installiert, und behalten | PSF-Lizenz |
 | [NooDS](https://github.com/Hydr8gon/NooDS), von Hydr8gon | Eine Referenz für das Verhalten der Konsole, etwa den Start-Handshake des zweiten Prozessors; kein Code übernommen | GPL-3.0-or-later |
 | [melonDS](https://melonds.kuribo64.net), von Arisotura und dem melonDS-Team | Die Klanginterpolation (Keine, Linear, Kosinus, Kubisch und Gauß), angepasst aus seiner Soundeinheit `src/SPU.cpp` (`src/nds/sound_interpolation.cpp`); und das Vorbild für den Standard-Bildfilter, scharfe Pixel mit glatten Kanten | GPL-3.0-or-later |
 | [GBATEK](https://problemkaputt.de/gbatek.htm), von Martin Korth | Die Dokumentation der DS-Hardware, nach der ein großer Teil des Konsolenmodells geschrieben ist | Keine Lizenz angegeben; nur als Dokumentation genutzt |

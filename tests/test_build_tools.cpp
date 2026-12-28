@@ -6,9 +6,16 @@
 #include <string>
 #include <vector>
 
+#include <SDL3/SDL.h>
+
+#include <cstdlib>
+
 #include "app/build_tools.h"
 #include "nds/program.h"
 #include "earlier_game_keys.h"
+#include "app/fetch.h"
+#include "core/checksum.h"
+#include "core/sha256.h"
 #include "game_library_host.h"
 #include "test.h"
 
@@ -131,19 +138,285 @@ TEST(build_tools_backs_up_the_saves_before_an_update_and_overwrites_nothing) {
   write(saves / "BO5P.sav", "the original");
   write(saves / "BO5P-11111111.sav", "a mod");
   write(saves / "BO5P.sav.backup", "the run before");
+  write(saves / "BO5P.gegner.txt", "enemies fought");
+  write(saves / "BO5P.uebung.txt", "training records");
   write(saves / "notes.txt", "not a save");
   std::string error;
-  CHECK(bd::app::back_up_saves(dir.path, "v0.1.1-pre.71", error) == 3);
+  // Named after the version updated from, without its commit.
+  CHECK(bd::app::back_up_saves(dir.path, "0.1.0-pre.469 (abc1234)", error) == 5);
   CHECK(error.empty());
-  const fs::path into = saves / "before-v0.1.1-pre.71";
+  const fs::path into = saves / "update-from-0.1.0-pre.469";
   CHECK(read(into / "BO5P.sav") == "the original");
   CHECK(read(into / "BO5P-11111111.sav") == "a mod");
+  CHECK(read(into / "BO5P.gegner.txt") == "enemies fought");
+  CHECK(read(into / "BO5P.uebung.txt") == "training records");
   CHECK(!fs::exists(into / "notes.txt"));
   // Again: what is there already is kept as it was.
   write(saves / "BO5P.sav", "played on");
-  CHECK(bd::app::back_up_saves(dir.path, "v0.1.1-pre.71", error) == 0);
+  CHECK(bd::app::back_up_saves(dir.path, "0.1.0-pre.469 (abc1234)", error) == 0);
   CHECK(read(into / "BO5P.sav") == "the original");
   CHECK(read(saves / "BO5P.sav") == "played on");
+}
+
+TEST(build_tools_keeps_the_last_ten_update_backups_and_every_mod_backup) {
+  TempDir dir;
+  const fs::path saves = dir.path / "saves";
+  fs::create_directories(saves);
+  write(saves / "BO5P.sav", "the original");
+  const auto now = fs::file_time_type::clock::now();
+  // Of before, named after the version updated to, the oldest first.
+  for (int n = 0; n < 6; ++n) {
+    const fs::path old = saves / ("before-v0.1.0-pre." + std::to_string(400 + n));
+    fs::create_directories(old);
+    write(old / "BO5P.sav", "old");
+    fs::last_write_time(old, now - std::chrono::hours(100 - n));
+  }
+  // A mod update's: never removed.
+  fs::create_directories(saves / "before-probe-mod-1.0.0");
+  fs::last_write_time(saves / "before-probe-mod-1.0.0", now - std::chrono::hours(1000));
+  fs::create_directories(saves / "my-own-folder");
+  fs::last_write_time(saves / "my-own-folder", now - std::chrono::hours(1000));
+  std::string error;
+  for (int n = 0; n < 7; ++n) {
+    write(saves / "BO5P.sav", "played " + std::to_string(n));
+    CHECK(bd::app::back_up_saves(dir.path, "0.1.0-pre." + std::to_string(470 + n), error) == 1);
+    fs::last_write_time(saves / ("update-from-0.1.0-pre." + std::to_string(470 + n)), now - std::chrono::hours(50 - n));
+  }
+  std::vector<std::string> left;
+  for (const auto& entry : fs::directory_iterator(saves))
+    if (entry.is_directory() && bd::app::is_update_backup_folder(entry.path().filename().string()))
+      left.push_back(entry.path().filename().string());
+  CHECK(left.size() == bd::app::kMostUpdateBackups);
+  // The three oldest of before went; the newest of before and every new one stay.
+  CHECK(!fs::exists(saves / "before-v0.1.0-pre.400"));
+  CHECK(!fs::exists(saves / "before-v0.1.0-pre.402"));
+  CHECK(fs::exists(saves / "before-v0.1.0-pre.403"));
+  CHECK(fs::exists(saves / "update-from-0.1.0-pre.476"));
+  CHECK(read(saves / "update-from-0.1.0-pre.476" / "BO5P.sav") == "played 6");
+  CHECK(fs::exists(saves / "before-probe-mod-1.0.0"));
+  CHECK(fs::exists(saves / "my-own-folder"));
+  CHECK(read(saves / "BO5P.sav") == "played 6");
+  CHECK(!bd::app::is_update_backup_folder("before-probe-mod-1.0.0"));
+  CHECK(bd::app::is_update_backup_folder("before-v0.1.1-pre.71"));
+}
+
+namespace {
+
+// A stand-in ROM of `game_code`: data after the header that rom_data_crc
+// covers, and whose CRC is made `crc` by four bytes in it (CRC-32 is linear,
+// so the bits to set are found by elimination), as the release's is.
+std::vector<std::uint8_t> rom_with_data_crc(const char* game_code, std::uint32_t crc, std::size_t size = 0x9000) {
+  std::vector<std::uint8_t> rom(size + 0x200, 0xff);
+  for (std::size_t i = 0; i < size; ++i) rom[i] = static_cast<std::uint8_t>(i * 7 + 3);
+  for (int i = 0; i < 4; ++i) rom[0x0c + i] = static_cast<std::uint8_t>(game_code[i]);
+  for (int i = 0; i < 4; ++i) rom[0x80 + i] = static_cast<std::uint8_t>(size >> (8 * i));
+  constexpr std::size_t kAt = 0x8100;
+  for (int i = 0; i < 4; ++i) rom[kAt + i] = 0;
+  const auto data_crc = [&] { return bd::app::rom_data_crc(bd::ByteSpan(rom.data(), rom.size())); };
+  const std::uint32_t base = data_crc();
+  std::uint32_t effect[32];
+  for (int b = 0; b < 32; ++b) {
+    rom[kAt + b / 8] ^= static_cast<std::uint8_t>(1u << (b % 8));
+    effect[b] = data_crc() ^ base;
+    rom[kAt + b / 8] ^= static_cast<std::uint8_t>(1u << (b % 8));
+  }
+  // Gaussian elimination over GF(2): which bits together change base to crc.
+  std::uint32_t rows[32], picks[32];
+  for (int b = 0; b < 32; ++b) rows[b] = effect[b], picks[b] = 1u << b;
+  std::uint32_t want = base ^ crc, chosen = 0;
+  for (int bit = 31, r = 0; bit >= 0; --bit) {
+    int p = r;
+    while (p < 32 && !(rows[p] >> bit & 1)) ++p;
+    if (p == 32) continue;
+    std::swap(rows[p], rows[r]);
+    std::swap(picks[p], picks[r]);
+    for (int q = 0; q < 32; ++q)
+      if (q != r && (rows[q] >> bit & 1)) rows[q] ^= rows[r], picks[q] ^= picks[r];
+    if (want >> bit & 1) want ^= rows[r], chosen ^= picks[r];
+    ++r;
+  }
+  for (int b = 0; b < 32; ++b)
+    if (chosen >> b & 1) rom[kAt + b / 8] ^= static_cast<std::uint8_t>(1u << (b % 8));
+  return rom;
+}
+
+bd::ByteSpan span(const std::vector<std::uint8_t>& bytes) { return bd::ByteSpan(bytes.data(), bytes.size()); }
+
+}  // namespace
+
+TEST(build_tools_knows_a_mod_that_keeps_the_release_code_by_its_data) {
+  using bd::app::is_data_mod;
+  // The releases, European and American, as Nintendo made them.
+  std::vector<std::uint8_t> eu = rom_with_data_crc("BO5P", bd::app::kReleaseDataCrc);
+  std::vector<std::uint8_t> us = rom_with_data_crc("BO5E", bd::app::kAmericanReleaseDataCrc);
+  CHECK(bd::app::rom_data_crc(span(eu)) == bd::app::kReleaseDataCrc);
+  CHECK(!is_data_mod(span(eu), "BO5P"));
+  CHECK(!is_data_mod(span(us), "BO5E"));
+  // Trimmed after the used part, or its secure area decrypted: still the release.
+  std::vector<std::uint8_t> trimmed(eu.begin(), eu.begin() + 0x9000);
+  CHECK(!is_data_mod(span(trimmed), "BO5P"));
+  eu[0x4000] ^= 0x55;
+  CHECK(!is_data_mod(span(eu), "BO5P"));
+  // One byte of data changed (a text, a town): a mod, in both releases.
+  eu[0x8800] ^= 1;
+  us[0x8800] ^= 1;
+  CHECK(is_data_mod(span(eu), "BO5P"));
+  CHECK(is_data_mod(span(us), "BO5E"));
+  eu[0x8800] ^= 1;
+  us[0x8800] ^= 1;
+  // Silver Dusk's footer: a mod, whatever its data.
+  for (std::vector<std::uint8_t>* rom : {&eu, &us}) {
+    const std::string foot = "SDFOOT01";
+    std::copy(foot.begin(), foot.end(), rom->end() - 32);
+  }
+  CHECK(is_data_mod(span(eu), "BO5P"));
+  CHECK(is_data_mod(span(us), "BO5E"));
+  // The European release's data under another game's code: nothing to compare.
+  std::vector<std::uint8_t> japanese = rom_with_data_crc("BO5J", 0x12345678u);
+  CHECK(!is_data_mod(span(japanese), "BO5J"));
+}
+
+TEST(build_tools_gives_a_mod_with_the_release_code_a_save_of_its_own) {
+  using bd::app::game_save_file_name;
+  using bd::app::kAmericanReleaseCode;
+  using bd::app::kReleaseCode;
+  const fs::path town = fs::path("ROMs") / "SilverDusk_EU.nds";
+  const std::string id = bd::app::mod_save_id(town);
+  CHECK(id.size() == 8);
+  CHECK(id == bd::app::mod_save_id(fs::absolute(town)));
+  CHECK(id != bd::app::mod_save_id(fs::path("ROMs") / "SilverDusk_US.nds"));
+  // The originals keep their names, European and American.
+  CHECK(game_save_file_name("BO5P", kReleaseCode, false, "clean.nds") == "BO5P.sav");
+  CHECK(game_save_file_name("BO5E", kAmericanReleaseCode, false, "us.nds") == "BO5E-9bcb2552.sav");
+  // A mod of the release's code: its own, in both releases.
+  CHECK(game_save_file_name("BO5P", kReleaseCode, true, town) == "BO5P-mod-" + id + ".sav");
+  CHECK(game_save_file_name("BO5E", kAmericanReleaseCode, true, town) == "BO5E-mod-" + id + ".sav");
+  // A mod of changed code keeps the one of its code.
+  CHECK(game_save_file_name("BO5P", 0x12345678u, true, town) == "BO5P-12345678.sav");
+  CHECK(game_save_file_name("BO5E", 0x12345678u, true, town) == "BO5E-12345678.sav");
+}
+
+TEST(build_tools_makes_a_mods_own_save_from_the_shared_one_once_and_leaves_the_original) {
+  for (const auto& [code, release] : {std::pair<const char*, std::uint32_t>{"BO5P", bd::app::kReleaseCode},
+                                      std::pair<const char*, std::uint32_t>{"BO5E", bd::app::kAmericanReleaseCode}}) {
+    TempDir dir;
+    const fs::path saves = dir.path / "saves";
+    fs::create_directories(saves);
+    const std::string shared = bd::app::save_file_name(code, release);
+    const fs::path mod = dir.path / "mod.nds";
+    const std::string own_name = bd::app::game_save_file_name(code, release, true, mod);
+    CHECK(own_name != shared);
+    const fs::path own = saves / own_name;
+    std::string error;
+    // No shared save yet: nothing to copy.
+    CHECK(!bd::app::take_over_shared_save(saves, code, release, true, mod, error));
+    CHECK(!fs::exists(own));
+    write(saves / shared, "played with the mod and the original");
+    const fs::path stem = (saves / shared).replace_extension("");
+    write(fs::path(stem.string() + ".gegner.txt"), "fought");
+    write(fs::path(stem.string() + ".uebung.txt"), "records");
+    // The original itself has no save of its own apart from it.
+    CHECK(!bd::app::take_over_shared_save(saves, code, release, false, mod, error));
+    CHECK(bd::app::take_over_shared_save(saves, code, release, true, mod, error));
+    CHECK(error.empty());
+    CHECK(read(own) == "played with the mod and the original");
+    const std::vector<fs::path> sides = bd::app::save_side_files(own);
+    CHECK(read(sides[0]) == "fought");
+    CHECK(read(sides[1]) == "records");
+    // The original's are as they were, all of them.
+    CHECK(read(saves / shared) == "played with the mod and the original");
+    CHECK(read(fs::path(stem.string() + ".gegner.txt")) == "fought");
+    // Once the mod has its own, it is never taken again.
+    write(own, "the mod played on");
+    write(saves / shared, "the original played on");
+    CHECK(!bd::app::take_over_shared_save(saves, code, release, true, mod, error));
+    CHECK(read(own) == "the mod played on");
+    CHECK(read(saves / shared) == "the original played on");
+  }
+}
+
+TEST(build_tools_names_the_files_beside_a_save) {
+  const std::vector<fs::path> sides = bd::app::save_side_files(fs::path("saves") / "BO5P-mod-1a2b3c4d.sav");
+  CHECK(sides.size() == 2);
+  CHECK(sides[0].filename() == "BO5P-mod-1a2b3c4d.gegner.txt");
+  CHECK(sides[1].filename() == "BO5P-mod-1a2b3c4d.uebung.txt");
+}
+
+namespace {
+
+// Moves a fetch on until it ends, at most 60 s.
+bd::app::Fetch::State finish_fetch(bd::app::Fetch& fetch, std::vector<std::string>& said) {
+  for (int i = 0; i < 6000; ++i) {
+    fetch.poll([&](std::string_view line) { said.emplace_back(line); });
+    if (fetch.state() == bd::app::Fetch::State::Done || fetch.state() == bd::app::Fetch::State::Failed) break;
+    SDL_Delay(10);
+  }
+  return fetch.state();
+}
+
+}  // namespace
+
+TEST(build_tools_keeps_python_fetched_once_for_the_next_builds) {
+  TempDir dir;
+  // A stand-in for Python's package, unpacked with the system's own tar as
+  // the real one is, fetched from a file:// address with its curl.
+  fs::create_directories(dir.path / "pack" / "tools");
+  write(dir.path / "pack" / "tools" / "python.exe", "a stand-in Python");
+  const fs::path archive = dir.path / "python.tar";
+  const std::string make = "\"" + bd::app::system_program("tar") + "\" -c -f \"" + archive.string() + "\" -C \"" +
+                           (dir.path / "pack").string() + "\" tools";
+#if defined(_WIN32)
+  // cmd.exe takes off one pair of quotes around the whole.
+  CHECK(std::system(("\"" + make + "\"").c_str()) == 0);
+#else
+  CHECK(std::system(make.c_str()) == 0);
+#endif
+  const auto sha = bd::sha256_of_file(archive);
+  CHECK(sha.has_value());
+  bd::app::Download download{"Python 9.9.9", "file:///" + fs::absolute(archive).generic_string(), *sha, 1, "tools",
+                             "tools/python.exe", "python-9.9.9"};
+  if (download.url.starts_with("file:////")) download.url.erase(7, 1);  // An absolute path's own "/".
+  const fs::path tools = dir.path / "tools";
+  // One of a version pinned before, removed once the new one is kept.
+  fs::create_directories(tools / "python-9.9.8" / "tools");
+  write(tools / "zig-0.16.0", "not Python's");
+  std::vector<std::string> said;
+  {
+    bd::app::Fetch fetch;
+    std::string error;
+    CHECK(fetch.start(download, error, tools));
+    CHECK(!fetch.was_kept());
+    CHECK(finish_fetch(fetch, said) == bd::app::Fetch::State::Done);
+    CHECK(fetch.program() == tools / "python-9.9.9" / "tools/python.exe");
+  }
+  // Kept after the fetch is gone, the older version removed, nothing else.
+  CHECK(read(tools / "python-9.9.9" / "tools" / "python.exe") == "a stand-in Python");
+  CHECK(!fs::exists(tools / "python-9.9.9.partial"));
+  CHECK(!fs::exists(tools / "python-9.9.8"));
+  CHECK(fs::exists(tools / "zig-0.16.0"));
+  // The next build downloads nothing: even with the archive gone.
+  fs::remove(archive);
+  {
+    bd::app::Fetch fetch;
+    std::string error;
+    CHECK(fetch.start(download, error, tools));
+    CHECK(fetch.was_kept());
+    CHECK(fetch.state() == bd::app::Fetch::State::Done);
+    CHECK(fs::equivalent(fetch.program(), tools / "python-9.9.9" / "tools" / "python.exe"));
+  }
+  CHECK(fs::exists(tools / "python-9.9.9" / "tools" / "python.exe"));
+  // Another archive pinned (its SHA-256 not the mark's): fetched again, and
+  // a download that fails keeps nothing half-done and leaves the kept one.
+  download.sha256 = std::string(64, '0');
+  {
+    bd::app::Fetch fetch;
+    std::string error;
+    CHECK(fetch.start(download, error, tools));
+    CHECK(!fetch.was_kept());
+    CHECK(finish_fetch(fetch, said) == bd::app::Fetch::State::Failed);
+  }
+  CHECK(!fs::exists(tools / "python-9.9.9.partial"));
+  CHECK(fs::exists(tools / "python-9.9.9" / "tools" / "python.exe"));
 }
 
 TEST(build_tools_finds_the_rom_the_town_builder_wrote_once_written_whole) {

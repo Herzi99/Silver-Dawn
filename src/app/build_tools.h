@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "core/bytes.h"
 #include "nds/program.h"
 
 namespace bd::app {
@@ -42,8 +43,13 @@ struct Download {
   std::uint64_t size;  // Bytes, for showing.
   std::string member;  // The folder of the archive that is wanted.
   std::string program; // The program in that folder.
+  std::string keep_as; // The folder it is kept in, in the tools folder: "python-3.13.16".
 };
 std::optional<Download> python_download();
+
+// Where what the builds need is kept between them, downloaded once (Zig, and
+// Python on Windows): tools/ in the user data directory. Empty without one.
+std::filesystem::path tools_folder(const std::filesystem::path& user_data);
 
 // Where the game library is kept: game/silver-dawn-game.dll (or .so) in the
 // user data directory.
@@ -96,6 +102,49 @@ std::filesystem::path game_library_build_path(const std::filesystem::path& user_
 // The name of the save for this game code and code: BO5P.sav for the release,
 // BO5P-<id>.sav for changed code.
 std::string save_file_name(std::string_view game_code, std::uint32_t code_id);
+
+// A mod that changes only data (places, people, texts) keeps the release's
+// code, so save_file_name alone would give it the original's save, which it
+// would then overwrite. Such a mod has a save of its own instead:
+// <game code>-mod-<id>.sav (BO5P-mod-1a2b3c4d.sav, BO5E-mod-...), with
+// mod_save_id's id. A mod is a ROM Silver Dusk's mod kit wrote (its footer,
+// is_silver_dusk_rom) or one whose game data is not the release's
+// (rom_data_crc); the original, and a mod of changed code (its own
+// BO5P-<code>.sav already), keep their names.
+
+// CRC-32 of a ROM's game data: its bytes from 0x8000 (after the header and
+// the secure area, which dumps keep encrypted or not) up to its used size
+// (header 0x80), so that a trimmed copy of the release counts as it.
+std::uint32_t rom_data_crc(ByteSpan rom);
+inline constexpr std::uint32_t kReleaseDataCrc = 0x3f17a554u;          // BO5P, as Nintendo made it.
+inline constexpr std::uint32_t kAmericanReleaseDataCrc = 0x892e5415u;  // BO5E, as Nintendo made it.
+// Whether a ROM of the European or American game is a mod though its code
+// may be the release's: Silver Dusk's footer at its end, or game data that is
+// not the release's. False for other games.
+bool is_data_mod(ByteSpan rom, std::string_view game_code);
+// The id of a mod's own save: CRC-32 of the ROM's full path (in lower case
+// on Windows), eight hexadecimal digits. The same while the mod stays where
+// it is: Silver Dusk and the launcher's mod updates write a changed mod over
+// its ROM, at the same path. (Silver Dusk's footer names no project id: the
+// project it carries changes with every edit.)
+std::string mod_save_id(const std::filesystem::path& rom);
+// The save's name for a game: save_file_name, but <game code>-mod-<id>.sav for
+// a mod with the release's code.
+std::string game_save_file_name(std::string_view game_code, std::uint32_t code_id, bool mod,
+                                const std::filesystem::path& rom);
+// Whether the game has a save of its own apart from the one save_file_name
+// names (a mod with the release's code).
+bool has_mod_save(std::string_view game_code, std::uint32_t code_id, bool mod);
+// The first time such a mod is played, it goes on from the save it shared
+// with the original until now: a copy of that save (and of the files beside
+// it, the enemies fought and the training ground's records), only where the
+// mod has none of its own yet. The original's files are never changed,
+// moved or removed. True when the save was copied; `error` says what failed.
+bool take_over_shared_save(const std::filesystem::path& saves, std::string_view game_code, std::uint32_t code_id,
+                           bool mod, const std::filesystem::path& rom, std::string& error);
+// The files kept beside a save (main.cpp): what it fought, the training
+// ground's records. For BO5P.sav: BO5P.gegner.txt, BO5P.uebung.txt.
+std::vector<std::filesystem::path> save_side_files(const std::filesystem::path& save);
 
 // The release's code (its main program and overlays, as program_from_rom
 // gives them), kept in the user data folder when the release is played, so
@@ -179,10 +228,23 @@ bool write_known_games(const std::filesystem::path& file, const std::vector<Know
 // save is that code's. Nothing when it is new or the same.
 std::optional<std::uint32_t> code_before(const std::vector<KnownGame>& games, const KnownGame& game);
 
-// Before an update: a copy of each save (saves/*.sav and their .backup) in
-// saves/before-<version>/, where none is there yet; nothing is overwritten
-// or removed. Returns how many were copied; `error` says what failed.
+// Before an update: a copy of each save (saves/*.sav, their .backup and the
+// files beside them, .gegner.txt and .uebung.txt) in
+// saves/update-from-<version>/, named after the version updated from (this
+// one, BD_VERSION), where none is there yet; no save is overwritten. Only the
+// last kMostUpdateBackups of those folders are kept (with the ones of before,
+// before-v<version>/, named after the version updated to): the oldest go.
+// Returns how many were copied; `error` says what failed.
+inline constexpr std::size_t kMostUpdateBackups = 10;
 std::size_t back_up_saves(const std::filesystem::path& user_data, const std::string& version, std::string& error);
+// The folder's name for a version: update-from-0.1.0-pre.469.
+std::string update_backup_folder_name(const std::string& version);
+// Whether a folder in saves/ is an update's backup (never a mod update's,
+// before-<id>-<version>/).
+bool is_update_backup_folder(std::string_view name);
+// Removes the update backups in `saves` but the newest `keep`; returns how
+// many were removed.
+std::size_t prune_update_backups(const std::filesystem::path& saves, std::size_t keep);
 
 // The game libraries built before they were named silver-dawn-game:
 // game/bright-dawn-game.dll (.so), and the same in the folders of changed

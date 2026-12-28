@@ -390,7 +390,7 @@
     {
       "part": "Spiel-Builder",
       "status": "done",
-      "now": "Lädt für den Bau seinen Compiler (und unter Windows Python) herunter und löscht ihn danach. Spieler bauen damit das Spiel und ihre Mods; auf einem Computer mit vielen Prozessor-Threads laufen höchstens 32 Aufträge gleichzeitig."
+      "now": "Lädt seinen Compiler (und unter Windows Python) einmal herunter und behält ihn im Benutzerdatenordner (`tools`) für die nächsten Bauten. Spieler bauen damit das Spiel und ihre Mods; auf einem Computer mit vielen Prozessor-Threads laufen höchstens 32 Aufträge gleichzeitig."
     },
     {
       "part": "Spielbibliothek",

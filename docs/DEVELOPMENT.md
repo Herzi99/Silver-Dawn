@@ -1666,13 +1666,20 @@ In the launcher, *Build the game* does it, and shows its steps, its progress
 and its output, with a button to stop it. Nothing needs installing first:
 
 - **The compiler** is Zig 0.16.0 (its Clang), downloaded from the Python
-  Package Index for the build, its checksum checked, into a temporary folder
-  that is deleted afterwards with everything else the build made. *Compiler*
+  Package Index, its checksum checked, once: the launcher gives the builder
+  `--tools-dir` (`tools` in the user data folder), where it is unpacked into
+  `zig-<version>/` with a mark of its archive's SHA-256 and used again while
+  the mark is the pinned one, with Zig's global cache beside it. A new pinned
+  version is downloaded and the older folders removed. Without `--tools-dir`
+  (from the command line) it goes into the temporary folder and is deleted
+  with it; `--only-compiler` gets it and stops (CI checks that a second run
+  downloads nothing). *Compiler*
   (Settings, Advanced, Setup) names one of your own instead, such as `clang++` or
   `g++`.
 - **Python**, which runs the builder and the translator: on Windows, if none
-  is installed, Python 3.13 is downloaded from NuGet for the build (checked
-  and unpacked with Windows's own `curl` and `tar`) and deleted after it.
+  is installed, Python 3.13 is downloaded from NuGet once (checked and
+  unpacked with Windows's own `curl` and `tar`) and kept in
+  `tools/python-<version>/` for the next builds (app/fetch.h).
   Elsewhere the system's Python 3.10+ is used.
 
 The build needs about 2 GB of free space while it runs, and a few minutes on

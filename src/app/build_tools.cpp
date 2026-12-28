@@ -99,10 +99,15 @@ std::optional<Download> python_download() {
                   "95fad176338f1d6a799e45946488063f4aa61764e6cff2f132ddeffbf7a04c34",
                   14817881,
                   "tools",
-                  "tools/python.exe"};
+                  "tools/python.exe",
+                  "python-3.13.16"};
 #else
   return std::nullopt;
 #endif
+}
+
+std::filesystem::path tools_folder(const std::filesystem::path& user_data) {
+  return user_data.empty() ? std::filesystem::path() : user_data / "tools";
 }
 
 std::filesystem::path game_library_path(const std::filesystem::path& user_data) {
@@ -138,6 +143,74 @@ std::filesystem::path game_library_build_path(const std::filesystem::path& user_
 std::string save_file_name(std::string_view game_code, std::uint32_t code_id) {
   const std::string variant = code_variant(code_id);
   return std::string(game_code) + (variant.empty() ? "" : "-" + variant) + ".sav";
+}
+
+std::uint32_t rom_data_crc(ByteSpan rom) {
+  constexpr std::size_t kFrom = 0x8000;
+  if (rom.size() < 0x84) return 0;
+  const std::size_t used = std::min<std::size_t>(le32(rom, 0x80), rom.size());
+  if (used <= kFrom) return 0;
+  return crc32(rom.subspan(kFrom, used - kFrom));
+}
+
+bool is_data_mod(ByteSpan rom, std::string_view game_code) {
+  const std::uint32_t release = game_code == "BO5P" ? kReleaseDataCrc : game_code == "BO5E" ? kAmericanReleaseDataCrc : 0;
+  if (release == 0) return false;
+  // Silver Dusk's footer, 32 bytes before the end (is_silver_dusk_rom).
+  constexpr std::string_view kFoot = "SDFOOT01";
+  if (rom.size() >= 32 &&
+      std::equal(kFoot.begin(), kFoot.end(), rom.end() - 32, [](char a, std::uint8_t b) { return static_cast<std::uint8_t>(a) == b; }))
+    return true;
+  return rom_data_crc(rom) != release;
+}
+
+std::string mod_save_id(const std::filesystem::path& rom) {
+  std::error_code ec;
+  std::filesystem::path full = std::filesystem::absolute(rom, ec);
+  if (ec) full = rom;
+  std::string text = utf8(full.lexically_normal());
+#if defined(_WIN32)
+  // Windows' paths are the same in any case.
+  for (char& c : text) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+#endif
+  char id[16];
+  std::snprintf(id, sizeof id, "%08x",
+                static_cast<unsigned>(crc32(ByteSpan(reinterpret_cast<const std::uint8_t*>(text.data()), text.size()))));
+  return id;
+}
+
+bool has_mod_save(std::string_view game_code, std::uint32_t code_id, bool mod) {
+  return mod && code_id != 0 && code_id == release_code_of(game_code);
+}
+
+std::string game_save_file_name(std::string_view game_code, std::uint32_t code_id, bool mod,
+                                const std::filesystem::path& rom) {
+  if (!has_mod_save(game_code, code_id, mod)) return save_file_name(game_code, code_id);
+  return std::string(game_code) + "-mod-" + mod_save_id(rom) + ".sav";
+}
+
+std::vector<std::filesystem::path> save_side_files(const std::filesystem::path& save) {
+  std::filesystem::path fought = save, records = save;
+  fought.replace_extension(".gegner.txt");
+  records.replace_extension(".uebung.txt");
+  return {fought, records};
+}
+
+bool take_over_shared_save(const std::filesystem::path& saves, std::string_view game_code, std::uint32_t code_id,
+                           bool mod, const std::filesystem::path& rom, std::string& error) {
+  error.clear();
+  if (saves.empty() || !has_mod_save(game_code, code_id, mod)) return false;
+  const std::filesystem::path shared = saves / save_file_name(game_code, code_id);
+  const std::filesystem::path own = saves / game_save_file_name(game_code, code_id, mod, rom);
+  // Only a mod with no save of its own yet: once it has one, it is its own.
+  if (!take_over_save_file(shared, own, error)) return false;
+  const std::vector<std::filesystem::path> from = save_side_files(shared), to = save_side_files(own);
+  for (std::size_t i = 0; i < from.size(); ++i) {
+    std::string side_error;
+    if (!take_over_save_file(from[i], to[i], side_error) && !side_error.empty() && error.empty())
+      error = utf8(from[i].filename()) + ": " + side_error;
+  }
+  return true;
 }
 
 std::uint32_t release_code_of(std::string_view game_code) {
@@ -366,29 +439,72 @@ std::optional<std::uint32_t> code_before(const std::vector<KnownGame>& games, co
   return std::nullopt;
 }
 
+std::string update_backup_folder_name(const std::string& version) {
+  // The version as a folder's name, without the commit after it ("0.1.0-pre.469
+  // (abc1234)"): what is not a letter, a digit, '.' or '-' becomes '_'.
+  std::string name = "update-from-" + version.substr(0, version.find(' '));
+  for (char& c : name)
+    if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '-') c = '_';
+  return name;
+}
+
+bool is_update_backup_folder(std::string_view name) {
+  // The update's own, and those of before, named after the version updated
+  // to ("before-v0.1.0-pre.436"). A mod update's are "before-<id>-<version>"
+  // (mod_install.h): never one of these.
+  return name.starts_with("update-from-") ||
+         (name.size() > 8 && name.starts_with("before-v") && std::isdigit(static_cast<unsigned char>(name[8])));
+}
+
 std::size_t back_up_saves(const std::filesystem::path& user_data, const std::string& version, std::string& error) {
   error.clear();
   if (user_data.empty()) return 0;
   const std::filesystem::path saves = user_data / "saves";
-  // The version as a folder's name: what is not a letter, a digit, '.' or
-  // '-' becomes '_'.
-  std::string name = "before-" + version;
-  for (char& c : name)
-    if (!std::isalnum(static_cast<unsigned char>(c)) && c != '.' && c != '-') c = '_';
-  const std::filesystem::path into = saves / name;
+  const std::filesystem::path into = saves / update_backup_folder_name(version);
   std::size_t copied = 0;
+  bool made = false;
   std::error_code ec;
   for (std::filesystem::directory_iterator it(saves, ec), end; !ec && it != end; it.increment(ec)) {
     std::error_code e;
     const std::string file = utf8(it->path().filename());
-    if (!it->is_regular_file(e) || !(file.ends_with(".sav") || file.ends_with(".sav.backup"))) continue;
+    // The saves, the keeper's copies of them, and the files beside them.
+    if (!it->is_regular_file(e) || !(file.ends_with(".sav") || file.ends_with(".sav.backup") ||
+                                     file.ends_with(".gegner.txt") || file.ends_with(".uebung.txt")))
+      continue;
     const std::filesystem::path to = into / it->path().filename();
     if (std::filesystem::exists(to, e)) continue;
     std::filesystem::create_directories(into, e);
+    made = true;
     if (std::filesystem::copy_file(it->path(), to, e)) ++copied;
     else if (error.empty()) error = file + ": " + e.message();
   }
+  if (made) {
+    // The newest: the one kept when only so many are.
+    std::filesystem::last_write_time(into, std::filesystem::file_time_type::clock::now(), ec);
+    prune_update_backups(saves, kMostUpdateBackups);
+  }
   return copied;
+}
+
+std::size_t prune_update_backups(const std::filesystem::path& saves, std::size_t keep) {
+  std::vector<std::pair<std::filesystem::file_time_type, std::filesystem::path>> folders;
+  std::error_code ec;
+  for (std::filesystem::directory_iterator it(saves, ec), end; !ec && it != end; it.increment(ec)) {
+    std::error_code e;
+    if (!it->is_directory(e) || !is_update_backup_folder(utf8(it->path().filename()))) continue;
+    folders.emplace_back(std::filesystem::last_write_time(it->path(), e), it->path());
+  }
+  if (folders.size() <= keep) return 0;
+  // Newest first; of the same time, by name.
+  std::sort(folders.begin(), folders.end(), [](const auto& a, const auto& b) {
+    return a.first != b.first ? a.first > b.first : a.second > b.second;
+  });
+  std::size_t removed = 0;
+  for (std::size_t i = keep; i < folders.size(); ++i) {
+    std::error_code e;
+    if (std::filesystem::remove_all(folders[i].second, e) > 0 && !e) ++removed;
+  }
+  return removed;
 }
 
 bool write_known_games(const std::filesystem::path& file, const std::vector<KnownGame>& games) {

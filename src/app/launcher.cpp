@@ -212,8 +212,12 @@ void Launcher::choose_rom(const std::filesystem::path& path) {
       code_id_ = program_code_id(program.value());
     const std::string variant = code_variant(code_id_);
     game_code_ = title->game_code;
+    // A mod that changes only data keeps the release's code: it is known by
+    // its data (build_tools.h), and has a save of its own.
+    mod_ = is_silver_dusk_rom(path) || (!variant.empty() && code_id_ != kAmericanReleaseCode) ||
+           is_data_mod(rom.value().bytes(), game_code_);
+    take_over_shared_save_once();
     read_save(title->game_code);
-    mod_ = is_silver_dusk_rom(path) || (!variant.empty() && code_id_ != kAmericanReleaseCode);
     const std::string region = rom::to_string(title->region), code(title->game_code);
     const bool moddable = title->region == rom::Region::Europe || title->game_code == "BO5E";
     const auto text = [&](auto&& say) {
@@ -633,7 +637,7 @@ void Launcher::poll_mod_update() {
   for (const KnownGame& game : games_) {
     if (game.rom != found.installed.rom) continue;
     std::string error;
-    const std::size_t copied = back_up_mod_save(app_.user_data, save_file_name(game.game_code, game.code_id),
+    const std::size_t copied = back_up_mod_save(app_.user_data, game_save_file_name(game.game_code, game.code_id, game.mod, game.rom),
                                                 found.installed.id, found.installed.version, error);
     log::info("update", std::to_string(copied) + " save files of " + found.installed.name + " backed up" +
                             (error.empty() ? "" : ": " + error));
@@ -660,7 +664,27 @@ void Launcher::poll_mod_update() {
 
 std::filesystem::path Launcher::save_path(std::uint32_t code_id) const {
   if (app_.user_data.empty() || game_code_.empty()) return {};
+  // The chosen game's own: a mod with the release's code has one of its own.
+  if (code_id == code_id_) return app_.user_data / "saves" / game_save_file_name(game_code_, code_id_, mod_, rom_);
+  // This ROM's of before, when it was a mod of the release's code (built
+  // again since with changed code): its own save, not the original's.
+  if (mod_ && code_id == release_code_of(game_code_)) {
+    const std::filesystem::path own = app_.user_data / "saves" / game_save_file_name(game_code_, code_id, true, rom_);
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(own, ec)) return own;
+  }
   return app_.user_data / "saves" / save_file_name(game_code_, code_id);
+}
+
+void Launcher::take_over_shared_save_once() {
+  if (app_.user_data.empty() || !has_mod_save(game_code_, code_id_, mod_)) return;
+  std::string error;
+  const bool copied = take_over_shared_save(app_.user_data / "saves", game_code_, code_id_, mod_, rom_, error);
+  if (copied)
+    log::info("launcher", "the mod " + utf8(rom_.filename()) + " has a save of its own from now on, " +
+                              game_save_file_name(game_code_, code_id_, mod_, rom_) + ": a copy of the one it shared with the "
+                              "original, which is left as it is");
+  if (!error.empty()) log::warning("launcher", "the mod's own save could not be made from the shared one: " + error);
 }
 
 bool Launcher::take_over_save(std::uint32_t from_code, const std::string& from_name) {
@@ -687,7 +711,7 @@ void Launcher::read_save(std::string_view game_code) {
   save_.reset();
   if (app_.user_data.empty()) return;
   // Where the game's save is kept between runs (as main.cpp keeps it).
-  const std::filesystem::path file = app_.user_data / "saves" / save_file_name(game_code, code_id_);
+  const std::filesystem::path file = app_.user_data / "saves" / game_save_file_name(game_code, code_id_, mod_, rom_);
   std::ifstream in(file, std::ios::binary);
   if (!in) return;
   const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -825,7 +849,12 @@ void Launcher::start_build(bool own) {
     start_builder(python_.command);
     return;
   }
-  // No Python here: one is fetched for this build, and removed after it.
+  start_python_fetch();
+}
+
+void Launcher::start_python_fetch() {
+  // No Python here: one is fetched for the builds, once, and kept in the
+  // tools folder for the next ones.
   const std::optional<Download> download = python_download();
   if (!download) {
     finish_build(false, "{0}: install Python 3.10 or later", {python_.problem});
@@ -833,11 +862,23 @@ void Launcher::start_build(bool own) {
   }
   fetch_ = std::make_unique<Fetch>();
   std::string error;
-  add_output("Getting " + download->what + " for the build (" + std::to_string(download->size / (1024 * 1024)) +
-             " MB), from " + download->url);
-  if (!fetch_->start(*download, error)) {
+  if (!fetch_->start(*download, error, tools_folder(app_.user_data))) {
     fetch_.reset();
     finish_build(false, "{0} could not be fetched: {1}", {download->what, error});
+    return;
+  }
+  if (fetch_->was_kept())
+    add_output(download->what + ": kept from an earlier build, nothing downloaded: " + utf8(fetch_->program()));
+  else
+    add_output("Getting " + download->what + " for the builds, once (" + std::to_string(download->size / (1024 * 1024)) +
+               " MB), from " + download->url);
+}
+
+void Launcher::add_tools_folder(std::vector<std::string>& args) const {
+  // The compiler is kept there between builds: downloaded once.
+  if (const std::filesystem::path tools = tools_folder(app_.user_data); !tools.empty()) {
+    args.push_back("--tools-dir");
+    args.push_back(utf8(tools));
   }
 }
 
@@ -859,6 +900,7 @@ void Launcher::start_builder(const std::vector<std::string>& python) {
     args.push_back("--compiler");
     args.push_back(compiler);
   }
+  add_tools_folder(args);
   std::string line;
   for (const std::string& a : args) line += (line.empty() ? "" : " ") + a;
   log::info("builder", "starting: " + line);
@@ -892,7 +934,8 @@ void Launcher::finish_build(bool ok, const char* result, std::initializer_list<s
     (build_failed_ ? log::warning : log::info)("builder", i18n::fill(result, arguments));
   }
   build_.reset();
-  // Python fetched for the build goes with it.
+  // Python fetched for the builds stays kept in the tools folder; only a
+  // half-fetched one goes with the fetch.
   fetch_.reset();
   stopping_ = false;
   check_built_game();
@@ -1010,9 +1053,9 @@ LauncherChoice Launcher::run() {
     if (app_.self_update.state() == SelfUpdate::State::Ready &&
         (update_asked_ || (page_ == Page::Play && !building() && !rebuilding() && !update_popup_)) &&
         !building() && !(town_process_ && town_process_->running())) {
-      // The saves as they are, kept aside first (saves/before-<version>/).
+      // The saves as they are, kept aside first (saves/update-from-<this version>/).
       std::string error;
-      const std::size_t copied = back_up_saves(app_.user_data, app_.self_update.tag(), error);
+      const std::size_t copied = back_up_saves(app_.user_data, BD_VERSION, error);
       log::info("update", std::to_string(copied) + " saves backed up before the update" + (error.empty() ? "" : ": " + error));
       if (app_.self_update.install_and_start()) {
         log::info("launcher", "closed for the new version");
@@ -1885,7 +1928,7 @@ void Launcher::draw_game_setup() {
   if (python_.found) {
     requirement(true, "Python " + python_.version, "");
   } else if (python) {
-    requirement(true, i18n::trf("Python: {0} is fetched for the setup, and removed after it", {python->what}),
+    requirement(true, i18n::trf("Python: {0} is fetched once and kept for the next setups", {python->what}),
                 i18n::trf("{0} on this computer.", {python_.problem}));
   } else {
     requirement(false, python_.problem,
@@ -1893,7 +1936,7 @@ void Launcher::draw_game_setup() {
   }
   ImGui::Bullet();
   if (const std::string compiler = app_.settings.value(ui::key::kBuildCompiler); compiler.empty())
-    ImGui::TextWrapped("%s", i18n::tr("The compiler: Zig, about 95 MB, fetched for the setup and removed after it."));
+    ImGui::TextWrapped("%s", i18n::tr("The compiler: Zig, about 95 MB, fetched once and kept for the next setups."));
   else
     ImGui::TextWrapped(i18n::tr("The compiler: %s, as chosen in Settings, Advanced, Setup."), compiler.c_str());
   const bool running = building();
@@ -2222,7 +2265,8 @@ std::filesystem::path Launcher::original_save_path(const std::string& release) c
 std::filesystem::path Launcher::mod_save_path(const ui::InstalledMod& mod) const {
   if (app_.user_data.empty()) return {};
   for (const KnownGame& game : games_)
-    if (game.rom == mod.rom) return app_.user_data / "saves" / save_file_name(game.game_code, game.code_id);
+    if (game.rom == mod.rom)
+      return app_.user_data / "saves" / game_save_file_name(game.game_code, game.code_id, game.mod, game.rom);
   return {};
 }
 
@@ -2283,7 +2327,8 @@ void Launcher::draw_known_games() {
       if (!std::filesystem::is_regular_file(game.rom, ec)) continue;
       std::optional<ui::SaveSummary> summary;
       if (!app_.user_data.empty()) {
-        std::ifstream in(app_.user_data / "saves" / save_file_name(game.game_code, game.code_id), std::ios::binary);
+        std::ifstream in(app_.user_data / "saves" / game_save_file_name(game.game_code, game.code_id, game.mod, game.rom),
+                         std::ios::binary);
         if (in) {
           const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
           summary = ui::read_save_summary(bytes);
@@ -2295,7 +2340,7 @@ void Launcher::draw_known_games() {
   }
   const auto save_of = [&](const KnownGame& game) {
     return app_.user_data.empty() ? std::filesystem::path()
-                                  : app_.user_data / "saves" / save_file_name(game.game_code, game.code_id);
+                                  : app_.user_data / "saves" / game_save_file_name(game.game_code, game.code_id, game.mod, game.rom);
   };
   const auto has_save = [&](const KnownGame& game) {
     const auto found = game_saves_.find(game.rom);
@@ -2352,8 +2397,8 @@ void Launcher::draw_known_games() {
           const std::string from = game_name(*other);
           // A story patch goes on only from the original game's save.
           if (const ui::InstalledMod* story = story_patch_of(game.rom)) {
-            const bool original = (other->code_id == kReleaseCode && other->game_code == "BO5P") ||
-                                  (other->code_id == kAmericanReleaseCode && other->game_code == "BO5E");
+            const bool original = !other->mod && ((other->code_id == kReleaseCode && other->game_code == "BO5P") ||
+                                                  (other->code_id == kAmericanReleaseCode && other->game_code == "BO5E"));
             if (!original) {
               save_failed_ = true;
               save_result_ = i18n::trf("The story patch {0} cannot go on from the save of {1}: that is a mod with places, "

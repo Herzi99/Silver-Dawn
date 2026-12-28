@@ -189,6 +189,15 @@ class Launcher {
   // (or for a mod, the release's) cannot be used.
   bool setup_wanted() const;
   void start_builder(const std::vector<std::string>& python);
+  // Python for the builder where there is none: kept in the tools folder
+  // after the first build (app/fetch.h).
+  void start_python_fetch();
+  // A mod with the release's code, played the first time since it has a
+  // save of its own: that save made from the one it shared with the
+  // original (app::take_over_shared_save).
+  void take_over_shared_save_once();
+  // The builder's --tools-dir: the compiler kept between builds.
+  void add_tools_folder(std::vector<std::string>& args) const;
   void stop_build();
   // `result`: what happened, as for i18n::trf (shown in the player's
   // language, logged in English); nullptr when the game was built.
