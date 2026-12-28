@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstdlib>
+#include <fstream>
 #include <system_error>
 
 #include "core/log.h"
@@ -15,10 +16,47 @@ Fetch::~Fetch() {
   remove();
 }
 
-bool Fetch::start(const Download& download, std::string& error) {
+namespace {
+
+// The mark of a kept download: the SHA-256 of the archive it was unpacked from.
+constexpr const char* kMark = ".silver-dawn-sha256";
+
+std::string read_mark(const std::filesystem::path& folder) {
+  std::ifstream in(folder / kMark, std::ios::binary);
+  std::string text;
+  std::getline(in, text);
+  while (!text.empty() && (text.back() == '\r' || text.back() == ' ')) text.pop_back();
+  return text;
+}
+
+}  // namespace
+
+bool Fetch::start(const Download& download, std::string& error, const std::filesystem::path& tools) {
   download_ = download;
   error_.clear();
+  kept_.clear();
+  was_kept_ = false;
   std::error_code ec;
+  if (!tools.empty() && !download.keep_as.empty()) {
+    kept_ = tools / download.keep_as;
+    if (read_mark(kept_) == download.sha256 && std::filesystem::is_regular_file(kept_ / download.program, ec)) {
+      was_kept_ = true;
+      state_ = State::Done;
+      log::info("fetch", download.what + ": kept from an earlier build, nothing downloaded: " + utf8(kept_));
+      return true;
+    }
+    // Unpacked beside it under another name first, and renamed when whole:
+    // a fetch stopped halfway never leaves a folder that looks kept.
+    folder_ = tools / (download.keep_as + ".partial");
+    std::filesystem::remove_all(folder_, ec);
+    if (!std::filesystem::create_directories(folder_, ec) || ec) {
+      error = "cannot make the folder " + utf8(folder_) + (ec ? ": " + ec.message() : std::string());
+      folder_.clear();
+      kept_.clear();
+      return false;
+    }
+    return start_download(error);
+  }
   const std::filesystem::path base = std::filesystem::temp_directory_path(ec);
   if (ec) {
     error = "no temporary folder: " + ec.message();
@@ -33,6 +71,11 @@ bool Fetch::start(const Download& download, std::string& error) {
       return false;
     }
   }
+  return start_download(error);
+}
+
+bool Fetch::start_download(std::string& error) {
+  const Download& download = download_;
   file_ = folder_ / "download";
   child_ = std::make_unique<ChildProcess>();
   const std::vector<std::string> args = {system_program("curl"), "--location", "--fail", "--silent", "--show-error",
@@ -87,15 +130,56 @@ void Fetch::poll(const std::function<void(std::string_view)>& line) {
   }
   if (state_ == State::Unpacking) {
     std::error_code ec;
-    if ((ChildProcess::kExitCodeKnown && code != 0) || !std::filesystem::is_regular_file(program(), ec)) {
+    if ((ChildProcess::kExitCodeKnown && code != 0) || !std::filesystem::is_regular_file(folder_ / download_.program, ec)) {
       fail("it could not be unpacked (tar exit status " + std::to_string(code) + ")");
       return;
     }
     std::filesystem::remove(file_, ec);
+    if (!kept_.empty()) {
+      if (!keep()) return;
+      line(download_.what + ": ready, and kept for the next builds");
+      log::info("fetch", download_.what + ": ready: " + utf8(program()));
+      state_ = State::Done;
+      return;
+    }
     line(download_.what + ": ready, for this build only");
     log::info("fetch", download_.what + ": ready: " + utf8(program()));
     state_ = State::Done;
   }
+}
+
+bool Fetch::keep() {
+  std::error_code ec;
+  {
+    std::ofstream mark(folder_ / kMark, std::ios::binary | std::ios::trunc);
+    mark << download_.sha256 << '\n';
+    if (!mark) {
+      fail("it could not be kept in " + utf8(folder_));
+      return false;
+    }
+  }
+  std::filesystem::remove_all(kept_, ec);
+  std::filesystem::rename(folder_, kept_, ec);
+  if (ec) {
+    fail("it could not be kept in " + utf8(kept_) + ": " + ec.message());
+    return false;
+  }
+  folder_.clear();
+  // The versions pinned before are no longer used: the folders of the same
+  // name before the version's ("python-").
+  const std::string name = utf8(kept_.filename());
+  const std::size_t dash = name.find('-');
+  if (dash != std::string::npos) {
+    const std::string prefix = name.substr(0, dash + 1);
+    for (std::filesystem::directory_iterator it(kept_.parent_path(), ec), end; !ec && it != end; it.increment(ec)) {
+      std::error_code e;
+      const std::string other = utf8(it->path().filename());
+      if (other == name || !other.starts_with(prefix) || !it->is_directory(e)) continue;
+      std::filesystem::remove_all(it->path(), e);
+      log::info("fetch", "an older version removed: " + utf8(it->path()));
+    }
+  }
+  return true;
 }
 
 void Fetch::stop() {

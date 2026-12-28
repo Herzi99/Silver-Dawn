@@ -112,11 +112,16 @@ icons and boxes at the wide edges (*Wide*) or leaves them in the middle
 Mods come as a patch (`.xdelta`) or a mod package (`.sdmod`). Drop it on the
 Silver Dawn window after your ROM, or use **Add a mod (patch)** on the Play
 or Mods page. Silver Dawn applies it itself (no patching tool needed), checks
-it, builds it and plays it. Your ROM stays unchanged; the patched ROM is
+it and plays it. Your ROM stays unchanged; the patched ROM is
 written next to it.
 
-- Every mod has its own save and its own built game, so nothing mixes.
-  **My games** on the Mods page switches between the original and your mods.
+- Every mod has its own save, so nothing mixes; the first time a mod is
+  played since this was so, its save starts as a copy of the one it shared
+  with the original, which stays as it is. A mod plays with the original's
+  built game, once that is set up (what the mod changed runs interpreted),
+  with nothing to build;
+  **Translate the mod fully (faster)** builds one of its own. **My games** on
+  the Mods page switches between the original and your mods.
 - A mod package holds a patch for each release: Silver Dawn takes the one for
   your ROM, and says so when the mod has none for it.
 - Mods with an update source show an update on the Mods page; one click
@@ -133,10 +138,14 @@ In the `saves` folder of Silver Dawn's user data folder:
 - If a file `portable.txt` lies next to `silver-dawn.exe`: the folder
   `user data\saves` next to it.
 
-The game's save is `BO5P.sav` (European ROM) or `BO5E-9bcb2552.sav` (American); a
-mod's has the mod's code after the name. Each run keeps the save as it was
-before in `.sav.backup`, and each update first copies all saves into a folder
-`before-<version>`.
+The game's save is `BO5P.sav` (European ROM) or `BO5E-9bcb2552.sav`
+(American); a mod's has the mod's code after the name (`BO5P-<code>.sav`), or,
+for a mod that changes only data, `-mod-` and an id of its own
+(`BO5P-mod-<id>.sav`). Each run keeps the save as it was before in
+`.sav.backup`, and each update first copies all saves (with the enemies fought
+and the training ground's records beside them) into a folder
+`update-from-<version>`, named after the version updated from; the last 10
+such folders are kept.
 
 The file is the cartridge's 256 KiB save as many emulators keep it. To bring
 a save from an emulator, close Silver Dawn, keep a copy of the old file, and
@@ -278,12 +287,16 @@ Ränder (*Breit*) oder lässt sie in der Mitte (*Mittig*).
 Mods kommen als Patch (`.xdelta`) oder als Mod-Paket (`.sdmod`). Zieh sie
 nach deiner ROM ins Fenster von Silver Dawn, oder nimm **Mod (Patch)
 hinzufügen** auf der Seite Spielen oder Mods. Silver Dawn wendet sie selbst an
-(kein Patch-Programm nötig), prüft sie, baut sie und startet sie. Deine ROM
+(kein Patch-Programm nötig), prüft sie und startet sie. Deine ROM
 bleibt unverändert; die gepatchte ROM wird daneben geschrieben.
 
-- Jede Mod hat ihren eigenen Spielstand und ihr eigenes gebautes Spiel, nichts
-  vermischt sich. **Meine Spiele** auf der Seite Mods wechselt zwischen dem
-  Original und deinen Mods.
+- Jede Mod hat ihren eigenen Spielstand, nichts vermischt sich; beim ersten
+  Spielen, seit das so ist, beginnt ihr Spielstand als Kopie dessen, den sie
+  bisher mit dem Original geteilt hat, und der des Originals bleibt, wie er ist.
+  Eine Mod spielt mit dem gebauten Spiel des Originals, sobald das eingerichtet
+  ist (was die Mod geändert hat, läuft interpretiert), ohne eigenen Bau;
+  **Mod ganz übersetzen (schneller)** baut ihr ein eigenes. **Meine Spiele**
+  auf der Seite Mods wechselt zwischen dem Original und deinen Mods.
 - Ein Mod-Paket enthält einen Patch für jede Fassung: Silver Dawn nimmt den
   für deine ROM und sagt es, wenn die Mod keinen dafür hat.
 - Mods mit Update-Quelle zeigen ein Update auf der Seite Mods; ein Klick holt
@@ -301,9 +314,13 @@ Im Ordner `saves` im Benutzerdatenordner von Silver Dawn:
   `user data\saves` daneben.
 
 Der Spielstand heißt `BO5P.sav` (europäische ROM) oder `BO5E-9bcb2552.sav`
-(amerikanische); der einer Mod hat den Code der Mod hinter dem Namen. Jeder
-Lauf behält den Spielstand von vorher als `.sav.backup`, und jedes Update
-kopiert zuerst alle Spielstände in einen Ordner `before-<Version>`.
+(amerikanische); der einer Mod hat den Code der Mod hinter dem Namen
+(`BO5P-<Code>.sav`), bei einer Mod, die nur Daten ändert, `-mod-` und eine
+eigene Kennung (`BO5P-mod-<Kennung>.sav`). Jeder Lauf behält den Spielstand von
+vorher als `.sav.backup`, und jedes Update kopiert zuerst alle Spielstände (mit
+den bekämpften Gegnern und den Rekorden des Trainingsplatzes daneben) in einen
+Ordner `update-from-<Version>`, benannt nach der Version, von der aus
+aktualisiert wird; die letzten 10 dieser Ordner bleiben.
 
 Die Datei ist der 256-KiB-Spielstand des Moduls, so wie viele Emulatoren ihn
 speichern. Einen Spielstand aus einem Emulator übernehmen: Silver Dawn

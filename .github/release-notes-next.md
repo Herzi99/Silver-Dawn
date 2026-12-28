@@ -1,8 +1,8 @@
 ## What's new
 
-- **Better:** updates no longer make you set up the game again, unless the way the game is built changed: games set up by earlier versions are kept. And if it must be set up again, it happens in the launcher itself, on a card on the Play page with its progress, step, time, a Stop button and the log behind Details; Play can be pressed once it is done.
-- **Better:** the very first start, when the game is set up for the first time, looks like the launcher too.
-- **Fixed:** a mod built again in Silver Dusk with changed code asked for a whole setup of its own: it plays with the original game's setup again, at once.
+- **Faster:** the compiler (Zig, about 95 MB) and, on Windows without Python, Python are downloaded once and kept in the user data folder (`tools`), so a second setup, of an update or a mod, downloads nothing. An older version is removed when a new one is needed.
+- **Fixed:** a mod that changes only data (towns, people, texts) shared the original's save and could overwrite it. Every mod now has a save of its own; the first time, it starts as a copy of the shared one, and the original's save stays as it is.
+- **Better:** the saves kept aside before an update now include the enemies fought and the training ground's records, are named after the version updated from (`update-from-<version>`), and only the last 10 are kept.
 
 Works the same with the European (BO5P) and the American (BO5E) ROM.
 
@@ -10,8 +10,8 @@ Works the same with the European (BO5P) and the American (BO5E) ROM.
 
 ## Was ist neu
 
-- **Besser:** Updates lassen dich das Spiel nicht mehr neu einrichten, außer wenn sich geändert hat, wie das Spiel gebaut wird: Von früheren Versionen eingerichtete Spiele bleiben. Und muss es doch neu eingerichtet werden, geschieht das im Launcher selbst, auf einer Karte der Spielen-Seite mit Fortschritt, Schritt, Zeit, einem Stopp-Knopf und dem Protokoll hinter „Details“; Spielen geht, sobald es fertig ist.
-- **Besser:** Auch der allererste Start, wenn das Spiel zum ersten Mal eingerichtet wird, sieht aus wie der Launcher.
-- **Behoben:** Eine in Silver Dusk mit geändertem Code neu gebaute Mod verlangte eine ganz eigene Einrichtung: Sie spielt jetzt sofort wieder mit der Einrichtung des Originalspiels.
+- **Schneller:** Der Compiler (Zig, etwa 95 MB) und unter Windows ohne Python auch Python werden einmal geladen und im Benutzerdatenordner (`tools`) behalten; eine zweite Einrichtung, nach einem Update oder für eine Mod, lädt nichts mehr. Eine ältere Version wird entfernt, wenn eine neue gebraucht wird.
+- **Behoben:** Eine Mod, die nur Daten ändert (Städte, Personen, Texte), teilte sich den Spielstand mit dem Original und konnte ihn überschreiben. Jede Mod hat jetzt einen eigenen Spielstand; beim ersten Mal beginnt er als Kopie des geteilten, und der Spielstand des Originals bleibt, wie er ist.
+- **Besser:** Die vor einem Update gesicherten Spielstände enthalten jetzt auch die bekämpften Gegner und die Rekorde des Trainingsplatzes, heißen nach der Version, von der aus aktualisiert wird (`update-from-<Version>`), und nur die letzten 10 bleiben.
 
 Funktioniert gleich mit der europäischen (BO5P) und der amerikanischen (BO5E) ROM.

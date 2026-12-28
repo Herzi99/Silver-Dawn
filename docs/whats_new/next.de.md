@@ -1,11 +1,14 @@
 <!-- Was in der kommenden Version neu ist, für Spieler: zeigt der Launcher
 nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unter ihrer Gruppe. -->
 
+## Neu
+
+- Der Compiler (etwa 95 MB) und unter Windows ohne Python auch Python werden einmal geladen und behalten; die nächste Einrichtung lädt nichts mehr.
+
 ## Besser
 
-- Updates lassen dich das Spiel nicht mehr neu einrichten, außer wenn sich geändert hat, wie das Spiel gebaut wird: Von früheren Versionen eingerichtete Spiele bleiben. Und muss es doch neu eingerichtet werden, geschieht das im Launcher selbst, auf einer Karte der Spielen-Seite mit Fortschritt, Schritt, Zeit, einem Stopp-Knopf und dem Protokoll hinter „Details“; Spielen geht, sobald es fertig ist.
-- Auch der allererste Start, wenn das Spiel zum ersten Mal eingerichtet wird, sieht aus wie der Launcher.
+- Die Sicherungen der Spielstände vor einem Update enthalten auch die bekämpften Gegner und die Trainingsrekorde, heißen nach der Version, von der aus aktualisiert wird, und nur die letzten 10 bleiben.
 
 ## Behoben
 
-- Eine in Silver Dusk mit geändertem Code neu gebaute Mod verlangte eine ganz eigene Einrichtung: Sie spielt jetzt sofort wieder mit der Einrichtung des Originalspiels.
+- Eine Mod, die nur Daten ändert, teilt sich den Spielstand nicht mehr mit dem Original: Sie hat einen eigenen, beim ersten Mal als Kopie angelegt, und der des Originals bleibt, wie er ist.

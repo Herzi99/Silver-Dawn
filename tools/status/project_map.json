@@ -390,7 +390,7 @@
     {
       "part": "game builder",
       "status": "done",
-      "now": "Downloads its compiler (and Python on Windows) for the build and deletes it after. Players build the game and their mods with it; on a computer with many processor threads it runs at most 32 jobs at once."
+      "now": "Downloads its compiler (and Python on Windows) once and keeps it in the user data folder (`tools`) for the next builds. Players build the game and their mods with it; on a computer with many processor threads it runs at most 32 jobs at once."
     },
     {
       "part": "game library",

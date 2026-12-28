@@ -573,6 +573,20 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
       log::info("game", "the Psynergy menu's texts of the R shortcut changed, in " +
                             std::to_string(cartridge_changes.size()) + " message files");
   }
+  // The save's name: a mod that changes only data keeps the release's code,
+  // and has a save of its own all the same (app/build_tools.h), made the
+  // first time from the one it shared with the original until now.
+  std::string save_name;
+  if (rom && !a.user_data.empty()) {
+    const std::string_view code = rom::identify_title(rom.value().header())->game_code;
+    const bool mod = app::is_data_mod(rom.value().bytes(), code);
+    save_name = app::game_save_file_name(code, code_id, mod, source);
+    std::string error;
+    if (app::take_over_shared_save(a.user_data / "saves", code, code_id, mod, source, error))
+      log::info("game", "the mod has a save of its own from now on, " + save_name +
+                            ": a copy of the one it shared with the original, which is left as it is");
+    if (!error.empty()) log::warning("game", "the mod's own save could not be made from the shared one: " + error);
+  }
   // The console: started anew whenever the game asks for a reset, as a reset
   // loads the game from the cartridge again; the save is kept in its file
   // between the two.
@@ -599,7 +613,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
     if (rom && !a.user_data.empty()) {
       const rom::KnownTitle* title = rom::identify_title(rom.value().header());
       a.report.game_code = title->game_code;
-      keeper.emplace(console.save_memory(), a.user_data / "saves" / app::save_file_name(title->game_code, code_id));
+      keeper.emplace(console.save_memory(), a.user_data / "saves" / save_name);
       if (Status status = keeper->load(); status) {
         log::info("game", "the save is kept in " + app::utf8(keeper->path()));
       } else {
