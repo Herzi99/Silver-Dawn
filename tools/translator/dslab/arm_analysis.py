@@ -324,6 +324,35 @@ def explore(img: Image, addr: int, thumb: bool, known: set) -> Function:
     return fn
 
 
+def resume_places(fn: Function) -> set:
+    """{(address, thumb)}: the places inside `fn` where a thread can be
+    resumed, which are where the translated code may stop for an interrupt.
+
+    The translation polls for interrupts before each branch back (to the
+    branch's target, the head of a loop), after "mcr" and after "msr" to the
+    control bits (to the next instruction), and a BIOS call ("swi") can
+    switch threads before it returns to the next instruction. An interrupt
+    taken there can switch to another thread; the one stopped is resumed
+    later by an exception return to that place, where no call site waits.
+    Without a translation starting there, it ran in the interpreter (each
+    such loop head was harvested as a known entry before). The places are
+    the same as arm_lift.py's polls.
+    """
+    places = set()
+    for i in fn.insns.values():
+        f = i.f
+        if i.kind == "b" and not f["link"]:
+            target, thumb = f["target"], fn.thumb != f["exchange"]
+            if target <= i.addr and target in fn.insns and thumb == fn.thumb and (target, thumb) not in fn.tails:
+                places.add((target, thumb))
+        elif i.kind == "swi" or (i.kind == "cop" and f["op"] == "mcr") or \
+                (i.kind == "msr" and not f["spsr"] and f["mask"] & 1):
+            if i.end in fn.insns:
+                places.add((i.end, fn.thumb))
+    places.discard((fn.addr, fn.thumb))
+    return places
+
+
 def complete_code(img: Image, addr: int, thumb: bool):
     """The code at `addr` if the bytes there read as a complete piece of code, else None.
 

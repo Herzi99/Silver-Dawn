@@ -60,6 +60,14 @@ the fallback interpreter (`src/runtime`), and each covered by `tests/guest`:
   it adds the instructions up to the next one to `c.executed`, from which the
   runtime makes console time. `ds::swi` returns whether to return at once,
   since a BIOS call can run as code that switches threads.
+- **Translated code also starts where a thread can be resumed.** Where the
+  code polls for interrupts (the head of a loop, after `mcr` and `msr`) and
+  after `swi`, an interrupt can switch to another thread, and the thread
+  stopped there is resumed later by an exception return to that place. A
+  function is translated once and can be entered at each such place
+  (`<name>_from(c, at)`, and an entry `<name>r` in the table for each),
+  so these places no longer run in the interpreter, and its size hardly
+  grows.
 
 ## Use
 

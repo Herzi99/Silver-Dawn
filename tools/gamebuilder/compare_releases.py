@@ -35,6 +35,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import release_match  # noqa: E402
 from release_match import translate_game  # noqa: E402
+from dslab import arm_analysis  # noqa: E402
 
 
 # The differences each release may have. Bytes the analysis reads as code
@@ -80,10 +81,24 @@ def check_entries(eu, us) -> list:
     return out
 
 
+def resumes_of(module: dict) -> dict:
+    """{(address, thumb): function}: where translated code is entered inside
+    the functions of `module` (with its entries as discovery left them), at
+    the places a thread can be resumed (translate_game.resume_entries), each
+    with the function (address, thumb) it is in; of functions that read as
+    code throughout."""
+    found = arm_analysis.find_functions(translate_game.image_of(module), module["entries"], scan_pointers=True)
+    # A function with an undefined instruction is bytes read as code (data,
+    # or ARM code read as Thumb): its loops differ in each release.
+    return {(address, key[1]): key for key, places in translate_game.resume_entries(module, found).items()
+            if not any(i.kind == "undef" for i in found[key].insns.values()) for address in places}
+
+
 def functions(folder: Path, jobs: int) -> tuple:
-    """(Code, {module name: {(address, thumb)}}, {module name: {(address, thumb)}}) of
-    the code in folder: the functions, and the starts taken from calls into
-    memory that several overlays share (translate_game.analyse)."""
+    """(Code, {module name: {(address, thumb)}} three times) of the code in
+    folder: the functions, the starts taken from calls into memory that
+    several overlays share (translate_game.analyse), and the places inside
+    the functions where translated code is entered too (resumes_of)."""
     modules = translate_game.plan_modules(folder)
     found, _ = translate_game.discover(modules, jobs)
     if found is None:
@@ -91,14 +106,18 @@ def functions(folder: Path, jobs: int) -> tuple:
     keys = {name: set(map(tuple, r["keys"])) for name, r in found.items()}
     own = {m["name"]: set(map(tuple, m["entries"])) for m in modules}
     offered = {name: set(map(tuple, r["entries"])) - own[name] for name, r in found.items()}
-    return release_match.Code(folder), keys, offered
+    for m in modules:
+        m["entries"] = [tuple(e) for e in found[m["name"]]["entries"]]
+    resumes = dict(zip([m["name"] for m in modules], translate_game.run_all(resumes_of, modules, jobs)))
+    return release_match.Code(folder), keys, offered, resumes
 
 
 def missing(src, src_keys: dict, dst, dst_keys: dict) -> tuple:
     """([(module, address, thumb, address in dst)] translated in src and not in dst,
-    number of src functions whose code was not found in dst)."""
+    number of src functions whose code was not found in dst, {(module, address, thumb)}
+    translated in both)."""
     matcher = release_match.Matcher(src, dst)
-    out, not_found = [], 0
+    out, not_found, both = [], 0, set()
     for name in sorted(src_keys):
         have = dst_keys.get(name, set())
         for address, thumb in sorted(src_keys[name]):
@@ -112,7 +131,9 @@ def missing(src, src_keys: dict, dst, dst_keys: dict) -> tuple:
             # from the function's start in the other.
             if not any((other + d, thumb) in have for d in range(-NEAR, NEAR + 1, 2)):
                 out.append((name, address, thumb, other))
-    return out, not_found
+            else:
+                both.add((name, address, thumb))
+    return out, not_found, both
 
 
 def extract(program: Path, rom: Path, folder: Path) -> None:
@@ -153,18 +174,18 @@ def main(argv: list) -> int:
                 print(f"error: {folder} is the code of {game or 'an unknown release'}, not of {code}",
                       file=sys.stderr)
                 return 1
-        eu, eu_keys, eu_offered = functions(eu_folder, args.jobs)
-        us, us_keys, us_offered = functions(us_folder, args.jobs)
+        eu, eu_keys, eu_offered, eu_resumes = functions(eu_folder, args.jobs)
+        us, us_keys, us_offered, us_resumes = functions(us_folder, args.jobs)
         wrong = check_entries(eu, us)
         print(f"known entries: {len(wrong)} places not the same code in both releases")
         for number, line, why in wrong[:args.most]:
             print(f"  known_entries.txt:{number}: {line.split('#', 1)[0].strip()}: {why}")
         failed = bool(wrong)
-        for (name, src, src_keys, offered, dst, dst_keys, other) in (
-                ("European", eu, eu_keys, eu_offered, us, us_keys, "American"),
-                ("American", us, us_keys, us_offered, eu, eu_keys, "European")):
+        for (name, src, src_keys, offered, src_resumes, dst, dst_keys, dst_resumes, other) in (
+                ("European", eu, eu_keys, eu_offered, eu_resumes, us, us_keys, us_resumes, "American"),
+                ("American", us, us_keys, us_offered, us_resumes, eu, eu_keys, eu_resumes, "European")):
             total = sum(len(v) for v in src_keys.values())
-            gaps, not_found = missing(src, src_keys, dst, dst_keys)
+            gaps, not_found, alike = missing(src, src_keys, dst, dst_keys)
             # A call into memory that several overlays share is offered to each
             # of them and taken where the bytes read as code. Such a start is
             # one overlay's call landing in another's code, at a place that
@@ -180,6 +201,21 @@ def main(argv: list) -> int:
                 print(f"  {module} {address:#010x} {'thumb' if thumb else 'arm'}: "
                       f"not translated at {there:#010x} in the {other}")
             failed = failed or len(gaps) > args.allowed
+            # The places inside the functions where translated code is
+            # entered too (where a thread is resumed), of the functions
+            # translated in both: each must be a place translated code
+            # starts at in the other release, inside a function or as one.
+            starts = {n: dst_keys.get(n, set()) | set(dst_resumes.get(n, {})) for n in set(dst_keys) | set(dst_resumes)}
+            inside = {n: {p for p, fn in r.items() if (n, *fn) in alike} for n, r in src_resumes.items()}
+            places, places_not_found, _ = missing(src, inside, dst, starts)
+            total = sum(len(v) for v in inside.values())
+            print(f"{name} release: {total} places inside the functions translated in both where translated "
+                  f"code is entered too; {total - places_not_found - len(places)} in the {other} too, "
+                  f"{len(places)} not, {places_not_found} whose code the {other} has not")
+            for module, address, thumb, there in places[:args.most]:
+                print(f"  {module} {address:#010x} {'thumb' if thumb else 'arm'}: "
+                      f"not entered at {there:#010x} in the {other}")
+            failed = failed or len(places) > args.allowed
         print("FAIL: the releases are not translated alike" if failed else "OK: both releases translated alike")
         return 1 if failed else 0
     finally:

@@ -1863,9 +1863,11 @@ Two checks keep it so:
   First it runs `tools/gamebuilder/compare_releases.py` (a few minutes):
   the translator finds the functions of both releases' code as it does for
   a game library, and each is looked for in the other release's code; it
-  fails when more than a few are translated in one release only, or when a
-  line of `tools/translator/known_entries.txt` does not hold the same code's
-  place in both.
+  fails when more than a few are translated in one release only, when more
+  than a few of the places inside functions where translated code is
+  entered too (where a thread can be resumed) are entered in one release
+  only, or when a line of `tools/translator/known_entries.txt` does not hold
+  the same code's place in both.
 
 The translator's known entries (`tools/translator/known_entries.txt`,
 places the game was seen to enter that the analysis does not find) hold
@@ -1874,7 +1876,10 @@ release's own column, from the game code `--extract-code` writes into the
 code's `manifest.txt`. New ones come from not-native logs of either release
 with `tools/gamebuilder/harvest_entries.py --eu-code DIR --us-code DIR
 --release BO5P|BO5E LOG...`, which finds each place in the other release's
-code (`tools/gamebuilder/release_match.py`). They are part of the game key:
+code (`tools/gamebuilder/release_match.py`). The places inside a function
+where a thread can be resumed (the head of a loop, the instruction after a
+BIOS call) need no entry: the translator lets a function be entered there.
+They are part of the game key:
 a change makes every player build the game library once more.
 
 ```sh
