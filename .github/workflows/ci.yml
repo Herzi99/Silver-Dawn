@@ -219,6 +219,9 @@ jobs:
       # The short announcement for Discord made from the notes (tools/discord_note.py).
       - name: Test the Discord note
         run: python3 -m unittest discover -s tools -p "test_discord_note.py" -v
+      # The playthrough check's parts that need no ROM (tools/playthrough).
+      - name: Test the playthrough check
+        run: python3 -m unittest discover -s tools/playthrough -v
       # The README's project map must be made from tools/status/project_map.json,
       # as the project map page is, so the two show the same.
       - name: Check the project map in the README
