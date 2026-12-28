@@ -39,12 +39,19 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+# The most frames a battle may last: the step ends when the field is back
+# ("until"), however long its enemies take (an undead that calls a helper,
+# a battle that begins later than the one before).
+BATTLE_FRAMES = 12000
 # A battle: Attack, then the second command (Psynergy) on the next turns,
 # the third (Djinn) after it, and A until the battle is won and the field
 # is back (frames counted from the battle's first frame).
 BATTLE = ([(125, "a"), (275, "a"), (425, "a"), (575, "a"), (725, "a"), (875, "right"), (975, "a"), (1125, "a"),
            (1275, "a"), (1425, "right"), (1525, "right"), (1625, "a"), (1775, "a"), (1925, "a"), (2075, "a"),
-           (2225, "a")] + [(f, "a") for f in range(2425, 3900, 60)])
+           (2225, "a")] + [(f, "a") for f in range(2425, BATTLE_FRAMES, 60)])
+# Frames on the field after the battle before the save: the field's music
+# and the party come back.
+AFTER_BATTLE = 120
 
 # Saving from the field's menu: X, left to the quill (Save), A, the first
 # file, A on "overwrite?", left to "yes", A.
@@ -72,7 +79,7 @@ def dismissing(walk: list[str], frames: int, every: int = 250) -> list[str]:
 
 
 def station(area: int, walk: list[str], walk_frames: int, walk_expect=(), battle_walk=None,
-            battle_frames: int = 4200, wheel: str = "128,100", to_battle_frames: int = 6000) -> dict:
+            battle_frames: int = BATTLE_FRAMES, wheel: str = "128,100", to_battle_frames: int = 6000) -> dict:
     steps = [
         {"name": "load", "frames": 100, "expect": [
             {"log": "the save is kept in", "anywhere": True},
@@ -96,8 +103,8 @@ def station(area: int, walk: list[str], walk_frames: int, walk_expect=(), battle
         if battle_walk != "walk":
             steps.append({"name": "to-battle", "frames": to_battle_frames,
                           "hold": dismissing(battle_walk, to_battle_frames), "expect": []})
-        steps.append({"name": "battle", "anchor": "a battle began", "frames": battle_frames,
-                      "hold": presses(BATTLE),
+        steps.append({"name": "battle", "anchor": "a battle began", "until": "back on the field after the battle",
+                      "after": AFTER_BATTLE, "frames": battle_frames, "hold": presses(BATTLE),
                       "expect": [{"log": "a battle began", "anywhere": True},
                                  {"log": "back on the field after the battle"},
                                  {"screen": "moved", "min": 6}, {"sound": True, "min": 20}]})

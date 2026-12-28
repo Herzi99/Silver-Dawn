@@ -50,6 +50,9 @@ import wave
 BOOT = ["start@520-524", "a@620-624", "a@720-724", "a@820-824", "a@950-954", "a@1050-1054", "a@1150-1154",
         "a@1250-1254"]
 FIRST_FRAME = 1300
+# The frames a step that waits for a line of the log ("until") lasts when
+# it never began (its anchor was not found).
+MISSED_STEP_FRAMES = 60
 
 # The save's file name the program looks for, by the ROM's game code; the
 # American release has its own code and so its own name (app/build_tools.h).
@@ -122,20 +125,26 @@ def parse_hold(text: str, start: int, last: int | None = None) -> list[str]:
     return [option, f"{what}@{a}-{b}"]
 
 
-def plan(steps: list[dict], first: int = FIRST_FRAME, anchors: dict[int, int] | None = None) -> list[dict]:
+def plan(steps: list[dict], first: int = FIRST_FRAME, anchors: dict[int, int] | None = None,
+         ends: dict[int, int] | None = None) -> list[dict]:
     """The steps with their first and last frame. A step with "anchor" (a
     pattern of the log) begins where that line was found (anchors: step's
-    index -> frame); the step before it ends there."""
-    anchors = anchors or {}
+    index -> frame); the step before it ends there. A step with "until" (a
+    pattern of the log) ends where that line was found, "after" frames
+    later (ends: step's index -> its last frame), at the latest after its
+    "frames"; the next step begins after it."""
+    anchors, ends = anchors or {}, ends or {}
     out = []
     at = first
     for i, s in enumerate(steps):
         if i in anchors and out and anchors[i] > out[-1]["first"]:
             out[-1]["last"] = anchors[i] - 1
             at = anchors[i]
-        frames = int(s["frames"])
-        out.append(dict(s, first=at, last=at + frames - 1))
-        at += frames
+        last = at + int(s["frames"]) - 1
+        if i in ends and at <= ends[i] < last:
+            last = ends[i]
+        out.append(dict(s, first=at, last=last))
+        at = last + 1
     return out
 
 
@@ -297,6 +306,11 @@ def run_program(args, code: str, save: str, frames: int, extra: list[str], out: 
                     not_native += f.read()
     with open(out + ".log", "w", encoding="utf-8") as f:
         f.write(text)
+    # Where the game's code ran in the interpreter: for
+    # tools/gamebuilder/harvest_entries.py.
+    if not_native:
+        with open(out + ".not-native.log", "w", encoding="utf-8") as f:
+            f.write(not_native)
     kept = None
     m = re.search(r"the save is kept in (.*)$", text, re.M)
     if m and os.path.isfile(m.group(1).strip()):
@@ -445,28 +459,46 @@ def main(argv: list[str]) -> int:
     first = spec.get("first_frame", FIRST_FRAME)
     os.makedirs(args.out, exist_ok=True)
     out = os.path.join(args.out, "run")
-    # Steps that begin at a line of the log (a battle, say): found by a run
-    # up to the step before, as the game plays the same each time from the
-    # same save and presses.
+    # Steps that begin at a line of the log (a battle, say), and steps that
+    # end at one (the battle's end): found by a run up to the step before,
+    # or up to the step's latest end, as the game plays the same each time
+    # from the same save and presses.
     anchors: dict[int, int] = {}
+    ends: dict[int, int] = {}
     missed: set[int] = set()
-    for i, s in enumerate(spec["steps"]):
-        if "anchor" not in s or i == 0:
-            continue
-        before_steps = plan(spec["steps"][:i], first, anchors)
-        probe = os.path.join(args.out, f"probe-{i}")
-        found = run_program(args, code, args.save, before_steps[-1]["last"] + 1, holds(before_steps), probe)
-        plog = Log(found["log"])
-        hit = next((f for f, line in plog.all() if f >= before_steps[-1]["first"] and re.search(s["anchor"], line)),
-                   None)
+    unended: set[int] = set()
+
+    def probe_for(pattern: str, upto: int, name: str) -> int | None:
+        """The first frame of the last step of the first `upto` steps at
+        or after which the log has a line of `pattern`, or None."""
+        probe_steps = plan(spec["steps"][:upto], first, anchors, ends)
+        probe = os.path.join(args.out, name)
+        found = run_program(args, code, args.save, probe_steps[-1]["last"] + 1, holds(probe_steps), probe)
         for suffix in (".bmp", ".out"):
             if os.path.isfile(probe + suffix):
                 os.remove(probe + suffix)
-        if hit is None:
-            missed.add(i)
-        else:
-            anchors[i] = hit
-    steps = plan(spec["steps"], first, anchors)
+        return next((f for f, line in Log(found["log"]).all()
+                     if f >= probe_steps[-1]["first"] and re.search(pattern, line)), None)
+
+    for i, s in enumerate(spec["steps"]):
+        if "anchor" in s and i > 0:
+            hit = probe_for(s["anchor"], i, f"probe-{i}")
+            if hit is None:
+                missed.add(i)
+            else:
+                anchors[i] = hit
+        if "until" in s and i in missed:
+            # It never began (no battle came): nothing to wait for, and
+            # its presses would only go to the field.
+            unended.add(i)
+            ends[i] = plan(spec["steps"][:i + 1], first, anchors, ends)[-1]["first"] + MISSED_STEP_FRAMES - 1
+        elif "until" in s:
+            hit = probe_for(s["until"], i + 1, f"probe-{i}-end")
+            if hit is None:
+                unended.add(i)
+            else:
+                ends[i] = hit + int(s.get("after", 0))
+    steps = plan(spec["steps"], first, anchors, ends)
     last = steps[-1]["last"] if steps else first
     extra = ["--capture-every", str(args.capture_every), "--capture-from", str(FIRST_FRAME - 100),
              "--record-sound", out + ".wav"] + holds(steps)
@@ -488,8 +520,11 @@ def main(argv: list[str]) -> int:
              ("the frames asked for were run" in ran["log"], "all frames run")]
     for s in steps:
         results = check_step(s, log, shots, sound, saves)
+        i = steps.index(s)
+        if "until" in s:
+            results.insert(0, (i not in unended, f"ended at frame {s['last']}, after /{s['until']}/"
+                               if i not in unended else f"/{s['until']}/ not found within {s['frames']} frames"))
         if "anchor" in s:
-            i = steps.index(s)
             results.insert(0, (i not in missed, f"began at frame {s['first']}" if i not in missed else
                                f"/{s['anchor']}/ not found in the step before"))
         results += [(False, f) for f in faults(log, s["first"], s["last"])]

@@ -21,6 +21,14 @@ class PlanTest(unittest.TestCase):
                                  {1: 1500})
         self.assertEqual([(s["first"], s["last"]) for s in steps], [(1300, 1499), (1500, 1699)])
 
+    def test_a_step_ends_at_its_log_line(self):
+        steps = playthrough.plan([{"name": "battle", "frames": 9000}, {"name": "save", "frames": 700}], 1300,
+                                 ends={0: 2499})
+        self.assertEqual([(s["first"], s["last"]) for s in steps], [(1300, 2499), (2500, 3199)])
+        # Presses of the battle past its end are left out.
+        self.assertEqual(playthrough.holds([dict(steps[0], hold=["a@1100-1104", "a@1300-1304"])]),
+                         ["--hold", "a@2400-2404"])
+
     def test_presses_count_from_the_step(self):
         self.assertEqual(playthrough.parse_hold("a@10-14", 1300), ["--hold", "a@1310-1314"])
         self.assertEqual(playthrough.parse_hold("touch:10,180@5", 100), ["--touch", "10,180@105-109"])

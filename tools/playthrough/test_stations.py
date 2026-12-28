@@ -27,6 +27,14 @@ class StationsTest(unittest.TestCase):
         for s in battles:
             self.assertEqual(s["anchor"], "a battle began")
 
+    def test_a_battle_lasts_until_the_field_is_back(self):
+        battles = [s for spec in stations.STATIONS.values() for s in spec["steps"] if s["name"] == "battle"]
+        for s in battles:
+            self.assertEqual(s["until"], "back on the field after the battle")
+            # A pressed on to the step's latest end.
+            last = max(int(h.split("@")[1].split("-")[0]) for h in s["hold"])
+            self.assertGreater(last, s["frames"] - 100)
+
     def test_a_walk_to_a_battle_dismisses_messages(self):
         walk = stations.dismissing(["left@0-90"], 600, every=250)
         self.assertEqual(walk, ["left@0-90", "b@250-254", "b@500-504"])

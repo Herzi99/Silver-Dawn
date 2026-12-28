@@ -56,11 +56,21 @@ that frame by a first run up to the end of the step before; the game plays
 the same each time from the same save and presses, so the second run meets
 it at the same frame.
 
+A step with `"until": "pattern"` ends at the frame where a line of the log
+matching the pattern is first written in it, `"after"` frames later (0 if
+not given), and its `"frames"` are the most it may last: the next step
+begins after it, and presses of the step after its end are left out. A
+battle is played that way: pressing on (A every second) until
+`"back on the field after the battle"`, however many turns its enemies
+take, and the save follows. That frame is found by a run up to the step's
+latest end, as for an anchor; the step fails when the line does not come.
+
 Every step also fails on a line of the log that says the game stopped
 finishing frames, or on an error. The table at the end lists the warnings
 of the log and where the game's code ran in the interpreter (not natively)
 most. `report.json` in the output folder has all of it; `step-NAME.png` is
-a contact sheet of the step's pictures.
+a contact sheet of the step's pictures; `run.not-native.log` is the run's
+not-native log, for `tools/gamebuilder/harvest_entries.py`.
 
 Exit status: 0 when every step passed, 1 when one failed, 2 for wrong
 arguments.
