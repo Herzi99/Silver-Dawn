@@ -9,6 +9,7 @@
 
 #include "app/app.h"
 #include "app/build_tools.h"
+#include "app/clip_recorder.h"
 #include "core/log.h"
 #include "core/i18n.h"
 #include "imgui.h"
@@ -91,11 +92,15 @@ std::vector<std::string> SettingsBook::draw(platform::Settings& settings, bool a
     if (def.group != group) draw_group(group = def.group);
     draw_setting(settings, def, changed);
   }
-  if (chapter == ui::kControlsChapter) controls_.draw(settings, nullptr, changed, false);
+  if (chapter == ui::kControlsChapter) {
+    controls_.draw(settings, nullptr, changed, false);
+    draw_screenshot_folder();
+  }
   if (chapter == ui::kSoundChapter) {
     draw_music_pack();
     draw_music_folder();
   }
+  if (chapter == ui::kVideosChapter) draw_videos_folder();
   if (chapter == ui::kAdvancedChapter) {
     draw_group("Debug keys");
     controls_.draw(settings, nullptr, changed, true);
@@ -253,11 +258,13 @@ void SettingsBook::draw_in_look(platform::Settings& settings, const std::vector<
   if (chapter == ui::kControlsChapter) {
     controls_.draw(settings, look_, changed, false);
     if (!controls_.hovered_help().empty()) hovered_help_ = controls_.hovered_help();
+    draw_screenshot_folder();
   }
   if (chapter == ui::kSoundChapter) {
     draw_music_pack();
     draw_music_folder();
   }
+  if (chapter == ui::kVideosChapter) draw_videos_folder();
   if (chapter == ui::kAdvancedChapter) {
     draw_group("Debug keys");
     controls_.draw(settings, look_, changed, true);
@@ -383,6 +390,58 @@ void SettingsBook::draw_music_folder() {
   if (menu::action_button(look_, "Open")) open_folder(music_folder_);
   end_line();
   if (menu::end_strip(look_)) hovered_help_ = music_folder_help(music_folder_);
+  ImGui::PopID();
+}
+
+void SettingsBook::draw_screenshot_folder() {
+  if (screenshot_folder_.empty()) return;
+  constexpr const char* kHelp =
+      "The pictures the Screenshot key takes (F4 unless bound otherwise): PNG files with the date and time in their "
+      "names.";
+  ImGui::PushID("screenshot_folder");
+  if (look_ == nullptr) {
+    ImGui::Spacing();
+    ImGui::TextUnformatted(i18n::tr("Screenshots"));
+    if (ImGui::Button(i18n::tr("Open the screenshots folder"))) open_folder(screenshot_folder_);
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::Indent();
+    ImGui::TextWrapped("%s", i18n::tr(kHelp));
+    ImGui::Unindent();
+    ImGui::PopStyleColor();
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::PopID();
+    return;
+  }
+  draw_group("Screenshots");
+  begin_line("Screenshots folder", "", false);
+  if (menu::action_button(look_, "Open")) open_folder(screenshot_folder_);
+  end_line();
+  if (menu::end_strip(look_)) hovered_help_ = i18n::tr(kHelp);
+  ImGui::PopID();
+}
+
+void SettingsBook::draw_videos_folder() {
+  if (app_ == nullptr || app_->user_data.empty()) return;
+  const std::filesystem::path folder = ClipRecorder::folder_of(app_->user_data);
+  const std::string help = i18n::trf("Opens the folder the videos are saved in: {0}.", {utf8(folder)});
+  ImGui::PushID("videos_folder");
+  if (look_ == nullptr) {
+    ImGui::Spacing();
+    ImGui::TextUnformatted(i18n::tr("Videos folder"));
+    if (ImGui::Button(i18n::tr("Open the videos folder"))) open_folder(folder);
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+    ImGui::Indent();
+    ImGui::TextWrapped("%s", help.c_str());
+    ImGui::Unindent();
+    ImGui::PopStyleColor();
+    ImGui::PopID();
+    return;
+  }
+  begin_line("Videos folder", "", false);
+  if (menu::action_button(look_, "Open")) open_folder(folder);
+  end_line();
+  if (menu::end_strip(look_)) hovered_help_ = help;
   ImGui::PopID();
 }
 

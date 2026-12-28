@@ -4,6 +4,7 @@
 
 #include "core/i18n.h"
 #include "imgui.h"
+#include "input/pad_glyphs.h"
 #include "ui/game_settings.h"
 
 namespace bd::app {
@@ -137,6 +138,18 @@ void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, st
     if (look != nullptr) menu::label(look, text);
     else ImGui::TextDisabled("%s", text);
   };
+  // The controller's buttons as printed on the one used last (or the one
+  // connected): Xbox letters, PlayStation shapes, Nintendo's places, the
+  // Steam Deck's (input/pad_glyphs.h).
+  const input::PadStyle style = look != nullptr && look->gui != nullptr ? look->gui->pad_style() : [] {
+    int count = 0;
+    input::PadStyle found = input::PadStyle::Xbox;
+    if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
+      if (count > 0) found = pad_style_of(ids[0]);
+      SDL_free(ids);
+    }
+    return found;
+  }();
   ImGui::Dummy(ImVec2(label_width, 0));
   ImGui::SameLine(label_width);
   heading("Keyboard");
@@ -154,12 +167,21 @@ void ControlsPage::draw(platform::Settings& settings, const menu::Look* look, st
       const std::string& key = keyboard ? c.keyboard_key : c.controller_key;
       ImGui::SameLine(keyboard ? label_width : label_width + column + em);
       const std::string value = settings.value(key);
+      // A controller's button by its glyph, with its name as printed.
+      const bool glyph = !keyboard && waiting_for_ != key && !value.empty();
       std::string text = waiting_for_ == key ? i18n::tr(keyboard ? "Press a key..." : "Press a controller button...")
                          : value.empty()     ? i18n::tr("(none)")
+                         : glyph             ? i18n::tr(input::pad_button_name(value, style).c_str())
                                              : value;
       text += "##" + key;
       const bool clicked = look != nullptr ? menu::choice_button(look, text.c_str(), waiting_for_ == key, ImVec2(column, 0))
                                            : ImGui::Button(text.c_str(), ImVec2(column, 0));
+      if (glyph) {
+        const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
+        const float h = std::min(em * 1.25f, (max.y - min.y) * 0.8f);
+        menu::pad_glyph(ImGui::GetWindowDrawList(), ImVec2(min.x + em * 0.45f, std::floor((min.y + max.y - h) / 2)), h,
+                        input::pad_glyph(value, style));
+      }
       if (clicked && !settling_) {
         if (waiting_for_ == key) {
           stop_waiting();

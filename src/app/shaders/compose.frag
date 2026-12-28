@@ -95,7 +95,8 @@ layout(set = 3, binding = 0) uniform Compose {
   // its bank times 65536.
   uvec4 u_capture;
   // finish.comp's pixels: x and y, how many across and down; w: 1 where they
-  // are the scene's (u_scene is the scene, not a kept capture).
+  // are the scene's (u_scene is the scene, not a kept capture). z (Silver
+  // Dawn): 1 where the 2D under the 3D layer is smoothed (backdrop()).
   uvec4 u_edge;
   // Fog: x: 1 where u_scene is the scene and the frame asks for fog, plus 2
   // for the alpha only; y: the offset; z: the step. w (Silver Dawn): how
@@ -420,6 +421,37 @@ vec3 kept_below(vec2 bank) {
   return c;
 }
 
+// Silver Dawn, smoothed backgrounds (nds/backdrop_smoothing.h): the 2D
+// under the 3D layer (marked kMark3D: the pictures behind the scene, as a
+// battle's sky and land) at `at`, between the DS's pixels by Catmull-Rom's
+// cubic, of the pixels around that are under the 3D layer too; the layers
+// over the 3D (text, the HUD) are not mixed in, and stay sharp. `own`: the
+// pixel's own colour, where none is near enough.
+vec3 backdrop(vec2 at, vec3 own) {
+  const vec2 p = at * vec2(256.0, 192.0) - 0.5;
+  const ivec2 first = ivec2(floor(p)) - 1;
+  const vec2 f = p - floor(p);
+  const vec2 f2 = f * f, f3 = f2 * f;
+  const vec2 w0 = (-f3 + 2.0 * f2 - f) * 0.5, w1 = (3.0 * f3 - 5.0 * f2 + 2.0) * 0.5;
+  const vec2 w2 = (-3.0 * f3 + 4.0 * f2 + f) * 0.5, w3 = (f3 - f2) * 0.5;
+  const float wx[4] = float[4](w0.x, w1.x, w2.x, w3.x), wy[4] = float[4](w0.y, w1.y, w2.y, w3.y);
+  vec3 sum = vec3(0.0);
+  float weight = 0.0;
+  [[unroll]] for (int j = 0; j < 4; ++j) {
+    [[unroll]] for (int i = 0; i < 4; ++i) {
+      const vec4 q = texelFetch(u_screen, clamp(first + ivec2(i, j), ivec2(0), ivec2(255, 191)), 0);
+      const uvec4 b = uvec4(q * 255.0 + 0.5);
+      // Under the 3D layer, and not a kept capture's pixel.
+      if ((b.a & 128u) == 0u || (b.r & 1u) != 0u) continue;
+      const uvec3 six = b.rgb >> 2u;
+      const float w = wx[i] * wy[j];
+      sum += w * vec3(six << 2u | six >> 4u) / 255.0;
+      weight += w;
+    }
+  }
+  return weight > 0.5 ? clamp(sum / weight, 0.0, 1.0) : own;
+}
+
 // The screen at `at` (its pixel `screen`; past its sides if `side`) with
 // what u_scene holds at `inside` put in.
 vec3 composed_from(vec4 screen, vec2 at, vec2 inside, bool lit, bool side) {
@@ -437,6 +469,7 @@ vec3 composed_from(vec4 screen, vec2 at, vec2 inside, bool lit, bool side) {
     if (lit) below = brightened(below, uint(u_brightness.x + 0.5) + 1u, u_brightness.y);
   }
   uint mark = bytes.a;
+  if (u_edge.z != 0u && !side && (mark & 128u) != 0u && (bytes.r & 1u) == 0u) below = backdrop(at, below);
   if (u_put_info.z != 0u) return below;
   const bool has_3d = scrolled(inside, at.y);
   if ((mark & 128u) == 0u && (mark & 3u) == 1u) {

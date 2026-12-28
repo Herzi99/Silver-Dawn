@@ -2,6 +2,7 @@
 #include "nds/smooth_models.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <utility>
 
@@ -302,7 +303,7 @@ std::uint32_t PolygonRenderer::scene_texture(const Shape& shape) {
       *pixels = *replacement.pixels;
       replacement = {};
     }
-    found = decoded_.emplace(hash, Decoded{std::move(pixels), shape.size_s, shape.size_t_, 0, std::move(replacement), pack_hash})
+    found = decoded_.emplace(hash, Decoded{std::move(pixels), shape.size_s, shape.size_t_, 0, std::move(replacement), pack_hash, false, nullptr})
                 .first;
   }
   found->second.last_used = scene_.serial;
@@ -322,6 +323,29 @@ std::uint32_t PolygonRenderer::scene_texture(const Shape& shape) {
   const auto index = static_cast<std::uint32_t>(building_->textures.size() - 1);
   scene_textures_.emplace(words, index);
   return index;
+}
+
+void PolygonRenderer::smooth_backdrop_textures(HardwareScene& scene) {
+  // Smoothed backgrounds (nds/backdrop_smoothing.h): a texture once used as
+  // a background stays one; its larger picture is asked for until it is
+  // made. A texture pack's picture comes first.
+  if (smoother == nullptr || !smooth_backdrops.load()) return;
+  for (std::size_t i = 0; i < scene.textures.size(); ++i) {
+    HardwareScene::Texture& texture = scene.textures[i];
+    if (texture.hd_pixels != nullptr || texture.capture != 0) continue;
+    const auto found = decoded_.find(texture.key);
+    if (found == decoded_.end()) continue;
+    Decoded& decoded = found->second;
+    if (!decoded.backdrop && i < backdrop_uses_.size())
+      decoded.backdrop = backdrop::looks_like_backdrop(backdrop_uses_[i], decoded.width, decoded.height);
+    if (!decoded.backdrop) continue;
+    if (decoded.smoothed == nullptr)
+      decoded.smoothed = smoother->find(decoded.pack_hash, decoded.width, decoded.height, decoded.pixels);
+    if (decoded.smoothed == nullptr) continue;
+    texture.hd_scale = backdrop::kScale;
+    texture.hd_pixels = decoded.smoothed;
+    texture.hd_smooth = true;
+  }
 }
 
 const HardwareScene& PolygonRenderer::build_into(HardwareScene& scene, const GeometryEngine::Frame& frame,
@@ -351,6 +375,7 @@ const HardwareScene& PolygonRenderer::build_into(HardwareScene& scene, const Geo
   scene.textures.clear();
   scene.texture_words.clear();
   scene_textures_.clear();
+  backdrop_uses_.clear();
   textures_of_words_.clear();
   if (textures_of_ != nullptr)
     for (std::size_t i = 0; i < textures_of_->texture_words.size() && i < textures_of_->textures.size(); ++i)
@@ -474,6 +499,25 @@ const HardwareScene& PolygonRenderer::build_into(HardwareScene& scene, const Geo
                    (shape.repeat_t ? HardwareScene::kRepeatT : 0) | (shape.flip_s ? HardwareScene::kFlipS : 0) |
                    (shape.flip_t ? HardwareScene::kFlipT : 0);
         const bool own_alpha = shape.format == 1 || shape.format == 6;
+        // Read only where its texels are mixed: by the polygon's choice, or
+        // for a smoothed background's picture (HardwareScene::Texture::
+        // hd_smooth).
+        if (own_alpha) info[2] |= HardwareScene::kOwnAlpha;
+        // Smoothed backgrounds: how much of the screen the texture covers,
+        // and how many of its texels it shows there (both by the areas of
+        // the polygon's outline, on the screen and in the texture).
+        if (!polygon.flat) {
+          if (backdrop_uses_.size() <= info[0]) backdrop_uses_.resize(info[0] + 1);
+          double on_screen = 0, in_texture = 0;
+          for (unsigned i = 0; i < polygon.size; ++i) {
+            const Vertex& a = frame.vertices[polygon.first + std::size_t{i}];
+            const Vertex& b = frame.vertices[polygon.first + std::size_t{(i + 1) % polygon.size}];
+            on_screen += static_cast<double>(a.fine_x) * b.fine_y - static_cast<double>(b.fine_x) * a.fine_y;
+            in_texture += static_cast<double>(a.s) * b.t - static_cast<double>(b.s) * a.t;
+          }
+          backdrop_uses_[info[0]].screen += std::abs(on_screen) / 512.0;  // Sixteenths of a pixel each way.
+          backdrop_uses_[info[0]].texels += std::abs(in_texture) / 512.0;
+        }
         if (shape.smooth) {
           info[2] |= HardwareScene::kSmooth | (own_alpha ? HardwareScene::kOwnAlpha : 0u) |
                      (shape.three_point ? HardwareScene::kThreePoint : 0u);
@@ -603,6 +647,7 @@ const HardwareScene& PolygonRenderer::build_into(HardwareScene& scene, const Geo
       }
     }
   }
+  smooth_backdrop_textures(scene);
   if (const int levels = smooth_levels.load(); levels > 0) smooth_models(scene, levels);
   if (own) {
     frame_log::state().counts.scene_textures = scene.textures.size();

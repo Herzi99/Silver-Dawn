@@ -17,6 +17,10 @@
 //
 // Before the first write of a run, the file as it was when the run started is
 // kept beside it (".backup"), so one bad run cannot lose the player's save.
+// Before every write, the file as it was is also kept among the save's
+// dated backups (save_backups.h), the last ten of which the launcher offers
+// to restore. While the run goes on, the save is marked as in use, so that
+// no launcher restores a backup over it.
 //
 // A file that cannot be used (the wrong size, or unreadable) is never written
 // over: the run goes on with an empty chip, and nothing is kept.
@@ -39,6 +43,8 @@ class SaveKeeper {
  public:
   // Frames (60 a second) the chip must stay unchanged before it is written.
   static constexpr std::uint32_t kQuietFrames = 60;
+  // Frames between renewals of the mark that the save is in use.
+  static constexpr std::uint32_t kMarkFrames = 600;
 
   SaveKeeper(SaveMemory& save, std::filesystem::path path);
   SaveKeeper(const SaveKeeper&) = delete;
@@ -83,6 +89,8 @@ class SaveKeeper {
   std::uint64_t written_edits_ = 0;  // edits() when the file was last written or read.
   std::uint64_t seen_edits_ = 0;     // edits() at the last frame.
   std::uint32_t quiet_frames_ = 0;
+  std::uint32_t mark_frames_ = 0;
+  bool marked_ = false;
 
   // Shared with the writer thread, under mutex_.
   std::mutex mutex_;

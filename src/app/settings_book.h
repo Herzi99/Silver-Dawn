@@ -54,6 +54,9 @@ class SettingsBook {
   // The music folder, which the Sound chapter has a button to open (none
   // if empty).
   void set_music_folder(std::filesystem::path folder) { music_folder_ = std::move(folder); }
+  // Where the Screenshot hotkey keeps its pictures: opened from the Controls
+  // chapter. Empty: not offered.
+  void set_screenshot_folder(std::filesystem::path folder) { screenshot_folder_ = std::move(folder); }
   // The music pack's download, which the Sound chapter then offers: from
   // `link` (ui::download_url's form is made from it) into the music folder
   // of `user_data`. `download` must outlive its use here; null: not offered.
@@ -73,6 +76,9 @@ class SettingsBook {
   // music folder with a button that opens it.
   void draw_music_pack();
   void draw_music_folder();
+  void draw_screenshot_folder();
+  // The Videos chapter's last line: the videos folder, opened.
+  void draw_videos_folder();
   // At the top of the Picture chapter: the recommended settings for the
   // picture and the graphics (ui::recommended::apply_all), after asking.
   void draw_recommended(platform::Settings& settings, std::vector<std::string>& changed);
@@ -92,6 +98,7 @@ class SettingsBook {
   bool asking_recommended_ = false;  // Recommended settings: Yes or No shown.
   std::string hovered_help_;
   std::filesystem::path music_folder_;
+  std::filesystem::path screenshot_folder_;
   MusicDownload* music_pack_ = nullptr;
   std::string music_link_;
   std::filesystem::path user_data_;

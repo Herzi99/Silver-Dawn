@@ -188,6 +188,16 @@ build/silver-dawn path/to/your-rom.nds
 
 These are the defaults. Settings, Controls binds another key or controller
 button to each DS button: click the binding, then press the key or button.
+A controller's buttons are shown there as printed on the controller used
+last, or else on the one connected (`input/pad_glyphs.h`, from
+`SDL_GetGamepadType` and, for the Steam Deck, Valve's vendor and product):
+A, B, X and Y in their colours (Xbox, and any controller of no known kind),
+the four shapes (PlayStation), Nintendo's places (A on the right, B at the
+bottom), the Steam Deck's letters and back buttons. The glyphs are simple
+shapes the program draws (`menu::pad_glyph`), no maker's art. The launcher's
+hint beside Play shows the Start button's glyph when a controller was used
+last (Start opens the settings as Escape does); the keyboard's names stay
+as they were.
 
 *Left stick: analog walking* (Settings, Controls; on by default): on the
 field, the left stick walks in any direction, from the game's walk to its
@@ -239,8 +249,9 @@ features stay off.
 Escape, or a controller's guide button, pauses the game and opens its menu:
 continue, the settings, report a problem, back to the launcher, quit. F11 or Alt+Enter switches
 full screen, Tab puts the screens side by side or one above the other, F9
-shows the touch screen alone or goes back (a binding of Settings, Controls), F12
-switches between whole-number scaling and filling the window. The title bar
+shows the touch screen alone or goes back (a binding of Settings, Controls),
+F8 records a video clip (below), F12 switches between
+whole-number scaling and filling the window. The title bar
 shows the game's frames a second (the console's rate is 59.83) and the
 pictures shown a second.
 
@@ -287,7 +298,31 @@ step below the one in use, at most 3x; then down to 2x), ten seconds apart,
 only where the program set them or they are at their defaults, and says so
 once at the foot of the window. Settings, Picture, *Recommended settings* sets
 every picture and graphics setting anew (the rest to their defaults; full
-screen stays), after asking. With the large touch screen, the top screen's
+screen stays), after asking. On a handheld PC (`ui::handheld_name()`, from
+the firmware's product name: `/sys/class/dmi/id/product_name` and
+`sys_vendor` on Linux, `SystemProductName` and `SystemManufacturer` under
+`HKLM\HARDWARE\DESCRIPTION\System\BIOS` on Windows: Steam Deck
+Jupiter/Galileo, ROG Ally RC71L, Ally X RC72LA, Legion Go 83E1, Go 2
+83N0/83N1, Go S, MSI Claw) the recommendations are the light profile
+(`recommended::light_profile`: 3D at 2x, 1x on a device that is a program or
+has less than 1 GB; MSAA off; frame rate Original; worker threads Auto) and
+full screen; an install from before (`program.recommended` below 5) takes
+them once, for the settings still as the program had them. Below 57 frames
+a second on average over 30 seconds of normal play (`recommended::SlowHint`:
+not fast, held, with the menu open or loading, not the first minute of the
+run) the game says once a run that the music is stretched, with a button
+that offers the light profile and asks before it changes anything (worker
+threads take effect at the next start); `graphics.slow_hint` turns it off.
+`SD_SLOW_HINT=SECONDS[,ask][,focus]` shows it at that second, for tests (`focus`: held for the keys at once, as after Escape). Escape or a controller's Guide button while it shows holds the game and gives its buttons to the keys and the controller (`ui::recommended::SlowHintButtons`, the menu's page `MenuPage::SlowHint`): the arrows or the d-pad move the focus, Enter, Space or the bottom face button press it, Escape, Backspace, the right face button or Guide close it. At the first
+start (no `settings.txt` before it: `program.first_choices` is then "due";
+a file of before never has it, and is never changed by it) a desktop starts
+in a window, not full screen, and the launcher shows, once the game is set
+up, a page of two choices (`recommended::apply_first_start`): a window or
+full screen (preselected: full screen only on a handheld) and the quality,
+Beautiful (the recommendations), Balanced (3D at most 3x, MSAA at most 2x,
+frame rate Original) or Fast (the light profile), preselected by
+`recommended::suggested_quality`; taken as the program's, so a slow
+computer may still lower them. `--launcher-page first` shows it. With the large touch screen, the top screen's
 small picture never covers a touch screen that shows neither the field nor
 a battle (the name entry, the menus, the story's pages, as the game's own
 scene tells them, `game::MenuWheel::shown`): it goes
@@ -426,6 +461,49 @@ and the button then says that the pack is not available yet. Set
 `--music-pack-url URL` (a Drive link, `https://` or `file://`) tries a pack
 before its link is in.
 
+### Video clips (F8, `--record`)
+
+*Record a video* (F8; a key or controller button of Settings, Controls)
+starts a clip of the window and the game's sound, and ends it; it is saved
+in the user data folder's `videos` as `Silver Dawn YYYY-MM-DD HH-MM-SS.webm`,
+and a toast says so, with a button that opens the folder
+(`src/app/clip_recorder.h`). While it records, a red dot and the clip's time
+show in the window's corner; like the toast, the speed's mark, the notes and
+the debug overlay they are drawn after the picture is taken, so they are not
+in the video (the Psynergy wheel and the menu are). Settings, Videos: the
+quality (Normal or High: the bit rate, and the most the window's height may
+be before the picture is halved, 1080 or 2160) and the longest a clip runs
+(5 minutes by default; then it ends and is saved by itself), and the folder.
+
+A clip is a WebM file: VP9 pictures (libvpx, in its real-time mode, a key
+picture every two seconds) and Opus sound (libopus, 48,000 a second, stereo),
+both free of royalties under the BSD-3-Clause licence, which browsers,
+Discord and video players play (`src/media/clip_encoder.h`; the file is
+written by `src/media/webm_writer.h`). It runs at real time, a picture each
+slot of the game's frame rate (59.83 a second) by the clock: fast forward is
+recorded as it is shown, a pause (the menu) as its picture and silence. The
+game's sound of each frame, as played, is laid where it was played; pauses
+are filled with silence (`src/media/clip_plan.h`). Encoding runs on a thread
+of its own and the game never waits for it: where it falls behind, a picture
+is left out and the clip steps down, to a faster setting of the encoder,
+then to 30, 20 and 15 pictures a second, which the log says.
+
+`--record FILE` records a clip as the key does, from the first frame (or
+`--record-from N`) for `--record-seconds S` (or until the game ends), and
+then ends the run; with `--unthrottled` the game's frames are the clock, so
+that a test records the game at its own speed. For example, a field of 768
+by 576 without a window (`SDL_VIDEODRIVER=offscreen`):
+
+    silver-dawn --windowed --bottom-only --scale 3 --unthrottled \
+      --record clip.webm --record-from 1200 --record-seconds 10 game.nds
+
+The encoders are taken as installed: on Linux `libvpx-dev` and
+`libopus-dev`; on Windows vcpkg's `libvpx` and `opus` for
+`x64-windows-static`, with `-DCMAKE_PREFIX_PATH=<vcpkg>/installed/x64-windows-static`.
+`-DBD_VIDEO_CLIPS=AUTO` (the default) builds with them where found and
+without clips where not (the key then says so), `ON` requires them (the
+release packages), `OFF` leaves clips out.
+
 To find out what makes a frame slow, switch on the *Frame log* on the
 launcher's Debug page (or start with `--frame-log`). From the next start of
 the game, `silver-dawn-frames.csv` next to the program has a line for each
@@ -461,7 +539,8 @@ brackets) and work only while their setting is on.
   the frame number, the host's time for the last frame, its three costliest
   frame-log parts in ms and the GPU's name (F3 shows or hides it;
   `src/app/frame_overlay.h`).
-- *Capture this frame* (F8): writes the picture shown and that frame's
+- *Capture this frame* (F2; F8 until video clips came, moved from it once
+  in a settings file that still has it): writes the picture shown and that frame's
   frame-log row to `captures/frame-N.bmp` and `frame-N.csv` in the user data
   folder (never next to the program or in the repository).
 - *Performance report* (or `--perf-report FILE`): at the end, one JSON file,
@@ -1265,8 +1344,16 @@ in the game: X, then Left once to the Travel Log, A, a slot, A, then Left to
 The game's save is kept in `saves` in the user data directory, one file for
 each release (`BO5P.sav`, `BO5E-9bcb2552.sav` or `BO5J.sav`): the chip's 256 KiB as
 they are, as many emulators keep a DS save. Beside it, `.sav.backup` is the
-save as it was before the last run that changed it. A save file that cannot
-be used is said so at the start and never written over.
+save as it was before the last run that changed it. Each time the file is
+about to be replaced, the save as it was is also copied into
+`saves/backups/<name>/<name> YYYY-MM-DD HH-MM-SS.sav` (one folder for each
+save, so the original and every mod keep their own; the newest ten are kept,
+and one that holds the same as the newest is not copied again:
+`src/nds/save_backups.h`). The launcher's *Backups...* on the Play page lists
+them and restores one, after first copying the save as it is; while a game
+runs with a save, `<name>.sav.in-use` (renewed every ten seconds) keeps a
+launcher from restoring over it. A save file that cannot be used is said so
+at the start and never written over.
 
 ## Performance: threads and where the time goes
 
@@ -1729,7 +1816,7 @@ When a setup is needed (`app::launcher_opening`), the launcher decides where:
 
 | Before on this computer | The launcher opens |
 | --- | --- |
-| nothing (no game known, no ROM remembered, no game library in `game/`) | the Play page, which asks for the ROM; the setup starts on its card once one is chosen, with the music pack |
+| nothing (no game known, no ROM remembered, no game library in `game/`) | with no settings file yet, first the first start's card (a window or full screen, and the quality, preselected for this computer); then the Play page, which asks for the ROM; the setup starts on its card once one is chosen, with the music pack |
 | a game known, a ROM remembered, or a game library of any version | the Play page, the setup started by itself on its card (bar, step, time, Stop, log behind Details) |
 
 Either way Play waits until the game is set up: while it runs, and after it
@@ -1792,6 +1879,9 @@ ctest --test-dir build --output-on-failure
 Developer options: `-DBD_SANITIZE=ON` (AddressSanitizer + UBSan on GCC/Clang),
 `-DBD_WERROR=ON` (warnings as errors), `-DBD_BUILD_TESTS=OFF`,
 `-DBD_STATIC_RUNTIME=ON` (self-contained binaries, as used for releases).
+Video clips need libvpx and libopus (Ubuntu: `libvpx-dev libopus-dev`;
+Windows: vcpkg, see "Video clips" above); without them the build leaves
+clips out.
 
 ## Using bdtool
 
@@ -1923,12 +2013,14 @@ src/gfx        Where the screens go in a window; their pixels for the window sys
 src/input      Bindings of keys and controller buttons, scripted input
 src/ui         Silver Dawn's settings, described; following the game builder
 src/debug      The frame log, the frame stepper, the performance report, the known GPU issues and the asset dump
+src/media      Video clips: the WebM file, the VP9 and Opus encoders, timing and step-downs
 src/app        silver-dawn: the window (SDL 3), launcher, settings book, game screen
 tools/gamebuilder  Builds bright-dawn-game from the user's ROM
 tools/translator   Machine code to C++
 tools/release      Writes the description of each pre-release
 tools/status       The project map: its data, and what makes the README's part and the page
-third_party    SkyEmu's ARM core (the interpreter) and Dear ImGui, MIT licence
+third_party    SkyEmu's ARM core (the interpreter) and Dear ImGui, MIT licence; the licences
+               of libvpx and Opus, which are linked in
 tools/bdtool   Command-line inspection tool
 tests          Unit and end-to-end tests, with a synthetic ROM generator
 tests/guest    Guest test corpus: reference results for executors of DS code

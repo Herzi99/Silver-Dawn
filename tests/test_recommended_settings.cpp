@@ -327,3 +327,214 @@ TEST(full_screen_and_the_side_column_once_for_everybody) {
   recommended::apply_at_start(square, machine(1600, 1200));
   CHECK(square.toggle(key::kFullscreen) && square.value(key::kArrangement) == "main_screen");
 }
+
+TEST(handhelds_are_known_by_their_product_names) {
+  using bd::ui::handheld_name;
+  CHECK(handheld_name("Jupiter\n", "Valve") == "Steam Deck");
+  CHECK(handheld_name("Galileo", "Valve") == "Steam Deck");
+  CHECK(handheld_name("ROG Ally RC71L_RC71L", "ASUSTeK COMPUTER INC.") == "ROG Ally");
+  CHECK(handheld_name("ROG Ally X RC72LA_RC72LA", "ASUSTeK COMPUTER INC.") == "ROG Ally X");
+  CHECK(handheld_name("RC71L", "ASUSTeK COMPUTER INC.") == "ROG Ally");
+  CHECK(handheld_name("RC71L_RC71L") == "ROG Ally");
+  CHECK(handheld_name("RC72LA_RC72LA", "ASUSTeK COMPUTER INC.") == "ROG Ally X");
+  CHECK(handheld_name("83E1", "LENOVO") == "Legion Go");
+  CHECK(handheld_name("83N0", "LENOVO") == "Legion Go 2");
+  CHECK(handheld_name("83L3", "LENOVO") == "Legion Go S");
+  CHECK(handheld_name("Claw A1M", "Micro-Star International Co., Ltd.") == "MSI Claw");
+  CHECK(handheld_name("Claw 8 AI+ A2VM", "Micro-Star International Co., Ltd.") == "MSI Claw");
+  CHECK(handheld_name("Claw", "Some Other Maker") == "");
+  CHECK(handheld_name("", "") == "");
+  CHECK(handheld_name("OptiPlex 7090", "Dell Inc.") == "");
+  CHECK(handheld_name("83DX", "LENOVO") == "");
+}
+
+TEST(recommended_settings_are_lighter_on_a_handheld) {
+  Machine deck = machine(1280, 800, "integrated", 8, 1024);
+  deck.handheld = "Steam Deck";
+  Settings s(bd::ui::game_setting_definitions());
+  recommended::apply_at_start(s, deck);
+  CHECK(s.value(key::k3DResolution) == "2" && s.value(key::kAntiAliasing) == "off" &&
+        s.value(key::kFrameRate) == "original" && s.value(key::kWorkerThreads) == "auto" &&
+        s.value(key::kFullscreen) == "on");
+  // A weak graphics device: 1x.
+  Machine weak = machine(1280, 800, "integrated", 8, 512);
+  weak.handheld = "MSI Claw";
+  CHECK(taken(weak, key::k3DResolution) == "1");
+  // A desktop: as before.
+  CHECK(taken(machine(1920, 1080), key::k3DResolution) == "auto");
+  CHECK(taken(machine(1920, 1080), key::kAntiAliasing) == "msaa4");
+
+  // Settings of an earlier version: a handheld takes them once, a setting
+  // the player chose stays; a desktop changes nothing.
+  Settings older(bd::ui::game_setting_definitions());
+  CHECK(older.set(key::kRecommended, "4").ok() && older.set(key::kAntiAliasing, "msaa8").ok());
+  recommended::chosen_by_player(older, {std::string(key::kAntiAliasing)});
+  const std::vector<bd::ui::Recommendation> changed = recommended::apply_at_start(older, deck);
+  CHECK(!changed.empty());
+  CHECK(older.value(key::k3DResolution) == "2" && older.value(key::kFrameRate) == "original");
+  CHECK(older.value(key::kAntiAliasing) == "msaa8");
+  CHECK(older.number(key::kRecommended) == recommended::kVersion);
+  Settings desktop(bd::ui::game_setting_definitions());
+  CHECK(desktop.set(key::kRecommended, "4").ok());
+  CHECK(recommended::apply_at_start(desktop, machine(1920, 1080)).empty());
+  // The settings book's button leaves full screen as it is.
+  Settings book(bd::ui::game_setting_definitions());
+  CHECK(book.set(key::kFullscreen, "off").ok());
+  recommended::apply_all(book, deck);
+  CHECK(book.value(key::kFullscreen) == "off" && book.value(key::k3DResolution) == "2");
+}
+
+TEST(the_light_profile_changes_only_what_is_heavier) {
+  Settings s(bd::ui::game_setting_definitions());
+  const Machine pc = machine(1920, 1080);
+  std::vector<bd::ui::Recommendation> light = recommended::light_profile(pc, s);
+  const auto has = [&](std::string_view k, std::string_view v) {
+    for (const bd::ui::Recommendation& r : light)
+      if (r.key == k) return r.value == v;
+    return false;
+  };
+  CHECK(has(key::k3DResolution, "2") && has(key::kFrameRate, "original"));
+  CHECK(s.set(key::k3DResolution, "1").ok() && s.set(key::kAntiAliasing, "off").ok() && s.set(key::kFrameRate, "original").ok() &&
+        s.set(key::kWorkerThreads, "4").ok());
+  CHECK(recommended::light_profile(pc, s).empty());  // Nothing heavier than the light profile.
+  CHECK(s.set(key::kWorkerThreads, "off").ok());
+  light = recommended::light_profile(pc, s);
+  CHECK(light.size() == 1 && has(key::kWorkerThreads, "auto"));
+}
+
+TEST(the_slow_hint_waits_for_half_a_minute_of_slow_play) {
+  using Hint = recommended::SlowHint;
+  Hint hint;
+  // The first minute does not count, slow or not.
+  for (int i = 0; i < Hint::kWarmUpSeconds; ++i) CHECK(!hint.second(30, true));
+  // 29 slow seconds: not yet.
+  for (int i = 0; i < Hint::kWindowSeconds - 1; ++i) CHECK(!hint.second(50, true));
+  // Seconds that do not count (fast forward, the menu, loading) are left out.
+  for (int i = 0; i < 100; ++i) CHECK(!hint.second(10, false));
+  CHECK(hint.second(50, true));
+  CHECK(hint.given());
+  // Once a run.
+  for (int i = 0; i < 200; ++i) CHECK(!hint.second(20, true));
+
+  // Short drops in a game at full speed do not give it.
+  Hint fine;
+  for (int i = 0; i < Hint::kWarmUpSeconds; ++i) fine.second(60, true);
+  bool given = false;
+  for (int i = 0; i < 600; ++i) given = fine.second(i % 10 == 0 ? 40.0 : 59.8, true) || given;
+  CHECK(!given);
+  // Slow on average over the window: given.
+  for (int i = 0; i < Hint::kWindowSeconds; ++i) given = fine.second(i % 2 == 0 ? 50.0 : 59.8, true) || given;
+  CHECK(given);
+}
+
+TEST(the_slow_hints_buttons_work_with_keys_and_a_controller) {
+  using Buttons = recommended::SlowHintButtons;
+  using B = Buttons::Button;
+  using K = Buttons::Key;
+  using O = Buttons::Outcome;
+  Buttons hint;
+  hint.show(true);
+  CHECK((hint.buttons() == std::vector<B>{B::Take, B::Close}));
+  // The focus starts on the lighter settings and stops at the row's ends.
+  CHECK(hint.focused() == B::Take);
+  CHECK(hint.key(K::Left) == O::None);
+  CHECK(hint.focused() == B::Take);
+  CHECK(hint.key(K::Right) == O::None);
+  CHECK(hint.focused() == B::Close);
+  CHECK(hint.key(K::Down) == O::None);
+  CHECK(hint.focused() == B::Close);
+  CHECK(hint.key(K::Up) == O::None);
+  CHECK(hint.focused() == B::Take);
+  // Confirm on it: the question, with the focus on Yes.
+  CHECK(hint.key(K::Confirm) == O::Asking);
+  CHECK(hint.asking());
+  CHECK((hint.buttons() == std::vector<B>{B::Yes, B::No}));
+  CHECK(hint.focused() == B::Yes);
+  CHECK(hint.key(K::Confirm) == O::Take);
+  CHECK(!hint.asking());
+
+  // Back is No at the question, and Close before it.
+  hint.show(true, true);
+  CHECK(hint.asking());
+  CHECK(hint.key(K::Right) == O::None);
+  CHECK(hint.focused() == B::No);
+  CHECK(hint.key(K::Back) == O::Closed);
+  hint.show(true);
+  CHECK(hint.key(K::Back) == O::Closed);
+  hint.show(true);
+  CHECK(hint.key(K::Right) == O::None);
+  CHECK(hint.key(K::Confirm) == O::Closed);
+
+  // Nothing lighter to offer: Close alone, and no question even if asked.
+  hint.show(false, true);
+  CHECK(!hint.asking());
+  CHECK((hint.buttons() == std::vector<B>{B::Close}));
+  CHECK(hint.key(K::Right) == O::None);
+  CHECK(hint.focused() == B::Close);
+  CHECK(hint.press(B::Take) == O::None);
+  CHECK(hint.press(B::Yes) == O::None);
+  CHECK(hint.key(K::Confirm) == O::Closed);
+
+  // The mouse presses the button clicked, the same way.
+  hint.show(true);
+  CHECK(hint.press(B::Take) == O::Asking);
+  CHECK(hint.press(B::No) == O::Closed);
+}
+
+TEST(the_first_start_suggests_a_window_on_a_desktop_and_a_quality_by_device) {
+  using Quality = recommended::Quality;
+  Machine deck = machine(1280, 800, "integrated", 8, 1024);
+  deck.handheld = "Steam Deck";
+  CHECK(!recommended::suggested_full_screen(machine(1920, 1080)));
+  CHECK(recommended::suggested_full_screen(deck));
+  CHECK(recommended::suggested_quality(machine(1920, 1080)) == Quality::Beautiful);
+  CHECK(recommended::suggested_quality(machine(1920, 1080, "integrated")) == Quality::Balanced);
+  CHECK(recommended::suggested_quality(machine(1920, 1080, "discrete", 8, 1536)) == Quality::Balanced);
+  CHECK(recommended::suggested_quality(machine(1920, 1080, "cpu")) == Quality::Fast);
+  CHECK(recommended::suggested_quality(deck) == Quality::Fast);
+
+  // A fresh settings file on a desktop: no full screen is forced at the
+  // start; on a handheld it is.
+  Settings fresh(bd::ui::game_setting_definitions());
+  recommended::apply_at_start(fresh, machine(1920, 1080), true);
+  CHECK(fresh.value(key::kFullscreen) != "on");
+  Settings fresh_deck(bd::ui::game_setting_definitions());
+  recommended::apply_at_start(fresh_deck, deck, true);
+  CHECK(fresh_deck.value(key::kFullscreen) == "on");
+  // An update from before kFullScreenColumnVersion still gets it once.
+  Settings older(bd::ui::game_setting_definitions());
+  CHECK(older.set(key::kRecommended, "2").ok());
+  recommended::apply_at_start(older, machine(1920, 1080), false);
+  CHECK(older.value(key::kFullscreen) == "on");
+}
+
+TEST(the_first_start_choices_set_the_display_and_the_quality) {
+  using Quality = recommended::Quality;
+  const Machine pc = machine(1920, 1080);
+  Settings s(bd::ui::game_setting_definitions());
+  recommended::apply_at_start(s, pc, true);
+  recommended::apply_first_start(s, pc, false, Quality::Beautiful);
+  CHECK(s.value(key::kFullscreen) == "off" && s.value(key::k3DResolution) == "auto" &&
+        s.value(key::kAntiAliasing) == "msaa4");
+  recommended::apply_first_start(s, pc, true, Quality::Balanced);
+  CHECK(s.value(key::kFullscreen) == "on" && s.value(key::k3DResolution) == "3" && s.value(key::kAntiAliasing) == "msaa2" &&
+        s.value(key::kFrameRate) == "original");
+  recommended::apply_first_start(s, pc, false, Quality::Fast);
+  CHECK(s.value(key::k3DResolution) == "2" && s.value(key::kAntiAliasing) == "off" && s.value(key::kFrameRate) == "original");
+  // The program's, not the player's: a slow computer may lower them again.
+  CHECK(recommended::programs(s, key::k3DResolution) && recommended::programs(s, key::kAntiAliasing));
+  // Beautiful again after Fast: the 3D to fit the window again.
+  recommended::apply_first_start(s, pc, false, Quality::Beautiful);
+  CHECK(s.value(key::k3DResolution) == "auto");
+  // An integrated device: Balanced keeps its 2x.
+  Settings i(bd::ui::game_setting_definitions());
+  recommended::apply_first_start(i, machine(1920, 1080, "integrated"), false, Quality::Beautiful);
+  CHECK(i.value(key::kAntiAliasing) == "msaa2");
+}
+
+TEST(the_first_choices_are_asked_only_of_a_new_settings_file) {
+  // A file of before has no such line: never asked, nothing changed.
+  Settings s(bd::ui::game_setting_definitions());
+  CHECK(s.value(key::kFirstChoices).empty());
+  CHECK(s.find(key::kFirstChoices) != nullptr && s.find(key::kFirstChoices)->chapter.empty());
+}

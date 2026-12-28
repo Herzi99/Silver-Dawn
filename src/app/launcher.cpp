@@ -19,6 +19,7 @@
 #include "core/sha256.h"
 #include "game_library_host.h"
 #include "nds/program.h"
+#include "nds/save_backups.h"
 #include "imgui.h"
 #include "platform/paths.h"
 #include "rom/game_id.h"
@@ -44,6 +45,7 @@ constexpr ImGuiWindowFlags kWholeWindow = ImGuiWindowFlags_NoDecoration | ImGuiW
 Launcher::Launcher(App& app) : app_(app) {
   look_ = menu::Look{&skin_, app_.renderer, &app_.gui};
   book_.set_music_folder(music_folder(app_.user_data));
+  if (!app_.user_data.empty()) book_.set_screenshot_folder(ui::screenshot_folder(app_.user_data));
   book_.set_app(&app_);
   book_.set_music_pack(&music_, music_pack_link(), app_.user_data);
   if (!app_.user_data.empty()) library_ = game_library_path(app_.user_data);
@@ -116,8 +118,11 @@ Launcher::Launcher(App& app) : app_(app) {
             : wanted == "setup"    ? Page::Setup
             : wanted == "debug"    ? Page::Debug
             : wanted == "news"     ? Page::WhatsNew
+            : wanted == "first"    ? Page::FirstChoices
                                    : Page::Play;
     if (!app_.options.launcher_file.empty()) rom_asked_ = from_utf8(app_.options.launcher_file);
+    // The Play page with its popup of the save's backups open.
+    if (wanted == "backups") backups_asked_ = ImRect(0, 0, 1, 1);
     // For looking at it: as after an update, with this version's changes.
     if (page_ == Page::WhatsNew && !app_.whats_new.plan.show) {
       app_.whats_new.plan = whats_new_view();
@@ -149,7 +154,17 @@ Launcher::Launcher(App& app) : app_(app) {
   if (first_start_) log::info("launcher", "the first start: no game was set up on this computer before");
   // After an update: what is new, opened by itself the first time the
   // launcher shows in this run (after the setup, if there is one).
-  if (!first_start_) open_whats_new();
+  // The first start's choices (a window or full screen, and the quality)
+  // come first, as a card of the dressed launcher; the Play page, with its
+  // ROM and the setup's card, follows them.
+  open_first_choices();
+  if (!first_start_ && page_ != Page::FirstChoices) open_whats_new();
+}
+
+void Launcher::open_first_choices() {
+  if (app_.settings.value(ui::key::kFirstChoices) != "due" || !app_.options.launcher_page.empty()) return;
+  log::info("launcher", "the first start: its choices are asked");
+  page_ = Page::FirstChoices;
 }
 
 void Launcher::open_whats_new() {
@@ -1098,8 +1113,9 @@ void Launcher::draw(LauncherChoice& choice, bool& done) {
   hint_.clear();
   // Escape goes between the first page and the others, unless the settings
   // wait for a key to bind.
-  if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::GetIO().WantTextInput && !book_.waiting_for_input() &&
-      !update_popup_)
+  // A controller's Start (Menu, Options, +) as Escape.
+  if ((ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadStart, false)) &&
+      !ImGui::GetIO().WantTextInput && !book_.waiting_for_input() && !update_popup_)
     page_ = page_ == Page::Play ? Page::Settings : Page::Play;
   // A page just opened: what it shows is looked at again.
   if (page_ != shown_page_) {
@@ -1177,6 +1193,7 @@ void Launcher::draw_dressed(LauncherChoice& choice, bool& done) {
                       hint_.empty() ? standing_hint() : hint_);
   }
   if (page_ == Page::Play) draw_update_popup();
+  if (page_ == Page::Play) draw_backups_popup();
   ImGui::End();
 }
 
@@ -1281,6 +1298,12 @@ void Launcher::draw_page(LauncherChoice& choice, bool& done) {
     draw_whats_new();
     return;
   }
+  if (page_ == Page::FirstChoices) {
+    ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+    draw_first_choices();
+    ImGui::EndChild();
+    return;
+  }
   if (page_ == Page::Setup || page_ == Page::Debug) {
     begin_paper("page");
     if (page_ == Page::Setup) draw_game_setup();
@@ -1340,6 +1363,23 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
                               i18n::trf("{0} coins", {std::to_string(save_->coins)}))
                                  .c_str());
   ImGui::EndGroup();
+  // The save's backups, at the card's right.
+  if (rom_check_.ok && !save_path(code_id_).empty()) {
+    const float width = button_width("Backups...");
+    ImGui::SameLine();
+    ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowContentRegionMax().x - width));
+    ImGui::BeginDisabled(dialog_open() || building() || rebuilding());
+    if (button("Backups...")) {
+      read_backups();
+      backup_chosen_ = backups_.empty() ? -1 : 0;
+      backup_confirm_ = false;
+      // Opened where the popups are drawn, outside this page's child window.
+      backups_asked_ = ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+    }
+    ImGui::EndDisabled();
+    explain("The last ten versions of this game's save, each kept before the game saved over it: one can be "
+            "taken back.");
+  }
   if (menu::end_card(look()))
     hint_ = i18n::tr(save_ ? "Your saved game, as the game's own list of saves shows it."
                            : "Your saved game shows here once the game has saved.");
@@ -1421,7 +1461,21 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
   ImGui::SetCursorPos(ImVec2(std::max(0.0f, room.x - width - em - text_size.x), row_y + std::max(0.0f, (button_height - text_size.y) / 2)));
   ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + text_room);
   ImGui::PushStyleColor(ImGuiCol_Text, look() != nullptr ? colour::kPaper : ImGui::GetStyleColorVec4(ImGuiCol_Text));
-  ImGui::TextUnformatted(beside.c_str());
+  if (blocked.empty() && app_.gui.controller_last()) {
+    // With a controller used last: its Start button's glyph, then the page.
+    const input::Glyph start = input::pad_glyph("start", app_.gui.pad_style());
+    const float h = ImGui::GetTextLineHeight() * 1.15f;
+    const char* settings = i18n::tr("Settings");
+    const float w = menu::pad_glyph_width(h, start) + em * 0.4f + ImGui::CalcTextSize(settings).x;
+    ImGui::SetCursorPosX(std::max(0.0f, room.x - width - em - w));
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float gw = menu::pad_glyph(ImGui::GetWindowDrawList(), ImVec2(at.x, at.y - (h - ImGui::GetTextLineHeight()) / 2), h, start);
+    ImGui::Dummy(ImVec2(gw + em * 0.4f, ImGui::GetTextLineHeight()));
+    ImGui::SameLine(0.0f, 0.0f);
+    ImGui::TextUnformatted(settings);
+  } else {
+    ImGui::TextUnformatted(beside.c_str());
+  }
   ImGui::PopStyleColor();
   ImGui::PopTextWrapPos();
   ImGui::PopFont();
@@ -1715,6 +1769,227 @@ void Launcher::draw_update_popup() {
 }
 
 
+void Launcher::draw_first_choices() {
+  using ui::recommended::Quality;
+  const float em = ImGui::GetFontSize();
+  if (!first_chosen_ready_) {
+    // Preselected for this computer: a window on a desktop (full screen
+    // only on a handheld), the quality by its graphics device.
+    const ui::Machine& machine = app_.machine();
+    first_full_screen_ = ui::recommended::suggested_full_screen(machine);
+    first_quality_ = static_cast<int>(ui::recommended::suggested_quality(machine));
+    first_chosen_ready_ = true;
+    log::info("launcher", std::string("the first choices suggested: ") + (first_full_screen_ ? "full screen" : "a window") +
+                              ", quality " + std::to_string(first_quality_) +
+                              (machine.handheld.empty() ? std::string() : ", a handheld: " + machine.handheld));
+  }
+  menu::begin_card(look(), menu::Card::Paper);
+  menu::title(look(), "WELCOME");
+  ImGui::PushFont(nullptr, em * 1.45f);
+  menu::label(look(), "How should the game be shown?");
+  ImGui::PopFont();
+  menu::small_text(look(), "Chosen for this computer. Both can be changed later in Settings.");
+  ImGui::Dummy(ImVec2(0, em * 0.4f));
+
+  menu::heading(look(), "Display");
+  menu::begin_glide(look(), "first display");
+  if (menu::choice_button(look(), "Window", !first_full_screen_)) first_full_screen_ = false;
+  explain("The game in a window of its own, beside your other programs. F11 switches to full screen.");
+  ImGui::SameLine();
+  if (menu::choice_button(look(), "Full screen", first_full_screen_)) first_full_screen_ = true;
+  explain("The game fills the screen. F11 switches back to a window.");
+  menu::end_glide();
+  ImGui::Dummy(ImVec2(0, em * 0.4f));
+
+  menu::heading(look(), "Quality");
+  struct Option {
+    Quality quality;
+    const char* label;
+    const char* text;
+  };
+  static constexpr Option kOptions[] = {
+      {Quality::Beautiful, "Beautiful", "Sharp 3D that fits the window, smooth edges and as many pictures as the screen shows."},
+      {Quality::Balanced, "Balanced", "Sharp 3D up to 3 times the DS's, lighter smooth edges, the game's own frame rate."},
+      {Quality::Fast, "Fast", "Light graphics for handhelds and older computers: the game keeps its full speed."}};
+  menu::begin_glide(look(), "first quality");
+  for (const Option& o : kOptions) {
+    if (&o != &kOptions[0]) ImGui::SameLine();
+    if (menu::choice_button(look(), o.label, first_quality_ == static_cast<int>(o.quality)))
+      first_quality_ = static_cast<int>(o.quality);
+    explain(o.text);
+  }
+  menu::end_glide();
+  for (const Option& o : kOptions)
+    if (first_quality_ == static_cast<int>(o.quality)) menu::small_text(look(), o.text);
+  ImGui::Dummy(ImVec2(0, em * 0.6f));
+  const bool go_on = menu::gold_button(look(), "Continue", ImVec2(std::max(em * 11, button_width("Continue") + em * 1.5f), std::floor(em * 2.6f)), false);
+  ImGui::SetItemDefaultFocus();
+  explain("Takes these choices and goes on to the Play page.");
+  menu::end_card(look());
+  if (!go_on) return;
+  const std::vector<ui::Recommendation> taken = ui::recommended::apply_first_start(
+      app_.settings, app_.machine(), first_full_screen_, static_cast<Quality>(first_quality_));
+  std::vector<std::string> keys;
+  for (const ui::Recommendation& r : taken) {
+    log::info("settings", "first choices: " + r.key + " = " + r.value + " (" + r.why + ")");
+    keys.push_back(r.key);
+  }
+  (void)app_.settings.set(ui::key::kFirstChoices, "done");
+  keys.emplace_back(ui::key::kFirstChoices);
+  // Set by the program from the player's choice: it may lower them again
+  // on a slow computer (ui::recommended::StepDown) until the player changes
+  // one in the settings.
+  app_.settings_changed(keys, false);
+  page_ = Page::Play;
+  if (!first_start_) open_whats_new();
+}
+
+void Launcher::read_backups() {
+  backups_.clear();
+  const std::filesystem::path save = save_path(code_id_);
+  if (save.empty()) return;
+  for (const nds::SaveBackup& backup : nds::list_save_backups(save)) {
+    BackupEntry entry;
+    entry.file = backup.file;
+    const auto two = [](int n) { return (n < 10 ? "0" : "") + std::to_string(n); };
+    entry.when = i18n::trf("{1}/{2}/{0}, {3}:{4}", {std::to_string(backup.time.year), two(backup.time.month),
+                                                    two(backup.time.day), two(backup.time.hour), two(backup.time.minute)});
+    std::ifstream in(backup.file, std::ios::binary);
+    if (in) {
+      const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+      entry.summary = ui::read_save_summary(bytes);
+    }
+    backups_.push_back(std::move(entry));
+  }
+  if (backup_chosen_ >= static_cast<int>(backups_.size())) backup_chosen_ = backups_.empty() ? -1 : 0;
+}
+
+void Launcher::draw_backups_popup() {
+  if (backups_asked_) {
+    read_backups();
+    if (backup_chosen_ < 0 && !backups_.empty()) backup_chosen_ = 0;
+    menu::open_popup("save backups", *backups_asked_);
+    backups_asked_.reset();
+  }
+  if (!ImGui::IsPopupOpen("save backups")) {
+    menu::popup_closed("save backups");
+    return;
+  }
+  const float em = ImGui::GetFontSize();
+  const ImGuiViewport* view = ImGui::GetMainViewport();
+  const ImVec2 padding(em * 1.3f, em * 1.1f);
+  const float width = std::min(view->Size.x * 0.84f, em * 36);
+  ImGui::SetNextWindowPos(view->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, view->Size.y * 0.9f));
+  // A scrollbar only where what it holds did not fit the last frame, as in
+  // draw_update_popup().
+  const ImGuiWindow* last = ImGui::FindWindowByName("save backups");
+  const bool fits = last != nullptr && last->ContentSize.y + padding.y * 2 <= view->Size.y * 0.9f;
+  ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0.0f, 0.0f, 0.0f, 0.45f));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, padding);
+  if (look() != nullptr) {
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, menu::colour::kPaper);
+    ImGui::PushStyleColor(ImGuiCol_Border, menu::colour::kPaperEdge);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, em * 0.8f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, std::max(2.0f, std::floor(em / 6)));
+  }
+  const bool open = menu::begin_popup_modal("save backups", nullptr,
+                                           ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
+                                               (fits ? ImGuiWindowFlags_NoScrollbar : 0));
+  if (look() != nullptr) {
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(2);
+  }
+  ImGui::PopStyleVar();
+  ImGui::PopStyleColor();
+  if (!open) return;
+  menu::begin_card(look(), menu::Card::Inside);
+  menu::title(look(), "BACKUPS");
+  ImGui::PushFont(nullptr, em * 1.3f);
+  menu::label(look(), game_name({rom_, game_code_, code_id_, mod_}).c_str());
+  ImGui::PopFont();
+  note("Before the game saves over your save, the save as it was is kept here: the last ten of this game. Each game "
+       "and each mod has its own.");
+  ImGui::Spacing();
+  const std::filesystem::path save = save_path(code_id_);
+  const bool running = nds::save_in_use(save);
+  bool close = false;
+  if (backups_.empty()) {
+    menu::small_text(look(), "No backups yet: one is kept each time the game saves over your save.");
+  } else if (!backup_confirm_) {
+    // The list, the newest first; it scrolls where the window is small.
+    const float row = em * 1.9f;
+    const float height = std::min(row * static_cast<float>(backups_.size()) + em * 0.4f, view->Size.y * 0.45f);
+    ImGui::BeginChild("backup list", ImVec2(0, height), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
+    for (std::size_t i = 0; i < backups_.size(); ++i) {
+      const BackupEntry& entry = backups_[i];
+      std::string detail;
+      if (!entry.summary) detail = i18n::tr("no saved game in it");
+      else
+        detail = entry.summary->name + " · " + i18n::trf("Level {0}", {std::to_string(entry.summary->level)}) + " · " +
+                 i18n::trf("{0} played", {ui::play_time(entry.summary->frames_played)});
+      const std::string id = "##backup" + std::to_string(i);
+      if (menu::list_button(look(), id.c_str(), entry.when, backup_chosen_ == static_cast<int>(i), detail))
+        backup_chosen_ = static_cast<int>(i);
+      if (i == 0) ImGui::SetItemDefaultFocus();
+    }
+    ImGui::EndChild();
+  }
+  ImGui::Spacing();
+  if (running) menu::small_text(look(), "The game is running with this save: close it first to restore a backup.");
+  if (backup_confirm_ && backup_chosen_ >= 0 && backup_chosen_ < static_cast<int>(backups_.size())) {
+    const BackupEntry& entry = backups_[static_cast<std::size_t>(backup_chosen_)];
+    ImGui::PushFont(nullptr, em * 1.1f);
+    menu::label(look(), i18n::trf("Restore the backup of {0}?", {entry.when}).c_str());
+    ImGui::PopFont();
+    note("Your save as it is now is kept as a backup first, so this can be undone.");
+    ImGui::Spacing();
+    ImGui::BeginDisabled(running);
+    const bool yes = button("Yes, restore");
+    ImGui::SetItemDefaultFocus();
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (button("Cancel")) backup_confirm_ = false;
+    if (yes) {
+      const nds::BackupTime now = nds::backup_time_now();
+      if (Status status = nds::restore_save_backup(save, entry.file, now); status) {
+        constexpr const char* kRestored = "The backup of {0} is restored; the save of before is kept as a backup.";
+        save_failed_ = false;
+        save_result_ = i18n::trf(kRestored, {entry.when});
+        log::info("launcher", i18n::fill(kRestored, {entry.when}) + " (" + utf8(entry.file) + ")");
+      } else {
+        constexpr const char* kFailed = "The backup could not be restored: {0}.";
+        save_failed_ = true;
+        save_result_ = i18n::trf(kFailed, {status.error().message});
+        log::warning("launcher", i18n::fill(kFailed, {status.error().message}));
+      }
+      read_save(game_code_);
+      games_read_ = false;
+      close = true;
+    }
+  } else {
+    ImGui::BeginDisabled(running || backup_chosen_ < 0);
+    if (button("Restore...")) backup_confirm_ = true;
+    explain("Puts the chosen backup in the place of your save, after asking. Your save as it is now is kept as a "
+            "backup first.");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (button("Close")) close = true;
+    if (backups_.empty()) ImGui::SetItemDefaultFocus();
+  }
+  menu::end_card(look());
+  if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+    if (backup_confirm_) backup_confirm_ = false;
+    else close = true;
+  }
+  if (close) {
+    backup_confirm_ = false;
+    ImGui::CloseCurrentPopup();
+  }
+  menu::end_popup();
+}
+
 void Launcher::begin_paper(const char* id) {
   const ImVec2 size = ImGui::GetContentRegionAvail();
   if (look() == nullptr) {
@@ -1809,6 +2084,9 @@ std::string Launcher::standing_hint() const {
   switch (page_) {
     case Page::Play:
       if (update_found()) return i18n::trf("Silver Dawn {0} is out: click here.", {app_.update.result().latest.tag});
+      if (app_.gui.controller_last())
+        return i18n::trf("Choose a page on the left; {0} goes to the settings.",
+                         {i18n::tr(input::pad_button_name("start", app_.gui.pad_style()).c_str())});
       return i18n::tr("Choose a page on the left; Escape goes to the settings.");
     case Page::Mods: return i18n::tr("A mod changes the game; each game keeps a save of its own.");
     case Page::Settings: return i18n::tr("Point at a setting to see what it does.");
@@ -1816,6 +2094,7 @@ std::string Launcher::standing_hint() const {
     case Page::Setup: return i18n::tr("The game is set up from your ROM, and its code then runs natively.");
     case Page::Debug: return i18n::tr("Point at a switch to see what it does.");
     case Page::WhatsNew: return i18n::tr("What changed in this update. Got it takes you on to the game.");
+    case Page::FirstChoices: return i18n::tr("Two choices for this computer; both can be changed later in Settings.");
   }
   return name;
 }

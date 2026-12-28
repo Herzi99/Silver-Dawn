@@ -68,6 +68,7 @@
 
 #include "core/workers.h"
 #include "nds/arm9_io.h"
+#include "nds/backdrop_smoothing.h"
 #include "nds/figure_pack.h"
 #include "nds/geometry_engine.h"
 #include "nds/hardware_scene.h"
@@ -204,6 +205,12 @@ class PolygonRenderer {
     std::shared_ptr<const std::vector<std::uint32_t>> pixels;
   };
   std::function<Replacement(std::uint64_t hash, int width, int height)> find_replacement;
+  // Silver Dawn: smoothed backgrounds (nds/backdrop_smoothing.h). The
+  // textures a scene uses as a background are made larger by `smoother`
+  // (shared by the renderers) and drawn from that picture, their texels
+  // mixed, while `smooth_backdrops` is on.
+  std::shared_ptr<backdrop::BackdropSmoother> smoother;
+  std::atomic<bool> smooth_backdrops{false};
   // Silver Dawn: a model pack (nds/figure_pack.h); its figures are drawn in
   // place of the game's where the frame has them (with figure capture on).
   std::shared_ptr<const FigurePack> figure_pack;
@@ -389,7 +396,14 @@ class PolygonRenderer {
     std::uint64_t last_used = 0;
     Replacement replacement;
     std::uint64_t pack_hash = 0;
+    // Smoothed backgrounds: once a scene has used it as one, and its larger
+    // picture when made.
+    bool backdrop = false;
+    std::shared_ptr<const std::vector<std::uint32_t>> smoothed;
   };
+  // How this scene uses each of its textures (by its index in the scene).
+  std::vector<backdrop::Use> backdrop_uses_;
+  void smooth_backdrop_textures(HardwareScene& scene);
   const HardwareScene& build_into(HardwareScene& scene, const GeometryEngine::Frame& frame, const VideoMemory& video,
                                   bool wide);
   HardwareScene scene_;

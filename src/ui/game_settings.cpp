@@ -1,5 +1,6 @@
 #include "ui/game_settings.h"
 
+#include <cstdio>
 #include <algorithm>
 #include <string>
 
@@ -140,6 +141,10 @@ std::vector<SettingDef> game_setting_definitions() {
                         kScreenFrameRateByDefault ? "screen" : "original"));
   defs.push_back(toggle(key::kVsync, "Graphics", "Wait for the screen's refresh",
                         "Shows each picture when the screen refreshes, without tearing.", true));
+  defs.push_back(toggle(key::kSlowHint, "Graphics", "Hint when the game runs slowly",
+                        "Tells once a game, after half a minute below full speed, that this computer cannot quite "
+                        "keep the game at full speed (its music is then stretched), and offers lighter settings.",
+                        true));
   // Once a toggle: an older file's "on" is 16:9.
   // Silver Dawn: Automatic by default, as wide as the window lets it be.
   SettingDef wide = choice(key::kWidescreen, "Graphics", "Widescreen (3D)",
@@ -177,6 +182,11 @@ std::vector<SettingDef> game_setting_definitions() {
                         "nearest texels, or from three of them, as the N64 does.",
                         {{"sharp", "Sharp (nearest)"}, {"smooth", "Smooth (bilinear)"}, {"n64", "N64 (3-point)"}},
                         "sharp"));
+  defs.push_back(toggle(key::kSmoothBackdrops, "Graphics", "Smooth backgrounds",
+                        "Above 1x, draws the game's skies, far landscapes, ground and battle backgrounds smoothly "
+                        "instead of as large squares: they are made four times as large while the game runs, from "
+                        "your own ROM, keeping their edges. Characters, text and menus stay as they are.",
+                        true));
   defs.push_back(toggle(key::kFineCoordinates, "Graphics", "High-resolution coordinates",
                         "Above 1x, places 3D models between the DS's pixels, so that they move smoothly.", true));
   defs.push_back(choice(key::kPolygonRoom, "Graphics", "Polygons in a picture",
@@ -212,6 +222,18 @@ std::vector<SettingDef> game_setting_definitions() {
                                    "Sets how loud the replacement music is, in percent of its usual level.", 0, 200, 100);
   music_volume.shown_with = std::string(key::kReplaceMusic);
   defs.push_back(music_volume);
+  defs.push_back(choice(key::kClipQuality, "Videos", "Video quality",
+                        "F8 records a video of the window with the game's sound, and F8 again saves it in the "
+                        "videos folder. Normal makes smaller files, easy to share (about 10 MB a minute in a "
+                        "window of the usual size); High keeps more detail in larger files. The videos are WebM "
+                        "files, which browsers, Discord and video players play.",
+                        {{"normal", "Normal"}, {"high", "High"}}, "normal"));
+  defs.push_back(choice(key::kClipLongest, "Videos", "Longest video",
+                        "A video ends and is saved by itself after this long, so that a recording left running "
+                        "does not fill the disk.",
+                        {{"1", "1 minute"}, {"2", "2 minutes"}, {"5", "5 minutes"}, {"10", "10 minutes"},
+                         {"30", "30 minutes"}},
+                        "5"));
   defs.push_back(choice(key::kLanguage, "Game", "Game text language",
                         "Sets the language of the game's own text: its story, menus and names. Automatic: as the "
                         "computer is set, if the game has that language (otherwise English).",
@@ -389,6 +411,13 @@ std::vector<SettingDef> game_setting_definitions() {
   noted.kind = SettingKind::Toggle;
   noted.default_value = "off";
   defs.push_back(noted);
+  SettingDef first;
+  first.key = std::string(key::kFirstChoices);
+  first.label = "First choices";
+  first.help = "Holds whether the first start's choices (a window or full screen, the quality) are still to be made.";
+  first.kind = SettingKind::Text;
+  first.default_value = "";
+  defs.push_back(first);
   SettingDef seen;
   seen.key = std::string(key::kSeenVersion);
   seen.label = "Version seen";
@@ -417,7 +446,7 @@ std::vector<SettingDef> game_setting_definitions() {
                         "card in a corner of the window, over the game's screens. F3 shows or hides it.",
                         false));
   defs.push_back(toggle(key::kCaptureHotkey, "", "Capture this frame",
-                        "F8 writes the picture shown and the frame's row of the frame log to the captures "
+                        "F2 writes the picture shown and the frame's row of the frame log to the captures "
                         "folder in the user data folder.",
                         false));
   defs.push_back(toggle(key::kPerfReport, "", "Performance report",
@@ -437,13 +466,15 @@ std::vector<SettingDef> game_setting_definitions() {
   // The bindings: not in a chapter of their own, as the Controls page draws
   // them; their defaults are input's.
   const auto bound_by_default = [](const Control& c, bool keyboard) {
-    // Hotkeys: F9 to F12, and the right stick's button, which the DS has no
-    // use for; the debug ones on keys only.
+    // Hotkeys: F4, F8 to F12, and the right stick's button, which the DS has
+    // no use for; the debug ones on keys only.
     switch (c.hotkey) {
       case Hotkey::BottomScreenOnly: return std::string(keyboard ? "F9" : "rightstick");
+      case Hotkey::RecordClip: return std::string(keyboard ? "F8" : "");
       case Hotkey::TopScreenPicture: return std::string(keyboard ? "F10" : "");
       case Hotkey::FullScreen: return std::string(keyboard ? "F11" : "");
       case Hotkey::Scaling: return std::string(keyboard ? "F12" : "");
+      case Hotkey::Screenshot: return std::string(keyboard ? "F4" : "");
       case Hotkey::SpeedNormal: return std::string(keyboard ? "1" : "");
       case Hotkey::SpeedTwice: return std::string(keyboard ? "2" : "");
       case Hotkey::SpeedThrice: return std::string(keyboard ? "3" : "");
@@ -451,7 +482,7 @@ std::vector<SettingDef> game_setting_definitions() {
       case Hotkey::StepFrame: return std::string(keyboard ? "F6" : "");
       case Hotkey::ResumeFrame: return std::string(keyboard ? "F7" : "");
       case Hotkey::FrameOverlay: return std::string(keyboard ? "F3" : "");
-      case Hotkey::CaptureFrame: return std::string(keyboard ? "F8" : "");
+      case Hotkey::CaptureFrame: return std::string(keyboard ? "F2" : "");
       case Hotkey::None: break;
     }
     for (const input::Binding& b :
@@ -493,12 +524,16 @@ const std::vector<Control>& controls() {
                     Hotkey::FullScreen});
     list.push_back({"Scaling", "controls.keyboard.scaling", "controls.controller.scaling", input::DsButton::A,
                     Hotkey::Scaling});
+    list.push_back({"Screenshot", "controls.keyboard.screenshot", "controls.controller.screenshot", input::DsButton::A,
+                    Hotkey::Screenshot});
     list.push_back({"Speed: normal", "controls.keyboard.speed_normal", "controls.controller.speed_normal",
                     input::DsButton::A, Hotkey::SpeedNormal});
     list.push_back({"Speed: twice as fast", "controls.keyboard.speed_twice", "controls.controller.speed_twice",
                     input::DsButton::A, Hotkey::SpeedTwice});
     list.push_back({"Speed: three times as fast", "controls.keyboard.speed_thrice", "controls.controller.speed_thrice",
                     input::DsButton::A, Hotkey::SpeedThrice});
+    list.push_back({"Record a video", "controls.keyboard.record_clip", "controls.controller.record_clip",
+                    input::DsButton::A, Hotkey::RecordClip});
     // Debug (launcher, Debug page).
     list.push_back({"Debug: pause", "controls.keyboard.debug_pause", "controls.controller.debug_pause",
                     input::DsButton::A, Hotkey::PauseFrame});
@@ -558,6 +593,12 @@ std::vector<std::string> bound_twice(const platform::Settings& settings, bool ke
   return keys;
 }
 
+std::string screenshot_file_name(int year, int month, int day, int hour, int minute, int second, int number) {
+  char when[40];
+  std::snprintf(when, sizeof when, "%04d-%02d-%02d %02d-%02d-%02d", year, month, day, hour, minute, second);
+  return std::string("Silver Dawn ") + when + (number > 1 ? " (" + std::to_string(number) + ")" : std::string()) + ".png";
+}
+
 std::string hotkey_binding(const platform::Settings& settings, Hotkey hotkey, bool keyboard) {
   for (const Control& c : controls())
     if (c.hotkey == hotkey && hotkey != Hotkey::None) return settings.value(keyboard ? c.keyboard_key : c.controller_key);
@@ -568,6 +609,19 @@ std::vector<std::pair<std::string, std::string>> bottom_screen_switch(const plat
   const std::string current = settings.choice(key::kArrangement);
   if (current == "bottom_only") return {{std::string(key::kArrangement), settings.choice(key::kPreviousArrangement)}};
   return {{std::string(key::kPreviousArrangement), current}, {std::string(key::kArrangement), "bottom_only"}};
+}
+
+bool move_capture_frame_key(platform::Settings& settings) {
+  const std::string clip_key = "controls.keyboard.record_clip";
+  const std::string capture_key = "controls.keyboard.debug_capture";
+  if (settings.has_value(clip_key) || !same_name(settings.value(capture_key), "F8")) return false;
+  const platform::SettingDef* def = settings.find(capture_key);
+  if (def == nullptr) return false;
+  // Where F2 is the key of something else already, none.
+  bool taken = false;
+  for (const Control& c : controls())
+    if (c.keyboard_key != capture_key && same_name(settings.value(c.keyboard_key), def->default_value)) taken = true;
+  return settings.set(capture_key, taken ? std::string() : def->default_value).ok();
 }
 
 bool debug_hotkey(Hotkey hotkey) {

@@ -40,6 +40,7 @@
 #include "app/build_tools.h"
 #include "app/frame_packet.h"
 #include "app/character_layer.h"
+#include "app/clip_recorder.h"
 #include "app/side_menu.h"
 #include "app/texture_pack.h"
 #include "app/frame_pipe.h"
@@ -113,6 +114,8 @@ class GameScreen {
   // hotkeys read, and nothing of the game runs. False if the run is to end.
   bool hold_if_paused();
   bool captured() const { return captured_; }
+  // --record: whether its video was saved (an error if not, or not yet).
+  const Status& record_status() const { return record_status_; }
 
   // Worker threads (docs/DEVELOPMENT.md, "The thread model"). Pipelined:
   // the game runs on a thread of its own (main.cpp), which calls
@@ -140,7 +143,9 @@ class GameScreen {
     SDL_GamepadButton button;
     std::uint32_t bit;
   };
-  enum class MenuPage { Main, Settings, Djinn, Treasure, Practice };
+  // SlowHint: the hint that the game runs slowly, held for the keys and a
+  // controller (choose_slow_hint()).
+  enum class MenuPage { Main, Settings, Djinn, Treasure, Practice, SlowHint };
 
   void apply_settings(bool first);
   bool handle_events();
@@ -348,6 +353,8 @@ class GameScreen {
   // Capture this frame: the picture shown now, and its frame-log row (now,
   // or once log_frame() has it).
   void capture_this_frame();
+  // The Screenshot hotkey: the picture shown now, as a PNG in the user data folder.
+  void save_screenshot();
   void write_capture_row(const std::filesystem::path& file);
   // The performance report's file, at the end (debug/perf_report.h).
   void write_perf_report();
@@ -374,6 +381,9 @@ class GameScreen {
   FramePacket* shown_packet_ = nullptr;  // The newest packet drawn, kept while pictures between are made of it.
   // The pictures between, made on the main thread from a packet.
   nds::PolygonRenderer between_renderer_;
+  // Smoothed backgrounds' larger pictures, made on a thread of their own and
+  // shared by the renderers (nds/backdrop_smoothing.h).
+  std::shared_ptr<nds::backdrop::BackdropSmoother> backdrop_smoother_ = std::make_shared<nds::backdrop::BackdropSmoother>();
   // Silver Dawn, SideColumn: a second camera on the bottom screen's 3D,
   // shown in the panel (nds::Display::scene_from_view).
   bool side_camera_ = false;
@@ -558,6 +568,18 @@ class GameScreen {
   // note at the foot of the window, and until when it is shown (SDL's
   // ticks, ns; 0 for none).
   ui::recommended::StepDown step_down_;
+  ui::recommended::SlowHint slow_hint_;
+  static constexpr std::uint64_t kSlowHintSeconds = 20;  // How long it is shown, unless it asks.
+  std::uint64_t slow_hint_until_ = 0;  // SDL's ticks, ns; 0: not shown.
+  // Its buttons, and the one with the focus while the keys or a controller
+  // choose (the menu's page MenuPage::SlowHint).
+  ui::recommended::SlowHintButtons slow_hint_buttons_;
+  bool slow_hint_forced_ = false;      // Shown for a test (SD_SLOW_HINT).
+  std::vector<ui::Recommendation> slow_hint_light_;
+  // Where the box and its buttons were drawn last (window coordinates).
+  SDL_FRect slow_hint_box_{}, slow_hint_take_{}, slow_hint_yes_{}, slow_hint_no_{}, slow_hint_close_{};
+  // The mouse is over the box: not the stylus (sample_input()).
+  std::atomic<bool> mouse_on_hint_{false};
   std::string note_;
   std::uint64_t note_until_ = 0;
   // Seconds in a row the game ran below kSlowFrames a second, and whether
@@ -724,7 +746,7 @@ class GameScreen {
   // Debug (launcher, Debug page; debug/frame_stepper.h).
   frame_log::FrameStepper stepper_;
   bool pause_step_ = false, overlay_allowed_ = false, overlay_shown_ = false, capture_hotkey_ = false;
-  bool capture_asked_ = false;
+  bool capture_asked_ = false, screenshot_asked_ = false, screenshot_tested_ = false;
   std::filesystem::path capture_row_pending_;  // Written by log_frame() once the row is there.
   struct DebugKey {
     ui::Hotkey hotkey;
@@ -746,7 +768,37 @@ class GameScreen {
   void watch_battle();         // At each frame's end, on the emulation thread.
   unsigned speed_now() const { return std::max(speed_.load(), battle_boost_.load()); }
   void set_speed(unsigned speed);
-  void draw_speed();  // ">> 2x" in the corner while faster.
+  // The hint that the computer cannot keep the game at full speed
+  // (ui::recommended::SlowHint): a box at the window's top with a button
+  // that offers the light settings, then asks before it changes them.
+  // Drawn by draw_speed(); slow_hint_click() takes a click of the left
+  // button at a point of the window (true: it was on the box).
+  // Escape or a controller's Guide button while it shows: the game is held
+  // and its buttons take the keys and the controller (the arrows or the
+  // d-pad, Enter or A, Escape or B), as a page of the menu
+  // (MenuPage::SlowHint); slow_hint_key() takes them there. The page's box
+  // is drawn by slow_hint_box(), the field's as well, with the focus shown
+  // when `focused`.
+  void draw_slow_hint();
+  void slow_hint_box(bool focused);
+  bool slow_hint_click(float x, float y);
+  bool slow_hint_key(const SDL_Event& event);
+  void slow_hint_outcome(ui::recommended::SlowHintButtons::Outcome outcome);
+  void take_light_settings();
+  // After the window's picture is drawn: the Psynergy wheel, the video
+  // clip's picture, the debug overlay, the notes, ">> 2x" in the corner
+  // while faster, and the clip's red dot and toast.
+  void draw_speed();
+  // Video clips (app/clip_recorder.h): the Record a video hotkey, the
+  // picture of the window as drawn (taken before Silver Dawn's notes over
+  // it), and the game's time for a clip that runs by it (--unthrottled).
+  ClipRecorder clip_;
+  bool record_started_ = false;  // --record: its clip was started.
+  Status record_status_ = Error{ErrorCode::NotFound, "no video was recorded"};
+  void toggle_clip();
+  void clip_picture();
+  void draw_clip(bool toast);
+  std::uint64_t game_ns(std::uint64_t frame) const;
   // Unsaved play (Settings, Quality of life): the frames run since the game
   // last wrote its save (the chip's writes and erases), counted on the
   // thread that runs the game; a quit or a way back to the launcher after

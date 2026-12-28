@@ -115,6 +115,7 @@ constexpr const char* kUsage =
     "  --whole               scale the screens by whole numbers instead of filling the\n"
     "                        window\n"
     "  --fullscreen          start full screen\n"
+    "  --windowed            start in a window, not full screen\n"
     "  --window-size WxH     open the window W by H pixels, not at the scale's size\n"
     "  --no-vsync            do not wait for the screen's refresh to show a picture\n"
     "  --screen-filter MODE  scaling the screens: sharp_smooth_edges (sharp pixels,\n"
@@ -195,11 +196,19 @@ constexpr const char* kUsage =
     "                        the graphics hardware's differ\n"
     "  --state-hash FILE     write a hash of the game's state (main and video memory,\n"
     "                        the ARM9's registers) at each frame's end to FILE, a line a frame\n"
+    "  --record FILE         record a video clip of the window and the game's sound in\n"
+    "                        FILE (WebM: VP9 and Opus), as the Record a video key\n"
+    "                        does; the game ends when it is done\n"
+    "  --record-from N       with --record, start at the game's frame N\n"
+    "  --record-seconds S    with --record, end the video after S seconds (else when\n"
+    "                        the game ends); with --unthrottled the game's own frames\n"
+    "                        are the clock\n"
     "  --record-sound FILE   keep the program's sound in FILE (WAV, 16-bit stereo,\n"
     "                        48,000 samples a second)\n"
     "  --launcher-page PAGE  without a ROM, show this page of the launcher, past the\n"
-    "                        setup (play, mods, settings, help, setup, debug); with\n"
-    "                        --frames and --capture, the launcher's last frame\n"
+    "                        setup (play, mods, settings, help, setup, debug,\n"
+    "                        news, first, backups); with --frames and --capture,\n"
+    "                        the launcher's last frame\n"
     "  --launcher-file FILE  with --launcher-page, take FILE (a ROM, a patch or a mod\n"
     "                        package) as if dropped on the launcher's window\n"
     "  --menu-page PAGES     with --frames and --capture, open the game's menu at the\n"
@@ -231,7 +240,7 @@ constexpr const char* kUsage =
     "position, as on the DS. The left mouse\n"
     "button on the touch screen is the stylus. Escape (or a controller's guide\n"
     "button): the menu. F11 or Alt+Enter: full screen. Tab: the screens' arrangements in turn.\n"
-    "F12: whole-number scaling or fill. F9: the touch screen alone, or back.\nF10: the top screen's small picture on or off (with the large touch screen).\n";
+    "F12: whole-number scaling or fill. F9: the touch screen alone, or back. F4: a screenshot. F8: record a video clip, or end and save it.\nF10: the top screen's small picture on or off (with the large touch screen).\n";
 
 struct CommandLine {
   app::Options options;
@@ -871,6 +880,10 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
     case nds::StopReason::InstructionLimit: log::info("game", "the instructions asked for were run"); break;
   }
   if (!a.options.capture.empty() && !screen->captured()) played.status = 1;
+  if (!a.options.record.file.empty() && !screen->record_status()) {
+    log::warning("video", "--record: " + screen->record_status().error().message);
+    played.status = 1;
+  }
   return played;
 }
 
@@ -911,6 +924,15 @@ int run(CommandLine& cl, int argc, char** argv) {
     Result<std::vector<std::string>> loaded = a.settings.load(a.settings_path);
     if (loaded) settings_problems = loaded.value();
     else settings_problems.push_back(loaded.error().message);
+    // A first start: the launcher asks for a window or full screen and the
+    // quality, once (key::kFirstChoices). A file of before never has it.
+    if (!settings_existed) (void)a.settings.set(ui::key::kFirstChoices, "due");
+    // F8 records a video now; the debug key Capture this frame had it before.
+    if (loaded && settings_existed && ui::move_capture_frame_key(a.settings)) {
+      settings_problems.push_back("Capture this frame (debug) moves from F8 to " +
+                                  a.settings.value("controls.keyboard.debug_capture") + ": F8 records a video now");
+      if (Status saved = a.settings.save(a.settings_path); !saved) settings_problems.push_back(saved.error().message);
+    }
   }
   for (const auto& [key, value] : cl.overrides) {
     if (Status s = a.settings.set_for_run(key, value); !s) {
@@ -951,12 +973,13 @@ int run(CommandLine& cl, int argc, char** argv) {
     if (!a.settings_path.empty() && ui::recommended::due(a.settings)) {
       const ui::Machine& m = a.machine();
       log::writef(log::Level::Info, "settings",
-                  "recommended settings for a display of %d by %d, %s, MSAA up to %dx, device %s, %llu MB",
+                  "recommended settings for a display of %d by %d, %s, MSAA up to %dx, device %s, %llu MB%s%s",
                   m.display_width, m.display_height,
                   m.graphics_hardware ? "the graphics hardware" : "no graphics hardware", m.most_msaa,
                   m.device_type.empty() ? "unknown" : m.device_type.c_str(),
-                  static_cast<unsigned long long>(m.vram_bytes >> 20));
-      const std::vector<ui::Recommendation> taken = ui::recommended::apply_at_start(a.settings, m);
+                  static_cast<unsigned long long>(m.vram_bytes >> 20), m.handheld.empty() ? "" : ", a handheld: ",
+                  m.handheld.c_str());
+      const std::vector<ui::Recommendation> taken = ui::recommended::apply_at_start(a.settings, m, !settings_existed);
       for (const ui::Recommendation& r : taken)
         log::info("settings", "recommended: " + r.key + " = " + r.value + " (" + r.why + ")");
       if (taken.empty()) log::info("settings", "recommended: nothing to change");
@@ -1315,6 +1338,16 @@ int main(int argc, char** argv) {
       options.state_hash = argv[++i];
     } else if (arg == "--record-sound" && has_value) {
       options.record_sound = argv[++i];
+    } else if (arg == "--record" && has_value) {
+      options.record.file = app::from_utf8(argv[++i]);
+    } else if (arg == "--record-from" && has_value && parse_number(argv[i + 1], 0, 1LL << 40, number)) {
+      options.record.from = static_cast<std::uint64_t>(number);
+      ++i;
+    } else if (arg == "--record-seconds" && has_value && parse_number(argv[i + 1], 1, 24 * 3600, number)) {
+      options.record.seconds = static_cast<double>(number);
+      ++i;
+    } else if (arg == "--windowed") {
+      cl.overrides.emplace_back(ui::key::kFullscreen, "off");
     } else if (arg == "--capture" && has_value) {
       options.capture = argv[++i];
     } else if (arg == "--pause-at" && has_value && parse_number(argv[i + 1], 1, 1LL << 40, number)) {
@@ -1375,6 +1408,10 @@ int main(int argc, char** argv) {
   }
   if (!options.dump_3d.empty() && options.frames == 0) {
     complain(nullptr, "--dump-3d needs --frames: it writes the last of them.");
+    return 1;
+  }
+  if (!options.record.file.empty() && !cl.have_source) {
+    complain(nullptr, "--record needs a ROM to play.");
     return 1;
   }
   if (!options.capture.empty() && options.frames == 0) {

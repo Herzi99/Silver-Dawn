@@ -17,6 +17,7 @@
 #include <ctime>
 #include <fstream>
 #include <limits>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -87,6 +88,7 @@ class ConsoleVideo : public game::GuestMemory {
 GameScreen::GameScreen(App& app, nds::Console& console, bool can_go_back)
     : app_(app), console_(&console), can_go_back_(can_go_back) {
   book_.set_music_folder(music_folder(app_.user_data));
+  if (!app_.user_data.empty()) book_.set_screenshot_folder(ui::screenshot_folder(app_.user_data));
   book_.set_app(&app_);
   menu_look_ = menu::Look{nullptr, app_.renderer, &app_.gui};
   book_.set_look(&menu_look_);
@@ -169,6 +171,8 @@ void GameScreen::detach() {
   }
   if (music_) music_->stop_all();
   if (dump_) dump_->finish_recordings();
+  // The game ended (or starts anew): so does a clip, saved.
+  if (clip_.recording() && clip_.stop(ClipRecorder::End::GameEnded).ok() && record_started_) record_status_ = Status{};
   console_ = nullptr;
 }
 
@@ -330,6 +334,9 @@ void GameScreen::add_rom_textures(const std::filesystem::path& rom) {
 
 void GameScreen::use_texture_pack() {
   const auto find = [this](std::uint64_t hash, int width, int height) { return texture_pack_.find(hash, width, height); };
+  // Smoothed backgrounds (nds/backdrop_smoothing.h): one smoother for all.
+  for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
+    r->smoother = backdrop_smoother_;
   for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
     r->find_replacement = texture_pack_.size() != 0 ? std::function<nds::PolygonRenderer::Replacement(std::uint64_t, int, int)>(find)
                                                     : nullptr;
@@ -457,6 +464,11 @@ void GameScreen::apply_settings(bool first) {
     const int levels = smooth == "2" ? 2 : smooth == "1" ? 1 : 0;
     for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
       r->smooth_levels.store(levels);
+    // Smoothed backgrounds (nds/backdrop_smoothing.h), one smoother for all.
+    const bool backdrops = s.toggle(ui::key::kSmoothBackdrops);
+    for (nds::PolygonRenderer* r : {&console_->polygon_renderer(), &between_renderer_, &side_renderer_, &camera_renderer_})
+      r->smooth_backdrops.store(backdrops);
+    hardware_.set_smooth_backdrops(backdrops);
   }
   console_->polygon_renderer().set_threads(
       ui::worker_threads(s, static_cast<unsigned>(std::max(SDL_GetNumLogicalCPUCores(), 1))));
@@ -481,7 +493,8 @@ void GameScreen::apply_settings(bool first) {
   bottom_only_button_ =
       bottom_button.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(bottom_button.c_str());
   window_keys_.clear();
-  for (const ui::Hotkey h : {ui::Hotkey::FullScreen, ui::Hotkey::TopScreenPicture, ui::Hotkey::Scaling}) {
+  for (const ui::Hotkey h : {ui::Hotkey::FullScreen, ui::Hotkey::TopScreenPicture, ui::Hotkey::Scaling, ui::Hotkey::Screenshot,
+                             ui::Hotkey::RecordClip}) {
     const std::string k = ui::hotkey_binding(s, h, true), b = ui::hotkey_binding(s, h, false);
     window_keys_.push_back({h, k.empty() ? SDL_SCANCODE_UNKNOWN : SDL_GetScancodeFromName(k.c_str()),
                             b.empty() ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(b.c_str())});
@@ -894,13 +907,15 @@ bool GameScreen::present_frame(bool capture_now, bool capture_last, bool rate_on
       draw();
       if (frame_log::enabled()) SDL_FlushRenderer(app_.renderer);
     }
-    if ((first || (rate != 0 && app_.options.unthrottled)) && capture_now) capture(capture_last);
+    // For tests (SD_CAPTURE_NOTES): the capture with the notes and hints
+    // drawn over the picture, after draw_speed().
+    const bool capture_here = (first || (rate != 0 && app_.options.unthrottled)) && capture_now;
+    static const bool capture_notes = std::getenv("SD_CAPTURE_NOTES") != nullptr;
+    if (capture_here && !capture_notes) capture(capture_last);
     if (first && capture_asked_) capture_this_frame();
-    if (overlay_shown_) {
-      frame_log::Scope frame_log_scope(frame_log::kFilter);
-      draw_overlay();
-    }
+    if (screenshot_asked_) save_screenshot();
     draw_speed();
+    if (capture_here && capture_notes) capture(capture_last);
     if (frame_log::enabled() && app_.gpu != nullptr) {
       frame_log::Scope frame_log_scope(frame_log::kVsyncWait);
       SDL_WaitForGPUSwapchain(app_.gpu, app_.window);
@@ -1110,7 +1125,6 @@ void GameScreen::run_pipelined() {
             frame_log::Scope frame_log_scope(frame_log::kFilter);
             draw();
           }
-          if (overlay_shown_) draw_overlay();
           draw_speed();
           wait_for_swapchain();
           {
@@ -1160,7 +1174,7 @@ void GameScreen::show_packet(FramePacket& packet, bool unthrottled) {
     draw();
   }
   if (capture_asked_) capture_this_frame();
-  if (overlay_shown_) draw_overlay();
+  if (screenshot_asked_) save_screenshot();
   draw_speed();
   wait_for_swapchain();
   {
@@ -1424,6 +1438,8 @@ void GameScreen::window_hotkey(ui::Hotkey hotkey) {
     case ui::Hotkey::Scaling:
       app_.set_setting(key::kScaling, app_.settings.choice(key::kScaling) == "whole" ? "fill" : "whole");
       break;
+    case ui::Hotkey::Screenshot: screenshot_asked_ = true; break;
+    case ui::Hotkey::RecordClip: toggle_clip(); break;
     default: break;
   }
 }
@@ -1474,6 +1490,12 @@ void GameScreen::write_menu_shot() {
 }
 
 bool GameScreen::handle_events() {
+  // --record: its clip is done (by its length, or it could not go on): so
+  // is the run.
+  if (record_started_ && !clip_.recording()) {
+    end_ = GameEnd::Quit;
+    return false;
+  }
   // --menu-page: the menu opened on its pages for their pictures, at the
   // last frame.
   if (!app_.options.menu_page.empty() && !menu_shot_ && app_.options.frames != 0 &&
@@ -1500,6 +1522,13 @@ bool GameScreen::handle_events() {
     scripted_menu_pictures_ = 10;
     log::info("game", "the menu is opened, for a test");
   }
+  // For tests: the Screenshot hotkey pressed at this frame (SD_SCREENSHOT_AT).
+  if (!screenshot_tested_)
+    if (const char* e = std::getenv("SD_SCREENSHOT_AT"); e != nullptr && view_.frame >= std::strtoull(e, nullptr, 10)) {
+      screenshot_tested_ = true;
+      window_hotkey(ui::Hotkey::Screenshot);
+      log::info("game", "the Screenshot hotkey is pressed, for a test");
+    }
   if (practice_wanted_.load() && std::getenv("SD_PRACTICE") != nullptr) {
     // For tests: the choice given (enemy,count,strength) in place of the
     // window, which waits for the player.
@@ -1532,6 +1561,8 @@ bool GameScreen::handle_events() {
   }
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
+    // The device used last, for the menus' glyphs and hints.
+    app_.gui.note_input(event);
     switch (event.type) {
       case SDL_EVENT_QUIT:
         if (!leave_anyway(false)) break;
@@ -1541,13 +1572,18 @@ bool GameScreen::handle_events() {
       case SDL_EVENT_KEY_DOWN:
         if (event.key.repeat) break;
         if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
+          // While the hint that the game runs slowly shows: its buttons.
+          if (slow_hint_until_ != 0) menu_first_page_ = MenuPage::SlowHint;
           menu_open_ = true;
         } else if (!debug_hotkey(event.key.scancode, SDL_GAMEPAD_BUTTON_INVALID)) {
           handle_window_key(event.key);
         }
         break;
       case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        if (event.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) menu_open_ = true;
+        if (event.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) {
+          if (slow_hint_until_ != 0) menu_first_page_ = MenuPage::SlowHint;
+          menu_open_ = true;
+        }
         else if (debug_hotkey(SDL_SCANCODE_UNKNOWN, static_cast<SDL_GamepadButton>(event.gbutton.button))) break;
         else if (bottom_only_button_ != SDL_GAMEPAD_BUTTON_INVALID && event.gbutton.button == bottom_only_button_)
           switch_bottom_screen_only();
@@ -1573,6 +1609,15 @@ bool GameScreen::handle_events() {
         }
         break;
       case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+        // On the hint that the game runs slowly: its buttons, not the game.
+        if (event.button.button == SDL_BUTTON_LEFT && slow_hint_click(event.button.x, event.button.y)) break;
+        // The toast of a saved video: its button opens the videos folder;
+        // a click elsewhere on it does nothing (it is not the touch screen).
+        if (clip_.on_toast(event.button.x, event.button.y)) {
+          if (event.button.button == SDL_BUTTON_LEFT && clip_.on_button(event.button.x, event.button.y))
+            clip_.open_folder_of_toast();
+          break;
+        }
         // The middle button: the game's own camera again, and in the game's
         // menu a press of the wheel closes it (game/menu_wheel.h).
         if (event.button.button == SDL_BUTTON_MIDDLE) {
@@ -1815,16 +1860,21 @@ GameScreen::LiveInput GameScreen::sample_input(const nds::HudPlan& plan) {
   mouse_moves_ = moves;
   float wx = 0, wy = 0;
   SDL_MouseButtonFlags buttons = SDL_GetMouseState(&wx, &wy);
-  bool has_mouse = SDL_GetMouseFocus() == app_.window;
+  // Over the hint that the game runs slowly, the mouse is not the stylus.
+  bool has_mouse = SDL_GetMouseFocus() == app_.window && !mouse_on_hint_.load();
   if (scripted_mouse_.on) {
     wx = scripted_mouse_.x;
     wy = scripted_mouse_.y;
     buttons = scripted_mouse_.left ? SDL_BUTTON_LMASK : 0;
     has_mouse = true;
   }
-  // Over the quick heal's slot the mouse shows a hand: a click there heals.
+  // The toast of a saved video is not the touch screen.
+  const bool on_toast = has_mouse && clip_.on_toast(wx, wy);
+  if (on_toast) has_mouse = false;
+  // Over the quick heal's slot the mouse shows a hand: a click there heals;
+  // so it does over the toast's button.
   {
-    bool over = false;
+    bool over = on_toast && clip_.on_button(wx, wy);
     const std::uint64_t box = slot_box_.load();
     float rx = 0, ry = 0;
     if (box != 0 && has_mouse && SDL_RenderCoordinatesFromWindow(app_.renderer, wx, wy, &rx, &ry))
@@ -3232,6 +3282,37 @@ void GameScreen::count_rates(bool new_frame, bool shown) {
   }
   second_started_ = now;
   frames_this_second_ = pictures_this_second_ = 0;
+  // Half a minute below full speed in normal play: the hint, once a run
+  // (ui::recommended::SlowHint), with the light settings it offers.
+  const bool hint_counts = normal && seconds < 1.5 && frames > 1 && !menu_open_ && !stepper_.paused() &&
+                           speed_now() <= 1 && pictures > 0;
+  // For tests (SD_SLOW_HINT=SECONDS, or SECONDS,ask): shown at that second
+  // of the run, as if the game ran slowly (asking already, with ask).
+  bool hint_due = slow_hint_.second(frames, hint_counts);
+  if (const char* e = std::getenv("SD_SLOW_HINT"); e != nullptr && !slow_hint_forced_ &&
+      rates_logged_ >= static_cast<std::uint64_t>(std::max(1, std::atoi(e)))) {
+    slow_hint_forced_ = true;
+    hint_due = true;
+  }
+  if (hint_due) {
+    if (app_.settings.toggle(key::kSlowHint)) {
+      slow_hint_light_ = app_.settings_path.empty() ? std::vector<ui::Recommendation>{}
+                                                    : ui::recommended::light_profile(app_.machine(), app_.settings);
+      slow_hint_until_ = now + kSlowHintSeconds * 1'000'000'000ull;
+      slow_hint_buttons_.show(!slow_hint_light_.empty(),
+                              slow_hint_forced_ && std::strstr(std::getenv("SD_SLOW_HINT"), "ask") != nullptr);
+      // For tests (SD_SLOW_HINT=SECONDS,focus): held for the keys at once,
+      // as after Escape.
+      if (slow_hint_forced_ && std::strstr(std::getenv("SD_SLOW_HINT"), "focus") != nullptr) {
+        menu_first_page_ = MenuPage::SlowHint;
+        menu_open_ = true;
+      }
+      log::writef(log::Level::Info, "game", "the hint that the game runs slowly is shown (%.1f frames a second); %zu "
+                  "lighter settings offered", frames, slow_hint_light_.size());
+    } else {
+      log::info("game", "the game runs slowly; its hint is turned off");
+    }
+  }
   // A computer too slow for the graphics as they are (ui::recommended::
   // StepDown, at kSlowFrames as above): only the seconds counted above, and
   // not the first ten of a run (the game and its pictures being set up),
@@ -3321,6 +3402,9 @@ bool GameScreen::run_menu() {
         end_ = GameEnd::Quit;
         return false;
       }
+      // The hint that the game runs slowly takes the keys, the buttons of a
+      // controller and the clicks.
+      if (menu_page_ == MenuPage::SlowHint && slow_hint_key(event)) continue;
       if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && !book_.waiting_for_input()) {
         if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
           // Escape goes back a page, and from the first closes the menu.
@@ -3350,6 +3434,9 @@ bool GameScreen::run_menu() {
     if (app_.settings.toggle(key::kHdText)) hd_text_.draw(app_.renderer, screens_);
     draw_menu();
     app_.gui.end_frame();
+    // A video clip goes on while the menu shows: its picture, with the menu.
+    clip_picture();
+    draw_clip(false);
     // --menu-page: each page's picture once the menu has settled (ImGui
     // lays out a window in its first frames); after the last, the end.
     if (menu_shot_ && !menu_shots_.empty() && ++menu_shot_frames_ == 4) {
@@ -3473,6 +3560,10 @@ void GameScreen::draw_menu() {
                                  ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground;
   if (menu_page_ == MenuPage::Main) {
     draw_main_menu(flags);
+    return;
+  }
+  if (menu_page_ == MenuPage::SlowHint) {
+    slow_hint_box(true);
     return;
   }
   // The other pages fade in as they open (they have windows in them, which
@@ -4337,6 +4428,11 @@ void GameScreen::draw_hd_text() {
 
 void GameScreen::draw_speed() {
   draw_psynergy_wheel();
+  clip_picture();
+  if (overlay_shown_) {
+    frame_log::Scope frame_log_scope(frame_log::kFilter);
+    draw_overlay();
+  }
   // A note at the foot of the window, in the program's own text (umlauts
   // too): the graphics lowered (count_rates()), or the settings set anew at
   // this start (App::settings_note).
@@ -4359,20 +4455,272 @@ void GameScreen::draw_speed() {
                               ImGuiCond_Always, ImVec2(0.5f, 1.0f));
       ImGui::SetNextWindowBgAlpha(0.85f);
       ImGui::PushStyleVar(ImGuiStyleVar_Alpha, shown);
-      ImGui::PushTextWrapPos(view->WorkSize.x * 0.8f);
+      ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(view->WorkSize.x * 0.9f, FLT_MAX));
       ImGui::Begin("##note", nullptr,
                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize |
                        ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
+      // Wrapped within the window's own width (the wrap is the window's: set
+      // after Begin).
+      ImGui::PushTextWrapPos(view->WorkSize.x * 0.8f);
       ImGui::TextUnformatted(note_.c_str());
-      ImGui::End();
       ImGui::PopTextWrapPos();
+      ImGui::End();
       ImGui::PopStyleVar();
       app_.gui.end_frame();
     }
   }
+  draw_slow_hint();
   const unsigned speed = speed_now();
-  if (speed <= 1 || overlay_shown_) return;
-  draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
+  if (speed > 1 && !overlay_shown_) draw_frame_overlay(app_.renderer, {">> " + std::to_string(speed) + "x"});
+  draw_clip(!menu_open_);
+}
+
+std::uint64_t GameScreen::game_ns(std::uint64_t frame) const {
+  return static_cast<std::uint64_t>(static_cast<double>(frame) * 1e9 *
+                                    static_cast<double>(platform::FrameClock::kCyclesPerFrame) /
+                                    static_cast<double>(platform::FrameClock::kCyclesPerSecond));
+}
+
+void GameScreen::toggle_clip() {
+  if (clip_.recording()) {
+    (void)clip_.stop(ClipRecorder::End::Asked);
+    return;
+  }
+  ClipRecorder::Start start;
+  start.folder = ClipRecorder::folder_of(app_.user_data);
+  start.high = app_.settings.choice(key::kClipQuality) == "high";
+  start.longest_ns = static_cast<std::uint64_t>(std::max(1, std::atoi(app_.settings.choice(key::kClipLongest).c_str()))) *
+                     60000000000ull;
+  start.game_clock = app_.options.unthrottled;
+  clip_.start(app_.renderer, start, game_ns(view_.frame));
+}
+
+// The window's picture as drawn, for the clip; --record's clip started at
+// its frame.
+void GameScreen::clip_picture() {
+  if (!app_.options.record.file.empty() && !record_started_ && view_.frame >= app_.options.record.from) {
+    record_started_ = true;
+    ClipRecorder::Start start;
+    start.file = app_.options.record.file;
+    start.high = app_.settings.choice(key::kClipQuality) == "high";
+    start.longest_ns = static_cast<std::uint64_t>(app_.options.record.seconds * 1e9);
+    start.game_clock = app_.options.unthrottled;
+    clip_.start(app_.renderer, start, game_ns(view_.frame));
+  }
+  const bool was = clip_.recording();
+  clip_.picture(app_.renderer, game_ns(view_.frame));
+  if (was && !clip_.recording() && record_started_ && !clip_.saved().empty()) record_status_ = Status{};
+}
+
+void GameScreen::draw_clip(bool toast) {
+  if (!clip_.recording() && !toast) return;
+  app_.gui.begin_frame();
+  clip_.draw(app_.window, toast, game_ns(view_.frame));
+  app_.gui.end_frame();
+}
+
+namespace {
+
+// A setting and its value as the settings book names them ("3D resolution:
+// 2x").
+std::string setting_and_value(const platform::Settings& settings, const std::string& k, const std::string& value) {
+  const platform::SettingDef* def = settings.find(k);
+  if (def == nullptr) return k + ": " + value;
+  std::string shown = value;
+  for (const platform::SettingChoice& c : def->choices)
+    if (c.value == value) shown = i18n::tr(c.label.c_str());
+  return std::string(i18n::tr(def->label.c_str())) + ": " + shown;
+}
+
+}  // namespace
+
+void GameScreen::draw_slow_hint() {
+  mouse_on_hint_.store(false);
+  if (slow_hint_until_ == 0) return;
+  const std::uint64_t now = SDL_GetTicksNS();
+  // While it asks, it stays.
+  if (now >= slow_hint_until_ && !slow_hint_buttons_.asking()) {
+    slow_hint_until_ = 0;
+    return;
+  }
+  if (menu_open_) return;
+  app_.gui.begin_frame();
+  slow_hint_box(false);
+  app_.gui.end_frame();
+  float mx = 0, my = 0;
+  SDL_GetMouseState(&mx, &my);
+  const SDL_FPoint at{mx, my};
+  mouse_on_hint_.store(SDL_GetMouseFocus() == app_.window && SDL_PointInRectFloat(&at, &slow_hint_box_));
+}
+
+void GameScreen::slow_hint_box(bool focused) {
+  using Button = ui::recommended::SlowHintButtons::Button;
+  const ImGuiViewport* view = ImGui::GetMainViewport();
+  const float em = ImGui::GetFontSize();
+  ImGui::SetNextWindowPos(ImVec2(view->WorkPos.x + view->WorkSize.x * 0.5f, view->WorkPos.y + 12), ImGuiCond_Always,
+                          ImVec2(0.5f, 0.0f));
+  ImGui::SetNextWindowBgAlpha(0.9f);
+  ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(std::min(view->WorkSize.x * 0.9f, em * 34), FLT_MAX));
+  ImGui::Begin("##slow hint", nullptr,
+               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_AlwaysAutoResize |
+                   ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
+  ImGui::PushTextWrapPos(std::min(view->WorkSize.x * 0.85f, em * 32));
+  const auto rect = [] { return SDL_FRect{ImGui::GetItemRectMin().x, ImGui::GetItemRectMin().y,
+                                          ImGui::GetItemRectSize().x, ImGui::GetItemRectSize().y}; };
+  // A button; the one with the focus (keys or a controller) lit and framed,
+  // as ImGui marks the focus elsewhere.
+  const auto button = [&](Button which, const char* label, SDL_FRect& where) {
+    const bool lit = focused && slow_hint_buttons_.focused() == which;
+    if (lit) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
+    ImGui::Button(label);
+    if (lit) {
+      ImGui::PopStyleColor();
+      const float pad = std::max(1.0f, em * 0.12f);
+      ImGui::GetWindowDrawList()->AddRect(ImVec2(ImGui::GetItemRectMin().x - pad, ImGui::GetItemRectMin().y - pad),
+                                          ImVec2(ImGui::GetItemRectMax().x + pad, ImGui::GetItemRectMax().y + pad),
+                                          ImGui::GetColorU32(ImGuiCol_NavCursor), ImGui::GetStyle().FrameRounding,
+                                          0, std::max(1.0f, em * 0.12f));
+    }
+    where = rect();
+  };
+  slow_hint_take_ = slow_hint_yes_ = slow_hint_no_ = slow_hint_close_ = SDL_FRect{};
+  if (!slow_hint_buttons_.asking()) {
+    ImGui::TextUnformatted(i18n::tr("Your PC cannot quite keep the game at full speed, so the music is stretched."));
+    for (const Button b : slow_hint_buttons_.buttons()) {
+      if (b != slow_hint_buttons_.buttons().front()) ImGui::SameLine();
+      if (b == Button::Take) button(b, i18n::tr("Use lighter settings"), slow_hint_take_);
+      else button(b, i18n::tr("Close"), slow_hint_close_);
+    }
+  } else {
+    std::string list;
+    for (const ui::Recommendation& r : slow_hint_light_)
+      list += (list.empty() ? "" : ", ") + setting_and_value(app_.settings, r.key, r.value);
+    ImGui::TextUnformatted(i18n::trf("Change these settings? {0}", {list}).c_str());
+    button(Button::Yes, i18n::tr("Yes"), slow_hint_yes_);
+    ImGui::SameLine();
+    button(Button::No, i18n::tr("No"), slow_hint_no_);
+  }
+  // How to reach the buttons without the mouse, and, held, how to use them:
+  // with a controller used last, its buttons as printed on it
+  // (input/pad_glyphs.h), else the keys.
+  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+  if (app_.gui.controller_last()) {
+    const input::PadStyle style = app_.gui.pad_style();
+    const float line = ImGui::GetTextLineHeight(), h = line * 1.15f;
+    const auto glyph_and = [&](const char* pad_button, const char* text, bool first) {
+      if (!first) ImGui::SameLine(0.0f, em);
+      const input::Glyph glyph = input::pad_glyph(pad_button, style);
+      const ImVec2 at = ImGui::GetCursorScreenPos();
+      const float w = menu::pad_glyph(ImGui::GetWindowDrawList(), ImVec2(at.x, at.y - (h - line) / 2), h, glyph);
+      ImGui::Dummy(ImVec2(w + em * 0.3f, line));
+      ImGui::SameLine(0.0f, 0.0f);
+      ImGui::TextUnformatted(text);
+    };
+    if (focused) {
+      glyph_and("dpleft", i18n::tr("Choose"), true);
+      glyph_and("a", i18n::tr("Confirm"), false);
+      glyph_and("b", i18n::tr("Close"), false);
+    } else {
+      glyph_and("guide", i18n::tr("Choose without the mouse"), true);
+    }
+  } else {
+    ImGui::TextUnformatted(focused ? i18n::tr("Arrows or d-pad: choose. Enter or A: confirm. Escape or B: close.")
+                                   : i18n::tr("Escape or the Guide button of a controller: choose without the mouse."));
+  }
+  ImGui::PopStyleColor();
+  slow_hint_box_ = SDL_FRect{ImGui::GetWindowPos().x, ImGui::GetWindowPos().y, ImGui::GetWindowSize().x,
+                             ImGui::GetWindowSize().y};
+  ImGui::PopTextWrapPos();
+  ImGui::End();
+}
+
+bool GameScreen::slow_hint_click(float x, float y) {
+  if (slow_hint_until_ == 0 || (menu_open_ && menu_page_ != MenuPage::SlowHint)) return false;
+  const SDL_FPoint at{x, y};
+  if (!SDL_PointInRectFloat(&at, &slow_hint_box_)) return false;
+  using Button = ui::recommended::SlowHintButtons::Button;
+  const auto on = [&](const SDL_FRect& r) { return r.w > 0 && SDL_PointInRectFloat(&at, &r); };
+  if (on(slow_hint_take_)) slow_hint_outcome(slow_hint_buttons_.press(Button::Take));
+  else if (on(slow_hint_yes_)) slow_hint_outcome(slow_hint_buttons_.press(Button::Yes));
+  else if (on(slow_hint_no_)) slow_hint_outcome(slow_hint_buttons_.press(Button::No));
+  else if (on(slow_hint_close_)) slow_hint_outcome(slow_hint_buttons_.press(Button::Close));
+  return true;
+}
+
+bool GameScreen::slow_hint_key(const SDL_Event& event) {
+  using HintKey = ui::recommended::SlowHintButtons::Key;
+  std::optional<HintKey> key;
+  switch (event.type) {
+    case SDL_EVENT_KEY_DOWN:
+      switch (event.key.scancode) {
+        case SDL_SCANCODE_LEFT: key = HintKey::Left; break;
+        case SDL_SCANCODE_RIGHT: key = HintKey::Right; break;
+        case SDL_SCANCODE_UP: key = HintKey::Up; break;
+        case SDL_SCANCODE_DOWN: key = HintKey::Down; break;
+        case SDL_SCANCODE_RETURN:
+        case SDL_SCANCODE_KP_ENTER:
+        case SDL_SCANCODE_SPACE:
+          if (!event.key.repeat) key = HintKey::Confirm;
+          break;
+        case SDL_SCANCODE_ESCAPE:
+        case SDL_SCANCODE_BACKSPACE:
+          if (!event.key.repeat) key = HintKey::Back;
+          break;
+        default: return false;
+      }
+      break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+      // As the pages of ImGui take a controller: the bottom face button
+      // confirms, the right one goes back; the Guide button, which held the
+      // hint, lets it go again.
+      switch (event.gbutton.button) {
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT: key = HintKey::Left; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: key = HintKey::Right; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_UP: key = HintKey::Up; break;
+        case SDL_GAMEPAD_BUTTON_DPAD_DOWN: key = HintKey::Down; break;
+        case SDL_GAMEPAD_BUTTON_SOUTH: key = HintKey::Confirm; break;
+        case SDL_GAMEPAD_BUTTON_EAST:
+        case SDL_GAMEPAD_BUTTON_GUIDE: key = HintKey::Back; break;
+        default: return false;
+      }
+      break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+      return event.button.button == SDL_BUTTON_LEFT && slow_hint_click(event.button.x, event.button.y);
+    default: return false;
+  }
+  if (key) slow_hint_outcome(slow_hint_buttons_.key(*key));
+  return true;
+}
+
+void GameScreen::slow_hint_outcome(ui::recommended::SlowHintButtons::Outcome outcome) {
+  using Outcome = ui::recommended::SlowHintButtons::Outcome;
+  if (outcome == Outcome::None || outcome == Outcome::Asking) return;
+  if (outcome == Outcome::Take) take_light_settings();
+  else log::info("game", "the hint that the game runs slowly: closed");
+  slow_hint_until_ = 0;
+  // Held for the keys: the game goes on.
+  if (menu_open_ && menu_page_ == MenuPage::SlowHint) menu_open_ = false;
+}
+
+void GameScreen::take_light_settings() {
+  std::vector<std::string> keys;
+  bool after_restart = false;
+  for (const ui::Recommendation& r : slow_hint_light_) {
+    if (Status status = app_.settings.set(r.key, r.value); !status) {
+      log::warning("settings", status.error().message);
+      continue;
+    }
+    log::info("settings", "light settings: " + r.key + " = " + r.value + " (" + r.why + ")");
+    keys.push_back(r.key);
+    if (const platform::SettingDef* def = app_.settings.find(r.key); def != nullptr && def->after_restart)
+      after_restart = true;
+  }
+  if (keys.empty()) return;
+  // Chosen by the player, who said yes: saved, and the game follows them.
+  app_.settings_changed(keys);
+  note_ = i18n::tr(after_restart ? "Lighter settings taken; the worker threads follow at the next start."
+                                 : "Lighter settings taken.");
+  note_until_ = SDL_GetTicksNS() + 6'000'000'000ull;
 }
 
 void GameScreen::draw_enemy_hp() {
@@ -4453,6 +4801,7 @@ void GameScreen::play_sound() {
   const std::vector<float>& mix = mixer_.mix();
   const unsigned speed = speed_now();
   if (speed <= 1) {
+    clip_.sound(mix, game_ns(frames_run_));
     audio_.play(mix);
     return;
   }
@@ -4462,6 +4811,7 @@ void GameScreen::play_sound() {
     fast.push_back(mix[i]);
     fast.push_back(mix[i + 1]);
   }
+  clip_.sound(fast, game_ns(frames_run_));
   audio_.play(fast);
 }
 
@@ -4475,6 +4825,64 @@ bool GameScreen::write_window(const std::filesystem::path& file) {
   if (!written) log::error("window", "cannot write " + utf8(file) + ": " + SDL_GetError());
   SDL_DestroySurface(surface);
   return written;
+}
+
+void GameScreen::save_screenshot() {
+  screenshot_asked_ = false;
+  if (app_.user_data.empty()) {
+    log::warning("window", "screenshot: there is no user data folder to write it to");
+    return;
+  }
+  // The window's picture as it is shown, without the notes and the debug
+  // overlay drawn after it.
+  SDL_Surface* surface = SDL_RenderReadPixels(app_.renderer, nullptr);
+  if (surface == nullptr) {
+    log::error("window", std::string("cannot read the window back: ") + SDL_GetError());
+    return;
+  }
+  SDL_Surface* rgba = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
+  SDL_DestroySurface(surface);
+  if (rgba == nullptr) {
+    log::error("window", std::string("cannot convert the window's picture: ") + SDL_GetError());
+    return;
+  }
+  const std::filesystem::path folder = ui::screenshot_folder(app_.user_data);
+  std::error_code error;
+  std::filesystem::create_directories(folder, error);
+  const std::time_t now = std::time(nullptr);
+  std::tm local{};
+#ifdef _WIN32
+  localtime_s(&local, &now);
+#else
+  localtime_r(&now, &local);
+#endif
+  std::filesystem::path file;
+  for (int number = 1;; ++number) {
+    const std::string name = ui::screenshot_file_name(local.tm_year + 1900, local.tm_mon + 1, local.tm_mday, local.tm_hour,
+                                                      local.tm_min, local.tm_sec, number);
+    file = folder / name;
+    if (!std::filesystem::exists(file, error)) break;
+  }
+  // The pixels as RGBA, opaque: the window's alpha says nothing.
+  std::vector<std::uint32_t> pixels(static_cast<std::size_t>(rgba->w) * static_cast<std::size_t>(rgba->h));
+  for (int y = 0; y < rgba->h; ++y)
+    std::memcpy(&pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba->w)],
+                static_cast<const std::uint8_t*>(rgba->pixels) + static_cast<std::size_t>(y) * static_cast<std::size_t>(rgba->pitch),
+                static_cast<std::size_t>(rgba->w) * 4);
+  for (std::uint32_t& p : pixels) {
+    std::uint8_t* bytes = reinterpret_cast<std::uint8_t*>(&p);
+    bytes[3] = 0xFF;
+  }
+  const bool ok = gfx::write_png(file, rgba->w, rgba->h, pixels.data()).ok();
+  SDL_DestroySurface(rgba);
+  if (!ok) {
+    log::error("window", "cannot write the screenshot " + utf8(file));
+    return;
+  }
+  log::info("window", "screenshot written to " + utf8(file));
+  // A short note at the window's foot (draw_speed()).
+  note_ = i18n::tr("Picture saved");
+  note_until_ = SDL_GetTicksNS() + 2'500'000'000ull;
 }
 
 void GameScreen::capture_this_frame() {

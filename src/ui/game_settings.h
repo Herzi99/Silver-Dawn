@@ -49,6 +49,7 @@ inline constexpr std::string_view k3DResolution = "graphics.resolution_3d";
 inline constexpr std::string_view kFineCoordinates = "graphics.fine_coordinates";
 inline constexpr std::string_view kPolygonRoom = "graphics.polygon_room";
 inline constexpr std::string_view kSmoothModels = "graphics.smooth_models";
+inline constexpr std::string_view kSmoothBackdrops = "graphics.smooth_backdrops";
 // (a new name: before, outlines were on unless turned off; at the high
 // resolutions they came out as broken black dashes around every figure)
 inline constexpr std::string_view kEdgeMarking = "graphics.outlines";
@@ -57,12 +58,19 @@ inline constexpr std::string_view kWidescreen = "graphics.widescreen";
 inline constexpr std::string_view kFrameRate = "graphics.frame_rate";
 inline constexpr std::string_view kWidescreenHud = "graphics.widescreen_hud";
 inline constexpr std::string_view kWorkerThreads = "graphics.worker_threads";
+// Whether the game tells, once a run, that the computer cannot keep it at
+// full speed, and offers the light settings (ui::recommended::SlowHint).
+inline constexpr std::string_view kSlowHint = "graphics.slow_hint";
 inline constexpr std::string_view kSound = "sound.enabled";
 inline constexpr std::string_view kVolume = "sound.volume";
 inline constexpr std::string_view kSoundQuality = "sound.quality";
 inline constexpr std::string_view kInterpolation = "sound.interpolation";
 inline constexpr std::string_view kReplaceMusic = "sound.music_pack";
 inline constexpr std::string_view kMusicVolume = "sound.music_volume";
+// Video clips (app/clip_recorder.h): Normal or High, and the longest a
+// clip runs, in minutes.
+inline constexpr std::string_view kClipQuality = "videos.quality";
+inline constexpr std::string_view kClipLongest = "videos.longest";
 inline constexpr std::string_view kPlayBuilt = "game.play_built";
 inline constexpr std::string_view kLanguage = "game.language";
 inline constexpr std::string_view kProgramLanguage = "game.program_language";
@@ -106,6 +114,11 @@ inline constexpr std::string_view kSetByProgram = "program.set_by_program";
 // Whether the note that the graphics were lowered was shown. Not in the
 // settings book.
 inline constexpr std::string_view kLoweredNoted = "program.lowered_noted";
+// Whether the launcher's page of first choices (window or full screen, the
+// quality) is still to be shown: "due" in a settings file made at this
+// start, "done" once chosen; empty (in a file of before) it is never shown.
+// Not in the settings book.
+inline constexpr std::string_view kFirstChoices = "program.first_choices";
 // The version the last run was (BD_VERSION): after an update, the launcher
 // shows once what is new since it (ui/whats_new.h).
 inline constexpr std::string_view kSeenVersion = "updates.seen_version";
@@ -133,6 +146,8 @@ inline constexpr std::string_view kSoundChapter = "Sound";
 // The chapter of what most players never need to change; it ends with the
 // debug keys. The game's menu may leave it out.
 inline constexpr std::string_view kAdvancedChapter = "Advanced";
+// The chapter of the video clips' settings, which ends with their folder.
+inline constexpr std::string_view kVideosChapter = "Videos";
 
 // Something the window does, bound like a DS button.
 enum class Hotkey {
@@ -141,11 +156,15 @@ enum class Hotkey {
   FullScreen,        // Full screen or a window (Alt+Enter too).
   TopScreenPicture,  // The top screen's picture in the corner, on or off.
   Scaling,           // Whole-number scaling or filling the window.
+  Screenshot,        // The picture shown now, as a PNG in the screenshots folder.
   // Fast forward: the game at its own speed, twice or three times as fast;
   // the speed stays until another is chosen.
   SpeedNormal,
   SpeedTwice,
   SpeedThrice,
+  // A video clip of the window and the game's sound: started, or ended and
+  // saved (app/clip_recorder.h).
+  RecordClip,
   // Debug (launcher, Debug page), each only while its setting is on.
   PauseFrame,    // Pause and step: hold the game after the current frame.
   StepFrame,     // While held: run exactly one frame.
@@ -175,12 +194,28 @@ std::vector<input::Binding> controller_bindings(const platform::Settings& settin
 // The key or controller button bound to a hotkey, as SDL names it; empty
 // for none.
 std::string hotkey_binding(const platform::Settings& settings, Hotkey hotkey, bool keyboard);
+
+// Where the Screenshot hotkey keeps its pictures: "screenshots" in the user
+// data folder.
+inline std::filesystem::path screenshot_folder(const std::filesystem::path& user_data) {
+  return user_data / "screenshots";
+}
+// The file name of a picture the Screenshot hotkey keeps, from the local date
+// and time it was taken ("Silver Dawn 2026-12-27 19-13-33.png"); `number`
+// above 1 for a second one in the same second ("... (2).png").
+std::string screenshot_file_name(int year, int month, int day, int hour, int minute, int second, int number = 1);
 // What the BottomScreenOnly hotkey sets, in order: to the touch screen
 // alone, remembering the arrangement before; or from it, back to that one.
 std::vector<std::pair<std::string, std::string>> bottom_screen_switch(const platform::Settings& settings);
 // The keys of the bindings (keyboard or controller) whose control is also
 // bound to another DS button.
 std::vector<std::string> bound_twice(const platform::Settings& settings, bool keyboard);
+// The key of the video clip, F8, was the debug key Capture this frame's
+// before clips came: a settings file of then has F8 for it and no key for
+// the clip. Capture this frame moves to its new default (F2), so that F8
+// records and no two controls share a key.
+// True if it changed something (then the file is to be saved).
+bool move_capture_frame_key(platform::Settings& settings);
 // Every binding back to its default; of the debug hotkeys only, or of the
 // rest only.
 void reset_controls(platform::Settings& settings, bool debug);

@@ -53,7 +53,25 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y clang lld llvm
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
           libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libgl-dev libdrm-dev libgbm-dev
-          libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev mesa-vulkan-drivers
+          libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev libvpx-dev libopus-dev mesa-vulkan-drivers
+      # The video clips' encoders, libvpx (VP9) and libopus (BSD-3-Clause),
+      # from vcpkg, built as static libraries with the static C runtime the
+      # package uses (Linux takes the distribution's, above). vcpkg's own
+      # builds are kept between runs.
+      - name: Cache vcpkg's builds of libvpx and libopus
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg-archives
+          key: vcpkg-libvpx-opus-x64-windows-static-v1
+      - name: Install libvpx and libopus
+        if: runner.os == 'Windows'
+        env:
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}/vcpkg-archives
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          "$VCPKG_INSTALLATION_ROOT/vcpkg" install libvpx:x64-windows-static opus:x64-windows-static
+          echo "BD_PREFIX=${VCPKG_INSTALLATION_ROOT//\\//}/installed/x64-windows-static" >> "$GITHUB_ENV"
       # A release run (asked for, on main) is published, so its build carries
       # its release label; the release job below derives the tag from the
       # same run number. Every other build is a dev build.
@@ -63,7 +81,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" = refs/heads/main ]; then
             build_id="pre.$GITHUB_RUN_NUMBER"
           fi
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBD_STATIC_RUNTIME=ON \
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBD_STATIC_RUNTIME=ON -DBD_VIDEO_CLIPS=ON \
+            ${BD_PREFIX:+-DCMAKE_PREFIX_PATH="$BD_PREFIX"} \
             -DBD_BUILD_ID="$build_id" -DBD_COMMIT="${GITHUB_SHA::7}"
       - name: Build
         run: cmake --build build --config Release
@@ -107,6 +126,7 @@ jobs:
           exe=""; if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
           expected=$( (printf '%s\n' LICENSE.txt README.txt "silver-dawn$exe" licenses/DearImGui.txt licenses/SDL3.txt \
             licenses/melonDS.txt licenses/MPLUS1p.txt licenses/SkyEmu.txt licenses/libogg.txt licenses/libvorbis.txt licenses/stb.txt \
+            licenses/libvpx.txt licenses/opus.txt \
             licenses/SilverDusk.txt; printf '%s\n' "$sd_files") | LC_ALL=C sort)
           actual=$(cd "$pkg" && find . -type f -not -path './builder/*' | sed 's|^[.]/||' | LC_ALL=C sort)
           if [ "$actual" != "$expected" ]; then
@@ -176,7 +196,7 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y clang lld llvm
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
           libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libgl-dev libdrm-dev libgbm-dev
-          libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev
+          libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev libvpx-dev libopus-dev
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBD_SANITIZE=ON -DBD_WERROR=ON
       - name: Build
@@ -196,7 +216,7 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y clang lld llvm
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
           libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libgl-dev libdrm-dev libgbm-dev
-          libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev
+          libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev libvpx-dev libopus-dev
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBD_SANITIZE_THREAD=ON -DBD_WERROR=ON
       - name: Build
@@ -218,7 +238,7 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && sudo apt-get update && sudo apt-get install -y clang lld llvm
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
           libwayland-dev libxkbcommon-dev wayland-protocols libegl-dev libgl-dev libdrm-dev libgbm-dev
-          libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev mesa-vulkan-drivers
+          libudev-dev libdbus-1-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libdecor-0-dev libvpx-dev libopus-dev mesa-vulkan-drivers
       - name: Configure
         run: >
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBD_WERROR=ON
@@ -275,6 +295,14 @@ jobs:
           python3 tools/release/release_notes.py --tag "v${version}-pre.${GITHUB_RUN_NUMBER}" \
             --repository "$GITHUB_REPOSITORY" --out release-notes.md
           cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+      # The release job's Discord message, made from these notes as it would
+      # be and checked, but not sent (a dry run: no webhook here).
+      - name: Dry run of the Discord message
+        run: |
+          version=$(sed -n 's/^project(SilverDawn VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          python3 tools/discord_note.py --notes release-notes.md --version "v${version}-pre.${GITHUB_RUN_NUMBER}" --repository "$GITHUB_REPOSITORY" \
+            --webhook-json > discord.json
+          python3 -c 'import json, sys; m = json.load(open("discord.json", encoding="utf-8")); c = m["content"]; assert 0 < len(c) <= 2000 and "/releases/tag/" in c, c; print(c)'
       - uses: actions/upload-artifact@v4
         with:
           name: release-notes
@@ -324,24 +352,8 @@ jobs:
         if: ${{ env.DISCORD_WEBHOOK_URL != '' }}
         env:
           TAG: ${{ steps.publish.outputs.tag }}
+        # The message is made from the release's notes (tools/discord_note.py):
+        # the version, a few points of what is new, the link.
         run: |
-          url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
-          python3 - "$url" > discord.json <<'PY'
-          import json, sys
-          url = sys.argv[1]
-          tag = url.rsplit("/", 1)[1]
-          print(json.dumps({
-              "username": "Silver Dawn",
-              "embeds": [{
-                  "title": f"Silver Dawn {tag} ist da",
-                  "url": url,
-                  "description": (
-                      "Golden Sun: Dark Dawn als natives PC-Spiel, mit Silver Dusk eingebaut.\n"
-                      "Herunterladen: silver-dawn-windows-x86_64.zip, entpacken, silver-dawn.exe starten "
-                      "und die eigene ROM ins Fenster ziehen.\n\n"
-                      "Golden Sun: Dark Dawn as a native PC game, with Silver Dusk built in."),
-                  "color": 0xC0C8D8,
-              }],
-          }))
-          PY
+          python3 tools/discord_note.py --notes release-notes.md --version "$TAG" --repository "$GITHUB_REPOSITORY" --webhook-json > discord.json
           curl -fsS -H "Content-Type: application/json" -d @discord.json "$DISCORD_WEBHOOK_URL"

@@ -85,6 +85,10 @@ class Settings {
   long long number(std::string_view key) const;
   const std::string& choice(std::string_view key) const;
   bool is_default(std::string_view key) const;
+  // Whether a value was set for the key (by the file read, or since), even
+  // one equal to the default: a file of an older version has none for a
+  // setting added since.
+  bool has_value(std::string_view key) const { return values_.find(key) != values_.end(); }
   // Whether a setting is shown now (SettingDef::shown_with).
   bool shown(const SettingDef& def) const { return def.shown_with.empty() || value(def.shown_with) != "off"; }
 

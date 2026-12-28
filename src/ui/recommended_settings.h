@@ -10,6 +10,7 @@
 // picture and graphics settings, after asking.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -34,7 +35,19 @@ struct Machine {
   // (debug::GpuDescription::device_type).
   std::string device_type;
   std::uint64_t vram_bytes = 0;
+  // A handheld PC (a Steam Deck, a ROG Ally, a Legion Go, an MSI Claw):
+  // its name (handheld_name()); empty for any other computer. The
+  // recommendations are then lighter (for_machine()).
+  std::string handheld;
 };
+
+// The handheld PC a computer is, from the system's product name and maker
+// as its firmware gives them (Linux: /sys/class/dmi/id/product_name and
+// sys_vendor; Windows: SystemProductName and SystemManufacturer under
+// HARDWARE\DESCRIPTION\System\BIOS): "Steam Deck", "ROG Ally", "ROG Ally X",
+// "Legion Go", "Legion Go 2", "Legion Go S" or "MSI Claw"; empty for any
+// other.
+std::string handheld_name(std::string_view product, std::string_view maker = {});
 
 struct Recommendation {
   std::string key, value;
@@ -47,7 +60,7 @@ namespace recommended {
 // at the next start (for the settings still as the program had them).
 // With Screen as the default frame rate (kScreenFrameRateByDefault), once
 // more: for the frame rate's new default.
-inline constexpr int kVersion = 4;
+inline constexpr int kVersion = 5;
 // The last version whose recommendations changed: from it on, a start of a
 // later version takes only what that version adds (below).
 inline constexpr int kRecommendationsVersion = 3;
@@ -61,10 +74,40 @@ inline constexpr int kResolution3dBackVersion = 4;
 // large at the right; not on a display too narrow for it), whatever was
 // chosen before; afterwards the player's choice stays.
 inline constexpr int kFullScreenColumnVersion = 3;
+// From this version on (Silver Dawn): a handheld PC takes its lighter
+// recommendations once, for the settings still as the program had them;
+// other computers nothing.
+inline constexpr int kHandheldVersion = 5;
 
 // The recommended value of each setting that has one, for this machine and
 // the settings as they are (the 3D drawing chosen, vsync).
 std::vector<Recommendation> for_machine(const Machine& machine, const platform::Settings& settings);
+
+// The light profile, for a computer that cannot keep the game at full speed
+// (SlowHint) and for handhelds: the 3D at 2x (1x with a graphics device that
+// is a program, or has less than 1 GB), no MSAA, the 3D at the game's own
+// frame rate, worker threads on. Only those that differ from the settings
+// as they are.
+std::vector<Recommendation> light_profile(const Machine& machine, const platform::Settings& settings);
+
+// The first start's choices (the launcher's page of them): how the game is
+// shown, and how fine its graphics are against how fast they are drawn.
+enum class Quality { Beautiful, Balanced, Fast };
+// What suits the machine: Fast on a handheld, on a graphics device that is
+// a program or has less than 1 GB; Balanced on an integrated one or one with
+// less than 2 GB; else Beautiful.
+Quality suggested_quality(const Machine& machine);
+// Full screen is suggested only on a handheld: never on a desktop.
+bool suggested_full_screen(const Machine& machine);
+// The quality's settings: Beautiful the recommendations (the 3D to fit the
+// window, MSAA and the frame rate as for_machine() has them); Balanced the
+// same with the 3D at most 3x, MSAA at most 2x and the frame rate Original;
+// Fast the light profile. Taken as the program's (StepDown may lower them).
+// Returns what changed.
+std::vector<Recommendation> apply_quality(platform::Settings& settings, const Machine& machine, Quality quality);
+// The page's choices taken: full screen or a window, then the quality.
+std::vector<Recommendation> apply_first_start(platform::Settings& settings, const Machine& machine, bool full_screen,
+                                              Quality quality);
 
 // At a start: whether the recommendations are due (key::kRecommended
 // below kVersion).
@@ -72,7 +115,10 @@ bool due(const platform::Settings& settings);
 // Takes the recommendations for the settings still as the program had them
 // (not overridden for this run), and records that they were taken. Returns
 // those it changed.
-std::vector<Recommendation> apply_at_start(platform::Settings& settings, const Machine& machine);
+// `fresh`: there was no settings file before this start; then a desktop
+// starts in a window (full screen only on a handheld), and the first
+// start's page asks.
+std::vector<Recommendation> apply_at_start(platform::Settings& settings, const Machine& machine, bool fresh = false);
 // The settings book's button: every picture and graphics setting back to
 // its default (but full screen, which F11 switches), then the
 // recommendations. Returns those that differ from the defaults.
@@ -125,6 +171,61 @@ class StepDown {
   double frames_before_ = 0, judged_frames_ = 0;
   int judged_seconds_ = 0;
   bool resolution_done_ = false;  // Lowering it did not help: left alone.
+};
+
+// The hint that the computer cannot keep the game at full speed (its sound
+// is stretched then): due once a run, when the game has run below
+// kSlowBelow frames a second on average over the last kWindowSeconds
+// seconds of normal play. Seconds that do not count (fast forward, the game
+// held or its menu open, loading) are left out; so is the first
+// kWarmUpSeconds of the run.
+class SlowHint {
+ public:
+  static constexpr double kSlowBelow = 57.0;
+  static constexpr int kWindowSeconds = 30;
+  static constexpr int kWarmUpSeconds = 60;
+
+  // A second of the run: the game's frames in it, and whether it counts.
+  // True the one time the hint is due.
+  bool second(double frames, bool counts);
+  bool given() const { return given_; }
+
+ private:
+  int run_seconds_ = 0;
+  std::vector<double> window_;  // The last counted seconds' frames, oldest first.
+  bool given_ = false;
+};
+
+// The hint's buttons, for the keys and a controller as well as the mouse:
+// first "Use lighter settings" (when there are any to offer) and "Close";
+// after the first, the question, "Yes" and "No". One of them has the focus:
+// left and right (or up and down) move it, Confirm presses it, Back is
+// "Close" or "No". A click presses the button clicked.
+class SlowHintButtons {
+ public:
+  enum class Button { Take, Close, Yes, No };
+  enum class Key { Left, Right, Up, Down, Confirm, Back };
+  enum class Outcome {
+    None,    // Nothing more than the focus moved.
+    Asking,  // The question is shown now.
+    Take,    // Yes: the lighter settings are taken.
+    Closed,  // Close or No: the hint is put away.
+  };
+
+  // Shown again, at its first step (with "Use lighter settings" if
+  // `can_take`), or at its question.
+  void show(bool can_take, bool asking = false);
+  bool asking() const { return asking_; }
+  // The buttons as they are drawn, left to right, and the one with the focus.
+  std::vector<Button> buttons() const;
+  Button focused() const;
+  Outcome key(Key key);
+  Outcome press(Button button);
+
+ private:
+  bool can_take_ = false;
+  bool asking_ = false;
+  std::size_t focus_ = 0;
 };
 
 }  // namespace recommended

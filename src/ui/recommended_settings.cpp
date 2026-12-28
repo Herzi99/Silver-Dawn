@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cctype>
 #include <cstdlib>
 #include <string_view>
 
@@ -74,7 +75,54 @@ std::string widest_within(double room) {
   return best;
 }
 
+// The light profile's values, before they are compared with the settings
+// (light_profile()); for a handheld, for_machine() takes them as they are.
+std::vector<Recommendation> light_values(const Machine& machine) {
+  const bool software_device = machine.device_type == "cpu" || machine.device_type == "virtual";
+  const bool small = machine.vram_bytes != 0 && machine.vram_bytes < (1ull << 30);
+  std::vector<Recommendation> out;
+  if (software_device || small)
+    out.push_back({std::string(key::k3DResolution), "1",
+                   software_device ? "light: the graphics device is a program on the processor"
+                                   : "light: a graphics device with less than 1 GB"});
+  else
+    out.push_back({std::string(key::k3DResolution), "2", "light: the 3D at twice the DS's resolution"});
+  out.push_back({std::string(key::kAntiAliasing), "off", "light: no MSAA"});
+  out.push_back({std::string(key::kFrameRate), "original", "light: the 3D at the game's own rate"});
+  out.push_back({std::string(key::kWorkerThreads), "auto", "light: the game and its pictures on threads of their own"});
+  return out;
+}
+
+void replace(std::vector<Recommendation>& out, Recommendation r) {
+  out.erase(std::remove_if(out.begin(), out.end(), [&](const Recommendation& o) { return o.key == r.key; }), out.end());
+  out.push_back(std::move(r));
+}
+
+std::string trimmed_lower(std::string_view text) {
+  std::string out;
+  // Without the spaces and the ends of lines around it.
+  std::size_t a = 0, b = text.size();
+  while (a < b && static_cast<unsigned char>(text[a]) <= ' ') ++a;
+  while (b > a && static_cast<unsigned char>(text[b - 1]) <= ' ') --b;
+  for (std::size_t i = a; i < b; ++i) out += static_cast<char>(std::tolower(static_cast<unsigned char>(text[i])));
+  return out;
+}
+
 }  // namespace
+
+std::vector<Recommendation> light_profile(const Machine& machine, const platform::Settings& settings) {
+  std::vector<Recommendation> out;
+  for (const Recommendation& r : light_values(machine)) {
+    const std::string now = settings.value(r.key);
+    if (now == r.value) continue;
+    // Never more than is in use: a lower 3D resolution chosen stays, and
+    // worker threads already on stay as they are.
+    if (r.key == key::k3DResolution && now != "auto" && std::atoi(now.c_str()) <= std::atoi(r.value.c_str())) continue;
+    if (r.key == key::kWorkerThreads && now != "off") continue;
+    out.push_back(r);
+  }
+  return out;
+}
 
 bool programs(const platform::Settings& settings, std::string_view k) {
   if (settings.overridden(k)) return false;
@@ -176,12 +224,21 @@ std::vector<Recommendation> for_machine(const Machine& machine, const platform::
                        software_device ? "the graphics device is a program on the processor" : "no vsync"});
     }
   }
+  if (!machine.handheld.empty()) {
+    // A handheld (Machine::handheld): the light profile, and full screen at
+    // the panel's own resolution.
+    for (Recommendation r : light_values(machine)) {
+      r.why = machine.handheld + ", " + r.why;
+      replace(out, std::move(r));
+    }
+    replace(out, {std::string(key::kFullscreen), "on", machine.handheld + ": full screen on its own panel"});
+  }
   return out;
 }
 
 bool due(const platform::Settings& settings) { return settings.number(key::kRecommended) < kVersion; }
 
-std::vector<Recommendation> apply_at_start(platform::Settings& settings, const Machine& machine) {
+std::vector<Recommendation> apply_at_start(platform::Settings& settings, const Machine& machine, bool fresh) {
   std::vector<Recommendation> changed;
   const long long was = settings.number(key::kRecommended);
   // A 3D resolution StepDown lowered (in the program's list, not the
@@ -199,6 +256,20 @@ std::vector<Recommendation> apply_at_start(platform::Settings& settings, const M
   // The recommendations themselves are as at the version before: nothing
   // else taken anew (a setting StepDown lowered stays lowered).
   if (was >= kRecommendationsVersion) {
+    // A handheld: its lighter recommendations, once, for the settings still
+    // as the program had them (kHandheldVersion).
+    if (was < kHandheldVersion && !machine.handheld.empty()) {
+      const std::vector<Recommendation> light = light_values(machine);
+      for (const Recommendation& r : for_machine(machine, settings)) {
+        const bool handheld_key = r.key == key::kFullscreen ||
+                                  std::any_of(light.begin(), light.end(), [&](const Recommendation& l) { return l.key == r.key; });
+        if (!handheld_key || !programs(settings, r.key) || settings.value(r.key) == r.value) continue;
+        if (settings.set(r.key, r.value).ok()) {
+          changed.push_back({r.key, r.value, r.why});
+          mark_set_by_program(settings, r.key);
+        }
+      }
+    }
     if (!settings.overridden(key::kRecommended)) (void)settings.set(key::kRecommended, std::to_string(kVersion));
     return changed;
   }
@@ -241,7 +312,10 @@ std::vector<Recommendation> apply_at_start(platform::Settings& settings, const M
                     changed.end());
       changed.push_back({std::string(k), std::string(value), why});
     };
-    once(key::kFullscreen, "on", "full screen for everybody, once");
+    // Not at the very first start on a desktop: the first start's page asks
+    // (a window is what it suggests there).
+    if (!fresh || !machine.handheld.empty()) once(key::kFullscreen, "on", "full screen for everybody, once");
+    else if (programs(settings, key::kFullscreen)) once(key::kFullscreen, "off", "a window at the first start on a desktop");
     // On a display too narrow for the column (4:3, 5:4), its own
     // recommendation stays.
     const bool narrow = machine.display_width > 0 && machine.display_height > 0 &&
@@ -257,7 +331,8 @@ std::vector<Recommendation> apply_all(platform::Settings& settings, const Machin
     if ((def.chapter == "Picture" || def.chapter == "Graphics") && def.key != key::kFullscreen) settings.reset(def.key);
   std::vector<Recommendation> changed;
   for (const Recommendation& r : for_machine(machine, settings)) {
-    if (settings.value(r.key) == r.value) continue;
+    // Full screen stays as it is (F11 switches it).
+    if (r.key == key::kFullscreen || settings.value(r.key) == r.value) continue;
     if (settings.set(r.key, r.value).ok()) {
       changed.push_back(r);
       mark_set_by_program(settings, r.key);
@@ -329,4 +404,151 @@ std::vector<Recommendation> StepDown::second(platform::Settings& settings, doubl
   return changed;
 }
 
+Quality suggested_quality(const Machine& machine) {
+  const bool software_device = machine.device_type == "cpu" || machine.device_type == "virtual";
+  if (!machine.handheld.empty() || software_device || !machine.graphics_hardware ||
+      (machine.vram_bytes != 0 && machine.vram_bytes < (1ull << 30)))
+    return Quality::Fast;
+  if (machine.device_type == "integrated" || (machine.vram_bytes != 0 && machine.vram_bytes < (2ull << 30)))
+    return Quality::Balanced;
+  return Quality::Beautiful;
+}
+
+bool suggested_full_screen(const Machine& machine) { return !machine.handheld.empty(); }
+
+std::vector<Recommendation> apply_quality(platform::Settings& settings, const Machine& machine, Quality quality) {
+  std::vector<Recommendation> want;
+  if (quality == Quality::Fast) {
+    want = light_values(machine);
+  } else {
+    // The recommendations of a computer that is no handheld: the costly
+    // ones as for_machine() has them, the 3D to fit the window.
+    Machine desktop = machine;
+    desktop.handheld.clear();
+    want.push_back({std::string(key::k3DResolution), "auto", "the 3D to fit the window"});
+    want.push_back({std::string(key::kWorkerThreads), "auto", "the game and its pictures on threads of their own"});
+    for (const Recommendation& r : for_machine(desktop, settings))
+      if (r.key == key::kAntiAliasing || r.key == key::kFrameRate) replace(want, r);
+    if (quality == Quality::Balanced) {
+      replace(want, {std::string(key::k3DResolution), "3", "balanced: the 3D at most 3x"});
+      for (Recommendation& r : want)
+        if (r.key == key::kAntiAliasing && (r.value == "msaa4" || r.value == "msaa8")) r = {r.key, "msaa2", "balanced: MSAA 2x"};
+      replace(want, {std::string(key::kFrameRate), "original", "balanced: the 3D at the game's own rate"});
+    }
+  }
+  std::vector<Recommendation> changed;
+  for (const Recommendation& r : want) {
+    if (settings.overridden(r.key) || settings.value(r.key) == r.value || !settings.set(r.key, r.value).ok()) continue;
+    mark_set_by_program(settings, r.key);
+    changed.push_back(r);
+  }
+  return changed;
+}
+
+std::vector<Recommendation> apply_first_start(platform::Settings& settings, const Machine& machine, bool full_screen,
+                                              Quality quality) {
+  std::vector<Recommendation> changed;
+  const std::string value = full_screen ? "on" : "off";
+  if (!settings.overridden(key::kFullscreen) && settings.value(key::kFullscreen) != value &&
+      settings.set(key::kFullscreen, value).ok())
+    changed.push_back({std::string(key::kFullscreen), value, "chosen at the first start"});
+  for (Recommendation& r : apply_quality(settings, machine, quality)) changed.push_back(std::move(r));
+  return changed;
+}
+
+bool SlowHint::second(double frames, bool counts) {
+  ++run_seconds_;
+  if (given_ || !counts || run_seconds_ <= kWarmUpSeconds) return false;
+  window_.push_back(frames);
+  if (window_.size() > static_cast<std::size_t>(kWindowSeconds)) window_.erase(window_.begin());
+  if (window_.size() < static_cast<std::size_t>(kWindowSeconds)) return false;
+  double sum = 0;
+  for (const double f : window_) sum += f;
+  if (sum / kWindowSeconds >= kSlowBelow) return false;
+  given_ = true;
+  return true;
+}
+
+void SlowHintButtons::show(bool can_take, bool asking) {
+  can_take_ = can_take;
+  asking_ = asking && can_take;
+  // The focus on the first: the lighter settings, or Yes.
+  focus_ = 0;
+}
+
+std::vector<SlowHintButtons::Button> SlowHintButtons::buttons() const {
+  if (asking_) return {Button::Yes, Button::No};
+  if (can_take_) return {Button::Take, Button::Close};
+  return {Button::Close};
+}
+
+SlowHintButtons::Button SlowHintButtons::focused() const {
+  const std::vector<Button> shown = buttons();
+  return shown[std::min(focus_, shown.size() - 1)];
+}
+
+SlowHintButtons::Outcome SlowHintButtons::key(Key key) {
+  const std::size_t count = buttons().size();
+  switch (key) {
+    // The buttons stand in a row: up and down move along it too, and the
+    // focus stops at its ends.
+    case Key::Left:
+    case Key::Up:
+      if (focus_ > 0) --focus_;
+      return Outcome::None;
+    case Key::Right:
+    case Key::Down:
+      if (focus_ + 1 < count) ++focus_;
+      return Outcome::None;
+    case Key::Confirm: return press(focused());
+    case Key::Back: return press(asking_ ? Button::No : Button::Close);
+  }
+  return Outcome::None;
+}
+
+SlowHintButtons::Outcome SlowHintButtons::press(Button button) {
+  switch (button) {
+    case Button::Take:
+      if (!can_take_ || asking_) return Outcome::None;
+      asking_ = true;
+      focus_ = 0;
+      return Outcome::Asking;
+    case Button::Yes:
+      if (!asking_) return Outcome::None;
+      asking_ = false;
+      return Outcome::Take;
+    case Button::No:
+    case Button::Close:
+      asking_ = false;
+      return Outcome::Closed;
+  }
+  return Outcome::None;
+}
+
 }  // namespace bd::ui::recommended
+
+namespace bd::ui {
+
+std::string handheld_name(std::string_view product_text, std::string_view maker_text) {
+  const std::string product = recommended::trimmed_lower(product_text), maker = recommended::trimmed_lower(maker_text);
+  const auto starts = [&](std::string_view prefix) { return product.rfind(prefix, 0) == 0; };
+  // Valve: the first Steam Deck (LCD) and the one with an OLED screen.
+  if (product == "jupiter" || product == "galileo") return "Steam Deck";
+  // ASUS: the ROG Ally (RC71L), the Ally X (RC72LA), the ROG Xbox Ally and
+  // Ally X (RC73...); the model is in the name ("ROG Ally RC71L_RC71L").
+  const auto has = [&](std::string_view part) { return product.find(part) != std::string::npos; };
+  if (has("rc72la")) return "ROG Ally X";
+  if (has("rc71l")) return "ROG Ally";
+  if (has("rc73")) return "ROG Xbox Ally";
+  // Lenovo names its machines by type: the Legion Go (83E1), the Legion Go 2
+  // (83N0, 83N1) and the Legion Go S (83L3, 83N6, 83Q2, 83Q3).
+  if (starts("83e1")) return "Legion Go";
+  if (starts("83n0") || starts("83n1")) return "Legion Go 2";
+  if (starts("83l3") || starts("83n6") || starts("83q2") || starts("83q3")) return "Legion Go S";
+  // MSI: "Claw A1M", "Claw 7 AI+ A2VM", "Claw 8 AI+ A2VM" and their kin.
+  if (starts("claw") && (maker.empty() || maker.find("micro-star") != std::string::npos || maker.find("msi") != std::string::npos))
+    return "MSI Claw";
+  return {};
+}
+
+}  // namespace bd::ui

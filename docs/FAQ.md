@@ -93,6 +93,11 @@ report it with the log: the log says how fast the sound played each minute.
 - **Tab** switches the two screens between side by side and stacked.
 - **F12** switches between whole-number scaling and filling the window.
 - **F10** changes the top screen's picture.
+- **F9** shows the touch screen alone, or goes back. **F4** keeps a screenshot.
+- **F8** records a video of the window with the game's sound; F8 again saves
+  it (a WebM file in the `videos` folder of the user data folder, which
+  Discord and browsers play). Settings, Videos sets its quality and its
+  longest length (5 minutes unless changed).
 - These keys can be changed in Settings, Controls.
 
 Settings, Picture, **The two screens** chooses the layout: a large touch
@@ -268,6 +273,12 @@ es mit dem Log: Das Log sagt, wie schnell der Ton in jeder Minute lief.
   übereinander.
 - **F12** wechselt zwischen ganzzahliger Skalierung und fensterfüllend.
 - **F10** ändert das Bild des oberen Bildschirms.
+- **F9** zeigt nur den Touchscreen oder geht zurück. **F4** macht ein Bildschirmfoto.
+- **F8** nimmt ein Video des Fensters mit dem Ton des Spiels auf; F8 noch
+  einmal speichert es (eine WebM-Datei im Ordner `videos` des
+  Benutzerdatenordners, die Discord und Browser abspielen). Einstellungen,
+  Videos legt die Qualität und die Höchstlänge fest (5 Minuten, wenn nicht
+  geändert).
 - Diese Tasten lassen sich unter Einstellungen, Steuerung ändern.
 
 Einstellungen, Bild, **Die zwei Bildschirme** wählt die Anordnung: großer

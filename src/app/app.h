@@ -45,6 +45,14 @@ struct Options {
   // Write the performance report here at the end (debug/perf_report.h).
   std::filesystem::path perf_report;
   std::filesystem::path record_sound;
+  // --record: a video clip of the window and the game's sound (app/
+  // clip_recorder.h) into this file, from this frame of the game on, for so
+  // many seconds (0: until the game ends); then the run ends.
+  struct Record {
+    std::filesystem::path file;
+    std::uint64_t from = 0;
+    double seconds = 0;
+  } record;
   // Write a hash of the emulated state at each frame's end here
   // (nds::Console::state_hash), a line a frame: for the Worker threads'
   // tests, that every thread count leaves the game as Off does.

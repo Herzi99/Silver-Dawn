@@ -1,7 +1,9 @@
 // Settings: values checked against their descriptions, the file, one-run
 // overrides; Silver Dawn's own settings; following the game builder.
 #include <algorithm>
+#include <cctype>
 #include <string>
+#include <vector>
 
 #include "core/i18n.h"
 #include "platform/settings.h"
@@ -158,7 +160,7 @@ TEST(game_settings_are_valid_and_shown_in_chapters) {
     CHECK(!def.label.empty() && !def.help.empty());
   }
   CHECK((s.chapters() ==
-         std::vector<std::string>{"Picture", "Graphics", "Sound", "Game", "Controls", "Program", "Advanced"}));
+         std::vector<std::string>{"Picture", "Graphics", "Sound", "Videos", "Game", "Controls", "Program", "Advanced"}));
   // Sharp pixels with smooth edges, the look of melonDS's display, by
   // default; 3D textures as on the DS.
   CHECK(bd::ui::screen_filter(s) == bd::gfx::ScreenFilter::SharpSmoothEdges &&
@@ -241,14 +243,23 @@ TEST(control_bindings_default_to_input_defaults) {
   CHECK(same(bd::ui::controller_bindings(s), bd::input::default_controller_bindings()));
   // Every DS button has a row, and no control is bound twice.
   // And the hotkeys: Bottom screen only, the top screen's picture, full
-  // screen, scaling, three speeds, five debug ones.
-  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 12);
+  // screen, scaling, a screenshot, three speeds, a video clip, five debug ones.
+  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 14);
+  CHECK(s.value("controls.keyboard.record_clip") == "F8" && s.value("controls.keyboard.bottom_screen_only") == "F9");
+  CHECK(s.value("controls.keyboard.debug_capture") == "F2");
   CHECK(s.value("controls.keyboard.full_screen") == "F11" && s.value("controls.keyboard.top_screen_picture") == "F10" &&
-        s.value("controls.keyboard.scaling") == "F12");
+        s.value("controls.keyboard.scaling") == "F12" && s.value("controls.keyboard.screenshot") == "F4");
+  CHECK(s.value("controls.controller.screenshot").empty());
   CHECK(bd::ui::bound_twice(s, true).empty() && bd::ui::bound_twice(s, false).empty());
   // The bindings are not settings of a chapter: the Controls page draws them.
   CHECK(s.find("controls.keyboard.a") != nullptr && s.find("controls.keyboard.a")->chapter.empty());
   CHECK(s.value("controls.keyboard.select") == "Right Shift" && s.value("controls.controller.up") == "dpup");
+}
+
+TEST(screenshots_are_named_by_their_date_and_time) {
+  CHECK(bd::ui::screenshot_file_name(2026, 12, 27, 9, 5, 3) == "Silver Dawn 2026-12-27 09-05-03.png");
+  CHECK(bd::ui::screenshot_file_name(2026, 1, 2, 23, 59, 59, 2) == "Silver Dawn 2026-01-02 23-59-59 (2).png");
+  CHECK(bd::ui::screenshot_folder("data") == std::filesystem::path("data") / "screenshots");
 }
 
 TEST(control_bindings_are_read_and_saved_in_the_settings_file) {
@@ -291,7 +302,7 @@ TEST(bottom_screen_only_is_an_arrangement_and_a_hotkey) {
   CHECK(bd::ui::hotkey_binding(s, Hotkey::BottomScreenOnly, false) == "rightstick");
   CHECK(bd::ui::hotkey_binding(s, Hotkey::None, true).empty());
   // A hotkey is not a DS button's binding.
-  for (const bd::input::Binding& b : bd::ui::keyboard_bindings(s)) CHECK(b.control != "F9");
+  for (const bd::input::Binding& b : bd::ui::keyboard_bindings(s)) CHECK(b.control != "F4" && b.control != "F8" && b.control != "F9");
   // From side by side to the touch screen alone, and back.
   CHECK(s.set(bd::ui::key::kArrangement, "side_by_side").ok());
   const auto apply = [&] {
@@ -444,4 +455,26 @@ TEST(worker_threads_stay_few_on_computers_with_many_processors) {
   for (unsigned cores : {8u, 24u, 62u, 64u, 65u, 128u, 256u, 1024u}) CHECK(bd::ui::worker_threads(s, cores) == 8);
   CHECK(s.from_text("graphics.worker_threads = 4\n").empty() && bd::ui::worker_threads(s, 128) == 4);
   CHECK(s.from_text("graphics.worker_threads = off\n").empty() && bd::ui::worker_threads(s, 128) == 1);
+}
+
+TEST(no_two_controls_share_a_default_key_or_button) {
+  // Every control's default, the hotkeys and the debug ones included: no
+  // key or controller button is the default of two of them, so that
+  // Settings, Controls shows none bound twice in a new settings file.
+  Settings s(bd::ui::game_setting_definitions());
+  for (const bool keyboard : {true, false}) {
+    std::vector<std::string> seen;
+    for (const bd::ui::Control& c : bd::ui::controls()) {
+      const std::string& key = keyboard ? c.keyboard_key : c.controller_key;
+      const bd::platform::SettingDef* def = s.find(key);
+      CHECK(def != nullptr);
+      if (def == nullptr || def->default_value.empty()) continue;
+      std::string lower = def->default_value;
+      for (char& ch : lower) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+      for (const std::string& other : seen) CHECK(other != lower);
+      seen.push_back(lower);
+    }
+    CHECK(seen.size() > 10);
+  }
+  CHECK(bd::ui::bound_twice(s, true).empty() && bd::ui::bound_twice(s, false).empty());
 }
