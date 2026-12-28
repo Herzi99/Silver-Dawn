@@ -35,6 +35,7 @@
 #include "app/game_screen.h"
 #include "app/hang_watch.h"
 #include "app/launcher.h"
+#include "app/message_dialog.h"
 #include "app/mod_install.h"
 #include "app/mod_update.h"
 #include "app/window_icon.h"
@@ -483,12 +484,12 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
   } else {
     rom = rom::Rom::open(source);
     if (!rom) {
-      complain(a.window, rom.error().message);
+      complain(a, rom.error().message);
       played.status = 1;
       return played;
     }
     if (auto status = rom::require_dark_dawn(rom.value().header()); !status) {
-      complain(a.window, status.error().message);
+      complain(a, status.error().message);
       played.status = 1;
       return played;
     }
@@ -499,7 +500,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
     loaded = nds::program_from_rom(rom.value());
   }
   if (!loaded) {
-    complain(a.window, loaded.error().message);
+    complain(a, loaded.error().message);
     played.status = 1;
     return played;
   }
@@ -618,14 +619,13 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
         log::info("game", "the save is kept in " + app::utf8(keeper->path()));
       } else {
         log::warning("game", status.error().message + "; nothing of this run will be saved");
-        complain(a.window, status.error().message + ".\n\nThe game starts without it, and nothing of this run "
-                           "will be saved. The file is left as it is.");
+        app::show_dialog(a, ui::save_unreadable_dialog(status.error().message));
       }
     } else {
       log::info("game", "no save is kept for this run");
     }
     if (auto status = console.direct_boot(); !status) {
-      complain(a.window, status.error().message);
+      complain(a, status.error().message);
       played.status = 1;
       return played;
     }
@@ -639,7 +639,7 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
       screen.emplace(a, console, can_go_back);
       std::string error;
       if (!screen->open(error)) {
-        complain(a.window, error);
+        complain(a, error);
         screen.reset();  // Before the console it holds.
         played.status = 1;
         return played;
@@ -774,10 +774,22 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
       if (!not_native.empty() && console.machine().has_translations())
         log::info("game", "the places not run natively are listed in " + app::utf8(not_native));
     }
+    // For tests (SD_TEST_GAME_STOP): the run ended at --frames taken as a stop
+    // at a place the game needed something not done yet, for its dialog.
+    if (result.reason == nds::StopReason::FrameLimit && std::getenv("SD_TEST_GAME_STOP") != nullptr) {
+      log::info("game", "the end of the frames is taken as a stop of the game, for a test");
+      result.reason = nds::StopReason::Unhandled;
+      result.address = console.machine().last_entered().load();  // Where the game's code was last.
+      result.detail = "A stop asked for by SD_TEST_GAME_STOP, for a test.";
+    }
     if (keeper) {
-      if (Status status = keeper->flush(); !status) {
+      Status status = keeper->flush();
+      // For tests (SD_TEST_SAVE_NOT_WRITTEN): as if the file could not be written.
+      if (status && std::getenv("SD_TEST_SAVE_NOT_WRITTEN") != nullptr)
+        status = Error{ErrorCode::Io, "cannot write the save file (SD_TEST_SAVE_NOT_WRITTEN, for a test)"};
+      if (!status) {
         log::warning("game", status.error().message);
-        complain(a.window, "The game's save could not be written: " + status.error().message);
+        app::show_dialog(a, ui::save_not_written_dialog(status.error().message), [&screen] { screen->draw_behind_dialog(); });
       }
       log::writef(log::Level::Info, "game", "the save file was written %" PRIu64 " times", keeper->writes());
     }
@@ -830,23 +842,26 @@ Played play(App& a, const std::filesystem::path& source, bool can_go_back) {
       log::writef(log::Level::Debug, "game", "BIOS call 0x%02" PRIX32 ": %" PRIu64 " times", number, count);
     reset = result.reason == nds::StopReason::Reset;
     if (reset) reset_parameter = console.bus().main_read(nds::Console::kResetParameter, 4);
+    // A stop of the game: said over its last picture, while the console that
+    // made it is still there.
+    if (result.reason == nds::StopReason::Unhandled || result.reason == nds::StopReason::Returned)
+      app::show_dialog(a,
+                       result.reason == nds::StopReason::Unhandled
+                           ? ui::game_stopped_dialog(result.address, result.detail, can_go_back)
+                           : ui::program_ended_dialog(can_go_back),
+                       [&screen] { screen->draw_behind_dialog(); });
     screen->detach();
     if (!reset || (a.options.frames != 0 && frames_shown >= a.options.frames)) break;
   }
   std::printf("%" PRIu64 " frames shown\n", frames_shown);
   played.end = screen->end() == app::GameEnd::Running ? app::GameEnd::Quit : screen->end();
   switch (result.reason) {
-    case nds::StopReason::Unhandled: {
-      char where[16];
-      std::snprintf(where, sizeof where, "0x%08" PRIX32, result.address);
-      complain(a.window, std::string("The game stopped at ") + where + ": it needed something Silver Dawn "
-                             "does not do yet.\n\n" + result.detail);
+    case nds::StopReason::Unhandled:
+      // Said in its dialog as the game stopped.
       played.status = 2;
       if (can_go_back) played.end = app::GameEnd::ToLauncher;
       break;
-    }
     case nds::StopReason::Returned:
-      complain(a.window, "The game's program ended.");
       played.status = 2;
       if (can_go_back) played.end = app::GameEnd::ToLauncher;
       break;
@@ -968,7 +983,7 @@ int run(CommandLine& cl, int argc, char** argv) {
     if (const char* name = SDL_GetRendererName(a.renderer); name != nullptr) a.report.renderer = name;
     std::string error;
     if (!a.gui.init(a.window, a.renderer, error)) {
-      complain(a.window, error);
+      complain(a, error);  // The system's box: ImGui did not start.
       status = 1;
     } else {
       std::filesystem::path source = cl.have_source ? cl.options.source : std::filesystem::path();

@@ -156,6 +156,9 @@ struct App {
 // Shows a message in a box, as well as logging it, since on Windows the
 // window program has no console to print to.
 void complain(SDL_Window* window, const std::string& message);
+// The same in the program's own dialog (app/message_dialog.h), in its window
+// where it has one, with an OK button.
+void complain(App& app, const std::string& message);
 
 // Fewer animations (ui/motion.h) from now on, when the setting Reduce
 // animations is on or the computer is set to show fewer.

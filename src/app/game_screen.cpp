@@ -3,6 +3,7 @@
 #include "app/frame_overlay.h"
 #include "app/system_info.h"
 #include "app/menu_widgets.h"
+#include "app/message_dialog.h"
 #include "app/tracker_look.h"
 #include "ui/motion.h"
 
@@ -644,6 +645,9 @@ void GameScreen::apply_settings(bool first) {
   if (first)
     if (const char* e = std::getenv("SD_CLICK_AT"))  // For tests: where those clicks are, in the window.
       std::sscanf(e, "%f,%f", &scripted_click_x_, &scripted_click_y_);
+  if (first)
+    if (const char* e = std::getenv("SD_UNSAVED_QUIT"))  // For tests: the window closed at this frame, unsaved.
+      test_unsaved_quit_ = std::strtoull(e, nullptr, 10);
   if (first)
     if (const char* e = std::getenv("SD_CAMERA"))  // For tests: tilt,turn,back.
       std::sscanf(e, "%lf,%lf,%lf", &camera_.tilt, &camera_.turn, &camera_.back);
@@ -1517,6 +1521,15 @@ bool GameScreen::handle_events() {
     practice_choice_loaded_ = false;
   }
   send_scripted_clicks();
+  if (test_unsaved_quit_ != 0 && !test_unsaved_quit_sent_ && view_.frame >= test_unsaved_quit_) {
+    // For tests (SD_UNSAVED_QUIT): the window is closed as if the game had
+    // not been saved for a while, which asks first.
+    test_unsaved_quit_sent_ = true;
+    log::info("game", "the window is closed with unsaved play, for a test");
+    SDL_Event quit{};
+    quit.type = SDL_EVENT_QUIT;
+    SDL_PushEvent(&quit);
+  }
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
     switch (event.type) {
@@ -3351,6 +3364,17 @@ bool GameScreen::run_menu() {
     }
     SDL_RenderPresent(app_.renderer);
     if (!vsync_) SDL_Delay(15);
+    // Quit or Back to the launcher clicked in the menu: asked first where
+    // the game was not saved for a while.
+    if (const int asked = std::exchange(leave_asked_, 0); asked != 0 && leave_anyway(asked == 1)) {
+      if (asked == 1) {
+        log::info("game", "back to the launcher");
+        end_ = GameEnd::ToLauncher;
+      } else {
+        log::info("game", "quit from the menu");
+        end_ = GameEnd::Quit;
+      }
+    }
     if (end_ != GameEnd::Running) return false;
   }
   log::info("game", "continued");
@@ -3614,14 +3638,10 @@ void GameScreen::draw_main_menu(ImGuiWindowFlags flags) {
       if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", i18n::tr("Opens the form for a problem report on GitHub, and the log folder.\n"
                                          "Attach the log; never the ROM, saves or other game files."));
-    } else if (pressed && leave_anyway(leave[i].what == 1)) {
-      if (leave[i].what == 1) {
-        log::info("game", "back to the launcher");
-        end_ = GameEnd::ToLauncher;
-      } else {
-        log::info("game", "quit from the menu");
-        end_ = GameEnd::Quit;
-      }
+    } else if (pressed) {
+      // Asked once this frame has ended: the warning about unsaved play is
+      // a dialog with ImGui frames of its own (leave_asked).
+      leave_asked_ = leave[i].what;
     }
   }
   menu::end_card(look);
@@ -4489,22 +4509,24 @@ void GameScreen::count_unsaved() {
 
 bool GameScreen::leave_anyway(bool to_launcher) {
   if (!app_.settings.toggle(key::kUnsavedWarning)) return true;
-  const std::uint64_t frames = unsaved_frames_.load();
+  std::uint64_t frames = unsaved_frames_.load();
+  if (test_unsaved_quit_ != 0 && view_.frame >= test_unsaved_quit_) frames = std::max(frames, 12 * kUnsavedFrames);
   if (frames < kUnsavedFrames) return true;
   const std::uint64_t minutes = frames / (60 * 60);
-  const std::string message = i18n::trf(
-      "The game was not saved in the last {0} minutes of play. What was done since is lost when the game ends.",
-      {std::to_string(minutes)});
-  const SDL_MessageBoxButtonData buttons[] = {
-      {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, i18n::tr("Play on")},
-      {0, 1, to_launcher ? i18n::tr("Back to the launcher") : i18n::tr("Quit")},
-  };
-  const SDL_MessageBoxData box{SDL_MESSAGEBOX_WARNING, app_.window, "Silver Dawn", message.c_str(),
-                               static_cast<int>(std::size(buttons)), buttons, nullptr};
-  int chosen = 0;
-  if (!SDL_ShowMessageBox(&box, &chosen)) return true;  // No box: as without the setting.
-  log::info("game", chosen == 1 ? "left with unsaved play" : "played on, not to lose unsaved play");
-  return chosen == 1;
+  // In the program's own dialog, over the game's picture, which waits.
+  const ui::DialogAnswer chosen =
+      show_dialog(app_, ui::unsaved_play_dialog(minutes, to_launcher), [this] { draw_behind_dialog(); });
+  const bool leave = chosen == ui::DialogAnswer::Leave;
+  log::info("game", leave ? "left with unsaved play" : "played on, not to lose unsaved play");
+  return leave;
+}
+
+void GameScreen::draw_behind_dialog() {
+  // The HD text is drawn in ImGui's frames of its own, which would take the
+  // dialog's clicks (as in the menu, run_menu).
+  hd_text_in_menu_ = true;
+  draw();
+  hd_text_in_menu_ = false;
 }
 
 void GameScreen::write_capture_row(const std::filesystem::path& file) {

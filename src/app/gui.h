@@ -34,6 +34,9 @@ class Gui {
   // The look of the game's menus (app/menu_skin.h): pages that show the
   // pictures drawn behind them, and the menus' colours. Or the program's own.
   void set_game_look(bool game_look);
+  bool game_look() const { return game_look_; }
+  // Whether init succeeded and shutdown has not come yet: ImGui can draw.
+  bool started() const { return started_; }
   // The game's font for all text from now on, or the program's own again
   // with null. Between frames only.
   void set_game_font(std::shared_ptr<const assets::Font> font);

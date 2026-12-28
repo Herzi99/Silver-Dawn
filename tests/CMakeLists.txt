@@ -41,6 +41,7 @@ add_executable(bd_tests
   test_sound_interpolation.cpp
   test_second_processor.cpp
   test_problem_report.cpp
+  test_message_dialog.cpp
   test_save_summary.cpp
   test_party_view.cpp
   test_update_check.cpp
