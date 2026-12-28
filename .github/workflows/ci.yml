@@ -126,6 +126,12 @@ jobs:
           "$py" "$pkg/builder/tools/gamebuilder/build_game.py" --help > /dev/null
           "$pkg/silver-dawn" --version
           "$pkg/silver-dawn" --game-key
+          # The key the program was built with is the one tools/ci/game_key.py
+          # makes (which src/runtime/earlier_game_keys.h is checked with), on
+          # Windows too, whose checkout ends its lines in CR LF.
+          key=$("$pkg/silver-dawn" --game-key | tr -d '\r')
+          made=$("$py" tools/ci/game_key.py | tr -d '\r')
+          if [ "$key" != "silver-dawn-game-key $made" ]; then echo "game key $key, but game_key.py makes $made"; exit 1; fi
           # The window must be able to open on the systems the package is for.
           drivers=$("$pkg/silver-dawn" --video-drivers)
           echo "$drivers"

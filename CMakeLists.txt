@@ -41,24 +41,41 @@ if(BD_COMMIT)
   string(APPEND BD_VERSION_STRING " (${BD_COMMIT})")
 endif()
 # What the built game (the game library, built on the player's computer from
-# their ROM) depends on: the files of the builder folder that go into it. A
-# game built with the same files works with this program, whatever its own
-# version; the launcher asks for a new build only when one of them changed.
-file(GLOB_RECURSE bd_game_inputs LIST_DIRECTORIES false
-     "${CMAKE_SOURCE_DIR}/tools/gamebuilder/*" "${CMAKE_SOURCE_DIR}/tools/translator/*")
-list(FILTER bd_game_inputs EXCLUDE REGEX "(/__pycache__/|\\.pyc$)")
+# their ROM) depends on: the translator's files and the runtime files that go
+# into it, and the builder's library revision (LIBRARY_REVISION in
+# tools/gamebuilder/build_game.py, raised when the way the library is
+# compiled changes). A game built with the same works with this program,
+# whatever its own version; the launcher asks for a new build only when one
+# of them changed. The builder's script itself (its steps, messages, how many
+# jobs run), the translator's README and the developers' helper scripts are
+# not part of it: changing them needs no new build. tools/ci/game_key.py
+# makes the same key, for the tests and for the keys of earlier releases
+# (src/runtime/earlier_game_keys.h).
+file(GLOB_RECURSE bd_game_inputs LIST_DIRECTORIES false "${CMAKE_SOURCE_DIR}/tools/translator/*")
+list(FILTER bd_game_inputs EXCLUDE REGEX "(/__pycache__/|\\.pyc$|/README\\.md$|/check_runtime_header\\.py$)")
 foreach(bd_file ds_cpu.h translated_table.h game_library.h game_library_glue.cpp)
   list(APPEND bd_game_inputs "${CMAKE_SOURCE_DIR}/src/runtime/${bd_file}")
 endforeach()
 list(SORT bd_game_inputs)
 set(bd_game_list "")
+# With the lines ended as in the repository (LF): a checkout on Windows, whose
+# lines end in CR LF, has the same key.
 foreach(bd_file IN LISTS bd_game_inputs)
-  file(SHA256 "${bd_file}" bd_file_hash)
+  file(READ "${bd_file}" bd_file_text)
+  string(REPLACE "\r\n" "\n" bd_file_text "${bd_file_text}")
+  string(SHA256 bd_file_hash "${bd_file_text}")
   file(RELATIVE_PATH bd_file_name "${CMAKE_SOURCE_DIR}" "${bd_file}")
   string(APPEND bd_game_list "${bd_file_name} ${bd_file_hash}\n")
 endforeach()
+file(STRINGS "${CMAKE_SOURCE_DIR}/tools/gamebuilder/build_game.py" bd_library_revision REGEX "^LIBRARY_REVISION = [0-9]+")
+if(NOT bd_library_revision)
+  message(FATAL_ERROR "tools/gamebuilder/build_game.py has no LIBRARY_REVISION = <number> line")
+endif()
+string(REGEX MATCH "[0-9]+" bd_library_revision "${bd_library_revision}")
+string(APPEND bd_game_list "library revision ${bd_library_revision}\n")
 string(SHA256 bd_game_hash "${bd_game_list}")
 string(SUBSTRING "${bd_game_hash}" 0 16 BD_GAME_KEY)
+list(APPEND bd_game_inputs "${CMAKE_SOURCE_DIR}/tools/gamebuilder/build_game.py")
 # A change to any of them configures again, for a new key.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${bd_game_inputs})
 configure_file(src/core/version.h.in ${CMAKE_BINARY_DIR}/generated/core/version.h @ONLY)

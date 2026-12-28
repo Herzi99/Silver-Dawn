@@ -45,7 +45,7 @@ struct Download {
 };
 std::optional<Download> python_download();
 
-// Where the game library is kept: game/bright-dawn-game.dll (or .so) in the
+// Where the game library is kept: game/silver-dawn-game.dll (or .so) in the
 // user data directory.
 std::filesystem::path game_library_path(const std::filesystem::path& user_data);
 
@@ -69,7 +69,7 @@ bool is_release_code(std::uint32_t code_id);
 // the release never share either. Empty for the release.
 std::string code_variant(std::uint32_t code_id);
 
-// The game library for this code: game/<id>/bright-dawn-game.dll when the
+// The game library for this code: game/<id>/silver-dawn-game.dll when the
 // code is changed and that file is there, else, for the European game, the
 // usual one (whose overlays' translations the runtime checks against the code
 // in memory, so it is still right, only less of it is native). The release's
@@ -84,7 +84,7 @@ std::filesystem::path game_library_path(const std::filesystem::path& user_data, 
 std::uint32_t release_code_of(std::string_view game_code);
 // The release's game library for a game code: the one a mod of that release
 // without a library of its own plays with (what it changed interpreted).
-// game/bright-dawn-game.dll for the European game, game/9bcb2552/ for the
+// game/silver-dawn-game.dll for the European game, game/9bcb2552/ for the
 // American (whose code counts as changed, so its library has always been
 // in a folder of its own). Empty for any other game.
 std::filesystem::path release_library_path(const std::filesystem::path& user_data, std::string_view game_code);
@@ -184,11 +184,19 @@ std::optional<std::uint32_t> code_before(const std::vector<KnownGame>& games, co
 // or removed. Returns how many were copied; `error` says what failed.
 std::size_t back_up_saves(const std::filesystem::path& user_data, const std::string& version, std::string& error);
 
+// The game libraries built before they were named silver-dawn-game:
+// game/bright-dawn-game.dll (.so), and the same in the folders of changed
+// codes and of the American release (game/<id>/), renamed to the name of now
+// where there is none of that name yet. Returns how many were renamed.
+std::size_t rename_old_game_libraries(const std::filesystem::path& user_data);
+
 // What the game folder (game/ in the user data folder) holds that is no
 // longer needed: in the folders of changed codes (game/<id>/) not in `keep`,
 // the game set up, its build log and a half-written library ("*.new"), and
 // the folder when nothing else is in it; anywhere, a half-written library;
-// and copies of the library of older versions (bright-dawn-game-*.dll).
+// and copies of the library of older versions (silver-dawn-game-*.dll, and
+// bright-dawn-game-*.dll of before the rename); a library of the old name
+// beside one of the name of now.
 // Only what the builder writes is listed: nothing else, never a save.
 std::vector<std::filesystem::path> stale_game_files(const std::filesystem::path& game_folder,
                                                     const std::vector<std::uint32_t>& keep);

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -7,6 +8,7 @@
 
 #include "app/build_tools.h"
 #include "nds/program.h"
+#include "earlier_game_keys.h"
 #include "game_library_host.h"
 #include "test.h"
 
@@ -333,4 +335,50 @@ TEST(build_tools_needs_a_new_setup_only_when_the_code_changed) {
   bd::nds::Program main_changed = program;
   main_changed.arm9.push_back(0);
   CHECK(bd::app::program_code_id(main_changed) != id);
+}
+
+// The libraries of before the rename are renamed at the start and used as
+// they are; one of the name of now is never replaced.
+TEST(build_tools_renames_the_game_libraries_of_before) {
+  TempDir dir;
+  CHECK(bd::app::rename_old_game_libraries(dir.path) == 0);
+  CHECK(bd::app::rename_old_game_libraries({}) == 0);
+  const std::string old = bd::runtime::GameLibrary::old_file_name();
+  const std::string now = bd::runtime::GameLibrary::file_name();
+  CHECK(old != now && now.starts_with("silver-dawn-game."));
+  fs::create_directories(dir.path / "game" / "9bcb2552");
+  fs::create_directories(dir.path / "game" / "fecd612b");
+  fs::create_directories(dir.path / "game" / "notacode");
+  write(dir.path / "game" / old, "eu");
+  write(dir.path / "game" / "9bcb2552" / old, "us");
+  write(dir.path / "game" / "fecd612b" / old, "mod old");
+  write(dir.path / "game" / "fecd612b" / now, "mod new");
+  write(dir.path / "game" / "notacode" / old, "other");
+  CHECK(bd::app::rename_old_game_libraries(dir.path) == 2);
+  CHECK(read(dir.path / "game" / now) == "eu" && !fs::exists(dir.path / "game" / old));
+  CHECK(read(bd::app::game_library_build_path(dir.path, bd::app::kAmericanReleaseCode)) == "us");
+  CHECK(read(dir.path / "game" / "fecd612b" / now) == "mod new");
+  CHECK(fs::exists(dir.path / "game" / "notacode" / old));
+  // The old one beside one of the name of now goes with the stale files.
+  const auto stale = bd::app::stale_game_files(dir.path / "game", {bd::app::kAmericanReleaseCode, 0xfecd612bu});
+  CHECK(std::find(stale.begin(), stale.end(), dir.path / "game" / "fecd612b" / old) != stale.end());
+  CHECK(std::find(stale.begin(), stale.end(), dir.path / "game" / "fecd612b" / now) == stale.end());
+  CHECK(bd::app::rename_old_game_libraries(dir.path) == 0);
+}
+
+// A library carries the key it was built for: this program's, or an earlier
+// release's key of the same files, is used; any other is built again.
+TEST(build_tools_uses_the_games_built_for_earlier_keys_of_the_same_files) {
+  using bd::runtime::game_key_accepted;
+  CHECK(game_key_accepted("0123456789abcdef", "0123456789abcdef"));
+  CHECK(!game_key_accepted("0123456789abcdef", "fedcba9876543210"));
+  CHECK(!game_key_accepted("", "fedcba9876543210"));
+  for (const bd::runtime::EarlierGameKey& earlier : bd::runtime::kEarlierGameKeys) {
+    CHECK(game_key_accepted(earlier.key, earlier.same_as));
+    // Once the translator changes, the key of now is another: built again.
+    CHECK(!game_key_accepted(earlier.key, "0000000000000000"));
+  }
+  // pre.469's Windows and Linux libraries, with this program's files as they are.
+  CHECK(game_key_accepted("ebe15eed27a9b101", "46ae8bbdb4b81faa"));
+  CHECK(game_key_accepted("ac931b6412eecc5e", "46ae8bbdb4b81faa"));
 }

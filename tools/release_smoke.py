@@ -75,8 +75,13 @@ def run(binary: str, rom: str, save: str, user_data: str | None, out: str, frame
         os.makedirs(target, exist_ok=True)
         if os.path.isdir(source):
             for name in os.listdir(source):
-                if name.startswith("bright-dawn-game"):
-                    os.symlink(os.path.join(source, name), os.path.join(target, name))
+                # The library by its name of now, or of before (which the
+                # program renames at its start).
+                if name.startswith(("silver-dawn-game", "bright-dawn-game")):
+                    shown = "silver-dawn-game" + name[len("silver-dawn-game"):] if name.startswith("silver") \
+                        else "silver-dawn-game" + name[len("bright-dawn-game"):]
+                    if not os.path.lexists(os.path.join(target, shown)):
+                        os.symlink(os.path.join(source, name), os.path.join(target, shown))
     shutil.copy(save, os.path.join(data, "saves", SAVE_NAMES.get(code, "BO5P.sav")))
     if settings:
         shutil.copy(settings, os.path.join(data, "settings.txt"))

@@ -1,5 +1,7 @@
 #include "game_library_host.h"
 
+#include "earlier_game_keys.h"
+
 #include <cstddef>
 
 #if defined(_WIN32)
@@ -51,17 +53,27 @@ std::string check_game_library(const BdGameLibrary* library, const std::string& 
     return "it was compiled with another layout of the processor model";
   if (library->table == nullptr) return "it has no table of translated functions";
   const std::string built_for = library->built_for != nullptr ? library->built_for : "";
-  if (!version.empty() && built_for != version)
+  // The key of this program, or an earlier one of the same files (an
+  // update that changed nothing the library is made from keeps it).
+  if (!version.empty() && !game_key_accepted(built_for, version))
     return "it was built for " + (built_for.empty() ? std::string("(unknown)") : built_for) + ", not " + version +
            " (build the game again)";
   return "";
 }
 
-const char* GameLibrary::file_name() {
+const char* GameLibrary::old_file_name() {
 #if defined(_WIN32)
   return "bright-dawn-game.dll";
 #else
   return "bright-dawn-game.so";
+#endif
+}
+
+const char* GameLibrary::file_name() {
+#if defined(_WIN32)
+  return "silver-dawn-game.dll";
+#else
+  return "silver-dawn-game.so";
 #endif
 }
 

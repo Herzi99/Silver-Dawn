@@ -22,7 +22,7 @@ Steps, each announced as "== N/5. <name>":
      (by bdtool extract --code-only, or --extract-code) from DIR.
   3. Translating it to C++ (tools/translator/translate_game.py).
   4. Compiling it, a file at a time, --jobs at once (at most 32).
-  5. Linking the game library: one file, by default bright-dawn-game.dll (or
+  5. Linking the game library: one file, by default silver-dawn-game.dll (or
      .so) in the "game" folder of Silver Dawn's per-user data directory.
 
 Everything else happens in a temporary folder that is removed afterwards,
@@ -95,7 +95,15 @@ ZIG_WHEELS = {
 
 LEAST_FREE_SPACE = 2 * 1024 ** 3
 WINDOWS = os.name == "nt"
-LIBRARY_NAME = "bright-dawn-game.dll" if WINDOWS else "bright-dawn-game.so"
+LIBRARY_NAME = "silver-dawn-game.dll" if WINDOWS else "silver-dawn-game.so"
+
+# The way the game library is compiled (the compiler's flags, the glue, how
+# the translated files are put together): raised by one whenever a change to
+# this script would make a library other than before. It is part of the game
+# key (CMakeLists.txt, BD_GAME_KEY), and the rest of this script is not, so
+# that an update that changes only the builder's steps, messages or jobs
+# keeps the games players have built.
+LIBRARY_REVISION = 1
 
 # The most jobs run at once, in the translation and the compiling, however
 # many processors the computer has. Python's process pool on Windows cannot
@@ -445,9 +453,11 @@ def main(argv: list) -> int:
         # --game-key): the program uses a built game only with the same key,
         # so that a new program needs no new build while they are the same.
         key_line = output_of([program, "--game-key"], "asking the program its game key").strip().splitlines()
-        if not key_line or not key_line[0].startswith("bright-dawn-game-key "):
+        prefix = next((p for p in ("silver-dawn-game-key ", "bright-dawn-game-key ")
+                       if key_line and key_line[0].startswith(p)), None)
+        if prefix is None:
             raise BuildError(f"{program} did not name its game key")
-        version = key_line[0][len("bright-dawn-game-key "):]
+        version = key_line[0][len(prefix):]
         if not version or '"' in version or "\\" in version:
             raise BuildError(f"the program's game key cannot be used: {version}")
         OUT.say(f"For game key {version}")
