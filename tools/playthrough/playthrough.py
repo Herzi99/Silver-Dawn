@@ -55,6 +55,9 @@ FIRST_FRAME = 1300
 # American release has its own code and so its own name (app/build_tools.h).
 SAVE_NAMES = {"BO5P": ["BO5P.sav"], "BO5E": ["BO5E-9bcb2552.sav", "BO5E.sav"]}
 LIBRARY_DIRS = {"BO5P": "", "BO5E": "9bcb2552"}
+# The game library's file names: silver-dawn-game from v0.1.0-pre.470 on,
+# bright-dawn-game before (the program renames an old one at its start).
+LIBRARY_NAMES = ("silver-dawn-game", "bright-dawn-game")
 
 # The program's sound recording: 48,000 samples a second, the game's frames
 # at the console's rate.
@@ -186,7 +189,7 @@ def grey(path: str):
         from PIL import Image  # noqa: PLC0415
     except ImportError:
         return None
-    if not os.path.isfile(path):
+    if not path or not os.path.isfile(path):
         return None
     return Image.open(path).convert("L").resize((64, 96))
 
@@ -247,7 +250,7 @@ def run_program(args, code: str, save: str, frames: int, extra: list[str], out: 
         source = os.path.join(args.user_data, "game", library)
         if os.path.isdir(source):
             for name in os.listdir(source):
-                if name.startswith("bright-dawn-game"):
+                if name.startswith(LIBRARY_NAMES):
                     os.symlink(os.path.realpath(os.path.join(source, name)), os.path.join(target, name))
     for name in SAVE_NAMES.get(code, ["BO5P.sav"]):
         with open(save, "rb") as f, open(os.path.join(data, "saves", name), "wb") as g:
@@ -255,7 +258,7 @@ def run_program(args, code: str, save: str, frames: int, extra: list[str], out: 
     if args.settings:
         shutil.copy(args.settings, os.path.join(data, "settings.txt"))
     command = [args.binary, "--unthrottled", "--threads", "off", "--log-level", "debug", "--frames", str(frames),
-               "--windowed", "--window-size", "256x384", "--capture", out + ".bmp"]
+               "--window-size", "256x384", "--capture", out + ".bmp"]
     for hold in BOOT:
         command += ["--hold", hold]
     command += extra + [args.rom]

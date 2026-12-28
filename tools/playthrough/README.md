@@ -17,7 +17,9 @@ pictures of the game's screen and its sound.
 
 The game libraries come from `--user-data` (default
 `~/.local/share/silver-dawn`): `game/` for the European release,
-`game/9bcb2552/` for the American, as the launcher builds them.
+`game/9bcb2552/` for the American, as the launcher builds them
+(`silver-dawn-game.so`, or `bright-dawn-game.so` of releases before
+v0.1.0-pre.470).
 
 ## The steps file
 
@@ -62,3 +64,28 @@ a contact sheet of the step's pictures.
 
 Exit status: 0 when every step passed, 1 when one failed, 2 for wrong
 arguments.
+
+## Stations: a run through the whole game
+
+`stations.py` holds the stations of a test run through the game, in the
+game's order (the inventor's shop, the world map, Ouroboros, the alchemy
+forge, the cloud path, ...): each a place (its area number) and the steps
+played there. Load (party, HUD, the Psynergy wheel), quick heal, a cast from
+the Psynergy wheel, the status and the menu, a walk (through a door or an
+exit where the station has one), a battle where the place has enemies
+(Attack, Psynergy, Djinn, until it is won), save, and load that save again.
+
+    tools/playthrough/stations.py write steps/
+    tools/playthrough/stations.py run --list my-stations.txt \
+        --binary build/silver-dawn --rom-eu BO5P.nds --rom-us BO5E.nds \
+        --settings settings.txt --out stations-1
+
+The list is your own file (keep it, and the saves, out of the repository):
+a line a station, its name, the save made there and a label for the table:
+
+    tueftler    /path/to/saves/inventors-shop.sav
+    ouroboros   /path/to/saves/ouroboros.sav   ouroboros-late
+
+Every station is played with both ROMs from the same save, one run after
+the other; `table.md` in the output folder has PASS and FAIL a station,
+release and step, and each run's folder its report and pictures.
