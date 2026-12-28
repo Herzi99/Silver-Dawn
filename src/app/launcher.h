@@ -215,7 +215,8 @@ class Launcher {
   void draw_play(LauncherChoice& choice, bool& done);
   // The line with a bar while the game is set up or a mod adapted; false
   // when neither is going on and nothing came of it to say.
-  bool draw_status();
+  // `card_drawn`: the setup's card is already on the page, above.
+  bool draw_status(bool card_drawn = false);
   // The card of the setup, on the Play page and on the first start's page:
   // why it is set up, its bar, step, time and Stop while it runs, what came
   // of it, what is missing, and the log behind Details.

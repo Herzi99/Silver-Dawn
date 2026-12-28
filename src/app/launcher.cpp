@@ -1301,6 +1301,10 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
     hint_ = i18n::tr(save_ ? "Your saved game, as the game's own list of saves shows it."
                            : "Your saved game shows here once the game has saved.");
 
+  // While the game is set up, or has to be, that comes first: its card,
+  // right under the save, where its bar is seen without scrolling.
+  const bool setup_first = building() || (setup_wanted() && !rebuilding());
+  if (setup_first) draw_setup_card();
   // The game chosen: the original or a mod, and the ways to another.
   menu::begin_card(look(), menu::Card::Blue);
   menu::title(look(), "Chosen game");
@@ -1357,7 +1361,7 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
   if (!patch_result_.empty()) menu::result(look(), !patch_failed_, patch_result_);
   draw_patch_rom_button();
   if (!save_result_.empty()) menu::result(look(), !save_failed_, save_result_);
-  draw_status();
+  draw_status(setup_first);
   ImGui::EndChild();
 
   // The Play button at the bottom right, and how the settings are reached;
@@ -1496,7 +1500,7 @@ void Launcher::draw_update_card() {
   ImGui::PopID();
 }
 
-bool Launcher::draw_status() {
+bool Launcher::draw_status(bool card_drawn) {
   const float em = ImGui::GetFontSize();
   const bool adapting = rebuilding();
   // The setup's card while it runs, and while the game still has to be set
@@ -1505,7 +1509,7 @@ bool Launcher::draw_status() {
   const bool told = !build_result_.empty();
   if (!setup_card && !adapting && !told && rebuild_result_.empty()) return false;
   if (setup_card) {
-    draw_setup_card();
+    if (!card_drawn) draw_setup_card();
   } else if (told) {
     // Done: Play can be pressed now. Or Translate the mod fully failed, and
     // the mod still plays with the release's library.
