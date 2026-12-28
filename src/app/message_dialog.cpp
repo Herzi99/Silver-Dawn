@@ -107,7 +107,15 @@ DialogAnswer draw(const menu::Look& look, const Dialog& dialog, DialogAnswer for
   const float width = std::min(view->Size.x * 0.86f, std::max(em * 30, row + padding.x * 2 + em * 0.5f));
   ImGui::SetNextWindowPos(view->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0), ImVec2(width, view->Size.y * 0.92f));
-  ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0.04f, 0.06f, 0.11f, 0.6f));
+  // A scrollbar only where what it holds did not fit the last picture (a
+  // very small window): ImGui would otherwise keep the one it gives the
+  // first picture, before the card's height is known.
+  const ImGuiWindow* last = ImGui::FindWindowByName(kPopup);
+  const bool fits = last != nullptr && last->ContentSize.y + padding.y * 2 <= view->Size.y * 0.92f;
+  // What is behind dimmed, as behind the game's menu.
+  ImGui::GetBackgroundDrawList()->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y),
+                                                IM_COL32(10, 15, 28, static_cast<int>(165 * menu::appear("message dim"))));
+  ImGui::PushStyleColor(ImGuiCol_ModalWindowDimBg, ImVec4(0, 0, 0, 0));
   ImGui::PushStyleColor(ImGuiCol_PopupBg, menu::colour::kPaper);
   ImGui::PushStyleColor(ImGuiCol_Border, menu::colour::kPaperEdge);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, padding);
@@ -115,7 +123,8 @@ DialogAnswer draw(const menu::Look& look, const Dialog& dialog, DialogAnswer for
   ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, std::max(2.0f, std::floor(em / 6)));
   const bool open = menu::begin_popup_modal(kPopup, nullptr,
                                            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
-                                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings);
+                                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
+                                               (fits ? ImGuiWindowFlags_NoScrollbar : 0));
   ImGui::PopStyleVar(3);
   ImGui::PopStyleColor(3);
   if (!open) return forced;
