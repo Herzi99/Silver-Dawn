@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Collect known entries for the translator from Silver Dawn's not-native logs.
 
-Usage: harvest_entries.py --eu-code DIR --us-code DIR [--write] LOG...
+Usage: harvest_entries.py --eu-code DIR --us-code DIR [--release BO5P|BO5E]
+                          [--least N] [--write] [BO5P:|BO5E:]LOG...
 
 Each log (not-native-*.log, next to Silver Dawn's other logs) lists the places
 a run entered the interpreter. A place where "no translated code starts here"
 is an entry the translator could not find by itself: the game was seen to jump
-there. The log says which release ran (its first line); the same code is
+there. Which release ran is given before the log's name (BO5E:LOG), with
+--release, or by the log itself if it names the game code; the same code is
 looked for in the other release (release_match.py), so that each entry goes
 into tools/translator/known_entries.txt for both. --eu-code and --us-code are
 the program code of both ROMs, as `silver-dawn --extract-code ROM DIR` writes
@@ -57,6 +59,8 @@ def main(argv):
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--release", choices=("BO5P", "BO5E"),
                         help="the release of the logs, when they do not name it")
+    parser.add_argument("--least", type=int, default=0,
+                        help="leave out places where fewer instructions were interpreted")
     parser.add_argument("logs", nargs="+")
     args = parser.parse_args(argv)
     code = {"BO5P": release_match.Code(args.eu_code), "BO5E": release_match.Code(args.us_code)}
@@ -64,12 +68,17 @@ def main(argv):
         if code[release].release != release:
             print(f"error: {folder} is not the code of {release}", file=sys.stderr)
             return 1
-    found = {}
+    found, names = {}, []
     for path in args.logs:
-        release = release_of(path) or args.release
+        given, sep, rest = path.partition(":")
+        if sep and given in PROTECTED:
+            release, path = given, rest
+        else:
+            release = release_of(path) or args.release
         if release is None:
             print(f"error: {path} does not say which release ran; give --release", file=sys.stderr)
             return 1
+        names.append(f"{release} {os.path.basename(path)}")
         have = known(release)
         low, high = PROTECTED[release]
         for line in open(path, encoding='utf-8', errors='replace'):
@@ -84,26 +93,38 @@ def main(argv):
             n = int(m.group(4)) + found.get(key, (0, ''))[0]
             found[key] = (n, m.group(5))
     rows = sorted(found.items(), key=lambda kv: -kv[1][0])
-    lines, seen = [], set()
+    lines, added = [], set()
     for (release, addr, thumb), (n, mem) in rows:
+        if n < args.least or (release, addr, thumb) in added:
+            continue
         european = release == "BO5P"
         other = "BO5E" if european else "BO5P"
         made = release_match.entry_lines(addr, thumb, release_match.Matcher(code[release], code[other]),
                                          release_match.Matcher(code[other], code[release]), european)
-        made = [line for line in made if line not in seen]
-        seen.update(made)
         where = f'{release} {addr:#010x} {"thumb" if thumb else "arm"}  # {n} instructions interpreted ({mem})'
         if not made:
             print(f'{where}: not found in the {other} release, left out')
             continue
-        print(where)
+        # The other release's logs name the same places: each is written once.
+        new = []
         for line in made:
+            words = line.split()
+            pair = (("BO5P", int(words[0], 16), thumb), ("BO5E", int(words[1], 16), thumb))
+            if pair[0] in added and pair[1] in added:
+                continue
+            added.update(pair)
+            new.append(line)
+        if not new:
+            continue
+        print(where)
+        for line in new:
             print(f'  {line}')
-        lines += [f'{line}  # {n} instructions interpreted' for line in made]
+        lines += [f'{line}  # {n} instructions interpreted' for line in new]
     if args.write and lines:
         with open(SEEDS, 'a', encoding='utf-8', newline='\n') as fp:
-            fp.write(f'# from {", ".join(os.path.basename(p) for p in args.logs)}\n')
+            fp.write(f'# from {", ".join(names)}\n')
             fp.write("".join(line + "\n" for line in lines))
+    sys.stdout.flush()
     print(f'{len(lines)} new lines' + (' written' if args.write and lines else ''), file=sys.stderr)
     return 0
 
