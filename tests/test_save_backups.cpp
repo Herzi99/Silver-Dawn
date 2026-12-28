@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 #include "nds/save_backups.h"
 #include "nds/save_keeper.h"
@@ -144,4 +145,29 @@ TEST(save_keeper_keeps_a_backup_before_each_write) {
     CHECK(static_cast<std::uint8_t>(read(backups.front().file)[0]) == 1);
   }
   CHECK(!bd::nds::save_in_use(path));  // The run is over.
+}
+
+// A mod that changes only data has a save of its own, <game code>-mod-<id>.sav
+// (app::game_save_file_name): its backups are its own too, in a folder of
+// their own beside the original's, for the European and the American game.
+TEST(save_backups_of_a_mod_are_its_own_in_both_releases) {
+  bd_test::TempDir dir;
+  for (const std::string code : {"BO5P", "BO5E"}) {
+    const std::filesystem::path original = dir.path() / "saves" / (code + ".sav");
+    const std::filesystem::path mod = dir.path() / "saves" / (code + "-mod-1a2b3c4d.sav");
+    CHECK(bd::nds::save_backup_folder(mod) == dir.path() / "saves" / "backups" / (code + "-mod-1a2b3c4d"));
+    write(original, "original");
+    write(mod, "mod");
+    CHECK(bd::nds::take_save_backup(original, at(1), 10));
+    CHECK(bd::nds::take_save_backup(mod, at(2), 10));
+    CHECK(bd::nds::take_save_backup(mod, at(3), 10));
+    const std::vector<SaveBackup> mods = bd::nds::list_save_backups(mod);
+    const std::vector<SaveBackup> originals = bd::nds::list_save_backups(original);
+    CHECK(mods.size() == 2 && originals.size() == 1);
+    if (mods.size() == 2) {
+      CHECK((mods[0].time == at(3)));
+      CHECK(read(mods[0].file) == "mod");
+    }
+    if (originals.size() == 1) CHECK(read(originals[0].file) == "original");
+  }
 }
