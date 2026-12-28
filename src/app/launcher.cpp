@@ -2590,12 +2590,17 @@ void Launcher::draw_setup_card() {
     if (stopping_) step = i18n::tr("Stopping...");
     char percent[16];
     std::snprintf(percent, sizeof percent, "%d %%", static_cast<int>(fraction * 100.0f + 0.5f));
-    const float percent_width = ImGui::CalcTextSize(percent).x + em;
+    // Measured in the labels' bold font.
+    ImGui::PushFont(app_.gui.outlined_font(), 0.0f);
+    const float percent_width = ImGui::CalcTextSize("100 %").x + em;
+    ImGui::PopFont();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::max(em * 4, ImGui::GetContentRegionAvail().x - percent_width));
     menu::label(look(), step.c_str());
     ImGui::PopTextWrapPos();
     ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - percent_width + em * 0.2f));
+    ImGui::PushTextWrapPos(-1.0f);  // The share on one line.
     menu::label(look(), percent);
+    ImGui::PopTextWrapPos();
     menu::progress(look(), fetching || progress_.steps() == 0 ? -1.0f : fraction, std::floor(em * 0.65f));
     const std::uint64_t seconds = (SDL_GetTicks() - build_started_at_) / 1000;
     char took[16];
