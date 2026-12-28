@@ -3,9 +3,4 @@
 
 ## Migliorato
 
-- Gli aggiornamenti non ti fanno più preparare di nuovo il gioco, a meno che sia cambiato il modo in cui il gioco viene costruito: i giochi preparati dalle versioni precedenti restano. E se va preparato di nuovo, succede nel launcher stesso, su una scheda della pagina Gioca con avanzamento, passo, tempo, un pulsante Stop e il registro dietro Dettagli; Gioca si può premere appena ha finito.
-- Anche il primissimo avvio, quando il gioco viene preparato per la prima volta, ha l'aspetto del launcher.
-
-## Corretto
-
-- Una mod ricostruita in Silver Dusk con codice cambiato chiedeva una preparazione tutta sua: ora gioca subito di nuovo con la preparazione del gioco originale.
+- Errori e avvisi (un salvataggio che non si può leggere o scrivere, il gioco che si ferma, la domanda prima di uscire senza aver salvato) ora compaiono nello stile di Silver Dawn, dentro la sua finestra: una scheda di pergamena sul gioco oscurato, da usare con mouse, tastiera o controller, senza uscire dallo schermo intero. Quando il gioco si ferma, la scheda offre Segnala un problema e Apri la cartella dei registri.

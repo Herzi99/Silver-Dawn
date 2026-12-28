@@ -98,6 +98,9 @@ class GameScreen {
   // before (which may then go). detach() lets go of it.
   void attach(nds::Console& console);
   void detach();
+  // The game's last picture again, without presenting it: behind a dialog
+  // (app/message_dialog.h) shown over the game.
+  void draw_behind_dialog();
   // At each frame (Console::on_frame): the screens shown, the input read,
   // time kept. False when the run is to end; end() says why.
   bool frame();
@@ -752,6 +755,13 @@ class GameScreen {
   std::uint64_t save_edits_ = 0, saved_at_frame_ = 0;
   std::atomic<std::uint64_t> unsaved_frames_{0};
   void count_unsaved();
+  // For tests (SD_UNSAVED_QUIT): the frame at which the window is closed as
+  // if the game had not been saved for a while (0: never), and whether it was.
+  std::uint64_t test_unsaved_quit_ = 0;
+  bool test_unsaved_quit_sent_ = false;
+  // Quit (2) or Back to the launcher (1) clicked in the menu, asked once its
+  // frame has ended; 0 for none.
+  int leave_asked_ = 0;
   bool leave_anyway(bool to_launcher);  // On the main thread; false: play on.
   // A frame's sound played: at a higher speed, every speed-th sample of it,
   // so that its queue does not grow (it sounds higher).

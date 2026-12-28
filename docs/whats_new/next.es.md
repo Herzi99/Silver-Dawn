@@ -3,9 +3,4 @@
 
 ## Mejorado
 
-- Las actualizaciones ya no te hacen preparar el juego de nuevo, salvo que haya cambiado la forma de construir el juego: los juegos preparados por versiones anteriores se conservan. Y si hay que prepararlo de nuevo, ocurre en el propio lanzador, en una tarjeta de la página Jugar con el progreso, el paso, el tiempo, un botón Detener y el registro tras Detalles; Jugar se puede pulsar en cuanto termina.
-- El primer inicio, cuando el juego se prepara por primera vez, también tiene el aspecto del lanzador.
-
-## Corregido
-
-- Un mod reconstruido en Silver Dusk con código cambiado pedía una preparación propia: ahora vuelve a jugar al instante con la preparación del juego original.
+- Los errores y avisos (una partida que no se puede leer ni escribir, el juego que se detiene, la pregunta antes de salir sin haber guardado) aparecen ahora con el aspecto propio de Silver Dawn, dentro de su ventana: una tarjeta de pergamino sobre el juego oscurecido, que se maneja con el ratón, el teclado o un mando, sin salir de la pantalla completa. Cuando el juego se detiene, la tarjeta ofrece Informar de un problema y Abrir la carpeta de registros.

@@ -3,9 +3,4 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 
 ## Better
 
-- Updates no longer make you set up the game again, unless the way the game is built changed: games set up by earlier versions are kept. And if it must be set up again, it happens in the launcher itself, on a card on the Play page with its progress, step, time, a Stop button and the log behind Details; Play can be pressed once it is done.
-- The very first start, when the game is set up for the first time, looks like the launcher too.
-
-## Fixed
-
-- A mod built again in Silver Dusk with changed code asked for a whole setup of its own: it plays with the original game's setup again, at once.
+- Errors and warnings (the save that cannot be read or written, the game that stopped, the question before quitting with unsaved play) now appear in Silver Dawn's own look, inside its window: a card of parchment over the dimmed game, chosen with the mouse, the keys or a controller, and without leaving full screen. When the game stops, the card has Report a problem and Open the log folder.
