@@ -217,7 +217,7 @@ constexpr const char* kUsage =
     "  --mod-test-local-http  for tests: mods' sources may be http on this computer\n"
     "  --music-pack-url URL  the launcher's music pack from URL (a Google Drive link,\n"
     "                        https:// or file://), to try a pack before its link is in\n"
-    "  --interpret-only      do not use the translated code (bright-dawn-game only)\n"
+    "  --interpret-only      do not use the game built from the ROM (interpret it all)\n"
     "  --video-drivers       list the window systems this build can use, and stop\n"
     "  --extract-code ROM DIR  check the ROM, write its program code to DIR (for the\n"
     "                        game builder), and stop\n"
@@ -891,6 +891,10 @@ int run(CommandLine& cl, int argc, char** argv) {
   }
   i18n::set_language(ui::program_language(a.settings));
   start_log(a, cl, argc, argv, settings_problems, data_problem);
+  // The games built by a version that named their library bright-dawn-game:
+  // renamed, and used as they are where they fit this program.
+  if (const std::size_t renamed = app::rename_old_game_libraries(a.user_data); renamed > 0)
+    log::info("start", std::to_string(renamed) + " game libraries renamed to " + runtime::GameLibrary::file_name());
   app::apply_motion_setting(a.settings);
   note_whats_new(a, settings_existed);
 
@@ -1134,7 +1138,7 @@ int main(int argc, char** argv) {
       std::printf("silver-dawn %s\n", BD_VERSION);
       return 0;
     } else if (arg == "--game-key") {
-      std::printf("bright-dawn-game-key %s\n", BD_GAME_KEY);
+      std::printf("silver-dawn-game-key %s\n", BD_GAME_KEY);
       return 0;
     } else if (arg == "--help" || arg == "-h") {
       std::printf("%s", kUsage);

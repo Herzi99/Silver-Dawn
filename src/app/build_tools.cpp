@@ -415,15 +415,27 @@ namespace {
 // A file the builder writes in a folder of the game folder.
 bool builder_file(const std::string& name) {
   const std::string library = runtime::GameLibrary::file_name();
-  return name == library || name == "build.log" || name == library + ".new";
+  const std::string old = runtime::GameLibrary::old_file_name();
+  return name == library || name == "build.log" || name == library + ".new" || name == old || name == old + ".new";
 }
 
-// An older version's copy of the library: bright-dawn-game-<anything>.dll (.so).
+// An older version's copy of the library: silver-dawn-game-<anything>.dll
+// (.so), or bright-dawn-game-<anything>.dll of before the rename.
 bool library_copy(const std::string& name) {
-  const std::string library = runtime::GameLibrary::file_name();
-  const std::size_t dot = library.rfind('.');
-  const std::string stem = library.substr(0, dot) + "-", extension = library.substr(dot);
-  return name.size() > stem.size() + extension.size() && name.starts_with(stem) && name.ends_with(extension);
+  for (const std::string library : {runtime::GameLibrary::file_name(), runtime::GameLibrary::old_file_name()}) {
+    const std::size_t dot = library.rfind('.');
+    const std::string stem = library.substr(0, dot) + "-", extension = library.substr(dot);
+    if (name.size() > stem.size() + extension.size() && name.starts_with(stem) && name.ends_with(extension)) return true;
+  }
+  return false;
+}
+
+// A library of the old name, half-written or beside one of the name of now.
+bool old_library_left(const std::filesystem::path& folder, const std::string& name) {
+  const std::string old = runtime::GameLibrary::old_file_name();
+  if (name == old + ".new") return true;
+  std::error_code ec;
+  return name == old && std::filesystem::is_regular_file(folder / runtime::GameLibrary::file_name(), ec);
 }
 
 bool code_folder_name(const std::string& name) {
@@ -444,7 +456,7 @@ std::vector<std::filesystem::path> stale_game_files(const std::filesystem::path&
     const std::string name = utf8(p.filename());
     std::error_code e;
     if (it->is_regular_file(e)) {
-      if (name == library + ".new" || library_copy(name)) stale.push_back(p);
+      if (name == library + ".new" || library_copy(name) || old_library_left(game_folder, name)) stale.push_back(p);
       continue;
     }
     if (!it->is_directory(e) || !code_folder_name(name)) continue;
@@ -456,7 +468,7 @@ std::vector<std::filesystem::path> stale_game_files(const std::filesystem::path&
       const std::string inner = utf8(in->path().filename());
       std::error_code e2;
       if (in->is_regular_file(e2) && builder_file(inner)) {
-        if (!kept || inner == library + ".new") mine.push_back(in->path());
+        if (!kept || inner == library + ".new" || old_library_left(p, inner)) mine.push_back(in->path());
       } else {
         other = true;
       }
@@ -465,6 +477,27 @@ std::vector<std::filesystem::path> stale_game_files(const std::filesystem::path&
     else stale.insert(stale.end(), mine.begin(), mine.end());
   }
   return stale;
+}
+
+std::size_t rename_old_game_libraries(const std::filesystem::path& user_data) {
+  if (user_data.empty()) return 0;
+  const std::filesystem::path game = user_data / "game";
+  std::vector<std::filesystem::path> folders{game};
+  std::error_code ec;
+  for (std::filesystem::directory_iterator it(game, ec), end; !ec && it != end; it.increment(ec)) {
+    std::error_code e;
+    if (it->is_directory(e) && code_folder_name(utf8(it->path().filename()))) folders.push_back(it->path());
+  }
+  std::size_t renamed = 0;
+  for (const std::filesystem::path& folder : folders) {
+    const std::filesystem::path old = folder / runtime::GameLibrary::old_file_name();
+    const std::filesystem::path now = folder / runtime::GameLibrary::file_name();
+    std::error_code e;
+    if (!std::filesystem::is_regular_file(old, e) || std::filesystem::exists(now, e)) continue;
+    std::filesystem::rename(old, now, e);
+    if (!e) ++renamed;
+  }
+  return renamed;
 }
 
 std::size_t remove_stale_game_files(const std::filesystem::path& game_folder, const std::vector<std::uint32_t>& keep) {
@@ -512,6 +545,33 @@ std::filesystem::path game_library_path(const std::filesystem::path& user_data, 
     if (std::filesystem::is_regular_file(own, ec)) return own;
   }
   return release_library_path(user_data, game_code);
+}
+
+LauncherOpening launcher_opening(const LauncherFacts& facts) {
+  if (facts.built_in || facts.game_ready) return LauncherOpening::Launcher;
+  if (facts.known_games || facts.rom_remembered || facts.library_kept) return LauncherOpening::SetUpInLauncher;
+  return LauncherOpening::FirstSetup;
+}
+
+SetupCause setup_cause(bool other_version, bool damaged, bool code_changed, bool mod) {
+  if (other_version) return SetupCause::NewVersion;
+  if (code_changed && mod) return SetupCause::ChangedMod;
+  if (damaged) return SetupCause::Damaged;
+  return SetupCause::NotYet;
+}
+
+bool any_game_library(const std::filesystem::path& user_data) {
+  if (user_data.empty()) return false;
+  const std::filesystem::path folder = user_data / "game";
+  const std::string name = runtime::GameLibrary::file_name();
+  std::error_code ec;
+  // The release's library at the top, those of changed codes a folder down.
+  for (std::filesystem::recursive_directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+    std::error_code ec2;
+    if (it.depth() >= 1 && it->is_directory(ec2)) it.disable_recursion_pending();
+    if (it->path().filename() == name && it->is_regular_file(ec2)) return true;
+  }
+  return false;
 }
 
 }  // namespace bd::app

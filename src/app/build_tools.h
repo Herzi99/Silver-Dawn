@@ -45,7 +45,7 @@ struct Download {
 };
 std::optional<Download> python_download();
 
-// Where the game library is kept: game/bright-dawn-game.dll (or .so) in the
+// Where the game library is kept: game/silver-dawn-game.dll (or .so) in the
 // user data directory.
 std::filesystem::path game_library_path(const std::filesystem::path& user_data);
 
@@ -69,7 +69,7 @@ bool is_release_code(std::uint32_t code_id);
 // the release never share either. Empty for the release.
 std::string code_variant(std::uint32_t code_id);
 
-// The game library for this code: game/<id>/bright-dawn-game.dll when the
+// The game library for this code: game/<id>/silver-dawn-game.dll when the
 // code is changed and that file is there, else, for the European game, the
 // usual one (whose overlays' translations the runtime checks against the code
 // in memory, so it is still right, only less of it is native). The release's
@@ -84,7 +84,7 @@ std::filesystem::path game_library_path(const std::filesystem::path& user_data, 
 std::uint32_t release_code_of(std::string_view game_code);
 // The release's game library for a game code: the one a mod of that release
 // without a library of its own plays with (what it changed interpreted).
-// game/bright-dawn-game.dll for the European game, game/9bcb2552/ for the
+// game/silver-dawn-game.dll for the European game, game/9bcb2552/ for the
 // American (whose code counts as changed, so its library has always been
 // in a folder of its own). Empty for any other game.
 std::filesystem::path release_library_path(const std::filesystem::path& user_data, std::string_view game_code);
@@ -184,16 +184,60 @@ std::optional<std::uint32_t> code_before(const std::vector<KnownGame>& games, co
 // or removed. Returns how many were copied; `error` says what failed.
 std::size_t back_up_saves(const std::filesystem::path& user_data, const std::string& version, std::string& error);
 
+// The game libraries built before they were named silver-dawn-game:
+// game/bright-dawn-game.dll (.so), and the same in the folders of changed
+// codes and of the American release (game/<id>/), renamed to the name of now
+// where there is none of that name yet. Returns how many were renamed.
+std::size_t rename_old_game_libraries(const std::filesystem::path& user_data);
+
 // What the game folder (game/ in the user data folder) holds that is no
 // longer needed: in the folders of changed codes (game/<id>/) not in `keep`,
 // the game set up, its build log and a half-written library ("*.new"), and
 // the folder when nothing else is in it; anywhere, a half-written library;
-// and copies of the library of older versions (bright-dawn-game-*.dll).
+// and copies of the library of older versions (silver-dawn-game-*.dll, and
+// bright-dawn-game-*.dll of before the rename); a library of the old name
+// beside one of the name of now.
 // Only what the builder writes is listed: nothing else, never a save.
 std::vector<std::filesystem::path> stale_game_files(const std::filesystem::path& game_folder,
                                                     const std::vector<std::uint32_t>& keep);
 // Removes them; returns how many were removed.
 std::size_t remove_stale_game_files(const std::filesystem::path& game_folder, const std::vector<std::uint32_t>& keep);
+
+// How the launcher opens when the game of the chosen ROM is not set up for
+// this program (its game library is missing, of another game key, or
+// damaged, and a mod cannot borrow the release's). A player who has set up
+// a game before (a game is known, a ROM is remembered, or a game library of
+// before is in the user data folder) never sees the first start's page
+// again: the game is set up again in the launcher itself, on the Play page,
+// with a card that shows how it goes (an update that changed the builder's
+// files, a mod built again with changed code). Only the very first start,
+// with nothing of before, opens on the first start's page.
+enum class LauncherOpening { Launcher, SetUpInLauncher, FirstSetup };
+struct LauncherFacts {
+  bool built_in = false;        // The developers' build, with the game linked in: never a setup.
+  bool game_ready = false;      // The chosen game's library can be used, or the release's for a mod.
+  bool known_games = false;     // games.txt lists a game.
+  bool rom_remembered = false;  // The settings name a ROM chosen before.
+  bool library_kept = false;    // A game library of before is in the user data folder (any_game_library).
+};
+LauncherOpening launcher_opening(const LauncherFacts& facts);
+
+// Why the game is set up (again), for the words on the launcher's card.
+//   NewVersion  the game library of before is of another game key: an update
+//               changed the builder's files (never for a change of the
+//               program alone; CMakeLists.txt, BD_GAME_KEY);
+//   ChangedMod  the chosen mod's ROM, at the same path, has other code than
+//               when it was chosen last (code_before): built again by Silver
+//               Dusk with changed code (a change of its data only keeps its
+//               code, program_code_id, and needs no setup);
+//   Damaged     a game library is there, but cannot be used;
+//   NotYet      none was set up for this game before.
+enum class SetupCause { NotYet, NewVersion, ChangedMod, Damaged };
+SetupCause setup_cause(bool other_version, bool damaged, bool code_changed, bool mod);
+
+// Whether the game folder (game/ in the user data folder) holds a game
+// library of any version or code: a game was set up on this computer before.
+bool any_game_library(const std::filesystem::path& user_data);
 
 // A path as UTF-8 text, for showing and for passing to programs.
 std::string utf8(const std::filesystem::path& path);

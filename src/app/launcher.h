@@ -1,14 +1,15 @@
 // The launcher: what the window program shows when it is started without a
 // ROM, so that a player never needs the command line.
 //
-// Until the game has been set up for this version of Silver Dawn, it is the
-// setup instead: one page, in the program's own look (nothing of the game is
-// shown before the game is built), on which the player chooses their ROM and
-// builds the game, and only then goes on to the launcher. The launcher is
-// dressed in the game's own settings menu, read from that ROM: its wooden
-// board, strips of parchment, title ribbon and message bar, the travel
-// journal's parchment, and the game's font (app/menu_skin.h), on every page.
-// Its window is 4 by 3, as those pictures are, and is not resized.
+// Everything is in the launcher's own look (app/menu_widgets.h): wooden
+// planks, ribbons and cards of parchment, drawn by the program itself, with
+// nothing read from a ROM, from the very first start on: there the Play
+// page asks for the ROM. The game is set up on the Play page, on a card with
+// its bar, step, time, Stop and the log behind Details: at the first start
+// once the ROM is chosen, and again by itself when it must be (an update that
+// changed the game key, a mod built again with changed code that cannot
+// borrow the release's library; app::launcher_opening). Play can be pressed
+// once it is done. The window is 4 by 3 and is not resized.
 //
 // The launcher's pages, listed down the board's left side on each of them,
 // with the version below them:
@@ -159,9 +160,9 @@ class Launcher {
   // when it has none yet (a mod changed again in the town builder, say).
   std::filesystem::path save_path(std::uint32_t code_id) const;
   bool take_over_save(std::uint32_t from_code, const std::string& from_name);
-  // In the launcher's look (app/menu_widgets.h) once the setup is done;
-  // null for ImGui's own.
-  const menu::Look* look() const { return !setup_ ? &look_ : nullptr; }
+  // The launcher's look (app/menu_widgets.h), on every page and at the first
+  // start too: it needs nothing of the ROM.
+  const menu::Look* look() const { return &look_; }
   // What the save of the game in the ROM holds, if there is one.
   void read_save(std::string_view game_code);
   // Whether the setup has to be gone through first: the game is not built
@@ -177,7 +178,16 @@ class Launcher {
   bool building() const { return fetch_ != nullptr || build_ != nullptr; }
   void begin_build_output();
   void add_output(std::string_view text);
-  void start_build();
+  // The game set up for the chosen ROM; for a mod without a game library of
+  // its own whose release's library is of before (an update), the release's
+  // again, from the player's unchanged ROM, so that the mod borrows it as
+  // before (and a mod built again later needs no setup). `own`: the mod's
+  // own, as Translate the mod fully asks.
+  void start_build(bool own = false);
+  void choose_build_target(bool own);
+  // The chosen game has to be set up before it plays natively: its library
+  // (or for a mod, the release's) cannot be used.
+  bool setup_wanted() const;
   void start_builder(const std::vector<std::string>& python);
   void stop_build();
   // `result`: what happened, as for i18n::trf (shown in the player's
@@ -187,9 +197,6 @@ class Launcher {
   void play(LauncherChoice& choice);
 
   void draw(LauncherChoice& choice, bool& done);
-  // The setup before the first game: the ROM chosen and the game set up,
-  // in the program's own look.
-  void draw_setup();
   // In the launcher's look: on wooden planks, the column of pages on the
   // left, the page beside it, and on all but the first page the message bar
   // below it.
@@ -208,8 +215,17 @@ class Launcher {
   void draw_play(LauncherChoice& choice, bool& done);
   // The line with a bar while the game is set up or a mod adapted; false
   // when neither is going on and nothing came of it to say.
-  bool draw_status();
-  void draw_rom_chooser();
+  // `card_drawn`: the setup's card is already on the page, above.
+  bool draw_status(bool card_drawn = false);
+  // The card of the setup, on the Play page and on the first start's page:
+  // why it is set up, its bar, step, time and Stop while it runs, what came
+  // of it, what is missing, and the log behind Details.
+  void draw_setup_card();
+  // Update now, with its bar, or the release's page where this program
+  // cannot update itself.
+  void draw_update_now();
+  // What the setup printed, `height` tall, scrolled to its end as it grows.
+  void draw_log(float height);
   bool play_button(LauncherChoice& choice, bool& done, ImVec2 size);
   // Why Play cannot be pressed now; empty when it can.
   std::string play_blocked() const;
@@ -242,9 +258,6 @@ class Launcher {
   void poll_town_builder();
   // Everything the build printed, in what is left of the page.
   void draw_build_output();
-  // The music pack, on the setup's page: its button (or Stop, and how far
-  // it is) and its result; the settings' Sound chapter has it too.
-  void draw_music_pack();
   // Starts the music pack's download into the music folder, if it has a
   // link and none is running; the log says why it could not start.
   void start_music_download();
@@ -303,7 +316,7 @@ class Launcher {
 
   App& app_;
   Page page_ = Page::Play;
-  bool setup_ = false;  // The setup is shown instead of the launcher.
+  bool first_start_ = false;  // Nothing was set up on this computer before (launcher_opening).
   MenuSkin skin_;
   menu::Look look_;
   std::string hint_;           // For the message bar, this frame.
@@ -354,6 +367,13 @@ class Launcher {
   bool release_ready_ = false;
   bool borrowed_ = false;
   std::string built_detail_;
+  BuiltState release_state_ = BuiltState::None;  // For a mod: the release's game library.
+  // The chosen ROM's code changed since it was chosen last (remember_game).
+  bool code_changed_ = false;
+  // What the setup builds: the chosen ROM into library_, or, for a mod, the
+  // release's (choose_build_target).
+  std::filesystem::path build_rom_, build_library_;
+  bool show_log_ = false;  // Details: the setup's log shown on its card.
 
   std::unique_ptr<Fetch> fetch_;
   std::unique_ptr<ChildProcess> build_;
@@ -403,9 +423,6 @@ class Launcher {
   // The setup: the music pack is downloaded when the build starts (a box,
   // ticked at first), where the music folder has no music yet.
   bool music_with_build_ = true;
-  std::size_t music_count_ = 0;  // The pieces of music in the music folder, as last counted,
-  std::uint64_t music_counted_at_ = 0;  // when (SDL's ticks),
-  MusicDownload::State music_counted_state_ = MusicDownload::State::Idle;  // and the download's state then.
 };
 
 }  // namespace bd::app

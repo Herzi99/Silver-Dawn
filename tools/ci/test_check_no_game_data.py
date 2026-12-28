@@ -23,7 +23,7 @@ class CheckTest(unittest.TestCase):
         self.assertIsNone(check.why_refused("docs/notes.txt", 0x160, bytes(broken)))
 
     def test_game_files_are_refused_by_their_ending_or_name(self):
-        for path in ["a/Mod.xdelta", "BO5P.SAV", "x/bright-dawn-game.dll", "m/hero.nsbmd", "arm9.bin",
+        for path in ["a/Mod.xdelta", "BO5P.SAV", "x/bright-dawn-game.dll", "x/silver-dawn-game.so", "m/hero.nsbmd", "arm9.bin",
                      "o/overlay9_0012.bin"]:
             self.assertIsNotNone(check.why_refused(path, 10, b""), path)
 

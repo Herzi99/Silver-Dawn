@@ -75,7 +75,16 @@ Launcher::Launcher(App& app) : app_(app) {
   }
   check_town_rom();  // The remembered ROM, now that the town builder is known.
   check_built_game();
-  setup_ = needs_setup();
+  // The first start's page only for a computer on which no game was set up
+  // before; else the launcher, which sets the game up again itself where it
+  // must (looked at before the files of games no longer known go below).
+  const LauncherOpening opening =
+      launcher_opening({app_.translated_build, !needs_setup(), !games_.empty(), !remembered.empty(),
+                        any_game_library(app_.user_data)});
+  // Always the launcher (its look needs nothing of the ROM): at the very
+  // first start its Play page asks for the ROM, and the game is set up on its
+  // card as soon as one is chosen (build_if_needed), with the music pack.
+  first_start_ = opening == LauncherOpening::FirstSetup;
   // The game set up for games no longer known (a mod changed again in
   // Silver Dusk has a new code each time), removed: tens of MB each.
   if (!games_.empty() && !app_.user_data.empty()) {
@@ -101,7 +110,6 @@ Launcher::Launcher(App& app) : app_(app) {
       std::any_of(installed_mods_.begin(), installed_mods_.end(), [](const ui::InstalledMod& m) { return !m.update.empty(); }))
     app_.mod_update.start(installed_mods_, app_.options.mod_test_local);
   if (const std::string& wanted = app_.options.launcher_page; !wanted.empty()) {
-    setup_ = false;
     page_ = wanted == "mods"       ? Page::Mods
             : wanted == "settings" ? Page::Settings
             : wanted == "help"     ? Page::Help
@@ -116,22 +124,32 @@ Launcher::Launcher(App& app) : app_(app) {
       app_.whats_new.before.clear();
     }
   }
-  if (setup_) check_tools();
-  // After an update the game set up before is of the older version: it is
-  // set up again by itself, on the first page with its bar, not on the
-  // setup's page; the saves, settings and mods stay as they were.
-  if (setup_ && built_state_ == BuiltState::OtherVersion && can_build() && app_.options.launcher_page.empty()) {
-    log::info("launcher", "the game set up before is of another version: it is set up again by itself");
-    setup_ = false;
+  if (opening != LauncherOpening::Launcher) check_tools();
+  // A game was set up before, but this one has to be set up (again): after
+  // an update that changed the builder's files, or for a mod built again
+  // with changed code. It is done by itself, on the Play page's card with
+  // its bar, never on the first start's page; the saves, settings and mods
+  // stay as they were.
+  // (Also with --launcher-page play: the first page as at any start.)
+  if (opening == LauncherOpening::SetUpInLauncher &&
+      (app_.options.launcher_page.empty() || app_.options.launcher_page == "play")) {
     page_ = Page::Play;
-    start_build();
+    if (rom_check_.ok && can_build()) {
+      log::info("launcher", std::string("the game is set up again in the launcher: ") +
+                                (built_state_ == BuiltState::OtherVersion || release_state_ == BuiltState::OtherVersion
+                                     ? "the game set up before is of another version"
+                                 : code_changed_ ? "the ROM's code changed since it was chosen last"
+                                 : built_state_ == BuiltState::Broken ? "the game set up before cannot be used"
+                                                                      : "this game is not set up yet"));
+      start_build();
+    } else {
+      log::info("launcher", "the game is to be set up again, but cannot be now: the Play page says why");
+    }
   }
-  if (setup_)
-    log::info("launcher", built_state_ == BuiltState::None ? "the setup: the game is not built yet"
-                                                           : "the setup: the game built before cannot be used");
+  if (first_start_) log::info("launcher", "the first start: no game was set up on this computer before");
   // After an update: what is new, opened by itself the first time the
   // launcher shows in this run (after the setup, if there is one).
-  if (!setup_) open_whats_new();
+  if (!first_start_) open_whats_new();
 }
 
 void Launcher::open_whats_new() {
@@ -174,6 +192,7 @@ void Launcher::choose_rom(const std::filesystem::path& path) {
   save_result_.clear();
   rom_ = path;
   rom_check_ = {};
+  code_changed_ = false;
   save_.reset();
   mod_ = false;
   rom_typed_ = utf8(path);
@@ -229,6 +248,7 @@ void Launcher::remember_game() {
   // The ROM changed since it was chosen last (a mod built again by Silver
   // Dusk): its save goes on with it, a copy, the one of before kept.
   const std::optional<std::uint32_t> before = code_before(games_, game);
+  code_changed_ = before.has_value();
   games_ = with_known_game(games_, game);
   games_read_ = false;
   if (before) {
@@ -262,7 +282,8 @@ void Launcher::build_if_needed() {
   if (app_.translated_build || !rom_check_.ok || built_state_ == BuiltState::Ready || release_ready_ || building()) return;
   if (!tools_checked_) check_tools();
   if (!can_build()) {
-    page_ = Page::Setup;  // Where it says what is missing.
+    // The Play page's card says what is missing, with the way to the setup's page.
+    if (page_ != Page::Mods) page_ = Page::Play;
     return;
   }
   log::info("launcher", "the game of this ROM is not set up yet: setting it up");
@@ -687,23 +708,28 @@ void Launcher::check_tools() {
 void Launcher::check_built_game() {
   built_state_ = BuiltState::None;
   built_detail_.clear();
+  // A mod's own library and the release's are both looked at anew: a mod
+  // without a library of its own (one built again with changed code has
+  // none yet) plays with the release's, with no setup of its own.
+  release_ready_ = borrowed_ = false;
+  release_state_ = BuiltState::None;
   if (app_.translated_build || library_.empty()) return;
   std::error_code ec;
-  if (!std::filesystem::is_regular_file(library_, ec)) return;
-  // Loaded to be checked, and let go again: it is loaded for good when the
-  // game is played, and must not be held while the builder replaces it.
-  runtime::GameLibrary library;
-  if (library.open(library_, BD_GAME_KEY)) {
-    built_state_ = BuiltState::Ready;
-    built_detail_ = std::string("built for ") + library.built_for();
-  } else {
-    built_detail_ = library.error();
-    built_state_ = built_detail_.find("was built for") != std::string::npos ? BuiltState::OtherVersion
-                                                                          : BuiltState::Broken;
+  if (std::filesystem::is_regular_file(library_, ec)) {
+    // Loaded to be checked, and let go again: it is loaded for good when the
+    // game is played, and must not be held while the builder replaces it.
+    runtime::GameLibrary library;
+    if (library.open(library_, BD_GAME_KEY)) {
+      built_state_ = BuiltState::Ready;
+      built_detail_ = std::string("built for ") + library.built_for();
+    } else {
+      built_detail_ = library.error();
+      built_state_ = built_detail_.find("was built for") != std::string::npos ? BuiltState::OtherVersion
+                                                                            : BuiltState::Broken;
+    }
+    log::info("launcher", "game library " + utf8(library_) + ": " +
+                              (built_state_ == BuiltState::Ready ? "ready, " : "not usable: ") + built_detail_);
   }
-  log::info("launcher", "game library " + utf8(library_) + ": " +
-                            (built_state_ == BuiltState::Ready ? "ready, " : "not usable: ") + built_detail_);
-  release_ready_ = borrowed_ = false;
   if (built_state_ == BuiltState::Ready || !rom_check_.ok || code_id_ == release_code_of(game_code_) ||
       release_code_of(game_code_) == 0 ||
       app_.user_data.empty())
@@ -711,7 +737,14 @@ void Launcher::check_built_game() {
   const std::filesystem::path release = release_library_path(app_.user_data, game_code_);
   if (!std::filesystem::is_regular_file(release, ec)) return;
   runtime::GameLibrary release_library;
-  if (!release_library.open(release, BD_GAME_KEY)) return;
+  if (!release_library.open(release, BD_GAME_KEY)) {
+    release_state_ = std::string(release_library.error()).find("was built for") != std::string::npos
+                         ? BuiltState::OtherVersion
+                         : BuiltState::Broken;
+    log::info("launcher", "the release's game library is not usable: " + std::string(release_library.error()));
+    return;
+  }
+  release_state_ = BuiltState::Ready;
   release_ready_ = true;
   if (!std::filesystem::is_regular_file(release_code_path(app_.user_data, game_code_), ec)) keep_release_code();
   borrowed_ = std::filesystem::is_regular_file(release_code_path(app_.user_data, game_code_), ec);
@@ -751,10 +784,39 @@ void Launcher::add_output(std::string_view text) {
   scroll_to_end_ = true;
 }
 
-void Launcher::start_build() {
+bool Launcher::setup_wanted() const {
+  // Not where the player switched the built game off (Settings, Advanced,
+  // Play the built game), nor without a folder to set it up in.
+  return !app_.translated_build && rom_check_.ok && built_state_ != BuiltState::Ready && !release_ready_ &&
+         !library_.empty() && !app_.options.interpret_only && app_.settings.toggle(ui::key::kPlayBuilt);
+}
+
+void Launcher::choose_build_target(bool own) {
+  build_rom_ = rom_;
+  build_library_ = library_;
+  const std::uint32_t release = release_code_of(game_code_);
+  // A mod without a library of its own, whose release's library is there
+  // but of before: the release's is set up again, from the player's
+  // unchanged ROM among the games known, and the mod borrows it as before.
+  if (own || release == 0 || code_id_ == release || built_state_ != BuiltState::None ||
+      (release_state_ != BuiltState::OtherVersion && release_state_ != BuiltState::Broken) || app_.user_data.empty())
+    return;
+  for (const KnownGame& game : games_) {
+    std::error_code ec;
+    if (game.game_code != game_code_ || game.code_id != release || !std::filesystem::is_regular_file(game.rom, ec)) continue;
+    build_rom_ = game.rom;
+    build_library_ = release_library_path(app_.user_data, game_code_);
+    log::info("launcher", "the mod borrows the release's game library: that one is set up again, from " + utf8(game.rom));
+    return;
+  }
+}
+
+void Launcher::start_build(bool own) {
   if (building()) return;
+  choose_build_target(own);
+  show_log_ = false;
   begin_build_output();
-  if (setup_ && music_with_build_ && !music_.busy() && ui::download_url(music_pack_link()) &&
+  if (first_start_ && music_with_build_ && !music_.busy() && ui::download_url(music_pack_link()) &&
       ui::music_files(music_folder(app_.user_data)) == 0) {
     add_output("Downloading the music pack too, into the music folder.");
     start_music_download();
@@ -782,11 +844,11 @@ void Launcher::start_build() {
 void Launcher::start_builder(const std::vector<std::string>& python) {
   std::vector<std::string> args = python;
   args.push_back(utf8(*builder_ / "tools" / "gamebuilder" / "build_game.py"));
-  args.push_back(utf8(rom_));
+  args.push_back(utf8(build_rom_.empty() ? rom_ : build_rom_));
   args.push_back("--program");
   args.push_back(utf8(program_));
   args.push_back("--out");
-  args.push_back(utf8(library_));
+  args.push_back(utf8(build_library_.empty() ? library_ : build_library_));
   args.push_back("--stop-on-stdin-eof");
   const long long jobs = app_.settings.number(ui::key::kBuildJobs);
   if (jobs > 0) {
@@ -946,7 +1008,7 @@ LauncherChoice Launcher::run() {
       app_.self_update.start(app_.update.result().latest, program_);
     }
     if (app_.self_update.state() == SelfUpdate::State::Ready &&
-        (update_asked_ || ((page_ == Page::Play || setup_) && !building() && !rebuilding() && !update_popup_)) &&
+        (update_asked_ || (page_ == Page::Play && !building() && !rebuilding() && !update_popup_)) &&
         !building() && !(town_process_ && town_process_->running())) {
       // The saves as they are, kept aside first (saves/before-<version>/).
       std::string error;
@@ -991,10 +1053,6 @@ LauncherChoice Launcher::run() {
 
 void Launcher::draw(LauncherChoice& choice, bool& done) {
   hint_.clear();
-  if (setup_) {
-    draw_setup();
-    return;
-  }
   // Escape goes between the first page and the others, unless the settings
   // wait for a key to bind.
   if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::GetIO().WantTextInput && !book_.waiting_for_input() &&
@@ -1006,74 +1064,7 @@ void Launcher::draw(LauncherChoice& choice, bool& done) {
     if (page_ == Page::Mods) games_read_ = false;
     if ((page_ == Page::Setup || page_ == Page::Mods) && !tools_checked_) check_tools();
   }
-  if (look() != nullptr) {
-    draw_dressed(choice, done);
-    return;
-  }
-  const ImGuiViewport* view = ImGui::GetMainViewport();
-  ImGui::SetNextWindowPos(view->Pos);
-  ImGui::SetNextWindowSize(view->Size);
-  ImGui::Begin("Silver Dawn", nullptr, kWholeWindow);
-  // The title on a panel of its own.
-  ImGui::BeginChild("title", ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
-  ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.8f);
-  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
-  ImGui::TextUnformatted("Silver Dawn");
-  ImGui::PopStyleColor();
-  ImGui::PopFont();
-  ImGui::EndChild();
-  ImGui::BeginChild("pages", ImVec2(ImGui::GetFontSize() * 11, 0), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
-  draw_page_list();
-  ImGui::EndChild();
-  ImGui::SameLine();
-  draw_page(choice, done);
-  ImGui::End();
-}
-
-void Launcher::draw_setup() {
-  // In the program's own look: nothing of the game is shown before it is set up.
-  const ImGuiViewport* view = ImGui::GetMainViewport();
-  const float em = ImGui::GetFontSize();
-  ImGui::SetNextWindowPos(view->Pos);
-  ImGui::SetNextWindowSize(view->Size);
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(em * 1.5f, em * 1.2f));
-  ImGui::Begin("Setup", nullptr, kWholeWindow);
-  ImGui::PopStyleVar();
-  ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.25f);
-  ImGui::TextWrapped("%s", i18n::tr("Before you start playing, the game is set up once for this computer."));
-  ImGui::PopFont();
-  if (built_state_ == BuiltState::OtherVersion || built_state_ == BuiltState::Broken)
-    note(i18n::trf("The game set up before cannot be used ({0}): set it up again for this version.", {built_detail_}));
-  if (update_found()) {
-    coloured(true, i18n::trf("Silver Dawn {0} is out: you may want it before you set up the game.",
-                             {app_.update.result().latest.tag}));
-    if (small_button("Open its page") && !SDL_OpenURL(app_.update.result().latest.page.c_str()))
-      log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
-  }
-  ImGui::Spacing();
-  draw_rom_chooser();
-  ImGui::Spacing();
-  draw_build_controls();
-  // The music pack with the setup, where it can be had and is not here yet.
-  if (!building() && !music_.busy() && music_.state() != MusicDownload::State::Done &&
-      ui::download_url(music_pack_link())) {
-    menu::toggle_switch(i18n::tr("Download the music pack too"), &music_with_build_);
-    explain("Download the music pack from Google Drive while the game is set up, into the music folder (not "
-            "if it has music in it already). It can also be downloaded later, in Settings, Sound.");
-  }
-  if (!building() && built_state_ == BuiltState::Ready) {
-    const bool go_on = button("Go on to the launcher", ImVec2(em * 14, em * 2.2f));
-    if (go_on) {
-      log::info("launcher", "the setup is done");
-      setup_ = false;
-      page_ = Page::Play;
-      open_whats_new();
-    }
-  }
-  ImGui::Spacing();
-  draw_music_pack();
-  draw_build_output();
-  ImGui::End();
+  draw_dressed(choice, done);
 }
 
 void Launcher::draw_dressed(LauncherChoice& choice, bool& done) {
@@ -1310,6 +1301,10 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
     hint_ = i18n::tr(save_ ? "Your saved game, as the game's own list of saves shows it."
                            : "Your saved game shows here once the game has saved.");
 
+  // While the game is set up, or has to be, that comes first: its card,
+  // right under the save, where its bar is seen without scrolling.
+  const bool setup_first = building() || (setup_wanted() && !rebuilding());
+  if (setup_first) draw_setup_card();
   // The game chosen: the original or a mod, and the ways to another.
   menu::begin_card(look(), menu::Card::Blue);
   menu::title(look(), "Chosen game");
@@ -1343,7 +1338,7 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
     if (ImGui::GetContentRegionAvail().x < width) ImGui::NewLine();
     if (button("Translate the mod fully (faster)")) {
       if (!tools_checked_) check_tools();
-      if (can_build()) start_build();
+      if (can_build()) start_build(true);
       else page_ = Page::Setup;
     }
     explain("Sets this mod up for this computer as the original is: some minutes, once. It then runs faster.");
@@ -1366,7 +1361,7 @@ void Launcher::draw_play(LauncherChoice& choice, bool& done) {
   if (!patch_result_.empty()) menu::result(look(), !patch_failed_, patch_result_);
   draw_patch_rom_button();
   if (!save_result_.empty()) menu::result(look(), !save_failed_, save_result_);
-  draw_status();
+  draw_status(setup_first);
   ImGui::EndChild();
 
   // The Play button at the bottom right, and how the settings are reached;
@@ -1505,45 +1500,35 @@ void Launcher::draw_update_card() {
   ImGui::PopID();
 }
 
-bool Launcher::draw_status() {
+bool Launcher::draw_status(bool card_drawn) {
   const float em = ImGui::GetFontSize();
-  const bool setting_up = building();
   const bool adapting = rebuilding();
-  const bool failed = !setting_up && build_failed_ && !build_result_.empty();
-  if (!setting_up && !adapting && !failed && rebuild_result_.empty()) return false;
-  if (!setting_up && !adapting) {
-    if (failed) {
-      menu::result(look(), false, build_result_);
+  // The setup's card while it runs, and while the game still has to be set
+  // up (stopped, failed, or something it needs is missing).
+  const bool setup_card = building() || (setup_wanted() && !adapting);
+  const bool told = !build_result_.empty();
+  if (!setup_card && !adapting && !told && rebuild_result_.empty()) return false;
+  if (setup_card) {
+    if (!card_drawn) draw_setup_card();
+  } else if (told) {
+    // Done: Play can be pressed now. Or Translate the mod fully failed, and
+    // the mod still plays with the release's library.
+    menu::result(look(), !build_failed_, build_result_);
+    if (build_failed_) {
       if (small_button("Details")) page_ = Page::Setup;
       explain("The game's setup, under Help & Info: what it needs, and what it printed.");
     }
-    if (!rebuild_result_.empty()) menu::result(look(), !rebuild_failed_, rebuild_result_);
-    return true;
   }
-  menu::begin_card(look(), menu::Card::Paper);
-  if (setting_up) {
-    // How far it is: the bar and the share done.
-    const bool fetching = fetch_ != nullptr && build_ == nullptr;
-    const float fraction = fetching ? 0.0f : static_cast<float>(progress_.fraction());
-    char percent[16];
-    std::snprintf(percent, sizeof percent, "%d %%", static_cast<int>(fraction * 100.0f + 0.5f));
-    const float percent_width = ImGui::CalcTextSize(percent).x + em;
-    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::max(em * 4, ImGui::GetContentRegionAvail().x - percent_width));
-    menu::label(look(), fetching ? "Setting up the game: getting Python..." : "Setting up the game...");
-    ImGui::PopTextWrapPos();
-    ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - percent_width + em * 0.2f));
-    menu::label(look(), percent);
-    menu::progress(look(), fetching ? -1.0f : fraction, std::floor(em * 0.65f));
-    menu::small_text(look(), "Play is possible once it is done. It takes some minutes, once.");
-    if (small_button("Details")) page_ = Page::Setup;
-    explain("The game's setup, under Help & Info: what it needs, and what it prints.");
-  } else {
+  if (adapting) {
+    menu::begin_card(look(), menu::Card::Paper);
     menu::label(look(), "The mod is being adapted to the new version of Silver Dusk...");
     // How long it takes, the mod kit does not say: the bar only moves.
     menu::progress(look(), -1.0f, std::floor(em * 0.65f));
     menu::small_text(look(), "Play is possible once it is done: about half a minute. Your save goes on with it.");
+    menu::end_card(look());
+  } else if (!rebuild_result_.empty()) {
+    menu::result(look(), !rebuild_failed_, rebuild_result_);
   }
-  menu::end_card(look());
   return true;
 }
 
@@ -1792,49 +1777,6 @@ std::string Launcher::standing_hint() const {
   return name;
 }
 
-void Launcher::draw_rom_chooser() {
-  heading("Your ROM");
-  note("Your own copy of Golden Sun: Dark Dawn, a .nds file. Drop it on this window, or a patch (.xdelta) for it "
-       "after it: the patched game is made, set up and played.");
-  if (!patch_result_.empty()) coloured(!patch_failed_, patch_result_);
-  draw_patch_rom_button();
-  if (!save_result_.empty()) coloured(!save_failed_, save_result_);
-  // A game with no save yet can take over the one of the game played before
-  // (a mod changed again, a newer version of a mod).
-  {
-    std::error_code ec;
-    const std::filesystem::path mine = save_path(code_id_);
-    const std::filesystem::path theirs = previous_code_ ? save_path(*previous_code_) : std::filesystem::path();
-    if (rom_check_.ok && !mine.empty() && !theirs.empty() && mine != theirs &&
-        !std::filesystem::exists(mine, ec) && std::filesystem::is_regular_file(theirs, ec)) {
-      if (button(i18n::trf("Take over the save of {0}", {previous_name_}).c_str()))
-        take_over_save(*previous_code_, previous_name_);
-      explain("This game has no save yet: go on with the save of the game chosen before. That game keeps its own.");
-    }
-  }
-  // The path: typed or pasted (Enter or "Use this"), or chosen in a dialog.
-  const float em = ImGui::GetFontSize();
-  char buffer[2048];
-  std::snprintf(buffer, sizeof buffer, "%s", rom_typed_.c_str());
-  ImGui::SetNextItemWidth(-em * 13);
-  if (ImGui::InputTextWithHint("##path", i18n::tr("the path of your ROM"), buffer, sizeof buffer,
-                               ImGuiInputTextFlags_EnterReturnsTrue)) {
-    rom_typed_ = buffer;
-    rom_asked_ = from_utf8(rom_typed_);
-  } else {
-    rom_typed_ = buffer;
-  }
-  ImGui::SameLine();
-  if (button("Use this")) rom_asked_ = from_utf8(rom_typed_);
-  explain("Use the ROM at the path typed beside this.");
-  ImGui::SameLine();
-  ImGui::BeginDisabled(dialog_open());
-  if (button("Choose...")) choose_file(false);
-  explain("Choose your own copy of Golden Sun: Dark Dawn: a .nds file.");
-  ImGui::EndDisabled();
-  if (!rom_.empty()) coloured(rom_check_.ok, rom_check_.shown);
-}
-
 bool Launcher::play_button(LauncherChoice& choice, bool& done, ImVec2 size) {
   const std::string blocked = play_blocked();
   ImGui::BeginDisabled(!blocked.empty());
@@ -1853,6 +1795,8 @@ std::string Launcher::play_blocked() const {
   if (!rom_check_.ok) return i18n::tr("Choose your ROM first: Choose your ROM, above.");
   if (building()) return i18n::tr("The game is being set up: Play is possible once it is done.");
   if (rebuilding()) return i18n::tr("The mod is being adapted to the new Silver Dusk: Play is possible once it is done.");
+  // Never the whole game interpreted without a word: set up first.
+  if (setup_wanted()) return i18n::tr("The game is not set up yet: Set it up again, above.");
   return {};
 }
 
@@ -1984,66 +1928,6 @@ void Launcher::start_music_download() {
   std::string error;
   if (!music_.start(*url, std::string(ui::kMusicPackSha256), app_.user_data, error))
     log::warning("music", "the music pack: " + error);
-}
-
-void Launcher::draw_music_pack() {
-  heading("Music pack");
-  note("Music of higher quality in place of the game's own, downloaded into the music folder in the user data "
-       "folder. It plays from the next start of the game; Settings, Sound, Replacement music switches it off.");
-  const std::filesystem::path music = music_folder(app_.user_data);
-  const std::optional<std::string> url = ui::download_url(music_pack_link());
-  const float em = ImGui::GetFontSize();
-  // The button turns into the download's bar, with Stop beside it.
-  const bool busy = music_.busy();
-  menu::Running run;
-  run.running = busy;
-  run.failed = music_.state() == MusicDownload::State::Failed;
-  if (busy) {
-    char label[96];
-    const double megabytes = static_cast<double>(music_.received()) / (1024.0 * 1024.0);
-    if (music_.state() == MusicDownload::State::Downloading)
-      std::snprintf(label, sizeof label, i18n::tr("Downloading: %.1f MB"), megabytes);
-    else
-      std::snprintf(label, sizeof label, "%s", i18n::tr("Unpacking"));
-    // How large the pack is, the download does not say: the bar only moves.
-    run.text = label;
-  }
-  const float stop_width = em * 10;
-  const bool done = music_.state() == MusicDownload::State::Done;
-  ImGui::BeginDisabled(!busy && (!url || music.empty()));
-  const bool start = menu::progress_button(look(), done ? "Download it again###music" : "Download the music pack###music",
-                                           ImVec2(std::max(em * 14, button_width("Download the music pack")), em * 2.2f), run,
-                                           -(stop_width + ImGui::GetStyle().ItemSpacing.x));
-  ImGui::EndDisabled();
-  if (start) start_music_download();
-  if (busy) {
-    ImGui::SameLine();
-    if (button("Stop##music", ImVec2(stop_width, em * 2.2f))) music_.stop();
-    explain("Stop the music pack's download. What was downloaded is removed.");
-  } else {
-    explain(url ? "Download the music pack from Google Drive and put it in the music folder."
-                : "The music pack is not available yet.");
-    if (!url) note("The music pack is not available yet: its link is still to come.");
-  }
-  if (music_.state() == MusicDownload::State::Done) coloured(true, music_.result());
-  if (music_.state() == MusicDownload::State::Failed)
-    coloured(false, i18n::trf("The music pack could not be downloaded: {0}.", {music_.error()}));
-  if (!music.empty()) {
-    // Counted again once a second, and as soon as a download is done.
-    const std::uint64_t now = SDL_GetTicks();
-    if (music_counted_at_ == 0 || now - music_counted_at_ > 1000 || music_.state() != music_counted_state_) {
-      music_count_ = ui::music_files(music);
-      music_counted_at_ = now;
-      music_counted_state_ = music_.state();
-    }
-    const std::size_t pieces = music_count_;
-    ImGui::TextWrapped(i18n::tr("In the music folder now: %s"), pieces == 0 ? i18n::tr("no music")
-                                                     : i18n::trf(pieces == 1 ? "{0} piece" : "{0} pieces", {std::to_string(pieces)})
-                                                           .c_str());
-    ImGui::SameLine();
-    if (small_button("Open the folder##music")) open_folder(music);
-    explain("Open the music folder. Your own Ogg Vorbis files can go there too (SEQ_MAP1.ogg).");
-  }
 }
 
 bool Launcher::can_build() const {
@@ -2585,28 +2469,196 @@ void Launcher::draw_build_controls() {
 }
 
 void Launcher::draw_build_output() {
-  // The first setup always has its place for the log; the Game setup page once there is one.
-  if (setup_ || !output_.empty()) {
-    ImGui::Spacing();
-    heading("Setup log");
-    // What is left of the page, but at least a dozen lines: the page scrolls.
-    const float least = ImGui::GetTextLineHeightWithSpacing() * (setup_ ? 6 : 12);
-    const float height = std::max(ImGui::GetContentRegionAvail().y, least);
-    ImGui::BeginChild("output", ImVec2(0, height), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
-    if (output_.empty()) ImGui::TextDisabled("%s", i18n::tr("What the setup does is shown here."));
-    ImGuiListClipper clipper;
-    clipper.Begin(static_cast<int>(output_.size()));
-    while (clipper.Step())
-      for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
-        ImGui::TextUnformatted(output_[static_cast<std::size_t>(i)].c_str());
-    if (scroll_to_end_) {
-      ImGui::SetScrollHereY(1.0f);
-      scroll_to_end_ = false;
-    }
-    ImGui::EndChild();
-  }
+  // On the Game setup page, once the setup has printed something.
+  if (output_.empty()) return;
+  ImGui::Spacing();
+  heading("Setup log");
+  // What is left of the page, but at least a dozen lines: the page scrolls.
+  draw_log(std::max(ImGui::GetContentRegionAvail().y, ImGui::GetTextLineHeightWithSpacing() * 12));
 }
 
+void Launcher::draw_log(float height) {
+  ImGui::BeginChild("output", ImVec2(0, height), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
+  if (output_.empty()) ImGui::TextDisabled("%s", i18n::tr("What the setup does is shown here."));
+  ImGuiListClipper clipper;
+  clipper.Begin(static_cast<int>(output_.size()));
+  while (clipper.Step())
+    for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
+      ImGui::TextUnformatted(output_[static_cast<std::size_t>(i)].c_str());
+  if (scroll_to_end_) {
+    ImGui::SetScrollHereY(1.0f);
+    scroll_to_end_ = false;
+  }
+  ImGui::EndChild();
+}
+
+void Launcher::draw_update_now() {
+  // Update now, turned into its bar while it downloads and unpacks; where
+  // this program cannot update itself, the release's page.
+  if (can_update()) {
+    const SelfUpdate& update = app_.self_update;
+    menu::Running run;
+    run.running = update.busy();
+    run.failed = update.state() == SelfUpdate::State::Failed;
+    if (run.running) {
+      run.fraction = update.state() == SelfUpdate::State::Downloading ? update.fraction() : -1.0f;
+      run.text = i18n::tr(update.state() == SelfUpdate::State::Downloading ? "Downloading..." : "Unpacking...");
+    }
+    const float em = ImGui::GetFontSize();
+    if (menu::progress_button(look(), "Update now###update now",
+                              ImVec2(std::max(em * 12, button_width("Update now") + em * 1.5f), std::floor(em * 2.3f)), run,
+                              0.0f, menu::ButtonKind::Gold, true))
+      start_update();
+    explain("Downloads the new version from GitHub, puts it in place of this one and starts it. Your saves, settings "
+            "and the game set up stay.");
+    if (update.state() == SelfUpdate::State::Failed)
+      menu::result(look(), false, i18n::trf("The update failed: {0}.", {update.error()}));
+    return;
+  }
+  if (button("Open its page") && !SDL_OpenURL(app_.update.result().latest.page.c_str()))
+    log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
+  explain("Open the release's page on GitHub, with its notes and its downloads.");
+}
+
+void Launcher::draw_setup_card() {
+  const bool first = first_start_;
+  const float em = ImGui::GetFontSize();
+  const bool running = building();
+  const bool can = can_build();
+  const SetupCause cause =
+      setup_cause(built_state_ == BuiltState::OtherVersion || release_state_ == BuiltState::OtherVersion,
+                  built_state_ == BuiltState::Broken || release_state_ == BuiltState::Broken, code_changed_,
+                  code_id_ != release_code_of(game_code_));
+  ImGui::PushID("setup card");
+  menu::begin_card(look(), menu::Card::Paper);
+  menu::title(look(), "Setup");
+  // Why, in a line, while it runs and while it is still to be done; and a
+  // few words under it.
+  ImGui::PushFont(nullptr, em * 1.15f);
+  switch (cause) {
+    case SetupCause::NewVersion:
+      menu::label(look(), running ? "The game is being set up for the new version..."
+                                  : "The game is set up again for the new version");
+      break;
+    case SetupCause::ChangedMod:
+      menu::label(look(), running ? "The game is being set up for the changed mod..."
+                                  : "The game is set up again for the changed mod");
+      break;
+    case SetupCause::Damaged:
+      menu::label(look(), running ? "The game is being set up again..." : "The game is set up again");
+      break;
+    case SetupCause::NotYet:
+      menu::label(look(), running ? "The game is being set up for this computer..."
+                                  : "The game is set up once for this computer");
+      break;
+  }
+  ImGui::PopFont();
+  switch (cause) {
+    case SetupCause::NewVersion:
+      menu::small_text(look(), "Silver Dawn was updated, and the game's setup with it: it is done once more from your "
+                               "ROM. Your saves, settings and mods stay as they are.");
+      break;
+    case SetupCause::ChangedMod:
+      menu::small_text(look(), "The mod's code changed since you played it last: the game is set up once more from "
+                               "its ROM. Your save goes on with it.");
+      break;
+    case SetupCause::Damaged:
+      menu::small_text(look(), "The game set up before cannot be used: it is set up once more from your ROM.");
+      break;
+    case SetupCause::NotYet:
+      menu::small_text(look(), "Silver Dawn translates the game's code from your ROM and compiles it for this "
+                               "computer: some minutes, once.");
+      break;
+  }
+  ImGui::Dummy(ImVec2(0, em * 0.15f));
+  // A newer version: it may be better to have it first (it may set the game
+  // up anyway).
+  if (update_found() && !running) {
+    menu::result(look(), true, i18n::trf("Silver Dawn {0} is out: you may want it before you set up the game.",
+                                          {app_.update.result().latest.tag}));
+    draw_update_now();
+  }
+  if (running) {
+    // The step and the share done, the bar, then the time and Stop.
+    const bool fetching = fetch_ != nullptr && build_ == nullptr;
+    const float fraction = fetching ? 0.0f : static_cast<float>(progress_.fraction());
+    std::string step = fetching                 ? std::string(i18n::tr("Getting Python for the setup"))
+                       : progress_.steps() == 0 ? std::string(i18n::tr("Starting"))
+                                                : i18n::trf("Step {0} of {1}: {2}", {std::to_string(progress_.step()),
+                                                                                    std::to_string(progress_.steps()),
+                                                                                    step_shown(progress_.step_name())});
+    if (stopping_) step = i18n::tr("Stopping...");
+    char percent[16];
+    std::snprintf(percent, sizeof percent, "%d %%", static_cast<int>(fraction * 100.0f + 0.5f));
+    // Measured in the labels' bold font.
+    ImGui::PushFont(app_.gui.outlined_font(), 0.0f);
+    const float percent_width = ImGui::CalcTextSize("100 %").x + em;
+    ImGui::PopFont();
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::max(em * 4, ImGui::GetContentRegionAvail().x - percent_width));
+    menu::label(look(), step.c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::SameLine(std::max(ImGui::GetCursorPosX(), ImGui::GetContentRegionMax().x - percent_width + em * 0.2f));
+    ImGui::PushTextWrapPos(-1.0f);  // The share on one line.
+    menu::label(look(), percent);
+    ImGui::PopTextWrapPos();
+    menu::progress(look(), fetching || progress_.steps() == 0 ? -1.0f : fraction, std::floor(em * 0.65f));
+    const std::uint64_t seconds = (SDL_GetTicks() - build_started_at_) / 1000;
+    char took[16];
+    std::snprintf(took, sizeof took, "%02" PRIu64, seconds % 60);
+    menu::small_text(look(), (i18n::trf("{0} min {1} s so far", {std::to_string(seconds / 60), took}) + "  ·  " +
+                              i18n::tr("Play is possible once it is done. It takes some minutes, once."))
+                                 .c_str());
+    ImGui::BeginDisabled(stopping_);
+    if (button(stopping_ ? "Stopping..." : "Stop")) stop_build();
+    ImGui::EndDisabled();
+    explain("Stop the setup. It starts from the beginning the next time.");
+  } else {
+    if (!build_result_.empty()) menu::result(look(), !build_failed_, build_result_);
+    if (can) {
+      const char* label = build_failed_ || built_state_ != BuiltState::None ? "Set it up again" : "Set up the game";
+      if (menu::gold_button(look(), label, ImVec2(std::max(em * 13, button_width(label) + em * 1.5f), std::floor(em * 2.6f)), true))
+        start_build();
+      explain("Translate the game's code to C++ and compile it for this computer: some minutes.");
+    } else if (!builder_) {
+      menu::result(look(), false, i18n::tr("The builder's files were not found: they come with Silver Dawn, in the folder "
+                                           "\"builder\" next to the program."));
+    } else if (!python_.found && !python_download()) {
+      menu::result(look(), false, i18n::trf("{0}: install Python 3.10 or later.", {python_.problem}));
+    } else {
+      menu::result(look(), false, i18n::tr("There is no folder for the game set up on this computer."));
+    }
+    if (!can) {
+      if (small_button("Game setup")) page_ = Page::Setup;
+      explain("The game's setup, under Help & Info: what it needs, and what it printed.");
+    }
+    // The music pack with the setup, where it can be had and is not here yet.
+    if (first && !music_.busy() && music_.state() != MusicDownload::State::Done && ui::download_url(music_pack_link())) {
+      menu::toggle_switch(i18n::tr("Download the music pack too"), &music_with_build_);
+      explain("Download the music pack from Google Drive while the game is set up, into the music folder (not "
+              "if it has music in it already). It can also be downloaded later, in Settings, Sound.");
+    }
+  }
+  if (music_.busy())
+    menu::small_text(look(), i18n::trf("The music pack is downloaded too: {0} MB so far.",
+                                       {std::to_string(music_.received() / (1024 * 1024))})
+                                 .c_str());
+  else if (music_.state() == MusicDownload::State::Failed)
+    menu::result(look(), false, i18n::trf("The music pack could not be downloaded: {0}.", {music_.error()}));
+  // Everything the setup printed, behind Details.
+  if (running || !output_.empty()) {
+    if (running) ImGui::SameLine();
+    if (small_button(show_log_ ? "Hide details" : "Details")) show_log_ = !show_log_;
+    explain("Everything the setup prints, line by line.");
+    if (show_log_) {
+      draw_log(std::floor(ImGui::GetTextLineHeightWithSpacing() * 9));
+      const std::filesystem::path log_file =
+          (build_library_.empty() ? library_ : build_library_).parent_path() / "build.log";
+      if (!library_.empty()) menu::small_text(look(), i18n::trf("Everything the setup printed is in {0}.", {utf8(log_file)}).c_str());
+    }
+  }
+  menu::end_card(look());
+  ImGui::PopID();
+}
 
 bool Launcher::update_found() const {
   return app_.update.state() == UpdateCheck::State::Done && app_.update.result().kind == ui::UpdateResult::Newer;
@@ -2644,11 +2696,7 @@ void Launcher::draw_help() {
   const bool found = app_.update.state() == UpdateCheck::State::Done && result.kind != ui::UpdateResult::NoRelease &&
                      result.kind != ui::UpdateResult::Unreadable;
   if (found && result.kind != ui::UpdateResult::UpToDate) {
-    if (button("Open its page")) {
-      if (!SDL_OpenURL(result.latest.page.c_str()))
-        log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
-    }
-    explain("Open the release's page on GitHub, with its notes and its downloads.");
+    draw_update_now();
     beside("Check now");
   }
   menu::Running check;

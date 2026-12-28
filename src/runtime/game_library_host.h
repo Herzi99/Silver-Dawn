@@ -36,9 +36,12 @@ class GameLibrary {
   const char* built_for() const { return library_ != nullptr ? library_->built_for : ""; }
   const std::string& error() const { return error_; }
 
-  // The library's file name on this system: "bright-dawn-game.dll" or
-  // "bright-dawn-game.so".
+  // The library's file name on this system: "silver-dawn-game.dll" or
+  // "silver-dawn-game.so"; before, "bright-dawn-game.dll" or ".so"
+  // (old_file_name), which the program renames at its start
+  // (app::rename_old_game_libraries).
   static const char* file_name();
+  static const char* old_file_name();
 
  private:
   void* handle_ = nullptr;

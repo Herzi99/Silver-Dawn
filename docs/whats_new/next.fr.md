@@ -1,10 +1,11 @@
 <!-- Les nouveautés de la prochaine version, pour les joueurs (tools/release/whats_new.py).
 -->
 
-## Nouveau
-
-- Silver Dusk 0.2.14 est inclus : avec « Ouvert après la fin », l'Éclipse prend fin partout après le générique, pas seulement dans quelques villes. Chaque lieu retrouve l'aspect et la musique d'avant l'éclipse, musique de combat comprise. Belinsk reste tel que la fin le laisse, et les quêtes annexes gardent leur état.
-
 ## Amélioré
 
-- Une nouvelle FAQ sur GitHub répond aux questions les plus fréquentes : ROM, téléphones et émulateurs, consoles portables, mods, sauvegardes, mises à jour et signalement d'un problème.
+- Les mises à jour ne te font plus préparer le jeu à nouveau, sauf si la façon dont le jeu est construit a changé : les jeux préparés par les versions précédentes sont gardés. Et s'il doit être préparé à nouveau, cela se fait dans le lanceur même, sur une carte de la page Jouer avec l'avancement, l'étape, le temps, un bouton Stop et le journal derrière Détails ; Jouer est possible dès que c'est fini.
+- Le tout premier lancement, quand le jeu est préparé pour la première fois, ressemble aussi au lanceur.
+
+## Corrigé
+
+- Un mod reconstruit dans Silver Dusk avec du code modifié demandait une préparation à lui : il joue de nouveau tout de suite avec la préparation du jeu original.

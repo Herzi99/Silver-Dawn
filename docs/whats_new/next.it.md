@@ -1,10 +1,11 @@
 <!-- Le novità della prossima versione, per i giocatori (tools/release/whats_new.py).
 -->
 
-## Novità
-
-- Silver Dusk 0.2.14 è incluso: con «Aperto dopo la fine» attivo, l'Eclissi finisce ovunque dopo i titoli di coda, non solo in alcune città. Ogni luogo torna ad avere l'aspetto e la musica di prima dell'eclissi, musica di battaglia compresa. Belinsk resta come la lascia il finale e le missioni secondarie mantengono il loro stato.
-
 ## Migliorato
 
-- Una nuova FAQ su GitHub risponde alle domande più frequenti: ROM, telefoni ed emulatori, console portatili, mod, salvataggi, aggiornamenti e segnalazione di un problema.
+- Gli aggiornamenti non ti fanno più preparare di nuovo il gioco, a meno che sia cambiato il modo in cui il gioco viene costruito: i giochi preparati dalle versioni precedenti restano. E se va preparato di nuovo, succede nel launcher stesso, su una scheda della pagina Gioca con avanzamento, passo, tempo, un pulsante Stop e il registro dietro Dettagli; Gioca si può premere appena ha finito.
+- Anche il primissimo avvio, quando il gioco viene preparato per la prima volta, ha l'aspetto del launcher.
+
+## Corretto
+
+- Una mod ricostruita in Silver Dusk con codice cambiato chiedeva una preparazione tutta sua: ora gioca subito di nuovo con la preparazione del gioco originale.

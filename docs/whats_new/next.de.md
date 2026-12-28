@@ -1,10 +1,11 @@
 <!-- Was in der kommenden Version neu ist, für Spieler: zeigt der Launcher
 nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unter ihrer Gruppe. -->
 
-## Neu
-
-- Silver Dusk 0.2.14 ist dabei: Ist „Nach dem Ende offen“ eingeschaltet, endet die Finsternis nach dem Abspann jetzt überall, nicht nur in einzelnen Städten. Jeder Ort sieht und klingt wieder wie vor der Finsternis, auch die Kampfmusik. Belinsk bleibt so, wie das Ende es hinterlässt, und Nebenaufgaben behalten ihren Stand.
-
 ## Besser
 
-- Eine neue FAQ auf GitHub beantwortet die häufigsten Fragen: ROMs, Handy und Emulatoren, Handhelds, Mods, Spielstände, Updates und Fehler melden.
+- Updates lassen dich das Spiel nicht mehr neu einrichten, außer wenn sich geändert hat, wie das Spiel gebaut wird: Von früheren Versionen eingerichtete Spiele bleiben. Und muss es doch neu eingerichtet werden, geschieht das im Launcher selbst, auf einer Karte der Spielen-Seite mit Fortschritt, Schritt, Zeit, einem Stopp-Knopf und dem Protokoll hinter „Details“; Spielen geht, sobald es fertig ist.
+- Auch der allererste Start, wenn das Spiel zum ersten Mal eingerichtet wird, sieht aus wie der Launcher.
+
+## Behoben
+
+- Eine in Silver Dusk mit geändertem Code neu gebaute Mod verlangte eine ganz eigene Einrichtung: Sie spielt jetzt sofort wieder mit der Einrichtung des Originalspiels.
