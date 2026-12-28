@@ -46,8 +46,10 @@ class ManifestError(ValueError):
 
 
 def read_manifest(path: Path) -> dict:
-    """{'arm9': {...}, 'overlays': [{...}], 'bios9': {...} or None} with integer fields."""
-    out = {"arm9": None, "overlays": [], "bios9": None}
+    """{'arm9': {...}, 'overlays': [{...}], 'bios9': {...} or None, 'game': 'BO5P' or None}
+    with integer fields. 'game' is the ROM's game code, from the line
+    `game code=BO5P version=0`, when the manifest has it and the version is 0."""
+    out = {"arm9": None, "overlays": [], "bios9": None, "game": None}
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = line.strip()
         if not line or line.startswith("#"):
@@ -58,9 +60,11 @@ def read_manifest(path: Path) -> dict:
             key, sep, value = pair.partition("=")
             if not sep:
                 raise ManifestError(f"{path}:{number}: expected key=value, got {pair!r}")
-            fields[key] = value if key == "file" else int(value, 0)
+            fields[key] = value if key in ("file", "code") else int(value, 0)
         try:
-            if kind == "arm9":
+            if kind == "game":
+                out["game"] = fields["code"] if fields.get("version", 0) == 0 else None
+            elif kind == "arm9":
                 out["arm9"] = {k: fields[k] for k in ("load", "entry", "file")}
             elif kind == "overlay9":
                 out["overlays"].append({k: fields[k] for k in
@@ -109,8 +113,21 @@ def split_arm9(data: bytes, load: int) -> list:
     return sections
 
 
-def plan_modules(code_dir: Path) -> list:
+# Places the game was seen to enter where no translation started: jumps through
+# tables and pointers that the analysis cannot follow. Addresses only, collected
+# from Silver Dawn's not-native logs (tools/gamebuilder/harvest_entries.py).
+# Each line holds the place in both releases, the European (BO5P) first, then
+# the American (BO5E), where the same code lies a little lower: the same
+# entry in each, so that both releases' libraries translate the same code.
+KNOWN_ENTRIES = Path(__file__).with_name("known_entries.txt")
+RELEASES = ("BO5P", "BO5E")
+
+
+def plan_modules(code_dir: Path, known: Path | None = KNOWN_ENTRIES) -> list:
+    """The modules to translate, with their entry points (and the known entries
+    of `known`, unless it is None)."""
     manifest = read_manifest(code_dir / "manifest.txt")
+    release = manifest["game"]
     arm9 = manifest["arm9"]
     modules = [{
         "name": "arm9", "prefix": "f", "overlay": -1,
@@ -140,35 +157,58 @@ def plan_modules(code_dir: Path) -> list:
                         "entries": [(bios["entry"] & ~1, bool(bios["entry"] & 1))]})
     for m in modules:
         m["ranges"] = [(start, start + len(data)) for _, start, data in m["regions"]]
-    add_known_entries(modules)
+    if known is not None:
+        add_known_entries(modules, release, known)
     return modules
 
 
-# Places the game was seen to enter where no translation started: jumps through
-# tables and pointers that the analysis cannot follow. Addresses only, collected
-# from Silver Dawn's not-native logs (tools/gamebuilder/harvest_entries.py).
-KNOWN_ENTRIES = Path(__file__).with_name("known_entries.txt")
-
-
-def read_known_entries(path: Path = KNOWN_ENTRIES) -> list:
+def read_known_entries(path: Path = KNOWN_ENTRIES, release: str | None = None) -> list:
+    """[(address, thumb, modules)] of one release (a game code of RELEASES);
+    none for another. modules is None (every module whose memory holds the
+    address) or the names of the modules the entry is for."""
     entries = []
-    if not path.is_file():
+    if release not in RELEASES or not path.is_file():
         return entries
+    column = RELEASES.index(release)
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         text = line.split("#", 1)[0].split()
         if not text:
             continue
-        if len(text) != 2 or text[1] not in ("arm", "thumb"):
-            raise ManifestError(f"{path}:{number}: expected '<address> arm|thumb'")
-        entries.append((int(text[0], 16) & ~1, text[1] == "thumb"))
+        modules = None
+        if len(text) == len(RELEASES) + 2 and text[-1].startswith("in="):
+            modules = frozenset(name for word in text.pop()[3:].split(",") for name in module_names(word))
+        if len(text) != len(RELEASES) + 1 or text[-1] not in ("arm", "thumb"):
+            raise ManifestError(f"{path}:{number}: expected '<BO5P address> <BO5E address> arm|thumb [in=...]'")
+        try:
+            address = int(text[column], 16)
+        except ValueError:
+            raise ManifestError(f"{path}:{number}: {text[column]!r} is not an address") from None
+        entry = (address & ~1, text[-1] == "thumb", modules)
+        if entry not in entries:
+            entries.append(entry)
     return entries
 
 
-def add_known_entries(modules: list) -> None:
-    """Each known entry goes to every module whose memory holds its address
-    and whose bytes there can be the start of an instruction of its kind."""
-    for address, thumb in read_known_entries():
+def module_names(word: str) -> list:
+    """Modules as known_entries.txt names them: arm9, bios9, an overlay's
+    number, or a range of overlays (first-last)."""
+    if word in ("arm9", "bios9"):
+        return [word]
+    first, _, last = word.partition("-")
+    try:
+        return [f"overlay9_{n:04d}" for n in range(int(first), int(last or first) + 1)]
+    except ValueError:
+        raise ManifestError(f"{word!r} names no module of the game") from None
+
+
+def add_known_entries(modules: list, release: str | None, path: Path = KNOWN_ENTRIES) -> None:
+    """Each known entry of the release goes to every module it is for whose
+    memory holds its address and whose bytes there can be the start of an
+    instruction of its kind."""
+    for address, thumb, wanted in read_known_entries(path, release):
         for m in modules:
+            if wanted is not None and m["name"] not in wanted:
+                continue
             for _, start, data in m["regions"]:
                 offset = address - start
                 if 0 <= offset <= len(data) - (2 if thumb else 4) and (thumb or offset % 4 == 0):
@@ -332,27 +372,18 @@ def run_all(function, tasks: list, jobs: int) -> list:
         return list(pool.map(function, tasks, chunksize=4))
 
 
-def main(argv: list) -> int:
-    parser = argparse.ArgumentParser(description="Translate a whole game's ARM9 program code to C++.")
-    parser.add_argument("code_dir", type=Path)
-    parser.add_argument("out_dir", type=Path)
-    parser.add_argument("--jobs", type=int, default=1)
-    args = parser.parse_args(argv[1:])
-    started = time.time()
-    try:
-        modules = plan_modules(args.code_dir)
-    except (OSError, ManifestError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
+def discover(modules: list, jobs: int = 1) -> tuple:
+    """({module name: analyse() result}, rounds), or (None, rounds) when the
+    set of functions does not settle: the functions of every module, call
+    targets fed across modules until nothing new turns up. Updates each
+    module's entries and offered entries."""
     by_name = {m["name"]: m for m in modules}
-
-    # --- Find the functions, feeding call targets across modules, to a fixed point ---
     found = {}
     pending = list(modules)
     rounds = 0
     while pending:
         rounds += 1
-        for result in run_all(analyse, pending, args.jobs):
+        for result in run_all(analyse, pending, jobs):
             found[result["name"]] = result
         additions = defaultdict(set)
         offers = defaultdict(set)
@@ -375,8 +406,30 @@ def main(argv: list) -> int:
             module["offered"] = sorted(set(module.get("offered", ())) | offers.get(name, set()))
             pending.append(module)
         if rounds > 20:
-            print("error: the set of functions did not settle", file=sys.stderr)
-            return 1
+            return None, rounds
+    return found, rounds
+
+
+def main(argv: list) -> int:
+    parser = argparse.ArgumentParser(description="Translate a whole game's ARM9 program code to C++.")
+    parser.add_argument("code_dir", type=Path)
+    parser.add_argument("out_dir", type=Path)
+    parser.add_argument("--jobs", type=int, default=1)
+    args = parser.parse_args(argv[1:])
+    started = time.time()
+    try:
+        modules = plan_modules(args.code_dir)
+        release = read_manifest(args.code_dir / "manifest.txt")["game"]
+        known = len(read_known_entries(release=release))
+    except (OSError, ManifestError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    # --- Find the functions, feeding call targets across modules, to a fixed point ---
+    found, rounds = discover(modules, args.jobs)
+    if found is None:
+        print("error: the set of functions did not settle", file=sys.stderr)
+        return 1
 
     # --- Which targets may be called directly from another module ---
     # Only where exactly one module can ever occupy the address.
@@ -413,7 +466,7 @@ def main(argv: list) -> int:
     total = {k: sum(r[k] for r in results) for k in
              ("functions", "thumb", "instructions", "distinct", "bytes", "covered", "unresolved", "tables",
               "cut_short")}
-    report = [f"modules: {len(results)}", f"rounds of cross-module discovery: {rounds}",
+    report = [f"release: {release or 'not known'}, {known} known entries", f"modules: {len(results)}", f"rounds of cross-module discovery: {rounds}",
               f"functions: {total['functions']} ({total['thumb']} Thumb)",
               f"instructions translated: {total['instructions']} ({total['distinct']} distinct)",
               f"program bytes covered by them: {total['covered']} of {total['bytes']}",
@@ -427,7 +480,7 @@ def main(argv: list) -> int:
                f"{r['covered']}  {r['bytes']}  {r['tables']}  {r['unresolved']}  {r['cut_short']}"
                for r in results]
     (args.out_dir / "report.txt").write_text("\n".join(report) + "\n", encoding="utf-8", newline="\n")
-    print("\n".join(report[:10]))
+    print("\n".join(report[:11]))
     return 0
 
 

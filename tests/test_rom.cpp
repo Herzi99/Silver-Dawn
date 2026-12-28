@@ -1,10 +1,14 @@
 #include <algorithm>
+#include <fstream>
+#include <sstream>
 #include <string>
 
 #include "rom/arm9.h"
 #include "rom/game_id.h"
+#include "rom/program_code.h"
 #include "rom/rom.h"
 #include "rom_builder.h"
+#include "temp_dir.h"
 #include "test.h"
 
 using bd::ErrorCode;
@@ -397,4 +401,22 @@ TEST(rom_arm9_blocks_are_the_main_one_and_the_autoload_list) {
   const auto whole = bd::rom::arm9_blocks(Bytes(0x80, 0), 0x02000000);
   REQUIRE(whole.size() == 1);
   CHECK(whole[0].address == 0x02000000 && whole[0].size == 0x80);
+}
+
+// The code's manifest names the release (game code and version): the
+// translator takes the known entries of that release
+// (tools/translator/known_entries.txt).
+TEST(program_code_manifest_names_the_release) {
+  for (const char* code : {"BO5P", "BO5E"}) {
+    auto spec = bd_test::default_spec();
+    spec.game_code = code;
+    const auto opened = Rom::from_bytes(bd_test::build_rom(spec).image);
+    REQUIRE(opened.ok());
+    bd_test::TempDir dir;
+    REQUIRE(bd::rom::write_program_code(opened.value(), dir.path()).ok());
+    std::ifstream in(dir.path() / "manifest.txt");
+    std::stringstream text;
+    text << in.rdbuf();
+    CHECK(text.str().find(std::string("\ngame code=") + code + " version=0\n") != std::string::npos);
+  }
 }
