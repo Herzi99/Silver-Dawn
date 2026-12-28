@@ -1,6 +1,10 @@
 <!-- Las novedades de la próxima versión, para los jugadores (tools/release/whats_new.py).
 -->
 
-## Corregido
+## Nuevo
 
-- El grupo ya no flota en el aire detrás del líder en las nubes de la montaña: allí los compañeros no se muestran, y donde el líder salta de plataforma en plataforma esperan hasta que vuelve a caminar por el suelo. Después siguen como siempre.
+- Silver Dusk 0.2.14 incluido: con «Abierto después del final» activado, el Eclipse termina en todas partes tras los créditos, no solo en algunas ciudades. Cada lugar vuelve a verse y sonar como antes del eclipse, música de batalla incluida. Belinsk queda como lo deja el final y las misiones secundarias conservan su estado.
+
+## Mejorado
+
+- Unas nuevas preguntas frecuentes en GitHub responden a lo más preguntado: ROM, móviles y emuladores, consolas portátiles, mods, partidas guardadas, actualizaciones y cómo informar de un problema.
