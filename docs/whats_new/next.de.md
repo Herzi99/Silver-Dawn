@@ -9,6 +9,7 @@ nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unte
 - Bildschirmfotos: F4 speichert das Bild des Fensters, wie es gerade zu sehen ist, als PNG-Datei mit Datum und Uhrzeit im Namen im Ordner screenshots deiner Benutzerdaten und meldet Bild gespeichert. Die Taste (oder ein Controllerknopf) lässt sich unter Einstellungen, Steuerung ändern; dort öffnet ein Knopf auch den Ordner.
 - Video aufnehmen: F8 startet ein Video des Fensters mit dem Ton des Spiels, F8 noch einmal speichert es im Videoordner (eine WebM-Datei, die Discord und Browser abspielen), und eine Meldung öffnet den Ordner. Ein roter Punkt zeigt die laufende Aufnahme; Qualität und Höchstlänge (5 Minuten) stehen unter Einstellungen, Videos, die Taste lässt sich unter Einstellungen, Steuerung ändern.
 - Der Compiler (etwa 95 MB) und unter Windows ohne Python auch Python werden einmal geladen und behalten; die nächste Einrichtung lädt nichts mehr.
+- Silver Dusk 0.2.15: Ist „Nach dem Ende offen“ eingeschaltet, liegt die Endlose Mauer nach dem Abspann bei Tageslicht, ohne Blitze und Zufallskämpfe; das Meer davor ist eisfrei.
 
 ## Besser
 

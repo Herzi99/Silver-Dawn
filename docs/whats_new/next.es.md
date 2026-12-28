@@ -9,6 +9,7 @@
 - Capturas de pantalla: F4 guarda la imagen de la ventana tal como se ve, como archivo PNG con la fecha y la hora en el nombre, en la carpeta screenshots de tus datos, y muestra Imagen guardada. La tecla (o un botón del mando) se cambia en Ajustes, Controles, donde un botón también abre la carpeta.
 - Grabar un vídeo: F8 inicia un vídeo de la ventana con el sonido del juego, F8 otra vez lo guarda en la carpeta de vídeos (un archivo WebM que Discord y los navegadores reproducen), y un mensaje abre la carpeta. Un punto rojo indica la grabación; la calidad y la duración máxima (5 minutos) están en Ajustes, Vídeos, y la tecla se cambia en Ajustes, Controles.
 - El compilador (unos 95 MB) y, en Windows sin Python, Python se descargan una vez y se guardan; la próxima preparación no descarga nada.
+- Silver Dusk 0.2.15: con la opción de apertura después del final activada, el Muro Infinito queda a plena luz tras los créditos, sin rayos ni combates aleatorios; el mar frente a él queda libre de hielo.
 
 ## Mejorado
 

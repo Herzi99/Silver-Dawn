@@ -9,6 +9,7 @@
 - Captures d'écran : F4 garde l'image de la fenêtre telle qu'elle est affichée, en fichier PNG avec la date et l'heure dans son nom, dans le dossier screenshots de tes données, et affiche Image enregistrée. La touche (ou un bouton de manette) se change dans Paramètres, Commandes, où un bouton ouvre aussi le dossier.
 - Enregistrer une vidéo : F8 lance une vidéo de la fenêtre avec le son du jeu, F8 à nouveau la sauvegarde dans le dossier des vidéos (un fichier WebM que Discord et les navigateurs lisent), et un message ouvre le dossier. Un point rouge s'affiche pendant l'enregistrement ; la qualité et la durée maximale (5 minutes) sont dans Paramètres, Vidéos, et la touche se change dans Paramètres, Commandes.
 - Le compilateur (environ 95 Mo) et, sous Windows sans Python, Python sont téléchargés une fois et gardés ; la préparation suivante ne télécharge rien.
+- Silver Dusk 0.2.15 : lorsque l'option d'ouverture après la fin est activée, le Mur sans fin est en plein jour après le générique, sans éclairs ni combats aléatoires ; la mer devant lui est libre de glace.
 
 ## Amélioré
 

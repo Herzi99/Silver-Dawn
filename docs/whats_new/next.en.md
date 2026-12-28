@@ -9,6 +9,7 @@ after the update (tools/release/whats_new.py). One "- " line a change, under its
 - Screenshots: F4 keeps the picture of the window as it is shown, as a PNG file with the date and time in its name, in the screenshots folder of your user data, and says Picture saved. The key (or a controller button) can be changed in Settings, Controls, where a button also opens the folder.
 - Record a video: F8 starts a video of the window with the game's sound, F8 again saves it in the videos folder (a WebM file that Discord and browsers play), and a message opens the folder. A red dot shows while it records; quality and longest length (5 minutes) are in Settings, Videos, and the key can be changed in Settings, Controls.
 - The compiler (about 95 MB) and, on Windows without Python, Python are downloaded once and kept, so the next setup downloads nothing.
+- Silver Dusk 0.2.15: with the after-the-end option enabled, the Endless Wall is in daylight after the credits, without lightning or random battles; the sea in front is free of ice.
 
 ## Better
 

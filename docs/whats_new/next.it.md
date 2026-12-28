@@ -9,6 +9,7 @@
 - Screenshot: F4 salva l'immagine della finestra così com'è mostrata, come file PNG con data e ora nel nome, nella cartella screenshots dei tuoi dati, e mostra Immagine salvata. Il tasto (o un pulsante del controller) si cambia in Impostazioni, Comandi, dove un pulsante apre anche la cartella.
 - Registra un video: F8 avvia un video della finestra con l'audio del gioco, di nuovo F8 lo salva nella cartella dei video (un file WebM che Discord e i browser riproducono), e un messaggio apre la cartella. Un punto rosso indica la registrazione; qualità e durata massima (5 minuti) sono in Impostazioni, Video, e il tasto si cambia in Impostazioni, Comandi.
 - Il compilatore (circa 95 MB) e, su Windows senza Python, Python vengono scaricati una volta e tenuti; la preparazione successiva non scarica nulla.
+- Silver Dusk 0.2.15: con l'opzione di apertura dopo la fine attiva, la Muraglia Infinita è in pieno giorno dopo i titoli di coda, senza fulmini né incontri casuali; il mare davanti è libero dal ghiaccio.
 
 ## Migliorato
 
