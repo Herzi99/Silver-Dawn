@@ -1163,3 +1163,367 @@
 0x021731e8 0x02173100 thumb in=344,349  # 1182 instructions interpreted
 0x02033a78 0x020339b8 arm  # 1072 instructions interpreted
 0x021932f0 0x02193224 arm  # 1061 instructions interpreted
+# from the not-native logs of both releases at Ouroboros, Passaj's Alchemy Forge, on the world map and at an inn, run by v0.1.0-pre.498 (2026-12-29), places with 200 instructions or more
+0x02169110 0x02169044 arm in=0  # 143737 instructions interpreted
+0x02169124 0x02169044 arm in=338  # 143737 instructions interpreted
+0x02169128 0x02169044 arm in=339  # 143737 instructions interpreted
+0x02117428 0x02117368 arm in=337  # 68583 instructions interpreted
+0x02117434 0x02117368 arm in=0  # 68583 instructions interpreted
+0x02170c70 0x02170ba4 arm in=0  # 47796 instructions interpreted
+0x02170c84 0x02170ba4 arm in=338,340,342-346,348-352,354,356-363  # 47796 instructions interpreted
+0x02170c88 0x02170ba4 arm in=347  # 47796 instructions interpreted
+0x0210e0b0 0x0210dff0 arm  # 42042 instructions interpreted
+0x02164cf0 0x02164c24 arm in=0  # 29498 instructions interpreted
+0x02164d04 0x02164c24 arm in=338-339  # 29498 instructions interpreted
+0x02128f80 0x02128ec8 arm in=337  # 23582 instructions interpreted
+0x02128f94 0x02128ec8 arm in=0  # 23582 instructions interpreted
+0x0210f69c 0x0210f5dc arm  # 22048 instructions interpreted
+0x02128fac 0x02128ee0 arm in=0  # 20975 instructions interpreted
+0x02128fac 0x02128ef4 arm in=337  # 20975 instructions interpreted
+0x02145288 0x021451c8 arm in=337  # 15480 instructions interpreted
+0x02145294 0x021451c8 arm in=0  # 15480 instructions interpreted
+0x0211e588 0x0211e4bc arm in=0  # 12426 instructions interpreted
+0x0211e588 0x0211e4cc arm in=337  # 12426 instructions interpreted
+0x0214a66a 0x0214a59e thumb in=0  # 10037 instructions interpreted
+0x0214a66a 0x0214a5a6 thumb in=337  # 10037 instructions interpreted
+0x02161d24 0x02161c58 arm in=0  # 9285 instructions interpreted
+0x02161d38 0x02161c58 arm in=338-339  # 9285 instructions interpreted
+0x02009efc 0x02009ec0 arm  # 6210 instructions interpreted
+0x02170cf4 0x02170c28 arm in=0  # 5796 instructions interpreted
+0x02170d08 0x02170c28 arm in=338,340,342-346,348-352,355-363  # 5796 instructions interpreted
+0x02170d0c 0x02170c28 arm in=347,353  # 5796 instructions interpreted
+0x0200a148 0x0200a10c arm  # 5678 instructions interpreted
+0x0210ffec 0x0210ff2c arm  # 5649 instructions interpreted
+0x0203db58 0x0203da98 arm  # 5424 instructions interpreted
+0x02170cfc 0x02170c30 arm in=0  # 5280 instructions interpreted
+0x02170d10 0x02170c30 arm in=338,340,342-346,348-352,355-363  # 5280 instructions interpreted
+0x02170d14 0x02170c30 arm in=347,353  # 5280 instructions interpreted
+0x0211336c 0x021132a4 arm in=0  # 4662 instructions interpreted
+0x0211336c 0x021132ac arm in=337  # 4662 instructions interpreted
+0x0204e8b4 0x0204e7f4 arm  # 4631 instructions interpreted
+0x02128e64 0x02128d98 arm in=0  # 4577 instructions interpreted
+0x02128e64 0x02128dac arm in=337  # 4577 instructions interpreted
+0x0211262c 0x0211256c arm  # 4438 instructions interpreted
+0x02145314 0x02145248 arm in=0  # 4384 instructions interpreted
+0x02145314 0x02145254 arm in=337  # 4384 instructions interpreted
+0x02116d74 0x02116ca8 arm in=0  # 3531 instructions interpreted
+0x02116d74 0x02116cb4 arm in=337  # 3531 instructions interpreted
+0x02183d14 0x02183c48 arm in=0  # 3192 instructions interpreted
+0x02183d18 0x02183c48 arm in=338  # 3192 instructions interpreted
+0x02183df8 0x02183c48 arm in=345  # 3192 instructions interpreted
+0x0213850c 0x02138450 arm in=337  # 3100 instructions interpreted
+0x0213851c 0x02138450 arm in=0  # 3100 instructions interpreted
+0x0210b3e0 0x0210b320 arm  # 3000 instructions interpreted
+0x0210ae94 0x0210add4 arm in=337  # 2889 instructions interpreted
+0x021398b4 0x021397f4 arm in=337  # 2829 instructions interpreted
+0x021398c0 0x021397f4 arm in=0  # 2829 instructions interpreted
+0x021b7388 0x021b71ec arm  # 2806 instructions interpreted
+0x0210f114 0x0210f054 arm  # 2760 instructions interpreted
+0x02137d84 0x02137cc8 arm in=337  # 2744 instructions interpreted
+0x02137d94 0x02137cc8 arm in=0  # 2744 instructions interpreted
+0x0200e0a0 0x0200e064 arm  # 2070 instructions interpreted
+0x02183444 0x02183378 arm in=0  # 1950 instructions interpreted
+0x02183448 0x02183378 arm in=338  # 1950 instructions interpreted
+0x02183528 0x02183378 arm in=345  # 1950 instructions interpreted
+0x02143848 0x02143788 arm in=337  # 1858 instructions interpreted
+0x02143854 0x02143788 arm in=0  # 1858 instructions interpreted
+0x02001e6c 0x02001e30 arm  # 1851 instructions interpreted
+0x02033698 0x020335d8 arm  # 1848 instructions interpreted
+0x02179084 0x02178fb8 arm in=0  # 1842 instructions interpreted
+0x02179088 0x02178fb8 arm in=338  # 1842 instructions interpreted
+0x0217908c 0x02178fb8 arm in=345  # 1842 instructions interpreted
+0x02179098 0x02178fb8 arm in=340,342,347,354,356,359,361,363  # 1842 instructions interpreted
+0x0217909c 0x02178fb8 arm in=343,346,348-349,351-353,358  # 1842 instructions interpreted
+0x021790a0 0x02178fb8 arm in=344  # 1842 instructions interpreted
+0x021790b8 0x02178fb8 arm in=350  # 1842 instructions interpreted
+0x021790cc 0x02178fb8 arm in=355  # 1842 instructions interpreted
+0x021790d4 0x02178fb8 arm in=360  # 1842 instructions interpreted
+0x02121438 0x0212136c arm in=0  # 1811 instructions interpreted
+0x02121438 0x0212137c arm in=337  # 1811 instructions interpreted
+0x021b75d8 0x021b743c arm  # 1782 instructions interpreted
+0x02145c40 0x02145b80 arm in=337  # 1734 instructions interpreted
+0x02145c4c 0x02145b80 arm in=0  # 1734 instructions interpreted
+0x0203dba4 0x0203dae4 arm  # 1699 instructions interpreted
+0x0212d16c 0x0212d0a0 arm in=0  # 1664 instructions interpreted
+0x0212d16c 0x0212d0b4 arm in=337  # 1664 instructions interpreted
+0x02009f24 0x02009ee8 arm  # 1643 instructions interpreted
+0x02145994 0x021458c8 arm in=0  # 1603 instructions interpreted
+0x02145994 0x021458d4 arm in=337  # 1603 instructions interpreted
+0x0210de08 0x0210dd48 arm  # 1584 instructions interpreted
+0x0203fa28 0x0203f968 arm  # 1582 instructions interpreted
+0x01ffa254 0x01ffa254 arm  # 1560 instructions interpreted
+0x01ffa444 0x01ffa444 arm  # 1530 instructions interpreted
+0x02002c28 0x02002bec arm  # 1528 instructions interpreted
+0x0213e3f4 0x0213e334 arm in=337  # 1508 instructions interpreted
+0x0213e400 0x0213e334 arm in=0  # 1508 instructions interpreted
+0x0213bd7c 0x0213bcb0 arm in=0  # 1500 instructions interpreted
+0x0213bd7c 0x0213bcbc arm in=337  # 1500 instructions interpreted
+0x0210b6f4 0x0210b634 arm  # 1446 instructions interpreted
+0x0215d518 0x0215d44c arm in=0  # 1440 instructions interpreted
+0x0215d518 0x0215d450 arm in=337  # 1440 instructions interpreted
+0x021244a8 0x021243ec arm in=337  # 1422 instructions interpreted
+0x021244b8 0x021243ec arm in=0  # 1422 instructions interpreted
+0x02112df4 0x02112d34 arm  # 1404 instructions interpreted
+0x0211f6e4 0x0211f618 arm in=0  # 1334 instructions interpreted
+0x0211f6e4 0x0211f628 arm in=337  # 1334 instructions interpreted
+0x021703a4 0x021702d8 arm in=0  # 1328 instructions interpreted
+0x021703b8 0x021702d8 arm in=338  # 1328 instructions interpreted
+0x02042904 0x02042844 arm  # 1313 instructions interpreted
+0x0214adea 0x0214ad1e thumb in=0  # 1300 instructions interpreted
+0x0214adea 0x0214ad26 thumb in=337  # 1300 instructions interpreted
+0x021b75ec 0x021b7450 arm  # 1280 instructions interpreted
+0x0213feb0 0x0213fdf0 arm in=337  # 1268 instructions interpreted
+0x0213febc 0x0213fdf0 arm in=0  # 1268 instructions interpreted
+0x021153c8 0x021152fc arm in=0  # 1248 instructions interpreted
+0x021153c8 0x02115308 arm in=337  # 1248 instructions interpreted
+0x021b39a8 0x021b38e8 arm  # 1243 instructions interpreted
+0x021244cc 0x02124410 arm in=337  # 1190 instructions interpreted
+0x021244dc 0x02124410 arm in=0  # 1190 instructions interpreted
+0x0203ec58 0x0203eb98 arm  # 1176 instructions interpreted
+0x01ffa394 0x01ffa394 arm  # 1162 instructions interpreted
+0x021303cc 0x02130314 arm in=337  # 1160 instructions interpreted
+0x021303e0 0x02130314 arm in=0  # 1160 instructions interpreted
+0x0210fd60 0x0210fca0 arm in=0  # 1140 instructions interpreted
+0x02124514 0x02124448 arm in=0  # 1120 instructions interpreted
+0x02124514 0x02124458 arm in=337  # 1120 instructions interpreted
+0x0212c1bc 0x0212c0f0 arm in=0  # 1101 instructions interpreted
+0x0212c1bc 0x0212c104 arm in=337  # 1101 instructions interpreted
+0x0210b7b8 0x0210b6f8 arm  # 1054 instructions interpreted
+0x02161fac 0x02161ee0 arm in=0  # 1041 instructions interpreted
+0x02161fc0 0x02161ee0 arm in=338-339  # 1041 instructions interpreted
+0x0210b73c 0x0210b67c arm  # 1023 instructions interpreted
+0x02146ecc 0x02146e0c arm in=337  # 1017 instructions interpreted
+0x02146ed8 0x02146e0c arm in=0  # 1017 instructions interpreted
+0x0211f090 0x0211efd4 arm in=337  # 958 instructions interpreted
+0x0211f0a0 0x0211efd4 arm in=0  # 958 instructions interpreted
+0x02122448 0x0212237c arm in=0  # 938 instructions interpreted
+0x02122448 0x0212238c arm in=337  # 938 instructions interpreted
+0x02167ace 0x021679ea thumb in=339  # 936 instructions interpreted
+0x02167ace 0x021679ee thumb in=338  # 936 instructions interpreted
+0x02167ace 0x02167a02 thumb in=0  # 936 instructions interpreted
+0x021232d8 0x0212321c arm in=337  # 932 instructions interpreted
+0x021232e8 0x0212321c arm in=0  # 932 instructions interpreted
+0x02033808 0x02033748 arm  # 924 instructions interpreted
+0x0203ec90 0x0203ebd0 arm  # 881 instructions interpreted
+0x0213fdd4 0x0213fd08 arm in=0  # 840 instructions interpreted
+0x0213fdd4 0x0213fd14 arm in=337  # 840 instructions interpreted
+0x021448b4 0x021447f4 arm in=337  # 813 instructions interpreted
+0x021448c0 0x021447f4 arm in=0  # 813 instructions interpreted
+0x02141bb4 0x02141ae8 arm in=0  # 796 instructions interpreted
+0x02141bb4 0x02141af4 arm in=337  # 796 instructions interpreted
+0x020115c8 0x0201158c arm  # 738 instructions interpreted
+0x021784f0 0x021783d4 arm in=360  # 720 instructions interpreted
+0x021784f0 0x021783dc arm in=355  # 720 instructions interpreted
+0x021784f0 0x021783f0 arm in=350  # 720 instructions interpreted
+0x021784f0 0x02178408 arm in=344,348  # 720 instructions interpreted
+0x021784f0 0x0217840c arm in=343,346,349,351-352,358  # 720 instructions interpreted
+0x021784f0 0x02178410 arm in=340,342,347,353,356,359,361-363  # 720 instructions interpreted
+0x021784f0 0x02178414 arm in=354  # 720 instructions interpreted
+0x021784f0 0x0217841c arm in=345  # 720 instructions interpreted
+0x021784f0 0x02178420 arm in=338  # 720 instructions interpreted
+0x021784f0 0x02178424 arm in=0  # 720 instructions interpreted
+0x021212a0 0x021211e4 arm in=337  # 710 instructions interpreted
+0x021212b0 0x021211e4 arm in=0  # 710 instructions interpreted
+0x0215d5f4 0x0215d52c arm in=337  # 702 instructions interpreted
+0x0215d5f8 0x0215d52c arm in=0  # 702 instructions interpreted
+0x0216fa88 0x0216f9bc arm in=0  # 700 instructions interpreted
+0x0216fa9c 0x0216f9bc arm in=338-339  # 700 instructions interpreted
+0x0200a1f0 0x0200a1b4 arm  # 699 instructions interpreted
+0x021413a4 0x021412e4 arm in=337  # 668 instructions interpreted
+0x021413b0 0x021412e4 arm in=0  # 668 instructions interpreted
+0x0211e4e4 0x0211e418 arm in=0  # 634 instructions interpreted
+0x0211e4e4 0x0211e428 arm in=337  # 634 instructions interpreted
+0x0213bdb4 0x0213bce8 arm in=0  # 624 instructions interpreted
+0x0213bdb4 0x0213bcf4 arm in=337  # 624 instructions interpreted
+0x01ff9af0 0x01ff9af0 arm  # 619 instructions interpreted
+0x0203ed3c 0x0203ec7c arm  # 616 instructions interpreted
+0x02167ac0 0x021679dc thumb in=339  # 608 instructions interpreted
+0x02167ac0 0x021679e0 thumb in=338  # 608 instructions interpreted
+0x02167ac0 0x021679f4 thumb in=0  # 608 instructions interpreted
+0x0213e84c 0x0213e780 arm in=0  # 588 instructions interpreted
+0x0213e84c 0x0213e78c arm in=337  # 588 instructions interpreted
+0x0203ecd4 0x0203ec14 arm  # 582 instructions interpreted
+0x020335d8 0x02033518 arm  # 575 instructions interpreted
+0x02001e60 0x02001e24 arm  # 564 instructions interpreted
+0x0219e504 0x0219e444 arm  # 564 instructions interpreted
+0x020336f0 0x02033630 arm  # 560 instructions interpreted
+0x02011540 0x02011504 arm  # 554 instructions interpreted
+0x02168120 0x02168054 arm in=0  # 548 instructions interpreted
+0x02168134 0x02168054 arm in=338  # 548 instructions interpreted
+0x02168138 0x02168054 arm in=339  # 548 instructions interpreted
+0x02138938 0x0213887c arm in=337  # 543 instructions interpreted
+0x02138948 0x0213887c arm in=0  # 543 instructions interpreted
+0x02170324 0x02170258 arm in=0  # 540 instructions interpreted
+0x02170338 0x02170258 arm in=338  # 540 instructions interpreted
+0x0213be74 0x0213bda8 arm in=0  # 540 instructions interpreted
+0x0213be74 0x0213bdb4 arm in=337  # 540 instructions interpreted
+0x0200ceb8 0x0200ce7c arm  # 534 instructions interpreted
+0x020089c0 0x02008984 arm  # 528 instructions interpreted
+0x02167a70 0x021679a4 arm in=0  # 516 instructions interpreted
+0x02167a84 0x021679a4 arm in=338  # 516 instructions interpreted
+0x02167a88 0x021679a4 arm in=339  # 516 instructions interpreted
+0x0213b0dc 0x0213b010 arm in=0  # 516 instructions interpreted
+0x0213b0dc 0x0213b01c arm in=337  # 516 instructions interpreted
+0x0210c944 0x0210c884 arm  # 504 instructions interpreted
+0x0216e8ac 0x0216e7cc arm in=338-339  # 503 instructions interpreted
+0x0216e8ac 0x0216e7e0 arm in=0  # 503 instructions interpreted
+0x0210b854 0x0210b794 arm  # 498 instructions interpreted
+0x020578fc 0x0205783c arm  # 494 instructions interpreted
+0x02054560 0x020544a0 arm  # 490 instructions interpreted
+0x0203ec68 0x0203eba8 arm  # 487 instructions interpreted
+0x02002040 0x02002004 arm  # 484 instructions interpreted
+0x0214de64 0x0214dd98 thumb in=0  # 480 instructions interpreted
+0x0214de64 0x0214dda0 thumb in=337  # 480 instructions interpreted
+0x0210f2c8 0x0210f208 arm  # 466 instructions interpreted
+0x02125c34 0x02125b68 arm in=0  # 464 instructions interpreted
+0x02125c34 0x02125b7c arm in=337  # 464 instructions interpreted
+0x0215c9e4 0x0215c918 arm in=0  # 450 instructions interpreted
+0x0215c9e4 0x0215c91c arm in=337  # 450 instructions interpreted
+0x0210e1ec 0x0210e12c arm  # 444 instructions interpreted
+0x02002030 0x02001ff4 arm  # 442 instructions interpreted
+0x021fa504 0x021fa348 arm in=330  # 432 instructions interpreted
+0x021fa504 0x021fa364 arm in=72,312,314,319,321-329,332  # 432 instructions interpreted
+0x02110a1c 0x0211095c arm  # 431 instructions interpreted
+0x02115ee4 0x02115e18 arm in=0  # 430 instructions interpreted
+0x02115ee4 0x02115e24 arm in=337  # 430 instructions interpreted
+0x021fa518 0x021fa35c arm in=330  # 428 instructions interpreted
+0x021fa518 0x021fa378 arm in=72,312,314,319-329,332  # 428 instructions interpreted
+0x021fa530 0x021fa374 arm in=330  # 428 instructions interpreted
+0x021fa530 0x021fa390 arm in=72,312,314,319-329,332  # 428 instructions interpreted
+0x0212fa40 0x0212f974 arm in=0  # 424 instructions interpreted
+0x0212fa40 0x0212f988 arm in=337  # 424 instructions interpreted
+0x02125a44 0x02125978 arm in=0  # 392 instructions interpreted
+0x02125a44 0x0212598c arm in=337  # 392 instructions interpreted
+0x0212fbac 0x0212faf4 arm in=337  # 388 instructions interpreted
+0x0212fbc0 0x0212faf4 arm in=0  # 388 instructions interpreted
+0x0217297e 0x02172896 thumb in=349  # 377 instructions interpreted
+0x0217297e 0x0217289a thumb in=344,348,351  # 377 instructions interpreted
+0x0217297e 0x0217289e thumb in=338,340,342-343,345-347,350,352,355-363  # 377 instructions interpreted
+0x0217297e 0x021728a2 thumb in=353-354  # 377 instructions interpreted
+0x0217297e 0x021728b2 thumb in=0  # 377 instructions interpreted
+0x02146e74 0x02146db4 arm in=337  # 374 instructions interpreted
+0x02146e80 0x02146db4 arm in=0  # 374 instructions interpreted
+0x02141210 0x02141144 arm in=0  # 366 instructions interpreted
+0x02141210 0x02141150 arm in=337  # 366 instructions interpreted
+0x0203ecec 0x0203ec2c arm  # 364 instructions interpreted
+0x0214d8b8 0x0214d7ec arm in=0  # 360 instructions interpreted
+0x0214d8b8 0x0214d7f4 arm in=337  # 360 instructions interpreted
+0x02136004 0x02135f4c arm in=337  # 357 instructions interpreted
+0x02136018 0x02135f4c arm in=0  # 357 instructions interpreted
+0x021100c0 0x02110000 arm  # 340 instructions interpreted
+0x020097dc 0x020097a0 arm  # 338 instructions interpreted
+0x02128b88 0x02128ad0 arm in=337  # 336 instructions interpreted
+0x02128b9c 0x02128ad0 arm in=0  # 336 instructions interpreted
+0x02121fd0 0x02121f14 arm in=337  # 336 instructions interpreted
+0x02121fe0 0x02121f14 arm in=0  # 336 instructions interpreted
+0x0214509c 0x02144fd0 arm in=0  # 335 instructions interpreted
+0x0214509c 0x02144fdc arm in=337  # 335 instructions interpreted
+0x02145074 0x02144fb4 arm in=337  # 335 instructions interpreted
+0x02145080 0x02144fb4 arm in=0  # 335 instructions interpreted
+0x0210b01c 0x0210af5c arm  # 330 instructions interpreted
+0x02043378 0x020432b8 arm  # 330 instructions interpreted
+0x0200dfe4 0x0200dfa8 arm  # 326 instructions interpreted
+0x02142e64 0x02142d98 arm in=0  # 323 instructions interpreted
+0x02142e64 0x02142da4 arm in=337  # 323 instructions interpreted
+0x0216405c 0x02163f90 arm in=0  # 320 instructions interpreted
+0x02164070 0x02163f90 arm in=338-339  # 320 instructions interpreted
+0x02002048 0x0200200c arm  # 320 instructions interpreted
+0x02114dfc 0x02114d3c arm in=337  # 308 instructions interpreted
+0x02114e08 0x02114d3c arm in=0  # 308 instructions interpreted
+0x02141970 0x021418a4 arm in=0  # 306 instructions interpreted
+0x02141970 0x021418b0 arm in=337  # 306 instructions interpreted
+0x02146d0c 0x02146c4c arm in=337  # 306 instructions interpreted
+0x02146d18 0x02146c4c arm in=0  # 306 instructions interpreted
+0x0214c3ae 0x0214c2ea thumb in=337  # 306 instructions interpreted
+0x0214c3b6 0x0214c2ea thumb in=0  # 306 instructions interpreted
+0x0217b204 0x0217b138 arm in=0  # 304 instructions interpreted
+0x0217b208 0x0217b138 arm in=338  # 304 instructions interpreted
+0x0217b20c 0x0217b138 arm in=345  # 304 instructions interpreted
+0x0217b214 0x0217b138 arm in=351,362  # 304 instructions interpreted
+0x0217b218 0x0217b138 arm in=340,344,347,353-354,356,359,363  # 304 instructions interpreted
+0x0217b21c 0x0217b138 arm in=352,361  # 304 instructions interpreted
+0x0217b220 0x0217b138 arm in=348  # 304 instructions interpreted
+0x0217b224 0x0217b138 arm in=346  # 304 instructions interpreted
+0x0217b238 0x0217b138 arm in=350  # 304 instructions interpreted
+0x0217b24c 0x0217b138 arm in=355  # 304 instructions interpreted
+0x0205056c 0x020504ac arm  # 304 instructions interpreted
+0x0213ea94 0x0213e9c8 arm in=0  # 297 instructions interpreted
+0x0213ea94 0x0213e9d4 arm in=337  # 297 instructions interpreted
+0x02117dc4 0x02117cf8 arm in=0  # 288 instructions interpreted
+0x0213b0a4 0x0213afd8 arm in=0  # 284 instructions interpreted
+0x0213b0a4 0x0213afe4 arm in=337  # 284 instructions interpreted
+0x02056eb4 0x02056df4 arm  # 280 instructions interpreted
+0x02125a24 0x02125958 arm in=0  # 279 instructions interpreted
+0x02125a24 0x0212596c arm in=337  # 279 instructions interpreted
+0x02142c04 0x02142b38 arm in=0  # 274 instructions interpreted
+0x02142c04 0x02142b44 arm in=337  # 274 instructions interpreted
+0x0214f9e4 0x0214f918 arm in=0  # 264 instructions interpreted
+0x0214f9e4 0x0214f920 arm in=337  # 264 instructions interpreted
+0x021286f0 0x02128624 arm in=0  # 262 instructions interpreted
+0x021286f0 0x02128638 arm in=337  # 262 instructions interpreted
+0x0215438c 0x021542c0 thumb in=0  # 260 instructions interpreted
+0x0215438c 0x021542c4 thumb in=337  # 260 instructions interpreted
+0x02118d24 0x02118c64 arm in=337  # 260 instructions interpreted
+0x02118d30 0x02118c64 arm in=0  # 260 instructions interpreted
+0x02146bac 0x02146aec arm in=337  # 259 instructions interpreted
+0x02146bb8 0x02146aec arm in=0  # 259 instructions interpreted
+0x02117cc4 0x02117bf8 arm in=0  # 258 instructions interpreted
+0x02117cd0 0x02117c04 arm in=0  # 258 instructions interpreted
+0x02115518 0x0211544c arm in=0  # 252 instructions interpreted
+0x02115518 0x02115458 arm in=337  # 252 instructions interpreted
+0x0214b7b0 0x0214b6e4 arm in=0  # 248 instructions interpreted
+0x0214b7b0 0x0214b6ec arm in=337  # 248 instructions interpreted
+0x0210c39c 0x0210c2dc arm  # 248 instructions interpreted
+0x02049c08 0x02049b48 arm  # 247 instructions interpreted
+0x02184644 0x02184578 arm in=0  # 246 instructions interpreted
+0x02184648 0x02184578 arm in=338  # 246 instructions interpreted
+0x02184728 0x02184578 arm in=345  # 246 instructions interpreted
+0x02179638 0x0217951c arm in=360  # 240 instructions interpreted
+0x02179638 0x02179524 arm in=355  # 240 instructions interpreted
+0x02179638 0x02179538 arm in=350  # 240 instructions interpreted
+0x02179638 0x02179548 arm in=346  # 240 instructions interpreted
+0x02179638 0x02179550 arm in=344  # 240 instructions interpreted
+0x02179638 0x02179554 arm in=343,348,351-353  # 240 instructions interpreted
+0x02179638 0x02179558 arm in=340,342,354,356,359,361,363  # 240 instructions interpreted
+0x02179638 0x0217955c arm in=347,362  # 240 instructions interpreted
+0x02179638 0x02179564 arm in=345  # 240 instructions interpreted
+0x02179638 0x02179568 arm in=338  # 240 instructions interpreted
+0x02179638 0x0217956c arm in=0  # 240 instructions interpreted
+0x02034020 0x02033f60 arm  # 240 instructions interpreted
+0x02184d74 0x02184ca8 arm in=0  # 240 instructions interpreted
+0x02184d78 0x02184ca8 arm in=338  # 240 instructions interpreted
+0x0215426c 0x021541a0 thumb in=0  # 232 instructions interpreted
+0x0215426c 0x021541a4 thumb in=337  # 232 instructions interpreted
+0x021355fc 0x02135544 arm in=337  # 231 instructions interpreted
+0x02135610 0x02135544 arm in=0  # 231 instructions interpreted
+0x021416dc 0x02141610 arm in=0  # 230 instructions interpreted
+0x021416dc 0x0214161c arm in=337  # 230 instructions interpreted
+0x02164780 0x021646b4 arm in=0  # 226 instructions interpreted
+0x02164794 0x021646b4 arm in=338-339  # 226 instructions interpreted
+0x02011280 0x02011244 arm  # 224 instructions interpreted
+0x02178f5c 0x02178e90 arm in=0  # 216 instructions interpreted
+0x02178f60 0x02178e90 arm in=338  # 216 instructions interpreted
+0x02178f64 0x02178e90 arm in=345  # 216 instructions interpreted
+0x02178f6c 0x02178e90 arm in=362  # 216 instructions interpreted
+0x02178f70 0x02178e90 arm in=340,342,347,354,356,359,363  # 216 instructions interpreted
+0x02178f74 0x02178e90 arm in=343,348-349,351-353,358  # 216 instructions interpreted
+0x02178f78 0x02178e90 arm in=344  # 216 instructions interpreted
+0x02178f90 0x02178e90 arm in=350  # 216 instructions interpreted
+0x02178fa4 0x02178e90 arm in=355  # 216 instructions interpreted
+0x02178fac 0x02178e90 arm in=360  # 216 instructions interpreted
+0x0212c2b0 0x0212c1e4 arm in=0  # 216 instructions interpreted
+0x0212c2b0 0x0212c1f8 arm in=337  # 216 instructions interpreted
+0x0213ab38 0x0213aa78 arm in=337  # 215 instructions interpreted
+0x0213ab44 0x0213aa78 arm in=0  # 215 instructions interpreted
+0x0210b410 0x0210b350 arm  # 214 instructions interpreted
+0x02001f38 0x02001efc arm  # 213 instructions interpreted
+0x0214bade 0x0214ba1a thumb in=337  # 212 instructions interpreted
+0x0214bae6 0x0214ba1a thumb in=0  # 212 instructions interpreted
+0x02164128 0x0216405c arm in=0  # 208 instructions interpreted
+0x0216413c 0x0216405c arm in=338-339  # 208 instructions interpreted
+0x02167038 0x02166f6c arm in=0  # 208 instructions interpreted
+0x0216704c 0x02166f6c arm in=338  # 208 instructions interpreted
+0x0216251c 0x02162450 arm in=0  # 204 instructions interpreted
+0x02162530 0x02162450 arm in=338-339  # 204 instructions interpreted
+0x02110a14 0x02110954 arm  # 204 instructions interpreted
+0x02008748 0x0200870c arm  # 200 instructions interpreted
