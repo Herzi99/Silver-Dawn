@@ -7,7 +7,9 @@ Players do not need any of this: they download a pre-release (see the
 ## Pre-built packages
 
 Every change is built and checked, but nothing is published by a push, not
-even to `main`. A pre-release is made only when the owner asks for one: on
+even to `main`. A pre-release is made only when the owner asks for one (a
+published Silver Dusk release counts as that: see
+[Silver Dusk releases reach players](#silver-dusk-releases-reach-players-a-rule)): on
 GitHub, *Actions*, *CI*, *Run workflow* on `main` (a `workflow_dispatch`
 run). That run builds and checks `main` as a push does; if every check
 passes, its release job publishes the packages it built on the repository's
@@ -143,6 +145,58 @@ release the CI takes has the program (`SilverDawnStoryPatch.exe`,
 `silverdawn-storypatch`), the package step takes it out. The Mods page
 shows its button only when a `Silver Dawn Story Patch/` folder with it is
 next to the program (a developer's own install).
+
+### Silver Dusk releases reach players (a rule)
+
+Every Silver Dusk release reaches players only inside a Silver Dawn
+release. A published Silver Dusk release counts as the owner's request for
+the Silver Dawn release that brings it: the scheduled workflow builds it and
+publishes it automatically once all CI jobs pass. Before the owner publishes
+a Silver Dusk release, the both-ROM checks run with Silver Dawn and that
+Silver Dusk. The release job refuses to publish while a newer Silver Dusk is
+out than the one it bundles. Otherwise Silver Dawn releases happen only when
+the owner asks.
+
+How it works:
+
+- **The pin.** The CI workflow's `silver-dusk` job pins `sd_tag` and the
+  sha256 of both archives (`sd_sha256_windows`, `sd_sha256_linux`). A run
+  started by hand or by the schedule may be given another tag and its sums
+  (the `workflow_dispatch` inputs `sd_tag`, `sd_sha256_windows`,
+  `sd_sha256_linux`); without them the pin is taken. The job checks the
+  release with `tools/release/silver_dusk.py resolve`: published, both
+  archives there, each one's sha256 digest on GitHub equal to the sum given
+  (a release without a valid digest fails the run), and notes with a list
+  of changes. Both platforms' packages then download that one release and
+  check each archive by its sum; `Silver Dusk/silver-dusk-version.txt` in
+  the package, and the same file attached to the release, names it.
+- **The notes.** The same job adds to `docs/whats_new/next.<lang>.md` (the
+  launcher's What's new) and `.github/release-notes-next.md` (the release's
+  description), for the run only, one line for every Silver Dusk release
+  since the one the latest Silver Dawn release bundles: its points' titles,
+  in English and German, and the English marked as such ("auf Englisch",
+  "en anglais", ...) where a release has no German notes and in French,
+  Italian and Spanish. A version the notes name already ("Silver Dusk
+  0.2.15") gets no second line; a notes file unchanged since the latest
+  release starts afresh, so its old lines are not repeated.
+- **The guard.** The release job's first step,
+  `tools/ci/check_silver_dusk_current.py`, refuses to publish while the
+  latest published Silver Dusk is newer than the one the run bundles, or
+  when a sum is not its archive's digest.
+- **The schedule.** `.github/workflows/silver-dusk-updates.yml` looks every
+  hour (and when run by hand), on `main` only, with
+  `tools/release/silver_dusk.py decide`: when the latest published Silver
+  Dusk is newer than the one the latest Silver Dawn release bundles (read
+  from its `silver-dusk-version.txt`, or for older releases from `sd_tag` in
+  `ci.yml` at its tag), it runs the CI workflow on `main` with that tag and
+  its sums (`gh workflow run`; a dispatch made with the workflow's own token
+  starts a run). Nothing is started while a release run is under way, nor
+  again for a version whose run (named "Silver Dawn release with Silver
+  Dusk vX") failed: fix it and run the CI workflow by hand. The run then
+  publishes the pre-release under the same rules as one asked for by hand.
+- **By hand**, as before: pin the new `sd_tag` and both sums in `ci.yml`
+  and run the workflow on `main`, or give the tag and sums as the run's
+  inputs.
 
 Without a window: `silver-dawn --install-mod <package> <clean ROM>` and
 `silver-dawn --update-mods <mods.txt> <clean ROM>`; with

@@ -35,12 +35,22 @@ and make the map: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#code-map-graphify).
 
 ## Releases
 
-- Make a release only when the owner asks for one. A push or merge to
-  `main` is checked by CI but never released.
+- Make a release only when the owner asks for one (a new Silver Dusk
+  release is such a request, see below). A push or merge to `main` is
+  checked by CI but never released.
 - To release: run the CI workflow on `main` by hand (`workflow_dispatch`,
   for example with the GitHub tools' workflow run trigger), wait for the
   run, check that its release job passed, and give the owner the link to the
   new release. If a check fails, nothing is published: report it.
+- Every Silver Dusk release reaches players only inside a Silver Dawn
+  release. A published Silver Dusk release counts as the owner's request for
+  the Silver Dawn release that brings it: the scheduled workflow
+  (`.github/workflows/silver-dusk-updates.yml`) builds it and publishes it
+  automatically once all CI jobs pass. Before the owner publishes a Silver
+  Dusk release, the both-ROM checks run with Silver Dawn and that Silver
+  Dusk. The release job refuses to publish while a newer Silver Dusk is out
+  than the one it bundles. How it works:
+  [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#silver-dusk-releases-reach-players-a-rule).
 
 ## Issues
 

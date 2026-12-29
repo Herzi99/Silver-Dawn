@@ -1,4 +1,7 @@
 name: CI
+# A run given a Silver Dusk version is named after it: the scheduled check
+# (.github/workflows/silver-dusk-updates.yml) knows its own runs by the name.
+run-name: ${{ inputs.sd_tag && format('Silver Dawn release with Silver Dusk {0}', inputs.sd_tag) || '' }}
 
 on:
   # Branches only: the tags are made by the release job, after the checks.
@@ -9,15 +12,80 @@ on:
   # A release is made only when the owner asks for one: Actions, CI, "Run
   # workflow" on main (or the API's workflow dispatch). That run checks
   # main as a push does, and the release job then publishes what it built.
+  # A published Silver Dusk release counts as such a request: the scheduled
+  # check runs this workflow on main with its tag and sums. Without them the
+  # run bundles the Silver Dusk pinned in the silver-dusk job below.
   workflow_dispatch:
+    inputs:
+      sd_tag:
+        description: Silver Dusk release to bundle (empty = the one pinned in ci.yml)
+        required: false
+        default: ''
+        type: string
+      sd_sha256_windows:
+        description: sha256 of its SilverDusk-Windows.zip
+        required: false
+        default: ''
+        type: string
+      sd_sha256_linux:
+        description: sha256 of its SilverDusk-Linux.tar.gz
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
 
 jobs:
+  # The Silver Dusk release this run bundles, the same for both platforms:
+  # the one given to the run, else the one pinned here, checked by
+  # tools/release/silver_dusk.py (published, both archives' sha256 digests
+  # equal to the sums, its notes readable). It writes silver-dusk-version.txt
+  # and adds to the notes for players a line for every Silver Dusk release
+  # since the one the latest Silver Dawn release bundles.
+  silver-dusk:
+    runs-on: ubuntu-24.04
+    outputs:
+      sd_tag: ${{ steps.resolve.outputs.sd_tag }}
+      sd_sha256_windows: ${{ steps.resolve.outputs.sd_sha256_windows }}
+      sd_sha256_linux: ${{ steps.resolve.outputs.sd_sha256_linux }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # The tags: the notes of the latest release.
+      - name: Resolve and check Silver Dusk
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IN_SD_TAG: ${{ inputs.sd_tag }}
+          IN_SD_SHA256_WINDOWS: ${{ inputs.sd_sha256_windows }}
+          IN_SD_SHA256_LINUX: ${{ inputs.sd_sha256_linux }}
+        run: |
+          # Silver Dusk's mod kit (MIT, built on DawnLab), from its own
+          # release, pinned and checked: the launcher's Mods page opens the
+          # ROM in it and sets up and plays the ROM it writes. A new Silver
+          # Dusk release is pinned here with the sha256 of both archives.
+          sd_tag=v0.2.15Beta
+          sd_sha256_windows=23602c51c88d72667d789fbb842835dff10f50383c297d12805e09b45cadc1db
+          sd_sha256_linux=2502f6e63c479bd875d5943a2f1892caade71ad9619767b635c926051a4d4cd6
+          if [ -n "$IN_SD_TAG" ]; then
+            python3 tools/release/silver_dusk.py resolve --out silver-dusk-out \
+              --tag "$IN_SD_TAG" --sha-windows "$IN_SD_SHA256_WINDOWS" --sha-linux "$IN_SD_SHA256_LINUX"
+          else
+            python3 tools/release/silver_dusk.py resolve --out silver-dusk-out \
+              --tag "$sd_tag" --sha-windows "$sd_sha256_windows" --sha-linux "$sd_sha256_linux"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: silver-dusk
+          path: silver-dusk-out
+          if-no-files-found: error
+          retention-days: 14
+
   # Builds, tests and packages the release configuration. The same packages
   # are published by the release job below, so what is tested is what ships.
   build:
+    needs: silver-dusk
     strategy:
       fail-fast: false
       matrix:
@@ -41,6 +109,16 @@ jobs:
           # from the release notes since the earlier pre-releases
           # (tools/release/whats_new.py).
           fetch-depth: 0
+      # The notes with the Silver Dusk releases bundled (silver-dusk job),
+      # for the launcher's list of what is new.
+      - uses: actions/download-artifact@v4
+        with:
+          name: silver-dusk
+          path: silver-dusk-out
+      - name: Take the notes with Silver Dusk's
+        run: |
+          cp silver-dusk-out/docs/whats_new/next.*.md docs/whats_new/
+          cp silver-dusk-out/release-notes-next.md .github/release-notes-next.md
       # The guest test image is cross-compiled for ARM with Clang and LLD.
       # SDL, built into the window program, needs the headers of the window
       # systems, controllers and sound systems it is to support; it loads
@@ -89,6 +167,10 @@ jobs:
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
       - name: Package
+        env:
+          SD_TAG: ${{ needs.silver-dusk.outputs.sd_tag }}
+          SD_SHA256_WINDOWS: ${{ needs.silver-dusk.outputs.sd_sha256_windows }}
+          SD_SHA256_LINUX: ${{ needs.silver-dusk.outputs.sd_sha256_linux }}
         run: |
           # One folder, "Silver Dawn", with the program, its licences, a
           # README, the builder (with which the launcher sets the game up)
@@ -96,25 +178,27 @@ jobs:
           # one at the top, to be started.
           pkg="package/Silver Dawn"
           cmake --install build --config Release --prefix "$pkg"
-          # Silver Dusk's mod kit (MIT, built on DawnLab), from its own
-          # release, pinned and checked: the launcher's Mods page opens the
-          # ROM in it and sets up and plays the ROM it writes.
-          sd_tag=v0.2.15Beta
-          sd_url=https://github.com/Herzi99/SilverDusk/releases/download/$sd_tag
+          # Silver Dusk's mod kit, the release the silver-dusk job resolved
+          # (the same for both platforms), each archive checked by its sum;
+          # silver-dusk-version.txt names it.
+          test -n "$SD_TAG" && test -n "$SD_SHA256_WINDOWS" && test -n "$SD_SHA256_LINUX"
+          sd_url=https://github.com/Herzi99/SilverDusk/releases/download/$SD_TAG
           mkdir -p "$pkg/Silver Dusk"
           if [ "$RUNNER_OS" = Windows ]; then
             curl -fsSL -o silverdusk.zip "$sd_url/SilverDusk-Windows.zip"
-            echo "23602c51c88d72667d789fbb842835dff10f50383c297d12805e09b45cadc1db  silverdusk.zip" | sha256sum -c -
+            echo "$SD_SHA256_WINDOWS  silverdusk.zip" | sha256sum -c -
             (cd "$pkg/Silver Dusk" && cmake -E tar xf ../../../silverdusk.zip)
             sd_files=$'Silver Dusk/SilverDusk.exe\nSilver Dusk/SilverDusk_Baukasten.html'
           else
             curl -fsSL -o silverdusk.tar.gz "$sd_url/SilverDusk-Linux.tar.gz"
-            echo "2502f6e63c479bd875d5943a2f1892caade71ad9619767b635c926051a4d4cd6  silverdusk.tar.gz" | sha256sum -c -
+            echo "$SD_SHA256_LINUX  silverdusk.tar.gz" | sha256sum -c -
             tar -xzf silverdusk.tar.gz -C "$pkg/Silver Dusk" silverdusk
             sd_files="Silver Dusk/silverdusk"
           fi
-          { curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$sd_tag/LICENSE"; echo;
-            curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$sd_tag/NOTICE.md"; } \
+          cp silver-dusk-out/silver-dusk-version.txt "$pkg/Silver Dusk/silver-dusk-version.txt"
+          sd_files=$(printf '%s\n%s' "$sd_files" "Silver Dusk/silver-dusk-version.txt")
+          { curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$SD_TAG/LICENSE"; echo;
+            curl -fsSL "https://raw.githubusercontent.com/Herzi99/SilverDusk/$SD_TAG/NOTICE.md"; } \
             > "$pkg/licenses/SilverDusk.txt"
           # Silver Dawn Story Patch, the story builder (Silver Dusk built as a
           # program of its own), is never part of a package: if Silver Dusk's
@@ -252,11 +336,16 @@ jobs:
   # last pre-release, then how to start. Made on every run, so each run
   # shows (in its summary) what a release made from it would say.
   notes:
+    needs: silver-dusk
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # Every commit and tag, to find the last pre-release.
+      - uses: actions/download-artifact@v4
+        with:
+          name: silver-dusk
+          path: silver-dusk-out
       - name: Test the notes writer
         run: python3 -m unittest discover -s tools/release -v
       # The short announcement for Discord made from the notes (tools/discord_note.py).
@@ -297,6 +386,9 @@ jobs:
           if [ -n "$left" ]; then echo "In the source archive:"; echo "$left"; exit 1; fi
       - name: Write the notes
         run: |
+          # With a line for each Silver Dusk release bundled since the last
+          # Silver Dawn release (the silver-dusk job).
+          cp silver-dusk-out/release-notes-next.md .github/release-notes-next.md
           version=$(sed -n 's/^project(SilverDawn VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           test -n "$version"
           python3 tools/release/release_notes.py --tag "v${version}-pre.${GITHUB_RUN_NUMBER}" \
@@ -322,7 +414,7 @@ jobs:
   # never published. Packages contain the tools only: no ROM and no game data.
   release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: [build, sanitizers, threads, clang, notes]
+    needs: [silver-dusk, build, sanitizers, threads, clang, notes]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -330,6 +422,23 @@ jobs:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
     steps:
       - uses: actions/checkout@v4
+      # Every Silver Dusk release reaches players only inside a Silver Dawn
+      # release: none is published while a newer Silver Dusk is out than the
+      # one bundled, or with a sum that is not its archive's
+      # (tools/ci/check_silver_dusk_current.py).
+      - name: Check the latest Silver Dusk is bundled
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SD_TAG: ${{ needs.silver-dusk.outputs.sd_tag }}
+          SD_SHA256_WINDOWS: ${{ needs.silver-dusk.outputs.sd_sha256_windows }}
+          SD_SHA256_LINUX: ${{ needs.silver-dusk.outputs.sd_sha256_linux }}
+        run: |
+          python3 tools/ci/check_silver_dusk_current.py \
+            --tag "$SD_TAG" --sha-windows "$SD_SHA256_WINDOWS" --sha-linux "$SD_SHA256_LINUX"
+      - uses: actions/download-artifact@v4
+        with:
+          name: silver-dusk
+          path: silver-dusk-out
       - uses: actions/download-artifact@v4
         with:
           pattern: silver-dawn-*
@@ -346,7 +455,9 @@ jobs:
           test -n "$version"
           tag="v${version}-pre.${GITHUB_RUN_NUMBER}"
           (cd dist && sha256sum silver-dawn-* > SHA256SUMS.txt)
-          gh release create "$tag" dist/* \
+          # The release names the Silver Dusk it bundles (for the scheduled
+          # check), next to the packages and their sums.
+          gh release create "$tag" dist/* silver-dusk-out/silver-dusk-version.txt \
             --prerelease \
             --target "$GITHUB_SHA" \
             --title "Silver Dawn $tag" \
