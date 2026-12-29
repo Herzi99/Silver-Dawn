@@ -346,7 +346,7 @@ Status ClipEncoder::start(const Settings&) {
 }
 bool ClipEncoder::running() const { return false; }
 ClipSize ClipEncoder::size() const { return {}; }
-bool ClipEncoder::add_picture(ClipPicture&&) { return false; }
+bool ClipEncoder::add_picture(ClipPicture&&, bool) { return false; }
 std::vector<std::uint8_t> ClipEncoder::spare_pixels() { return {}; }
 void ClipEncoder::add_sound(const float*, std::size_t) {}
 void ClipEncoder::add_silence(std::size_t) {}
