@@ -745,6 +745,13 @@ nds::UserSettings::Language game_language(const platform::Settings& settings) {
   if (v == "italian") return Language::Italian;
   if (v == "spanish") return Language::Spanish;
   if (v == "japanese") return Language::Japanese;
+  if (v == "auto") {
+    const std::string_view code = i18n::first_of(i18n::system_languages(), {"en", "fr", "de", "it", "es"});
+    if (code == "fr") return Language::French;
+    if (code == "de") return Language::German;
+    if (code == "it") return Language::Italian;
+    if (code == "es") return Language::Spanish;
+  }
   return Language::English;
 }
 
