@@ -24,9 +24,11 @@ enum class PadStyle { Xbox, PlayStation, Nintendo, SteamDeck };
 // "switchpro", "joyconleft", "joyconright", "joyconpair", "gamecube"...),
 // its USB vendor and product, and its name. A Steam Deck's own controls are
 // known by Valve's vendor and the Deck's product (or by name); anything
-// unknown has the Xbox layout, which most controllers copy.
+// unknown has the Xbox layout, which most controllers copy. On a Steam
+// Deck (`on_steam_deck`: Steam says so, SteamDeck=1), Steam Input's virtual
+// controller is taken to be the Deck's own controls too.
 PadStyle pad_style(std::string_view type_name, std::uint16_t vendor = 0, std::uint16_t product = 0,
-                   std::string_view name = {});
+                   std::string_view name = {}, bool on_steam_deck = false);
 
 // How a button is drawn.
 struct Glyph {

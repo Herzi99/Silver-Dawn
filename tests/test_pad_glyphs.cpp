@@ -22,6 +22,15 @@ TEST(pad_styles_follow_the_controller_type) {
   CHECK(pad_style("xbox360", 0x28DE, 0x1205) == PadStyle::SteamDeck);
   CHECK(pad_style("standard", 0, 0, "Steam Deck Controller") == PadStyle::SteamDeck);
   CHECK(pad_style("xbox360", 0x28DE, 0x1102) == PadStyle::Xbox);  // Another Valve controller.
+  // As SDL sees the Deck through Steam Input (Game Mode): the real
+  // controls' vendor and product and the name "Steam Deck", given by Steam.
+  CHECK(pad_style("xbox360", 0x28DE, 0x1205, "Steam Deck") == PadStyle::SteamDeck);
+  // Steam Input's virtual controller without them: the Deck's on a Steam
+  // Deck, else (a controller elsewhere through Steam) the Xbox layout.
+  CHECK(pad_style("xbox360", 0x28DE, 0x11FF, "Steam Virtual Gamepad", true) == PadStyle::SteamDeck);
+  CHECK(pad_style("xbox360", 0x28DE, 0x11FF, "Steam Virtual Gamepad") == PadStyle::Xbox);
+  // A PlayStation controller plugged into a Deck stays one.
+  CHECK(pad_style("ps5", 0x054C, 0x0CE6, "DualSense Wireless Controller", true) == PadStyle::PlayStation);
 }
 
 TEST(pad_glyphs_show_the_buttons_as_printed) {
@@ -46,6 +55,12 @@ TEST(pad_glyphs_show_the_buttons_as_printed) {
         pad_glyph("start", PadStyle::Nintendo).text == "+");
   CHECK(pad_glyph("back", PadStyle::Nintendo).text == "-");
   CHECK(pad_glyph("paddle2", PadStyle::SteamDeck).text == "L4");
+  CHECK(pad_glyph("paddle1", PadStyle::SteamDeck).text == "R4" && pad_glyph("paddle3", PadStyle::SteamDeck).text == "R5" &&
+        pad_glyph("paddle4", PadStyle::SteamDeck).text == "L5");
+  CHECK(pad_glyph("guide", PadStyle::SteamDeck).text == "Steam" && pad_glyph("misc1", PadStyle::SteamDeck).text == "...");
+  CHECK(pad_glyph("leftshoulder", PadStyle::SteamDeck).text == "L1" &&
+        pad_glyph("lefttrigger", PadStyle::SteamDeck).text == "L2");
+  CHECK(pad_glyph("start", PadStyle::SteamDeck).text == "Menu" && pad_glyph("back", PadStyle::SteamDeck).text == "View");
   CHECK(pad_glyph("dpup", PadStyle::Xbox).shape == Glyph::Shape::DpadUp);
   CHECK(pad_glyph("something", PadStyle::Xbox).shape == Glyph::Shape::Plain);
   // Their names, for text.

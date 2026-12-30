@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "app/menu_skin.h"
@@ -276,8 +277,10 @@ void Gui::apply_game_look(ImGuiStyle& style) {
 input::PadStyle pad_style_of(SDL_JoystickID id) {
   const char* type = SDL_GetGamepadStringForType(SDL_GetGamepadTypeForID(id));
   const char* name = SDL_GetGamepadNameForID(id);
+  // Steam sets SteamDeck=1 for the games it starts on a Steam Deck.
+  const char* deck = SDL_getenv("SteamDeck");
   return input::pad_style(type != nullptr ? type : "", SDL_GetGamepadVendorForID(id), SDL_GetGamepadProductForID(id),
-                          name != nullptr ? name : "");
+                          name != nullptr ? name : "", deck != nullptr && std::string_view(deck) == "1");
 }
 
 void Gui::note_input(const SDL_Event& event) {

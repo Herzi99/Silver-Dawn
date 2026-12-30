@@ -85,7 +85,8 @@ Saves, settings and the game set up stay in `~/.local/share/silver-dawn`,
 never in the AppImage, so they are kept when the AppImage is replaced.
 **Update now** replaces the AppImage under its own name, so the Steam
 shortcut goes on working. If the AppImage does not start with a FUSE error,
-start it with `--appimage-extract-and-run`.
+start it with `--appimage-extract-and-run`. All of it, with the launch
+options, the controls and Game Mode: [Silver Dawn on the Steam Deck](STEAMDECK.md).
 
 For a steady 60 frames a second:
 
@@ -294,7 +295,8 @@ Spielstände, Einstellungen und das eingerichtete Spiel bleiben in
 AppImage ersetzt wird. **Jetzt aktualisieren** ersetzt die AppImage unter
 ihrem eigenen Namen, so dass die Verknüpfung in Steam weiter geht. Startet die
 AppImage mit einem FUSE-Fehler nicht, starte sie mit
-`--appimage-extract-and-run`.
+`--appimage-extract-and-run`. Alles dazu, mit Startoptionen, Steuerung und
+Spielmodus: [Silver Dawn auf dem Steam Deck](STEAMDECK.md#deutsch).
 
 Für gleichmäßige 60 Bilder pro Sekunde:
 
