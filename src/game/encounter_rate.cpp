@@ -7,8 +7,10 @@ namespace bd::game {
 std::uint16_t EncounterRate::scaled(std::uint16_t rate, Rate setting) {
   switch (setting) {
     case Rate::Normal: return rate;
-    case Rate::Half: return rate == 0 ? 0 : static_cast<std::uint16_t>(std::max(1, rate / 2));
-    case Rate::Double: return static_cast<std::uint16_t>(std::min(255, rate * 2));
+    // The rate is the way between battles (encounter_rate.h): half as
+    // often is twice the way, twice as often half of it.
+    case Rate::Half: return static_cast<std::uint16_t>(std::min(0xFFFF, rate * 2));
+    case Rate::Double: return rate == 0 ? 0 : static_cast<std::uint16_t>(std::max(1, rate / 2));
     case Rate::Off: return 0;
   }
   return rate;

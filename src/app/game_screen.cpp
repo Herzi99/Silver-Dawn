@@ -3121,13 +3121,20 @@ void GameScreen::update_title() {
   }
   const nds::Display::ScreenFill* top = view_.fills[0];
   title_check_.frame(main, view_.capture, has_logo, top != nullptr ? top->capture : 0, view_.frame + 1);
-  const bool shown = title_check_.title() && !logo_.empty();
+  // With the 3D drawn by the processor, no scene is kept and no capture
+  // numbered (only the graphics hardware's are), so the logo cannot be
+  // looked for: there the title is known by its 3D on both screens in turn
+  // alone (and its logo is not drawn on the touch screen).
+  const bool by_turns = !scenes_recorded_;
+  const bool shown = by_turns ? title_check_.turning() : title_check_.title() && !logo_.empty();
   if (shown != title_shown_) {
     title_shown_ = shown;
-    log::writef(log::Level::Info, "title", shown ? "the title is shown (3D on both screens in turn, its logo on the top "
-                                                   "screen's)%s"
-                                                 : "the title is no longer shown%s",
-                shown && title_logo_ ? "; its logo is shown on the touch screen too" : "");
+    log::writef(log::Level::Info, "title",
+                !shown     ? "the title is no longer shown%s"
+                : by_turns ? "the title is shown (3D on both screens in turn; drawn by the processor, so its logo is "
+                             "not looked for)%s"
+                           : "the title is shown (3D on both screens in turn, its logo on the top screen's)%s",
+                shown && title_logo_ && !by_turns ? "; its logo is shown on the touch screen too" : "");
   }
 }
 
@@ -3371,7 +3378,7 @@ std::string GameScreen::heavy_settings() const {
     if (wide_) add("widescreen");
     if (side_camera_) add("the side column's second camera");
   }
-  if (title_shown_ && title_logo_) add("the title logo on the touch screen (on the title)");
+  if (title_shown_ && title_logo_ && !logo_.empty()) add("the title logo on the touch screen (on the title)");
   if (texture_pack_.size() != 0) add("a texture pack");
   if (ui::texture_filter(s) != ui::TextureFilter::Sharp) add("smoothed 3D textures");
   if (s.choice(key::kWorkerThreads) == "off") add("worker threads off");

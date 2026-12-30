@@ -35,11 +35,14 @@ void load(Memory& m) {
 
 TEST(encounter_rate_scales_the_game_rates) {
   CHECK(EncounterRate::scaled(30, Rate::Normal) == 30);
-  CHECK(EncounterRate::scaled(30, Rate::Half) == 15);
-  CHECK(EncounterRate::scaled(1, Rate::Half) == 1);  // Still some.
+  // The rate is the way between battles: half as often is twice the way.
+  CHECK(EncounterRate::scaled(30, Rate::Half) == 60);
+  CHECK(EncounterRate::scaled(200, Rate::Half) == 400);  // 16-bit, as the game reads it.
+  CHECK(EncounterRate::scaled(40000, Rate::Half) == 0xFFFF);
   CHECK(EncounterRate::scaled(0, Rate::Half) == 0);  // None stays none.
-  CHECK(EncounterRate::scaled(30, Rate::Double) == 60);
-  CHECK(EncounterRate::scaled(200, Rate::Double) == 255);
+  CHECK(EncounterRate::scaled(30, Rate::Double) == 15);
+  CHECK(EncounterRate::scaled(1, Rate::Double) == 1);  // Never 0, which is none.
+  CHECK(EncounterRate::scaled(0, Rate::Double) == 0);
   CHECK(EncounterRate::scaled(30, Rate::Off) == 0);
 }
 
@@ -49,13 +52,13 @@ TEST(encounter_rate_writes_the_rates_and_gives_the_game_its_own_back) {
   EncounterRate e;
   e.frame(m, Rate::Normal);
   CHECK(rate(m, 5) == 25 && e.all_own());
-  e.frame(m, Rate::Double);
+  e.frame(m, Rate::Half);
   CHECK(rate(m, 5) == 50 && rate(m, 0) == 0 && (m.read32(row(5)) >> 16) == 5 && !e.all_own());
-  e.frame(m, Rate::Double);
+  e.frame(m, Rate::Half);
   CHECK(rate(m, 5) == 50);  // Not twice again.
   e.frame(m, Rate::Off);
   CHECK(rate(m, 5) == 0 && rate(m, 9) == 0);
-  e.frame(m, Rate::Half);
+  e.frame(m, Rate::Double);
   CHECK(rate(m, 5) == 12);  // From the game's own 25.
   e.frame(m, Rate::Normal);
   CHECK(rate(m, 5) == 25 && rate(m, 100) == 120 && e.all_own());
@@ -65,10 +68,10 @@ TEST(encounter_rate_takes_rates_loaded_afresh_as_the_games) {
   Memory m;
   load(m);
   EncounterRate e;
-  e.frame(m, Rate::Half);
+  e.frame(m, Rate::Double);
   CHECK(rate(m, 10) == 15);
   load(m);  // The overlay loaded again: the game's own rates.
-  e.frame(m, Rate::Half);
+  e.frame(m, Rate::Double);
   CHECK(rate(m, 10) == 15);  // Halved once, from 30.
   // Gone (another overlay there), then back.
   m.words[row(2) + 4] = 0;
