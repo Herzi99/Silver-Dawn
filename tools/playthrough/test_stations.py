@@ -62,6 +62,16 @@ class StationsTest(unittest.TestCase):
         self.assertIn("| tueftler | EU | PASS | PASS | n/a", lines[2])
         self.assertIn("FAIL (no report)", lines[3])
 
+    def test_a_station_that_differs_between_the_releases_is_named(self):
+        def report(save_passes):
+            return {"run": [{"pass": True}],
+                    "steps": [{"name": "load", "pass": True}, {"name": "save", "pass": save_passes}]}
+        same = [("a", "EU", report(False)), ("a", "US", report(False))]
+        self.assertEqual(stations.differences(same), [])
+        odd = [("a", "EU", report(True)), ("a", "US", report(False)), ("b", "EU", report(True)), ("b", "US", None)]
+        self.assertEqual(stations.differences(odd), ["EU != US at a: save PASS / FAIL",
+                                                     "EU != US at b: a run without a report"])
+
 
 if __name__ == "__main__":
     unittest.main()

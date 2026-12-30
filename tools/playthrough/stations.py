@@ -184,6 +184,39 @@ def table(results: list[tuple[str, str, dict | None]]) -> str:
     return "\n".join(out)
 
 
+def outcome(report: dict | None) -> dict[str, bool] | None:
+    """Each step's result, the run's too, or None without a report."""
+    if report is None:
+        return None
+    res = {s["name"]: bool(s["pass"]) for s in report["steps"]}
+    res["run"] = all(w["pass"] for w in report["run"])
+    return res
+
+
+def differences(results: list[tuple[str, str, dict | None]]) -> list[str]:
+    """Stations whose steps came out otherwise in the European release than
+    in the American (the golden rule: both the same), one line each."""
+    by_label: dict[str, dict[str, dict[str, bool] | None]] = {}
+    for label, rel, report in results:
+        by_label.setdefault(label, {})[rel] = outcome(report)
+    out = []
+    for label, rels in by_label.items():
+        if "EU" not in rels or "US" not in rels:
+            continue
+        eu, us = rels["EU"], rels["US"]
+        if eu is None or us is None:
+            if eu is not us:
+                out.append(f"EU != US at {label}: a run without a report")
+            continue
+        steps = [s for s in ["run"] + STEP_NAMES + sorted(set(eu) | set(us)) if s in eu or s in us]
+        odd = sorted({s for s in steps if eu.get(s) != us.get(s)}, key=steps.index)
+        if odd:
+            out.append(f"EU != US at {label}: " + ", ".join(
+                f"{s} {'PASS' if eu.get(s) else 'FAIL' if s in eu else 'n/a'} / "
+                f"{'PASS' if us.get(s) else 'FAIL' if s in us else 'n/a'}" for s in odd))
+    return out
+
+
 def run(args) -> int:
     rows = read_list(args.list)
     if args.only:
@@ -215,6 +248,9 @@ def run(args) -> int:
             results.append((label, rel, report))
             print(f"{label} {rel}: {'PASS' if status == 0 else 'FAIL'}", flush=True)
     text = table(results)
+    differ = differences(results)
+    text += "\n\n" + ("\n".join(differ) if differ else "EU = US: every station's steps came out the same in both releases.")
+    failed |= bool(differ)
     with open(os.path.join(args.out, "table.md"), "w", encoding="utf-8") as f:
         f.write(text + "\n")
     print(text)
