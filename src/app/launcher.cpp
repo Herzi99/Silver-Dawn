@@ -1515,6 +1515,13 @@ void Launcher::start_update() {
   app_.self_update.start(app_.update.result().latest, program_, appimage_);
 }
 
+void Launcher::draw_appimage_by_hand() {
+  menu::small_text(look(), i18n::trf("Download {0} from its page and put it in the place of {1}, under the same "
+                                     "name (a Steam shortcut then starts the new version). Saves and settings stay.",
+                                     {std::string(ui::kAppImageName), utf8(*appimage_)})
+                               .c_str());
+}
+
 void Launcher::draw_update_card() {
   const SelfUpdate& update = app_.self_update;
   const ui::UpdateResult& result = app_.update.result();
@@ -1558,12 +1565,23 @@ void Launcher::draw_update_card() {
       explain("Downloads the new version from GitHub, puts it in place of this one and starts it. Your saves, settings "
               "and the game set up stay.");
       menu::small_text(look(), "Downloads the new version from GitHub and starts again. Saves stay.");
-      if (update.state() == SelfUpdate::State::Failed && update.tag() == latest.tag)
+      if (update.state() == SelfUpdate::State::Failed && update.tag() == latest.tag) {
         menu::result(look(), false, i18n::trf("The update failed: {0}.", {update.error()}));
+        // An AppImage that could not replace itself (its folder cannot be
+        // written, for one): the player puts the new one in its place.
+        if (appimage_) {
+          if (button("Open its page", wide) && !SDL_OpenURL(latest.page.c_str()))
+            log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
+          draw_appimage_by_hand();
+        }
+      }
     } else {
       if (button("Open its page", wide) && !SDL_OpenURL(latest.page.c_str()))
         log::warning("update", std::string("cannot open the browser: ") + SDL_GetError());
       explain("Open the release's page on GitHub, with its notes and its downloads.");
+      // An AppImage cannot be unpacked over: for a release without an
+      // AppImage, the player is told what to do with the new version.
+      if (appimage_ && newer) draw_appimage_by_hand();
     }
   } else {
     menu::title(look(), "Updates");

@@ -308,6 +308,9 @@ class Launcher {
   // and Update now, how far the update or the check is, or that this one
   // is the newest, with Check for updates.
   void draw_update_card();
+  // For an AppImage that is not updated by itself: how to put the new one
+  // in place by hand.
+  void draw_appimage_by_hand();
   // Tools to find out what is slow or wrong: the frame log.
   void draw_debug();
   // A setting that is on or off, in either look; its buttons lined up with

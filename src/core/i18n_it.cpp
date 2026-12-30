@@ -604,6 +604,8 @@ const std::vector<std::pair<const char*, const char*>>& italian_table() {
        "Silver Dawn {0}"},
       {"The update failed: {0}.",
        "L'aggiornamento non è riuscito: {0}."},
+      {"Download {0} from its page and put it in the place of {1}, under the same name (a Steam shortcut then starts the new version). Saves and settings stay.",
+       "Scarica {0} dalla sua pagina e mettilo al posto di {1}, con lo stesso nome (un collegamento di Steam avvia poi la nuova versione). Salvataggi e impostazioni restano."},
       {"Unpacking...",
        "Estrazione in corso..."},
       {"Update now",
