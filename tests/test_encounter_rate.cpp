@@ -96,3 +96,20 @@ TEST(encounter_rate_writes_nothing_where_the_tables_are_not_the_games) {
   e.frame(m, Rate::Off);
   CHECK(rate(m, 10) == 30);
 }
+
+TEST(encounter_rate_brings_a_battle_for_tests_in_both_releases) {
+  Memory m;
+  m.words[bd::game::kGameCodeAddress] = bd::game::kEuropeCode;
+  const std::uint32_t eu = bd::game::kEuropeGame.state + EncounterRate::kCountOffset;
+  m.words[eu] = 1234;
+  CHECK(EncounterRate::bring_battle(m) && m.read32(eu) == EncounterRate::kTestCount);
+  m.words[eu] = EncounterRate::kTestCount + 77;  // Walked on: left as it is.
+  CHECK(EncounterRate::bring_battle(m) && m.read32(eu) == EncounterRate::kTestCount + 77);
+  Memory us;
+  us.words[bd::game::kGameCodeAddress] = bd::game::kUsaCode;
+  CHECK(EncounterRate::bring_battle(us) &&
+        us.read32(bd::game::kUsaGame.state + EncounterRate::kCountOffset) == EncounterRate::kTestCount);
+  Memory other;
+  other.words[bd::game::kGameCodeAddress] = 0x4A354F42;  // "BO5J".
+  CHECK(!EncounterRate::bring_battle(other) && other.words.size() == 1);
+}

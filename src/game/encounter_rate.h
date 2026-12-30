@@ -68,6 +68,17 @@ class EncounterRate {
   // Whether the rates in memory are the game's own.
   bool all_own() const { return !written_any_; }
 
+  // For tests (SD_TEST_ENCOUNTER, app/game_screen): the count in the save
+  // set past any threshold, so that the next step where battles are brings
+  // one, by the game's own roll of the place's groups (where the place has
+  // no battles, or Avoid keeps them away, none comes). The count is at
+  // kCountOffset in the game's state (GameAddresses::state), in both
+  // releases; the game sets it to 0 as the battle comes. Returns whether it
+  // was written (not for another release).
+  static constexpr std::uint32_t kCountOffset = 0x2C48;
+  static constexpr std::uint32_t kTestCount = 0x40000000;
+  static bool bring_battle(GuestMemory& memory);
+
  private:
   // Where the tables are, or 0 where they are not as the game has them.
   static std::uint32_t tables_found(const GuestMemory& memory);

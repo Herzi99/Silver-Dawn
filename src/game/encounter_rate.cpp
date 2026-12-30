@@ -16,6 +16,14 @@ std::uint16_t EncounterRate::scaled(std::uint16_t rate, Rate setting) {
   return rate;
 }
 
+bool EncounterRate::bring_battle(GuestMemory& memory) {
+  const GameAddresses* game = game_addresses(memory);
+  if (game == nullptr) return false;
+  const std::uint32_t at = game->state + kCountOffset;
+  if (memory.read32(at) < kTestCount) memory.write32(at, kTestCount);
+  return true;
+}
+
 std::uint32_t EncounterRate::tables_found(const GuestMemory& memory) {
   const std::uint32_t at = tables(release_of(memory));
   if (at == 0) return 0;

@@ -79,7 +79,8 @@ def dismissing(walk: list[str], frames: int, every: int = 250) -> list[str]:
 
 
 def station(area: int, walk: list[str], walk_frames: int, walk_expect=(), battle_walk=None,
-            battle_frames: int = BATTLE_FRAMES, wheel: str = "128,100", to_battle_frames: int = 6000) -> dict:
+            battle_frames: int = BATTLE_FRAMES, wheel: str = "128,100", to_battle_frames: int = 6000,
+            test_battle: bool = False) -> dict:
     steps = [
         {"name": "load", "frames": 100, "expect": [
             {"log": "the save is kept in", "anywhere": True},
@@ -101,8 +102,16 @@ def station(area: int, walk: list[str], walk_frames: int, walk_expect=(), battle
     ]
     if battle_walk:
         if battle_walk != "walk":
-            steps.append({"name": "to-battle", "frames": to_battle_frames,
-                          "hold": dismissing(battle_walk, to_battle_frames), "expect": []})
+            # test_battle: the program's test switch (SD_TEST_ENCOUNTER,
+            # playthrough.test_env) brings the battle at the first step
+            # where the place has battles: the game's own roll of its
+            # groups, without waiting for its count.
+            to_battle = {"name": "to-battle", "frames": to_battle_frames,
+                         "hold": dismissing(battle_walk, to_battle_frames), "expect": []}
+            if test_battle:
+                to_battle["test_battle"] = True
+                to_battle["expect"] = [{"log": "for the test, a battle comes"}]
+            steps.append(to_battle)
         steps.append({"name": "battle", "anchor": "a battle began", "until": "back on the field after the battle",
                       "after": AFTER_BATTLE, "frames": battle_frames, "hold": presses(BATTLE),
                       "expect": [{"log": "a battle began", "anywhere": True},
@@ -136,11 +145,11 @@ STATIONS = {
     # The alchemy forge, down to the mountain path (enemies).
     "alchemieschmiede": station(97, ["down@0-900"], 1300,
                                 walk_expect=[{"log": r"leader's person: .*area 86\b"}],
-                                battle_walk=zigzag(40), to_battle_frames=8000),
+                                battle_walk=zigzag(40), to_battle_frames=8000, test_battle=True),
     # The cloud path.
     "wolkenpfad": station(101, zigzag(4, a="up", b="down"), 900,
                           battle_walk=zigzag(20) + zigzag(20, first=4000, a="up", b="down"),
-                          to_battle_frames=8000),
+                          to_battle_frames=8000, test_battle=True),
 }
 
 STEP_NAMES = ["load", "heal", "wheel", "status", "menu", "walk", "battle", "save", "reload"]

@@ -156,6 +156,16 @@ def holds(steps: list[dict]) -> list[str]:
     return options
 
 
+def test_env(steps: list[dict]) -> dict[str, str]:
+    """The program's test switches the steps ask for: "test_battle": true
+    on a step brings a battle at the first step where the place has battles
+    from that step's first frame on (SD_TEST_ENCOUNTER), once."""
+    for s in steps:
+        if s.get("test_battle"):
+            return {"SD_TEST_ENCOUNTER": str(s["first"])}
+    return {}
+
+
 # The log ---------------------------------------------------------------------
 
 class Log:
@@ -249,9 +259,11 @@ def game_code(rom: str) -> str:
         return f.read(4).decode("ascii", "replace")
 
 
-def run_program(args, code: str, save: str, frames: int, extra: list[str], out: str) -> dict:
+def run_program(args, code: str, save: str, frames: int, extra: list[str], out: str,
+                env_extra: dict[str, str] | None = None) -> dict:
     """Runs the program from `save`; returns its log, exit status and the
-    save it kept afterwards (bytes)."""
+    save it kept afterwards (bytes). `env_extra`: the program's test
+    switches (test_env)."""
     home = tempfile.mkdtemp(prefix="sd-playthrough-")
     data = os.path.join(home, "silver-dawn")
     os.makedirs(os.path.join(data, "saves"))
@@ -287,7 +299,8 @@ def run_program(args, code: str, save: str, frames: int, extra: list[str], out: 
     for hold in BOOT:
         command += ["--hold", hold]
     command += extra + [args.rom]
-    env = dict(os.environ, XDG_DATA_HOME=home, SDL_VIDEODRIVER="offscreen", SDL_AUDIODRIVER="dummy")
+    env = dict(os.environ, XDG_DATA_HOME=home, SDL_VIDEODRIVER="offscreen", SDL_AUDIODRIVER="dummy",
+               **(env_extra or {}))
     status, hung = None, False
     with open(out + ".out", "w") as stdout:
         try:
@@ -468,12 +481,16 @@ def main(argv: list[str]) -> int:
     missed: set[int] = set()
     unended: set[int] = set()
 
+    # The steps before an anchor do not move: the test switches' frames are
+    # known before the probes (and the same in each run).
+    switches = test_env(plan(spec["steps"], first))
+
     def probe_for(pattern: str, upto: int, name: str) -> int | None:
         """The first frame of the last step of the first `upto` steps at
         or after which the log has a line of `pattern`, or None."""
         probe_steps = plan(spec["steps"][:upto], first, anchors, ends)
         probe = os.path.join(args.out, name)
-        found = run_program(args, code, args.save, probe_steps[-1]["last"] + 1, holds(probe_steps), probe)
+        found = run_program(args, code, args.save, probe_steps[-1]["last"] + 1, holds(probe_steps), probe, switches)
         for suffix in (".bmp", ".out"):
             if os.path.isfile(probe + suffix):
                 os.remove(probe + suffix)
@@ -507,7 +524,7 @@ def main(argv: list[str]) -> int:
     print(f"{code}: {len(steps)} steps, frames {FIRST_FRAME}-{last}; the save: "
           + (f"saved {before['count']} times, {play_time(before['frames'])} played, level {before['level']}"
              if before else "none found"))
-    ran = run_program(args, code, args.save, last + 1, extra, out)
+    ran = run_program(args, code, args.save, last + 1, extra, out, switches)
     log = Log(ran["log"])
     shots = pictures(out, args.capture_every, FIRST_FRAME - 100, last + 1)
     sound = Sound(out + ".wav")

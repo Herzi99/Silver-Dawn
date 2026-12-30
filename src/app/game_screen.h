@@ -762,6 +762,10 @@ class GameScreen {
   // speed on: battles run this fast, or at speed_ if that is faster.
   std::atomic<unsigned> battle_boost_{1};
   bool in_battle_ = false;
+  // For tests (SD_TEST_ENCOUNTER): the frame from which a battle is brought
+  // at the next step where battles are (0: none), and whether that was logged.
+  std::uint64_t test_encounter_at_ = 0;
+  bool test_encounter_noted_ = false;
   bool battle_coming_ = false;  // A battle theme began; the field is not gone yet.
   std::array<std::uint32_t, audio::MusicReplacer::kPlayers> battle_begun_{};  // Sequences prepared, per player.
   bool battle_music_ = false;  // A battle theme played at the last frame's end.

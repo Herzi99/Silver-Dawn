@@ -662,6 +662,9 @@ void GameScreen::apply_settings(bool first) {
     if (const char* e = std::getenv("SD_UNSAVED_QUIT"))  // For tests: the window closed at this frame, unsaved.
       test_unsaved_quit_ = std::strtoull(e, nullptr, 10);
   if (first)
+    if (const char* e = std::getenv("SD_TEST_ENCOUNTER"))  // For tests: a battle from this frame on (apply_input).
+      test_encounter_at_ = std::strtoull(e, nullptr, 10);
+  if (first)
     if (const char* e = std::getenv("SD_CAMERA"))  // For tests: tilt,turn,back.
       std::sscanf(e, "%lf,%lf,%lf", &camera_.tilt, &camera_.turn, &camera_.back);
   if (hardware != scenes_recorded_) {
@@ -2225,6 +2228,16 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
                        game_at->is_field_table(memory.read32(scene));
     if (field) field_seen_.store(true);
+    // For tests (SD_TEST_ENCOUNTER=F): from frame F on, a battle at the
+    // first step where the place has battles, the game's own; once.
+    if (test_encounter_at_ != 0 && frames_run_ >= test_encounter_at_) {
+      if (in_battle_) {
+        test_encounter_at_ = 0;
+      } else if (field && game::EncounterRate::bring_battle(memory) && !test_encounter_noted_) {
+        test_encounter_noted_ = true;
+        log::info("game", "for the test, a battle comes at the next step where the place has battles");
+      }
+    }
     practice_.frame(memory, field, game::BattleEnemies::read(memory));
     if (practice_.take_asking()) practice_wanted_.store(true);
     if (std::string note = practice_.take_note(); !note.empty()) log::info("game", note);
