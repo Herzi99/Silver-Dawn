@@ -65,9 +65,9 @@ jobs:
           # release, pinned and checked: the launcher's Mods page opens the
           # ROM in it and sets up and plays the ROM it writes. A new Silver
           # Dusk release is pinned here with the sha256 of both archives.
-          sd_tag=v0.2.15Beta
-          sd_sha256_windows=23602c51c88d72667d789fbb842835dff10f50383c297d12805e09b45cadc1db
-          sd_sha256_linux=2502f6e63c479bd875d5943a2f1892caade71ad9619767b635c926051a4d4cd6
+          sd_tag=v0.2.16Beta
+          sd_sha256_windows=30285d303664418f850896304c5141698b80535910a0a757ee9191eba9628d97
+          sd_sha256_linux=f60e981ac22947ec5796708ad3b92fff7966933c51a950edc3f6fb349abb47b4
           if [ -n "$IN_SD_TAG" ]; then
             python3 tools/release/silver_dusk.py resolve --out silver-dusk-out \
               --tag "$IN_SD_TAG" --sha-windows "$IN_SD_SHA256_WINDOWS" --sha-linux "$IN_SD_SHA256_LINUX"

@@ -546,6 +546,9 @@ class GameScreen {
   std::vector<WindowKey> window_keys_;
   // Does what a window hotkey does.
   void window_hotkey(ui::Hotkey hotkey);
+  // Whether a controller's button opens (and closes) Silver Dawn's menu:
+  // Guide, or the one bound to it (ui::opens_menu).
+  bool opens_menu(const SDL_GamepadButtonEvent& button) const;
   void log_window_sizes(const char* when);
   void check_fullscreen();
   std::array<std::uint8_t, gfx::kScreenWidth * gfx::kScreenHeight * 4> pixels_{};

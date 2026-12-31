@@ -65,14 +65,17 @@ L4, R4...) in the launcher and in Settings, Controls.
   All of it can be changed in Settings, Controls.
 - **R3** (pressing the right stick) shows the touch screen alone, or goes
   back.
-- The back buttons **L4, R4, L5, R5**, the triggers and the trackpads do
+- **L4** (the upper left back button) opens Silver Dawn's own menu
+  (settings, quit, while the game runs), and closes it again. In Game Mode
+  Steam keeps the Steam button, which is the Guide button that opens the
+  menu on other controllers, so the Deck has L4 for it by itself: no layout
+  in Steam is needed. It can be put on another button in Settings, Controls,
+  **Open Silver Dawn menu**. Escape opens the menu too. (If you had set L4
+  to Esc in Steam's controller settings for an older version, that still
+  works, but is no longer needed.)
+- The other back buttons **R4, L5, R5**, the triggers and the trackpads do
   nothing in the game until you bind them.
-- The **Steam** and **...** buttons belong to Steam. Silver Dawn's own menu
-  (settings, quit, while the game runs) opens with Escape or a controller's
-  Guide button, which in Game Mode is the Steam button and is kept by Steam.
-  To have it on a button: the game's controller settings in Steam (the
-  controller icon, or **Steam**, **Controller Settings**), **Edit Layout**,
-  **Back Buttons**, choose **L4** (or another), **Keyboard**, **Esc**.
+- The **Steam** and **...** buttons belong to Steam.
 - The **touchscreen** works as the DS's touch screen, and taps in the
   launcher as clicks.
 
@@ -178,15 +181,18 @@ Steuerung.
   bewegen. Alles lässt sich unter Einstellungen, Steuerung ändern.
 - **R3** (rechten Stick drücken) zeigt den Touchscreen allein oder geht
   zurück.
-- Die hinteren Tasten **L4, R4, L5, R5**, die Trigger und die Trackpads tun
-  im Spiel nichts, bis du sie belegst.
-- Die Tasten **Steam** und **...** gehören Steam. Das eigene Menü von Silver
-  Dawn (Einstellungen, Beenden, während das Spiel läuft) öffnet sich mit
-  Escape oder der Guide-Taste eines Controllers, und die ist im Spielmodus
-  die Steam-Taste, die Steam für sich behält. Um es auf eine Taste zu legen:
-  die Controller-Einstellungen des Spiels in Steam (das Controller-Symbol
-  oder **Steam**, **Controller-Einstellungen**), **Layout bearbeiten**,
-  **Rücktasten**, **L4** (oder eine andere) wählen, **Tastatur**, **Esc**.
+- **L4** (die obere linke Rücktaste) öffnet das eigene Menü von Silver Dawn
+  (Einstellungen, Beenden, während das Spiel läuft) und schließt es wieder.
+  Im Spielmodus behält Steam die Steam-Taste für sich, und die ist die
+  Guide-Taste, die auf anderen Controllern das Menü öffnet; darum hat das
+  Deck von selbst L4 dafür: Ein Layout in Steam ist nicht nötig. Unter
+  Einstellungen, Steuerung, **Silver-Dawn-Menü öffnen** lässt es sich auf eine
+  andere Taste legen. Auch Escape öffnet das Menü. (Wer für eine ältere
+  Version L4 in den Controller-Einstellungen von Steam auf Esc gelegt hat:
+  Das geht weiter, ist aber nicht mehr nötig.)
+- Die anderen hinteren Tasten **R4, L5, R5**, die Trigger und die Trackpads
+  tun im Spiel nichts, bis du sie belegst.
+- Die Tasten **Steam** und **...** gehören Steam.
 - Der **Touchscreen** ist der Touchscreen des DS, und im Launcher ist ein
   Tippen ein Klick.
 

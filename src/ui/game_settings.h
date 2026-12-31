@@ -134,7 +134,9 @@ inline constexpr std::string_view kGpuWorkarounds = "debug.gpu_workarounds";
 inline constexpr std::string_view kDumpAssets = "debug.dump_assets";
 }  // namespace key
 
-std::vector<platform::SettingDef> game_setting_definitions();
+// `on_steam_deck`: the program runs on a Steam Deck (steam_deck_here()), where
+// a few defaults differ: the back button L4 opens Silver Dawn's menu.
+std::vector<platform::SettingDef> game_setting_definitions(bool on_steam_deck = false);
 
 // The Controls chapter of the settings book: its settings, then the
 // bindings, drawn by a page of their own (app/controls_page.h) rather than
@@ -165,6 +167,11 @@ enum class Hotkey {
   // A video clip of the window and the game's sound: started, or ended and
   // saved (app/clip_recorder.h).
   RecordClip,
+  // Silver Dawn's own menu (settings, quit), as Escape and a controller's
+  // Guide button open it; while it shows, closes it again. On a Steam Deck
+  // the back button L4 by default: in Game Mode Steam keeps the Guide
+  // (Steam) button for itself.
+  OpenMenu,
   // Debug (launcher, Debug page), each only while its setting is on.
   PauseFrame,    // Pause and step: hold the game after the current frame.
   StepFrame,     // While held: run exactly one frame.
@@ -194,6 +201,13 @@ std::vector<input::Binding> controller_bindings(const platform::Settings& settin
 // The key or controller button bound to a hotkey, as SDL names it; empty
 // for none.
 std::string hotkey_binding(const platform::Settings& settings, Hotkey hotkey, bool keyboard);
+// The controller button bound to OpenMenu by default on a Steam Deck: L4,
+// its upper left back button, which SDL names "paddle2". Elsewhere none.
+inline constexpr std::string_view kDeckMenuButton = "paddle2";
+// Whether a key (`keyboard`) or a controller button, as SDL names it, opens
+// Silver Dawn's menu: Escape and the Guide button always, and the control
+// bound to OpenMenu.
+bool opens_menu(const platform::Settings& settings, std::string_view control, bool keyboard);
 
 // Where the Screenshot hotkey keeps its pictures: "screenshots" in the user
 // data folder.

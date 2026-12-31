@@ -33,6 +33,7 @@
 #include "app/app.h"
 #include "app/build_tools.h"
 #include "app/game_screen.h"
+#include "app/gui.h"
 #include "app/hang_watch.h"
 #include "app/launcher.h"
 #include "app/message_dialog.h"
@@ -911,7 +912,12 @@ void note_whats_new(app::App& a, bool settings_existed) {
 }
 
 int run(CommandLine& cl, int argc, char** argv) {
-  App a{platform::Settings(ui::game_setting_definitions())};
+  // On a Steam Deck a few defaults differ (L4 opens Silver Dawn's menu):
+  // known before the settings file is read, so that a file of before, or a
+  // new one, takes them.
+  SDL_SetAppMetadata("Silver Dawn", BD_VERSION, nullptr);
+  const bool on_steam_deck = app::steam_deck_here();
+  App a{platform::Settings(ui::game_setting_definitions(on_steam_deck))};
   a.options = cl.options;
   a.translation = kTranslation;
   a.translated_build = kHasTranslation;
@@ -946,6 +952,11 @@ int run(CommandLine& cl, int argc, char** argv) {
   }
   i18n::set_language(ui::program_language(a.settings));
   start_log(a, cl, argc, argv, settings_problems, data_problem);
+  if (on_steam_deck) {
+    const std::string button = a.settings.value("controls.controller.open_menu");
+    log::info("input", "a Steam Deck: Silver Dawn's menu opens with Escape, Guide and " +
+                           (button.empty() ? std::string("no other button") : button));
+  }
   // The games built by a version that named their library bright-dawn-game:
   // renamed, and used as they are where they fit this program.
   if (const std::size_t renamed = app::rename_old_game_libraries(a.user_data); renamed > 0)
@@ -953,7 +964,6 @@ int run(CommandLine& cl, int argc, char** argv) {
   app::apply_motion_setting(a.settings);
   note_whats_new(a, settings_existed);
 
-  SDL_SetAppMetadata("Silver Dawn", BD_VERSION, nullptr);
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
     complain(nullptr, std::string("Cannot start SDL: ") + SDL_GetError());
     return 1;

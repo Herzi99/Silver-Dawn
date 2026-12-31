@@ -89,5 +89,10 @@ class Gui {
 
 // The style of the controller with this ID (input/pad_glyphs.h).
 input::PadStyle pad_style_of(SDL_JoystickID id);
+// Whether the program runs on a Steam Deck, as its controls are known
+// (pad_style_of): Steam says so (SteamDeck=1), or a controller connected now
+// is the Deck's own (Valve's 28de:1205). Starts SDL's controllers for it,
+// which stay started. SD_PAD_STYLE=deck, for tests, says so too.
+bool steam_deck_here();
 
 }  // namespace bd::app

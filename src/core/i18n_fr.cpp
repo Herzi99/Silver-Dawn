@@ -2033,6 +2033,8 @@ const std::vector<std::pair<const char*, const char*>>& french_table() {
        "30 minutes"},
       {"Record a video",
        "Enregistrer une vidéo"},
+      {"Open Silver Dawn menu",
+       "Ouvrir le menu de Silver Dawn"},
       {"Open folder",
        "Ouvrir le dossier"},
       {"Open the videos folder",

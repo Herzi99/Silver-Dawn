@@ -243,8 +243,9 @@ TEST(control_bindings_default_to_input_defaults) {
   CHECK(same(bd::ui::controller_bindings(s), bd::input::default_controller_bindings()));
   // Every DS button has a row, and no control is bound twice.
   // And the hotkeys: Bottom screen only, the top screen's picture, full
-  // screen, scaling, a screenshot, three speeds, a video clip, five debug ones.
-  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 14);
+  // screen, scaling, a screenshot, three speeds, a video clip, Silver Dawn's
+  // menu, five debug ones.
+  CHECK(bd::ui::controls().size() == bd::input::kDsButtonCount + 15);
   CHECK(s.value("controls.keyboard.record_clip") == "F8" && s.value("controls.keyboard.bottom_screen_only") == "F9");
   CHECK(s.value("controls.keyboard.debug_capture") == "F2");
   CHECK(s.value("controls.keyboard.full_screen") == "F11" && s.value("controls.keyboard.top_screen_picture") == "F10" &&
@@ -460,21 +461,80 @@ TEST(worker_threads_stay_few_on_computers_with_many_processors) {
 TEST(no_two_controls_share_a_default_key_or_button) {
   // Every control's default, the hotkeys and the debug ones included: no
   // key or controller button is the default of two of them, so that
-  // Settings, Controls shows none bound twice in a new settings file.
-  Settings s(bd::ui::game_setting_definitions());
-  for (const bool keyboard : {true, false}) {
-    std::vector<std::string> seen;
-    for (const bd::ui::Control& c : bd::ui::controls()) {
-      const std::string& key = keyboard ? c.keyboard_key : c.controller_key;
-      const bd::platform::SettingDef* def = s.find(key);
-      CHECK(def != nullptr);
-      if (def == nullptr || def->default_value.empty()) continue;
-      std::string lower = def->default_value;
-      for (char& ch : lower) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-      for (const std::string& other : seen) CHECK(other != lower);
-      seen.push_back(lower);
+  // Settings, Controls shows none bound twice in a new settings file; on a
+  // Steam Deck too.
+  for (const bool deck : {false, true}) {
+    Settings s(bd::ui::game_setting_definitions(deck));
+    for (const bool keyboard : {true, false}) {
+      std::vector<std::string> seen;
+      for (const bd::ui::Control& c : bd::ui::controls()) {
+        const std::string& key = keyboard ? c.keyboard_key : c.controller_key;
+        const bd::platform::SettingDef* def = s.find(key);
+        CHECK(def != nullptr);
+        if (def == nullptr || def->default_value.empty()) continue;
+        std::string lower = def->default_value;
+        for (char& ch : lower) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        for (const std::string& other : seen) CHECK(other != lower);
+        seen.push_back(lower);
+      }
+      CHECK(seen.size() > 10);
     }
-    CHECK(seen.size() > 10);
+    CHECK(bd::ui::bound_twice(s, true).empty() && bd::ui::bound_twice(s, false).empty());
   }
-  CHECK(bd::ui::bound_twice(s, true).empty() && bd::ui::bound_twice(s, false).empty());
+}
+
+TEST(silver_dawns_menu_is_on_l4_by_default_on_a_steam_deck_only) {
+  using bd::ui::Hotkey;
+  // Another controller: the menu stays on Guide (and Escape), with no
+  // button of its own; no control is on a back button.
+  Settings pad(bd::ui::game_setting_definitions(false));
+  CHECK(bd::ui::hotkey_binding(pad, Hotkey::OpenMenu, false).empty());
+  CHECK(bd::ui::hotkey_binding(pad, Hotkey::OpenMenu, true).empty());
+  // A Steam Deck: L4 (SDL's "paddle2") too, as Steam keeps the Guide button
+  // in Game Mode; still no key of its own.
+  Settings deck(bd::ui::game_setting_definitions(true));
+  CHECK(bd::ui::hotkey_binding(deck, Hotkey::OpenMenu, false) == "paddle2");
+  CHECK(bd::ui::hotkey_binding(deck, Hotkey::OpenMenu, true).empty());
+  CHECK(deck.value("controls.controller.open_menu") == bd::ui::kDeckMenuButton);
+  // L4 is the default of nothing else, on the Deck or elsewhere; the rest
+  // of the defaults are the same on both.
+  for (const bd::ui::Control& c : bd::ui::controls()) {
+    for (const std::string& key : {c.keyboard_key, c.controller_key}) {
+      CHECK(pad.value(key) != "paddle2");
+      if (c.hotkey != Hotkey::OpenMenu) CHECK(deck.value(key) == pad.value(key));
+    }
+  }
+  for (const char* paddle : {"paddle1", "paddle2", "paddle3", "paddle4"})
+    for (const bd::input::Binding& b : bd::ui::controller_bindings(deck)) CHECK(b.control != paddle);
+  // Reset on the Deck: back on L4.
+  CHECK(deck.set("controls.controller.open_menu", "").ok());
+  CHECK(bd::ui::hotkey_binding(deck, Hotkey::OpenMenu, false).empty());
+  bd::ui::reset_controls(deck, false);
+  CHECK(bd::ui::hotkey_binding(deck, Hotkey::OpenMenu, false) == "paddle2");
+  // A settings file of before (no line for it) takes the default.
+  Settings old(bd::ui::game_setting_definitions(true));
+  CHECK(old.from_text("controls.controller.a = b\n").empty());
+  CHECK(old.value("controls.controller.open_menu") == "paddle2");
+}
+
+TEST(the_open_menu_control_opens_silver_dawns_menu) {
+  // Escape and the Guide button always, as before; L4 on a Steam Deck.
+  Settings deck(bd::ui::game_setting_definitions(true));
+  CHECK(bd::ui::opens_menu(deck, "Escape", true) && bd::ui::opens_menu(deck, "guide", false));
+  CHECK(bd::ui::opens_menu(deck, "paddle2", false));
+  CHECK(!bd::ui::opens_menu(deck, "paddle1", false) && !bd::ui::opens_menu(deck, "start", false));
+  CHECK(!bd::ui::opens_menu(deck, "", false) && !bd::ui::opens_menu(deck, "", true));
+  // Not L4 on another controller (an Elite or Edge controller's paddle).
+  Settings pad(bd::ui::game_setting_definitions(false));
+  CHECK(bd::ui::opens_menu(pad, "guide", false) && !bd::ui::opens_menu(pad, "paddle2", false));
+  CHECK(!bd::ui::opens_menu(pad, "M", true));
+  // Bound by the player: a key (any letter case) and another button.
+  CHECK(pad.set("controls.keyboard.open_menu", "M").ok() && pad.set("controls.controller.open_menu", "misc1").ok());
+  CHECK(bd::ui::opens_menu(pad, "m", true) && bd::ui::opens_menu(pad, "misc1", false));
+  CHECK(!bd::ui::opens_menu(pad, "misc1", true) && !bd::ui::opens_menu(pad, "M", false));
+  // A key is not a controller's button: Escape and Guide only on their own.
+  CHECK(!bd::ui::opens_menu(pad, "guide", true) && !bd::ui::opens_menu(pad, "Escape", false));
+  // Not one of the DS's buttons.
+  for (const bd::input::Binding& b : bd::ui::controller_bindings(deck)) CHECK(!bd::ui::opens_menu(deck, b.control, false));
+  for (const bd::input::Binding& b : bd::ui::keyboard_bindings(deck)) CHECK(!bd::ui::opens_menu(deck, b.control, true));
 }

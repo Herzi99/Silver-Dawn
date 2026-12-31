@@ -314,6 +314,19 @@ const char* tested_pad_style() { return std::getenv("SD_PAD_STYLE"); }
 
 }  // namespace
 
+bool steam_deck_here() {
+  if (const char* t = tested_pad_style()) return std::string_view(t) == "deck";
+  if (const char* deck = SDL_getenv("SteamDeck"); deck != nullptr && std::string_view(deck) == "1") return true;
+  if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) return false;
+  bool found = false;
+  int count = 0;
+  if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
+    for (int i = 0; i < count && !found; ++i) found = pad_style_of(ids[i]) == input::PadStyle::SteamDeck;
+    SDL_free(ids);
+  }
+  return found;
+}
+
 bool Gui::controller_last() const { return controller_last_ || tested_pad_style() != nullptr; }
 
 input::PadStyle Gui::pad_style() const {

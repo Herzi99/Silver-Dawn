@@ -301,7 +301,14 @@ memory). For the Japanese release (BO5J) none are known: there these
 features stay off.
 
 Escape, or a controller's guide button, pauses the game and opens its menu:
-continue, the settings, report a problem, back to the launcher, quit. F11 or Alt+Enter switches
+continue, the settings, report a problem, back to the launcher, quit. A key
+and a controller button of their own can open it too (*Open Silver Dawn
+menu*, Settings, Controls; `ui::opens_menu`): none by default, but on a Steam
+Deck the back button L4 (`paddle2`), as Steam keeps the Guide button in Game
+Mode. The Deck is known before the settings are read (`app::steam_deck_here`:
+SteamDeck=1, or a controller of the Deck's own, 28de:1205), so that its
+default goes into a new settings file and one of before; `SD_PAD_STYLE=deck`
+says so for tests. F11 or Alt+Enter switches
 full screen, Tab puts the screens side by side or one above the other, F9
 shows the touch screen alone or goes back (a binding of Settings, Controls),
 F8 records a video clip (below), F12 switches between

@@ -9,7 +9,7 @@ namespace bd::ui {
 using platform::SettingDef;
 using platform::SettingKind;
 
-std::vector<SettingDef> game_setting_definitions() {
+std::vector<SettingDef> game_setting_definitions(bool on_steam_deck) {
   const auto toggle = [](std::string_view k, const char* chapter, const char* label, const char* help, bool on) {
     SettingDef d;
     d.key = std::string(k);
@@ -465,10 +465,12 @@ std::vector<SettingDef> game_setting_definitions() {
                         "off"));
   // The bindings: not in a chapter of their own, as the Controls page draws
   // them; their defaults are input's.
-  const auto bound_by_default = [](const Control& c, bool keyboard) {
+  const auto bound_by_default = [on_steam_deck](const Control& c, bool keyboard) {
     // Hotkeys: F4, F8 to F12, and the right stick's button, which the DS has
-    // no use for; the debug ones on keys only.
+    // no use for; the debug ones on keys only. Silver Dawn's menu needs no
+    // key of its own (Escape and Guide open it), but on a Steam Deck L4.
     switch (c.hotkey) {
+      case Hotkey::OpenMenu: return std::string(!keyboard && on_steam_deck ? kDeckMenuButton : "");
       case Hotkey::BottomScreenOnly: return std::string(keyboard ? "F9" : "rightstick");
       case Hotkey::RecordClip: return std::string(keyboard ? "F8" : "");
       case Hotkey::TopScreenPicture: return std::string(keyboard ? "F10" : "");
@@ -516,6 +518,8 @@ const std::vector<Control>& controls() {
                      [](char ch) { return ch >= 'A' && ch <= 'Z' ? static_cast<char>(ch - 'A' + 'a') : ch; });
       list.push_back({input::name(button), "controls.keyboard." + id, "controls.controller." + id, button});
     }
+    list.push_back({"Open Silver Dawn menu", "controls.keyboard.open_menu", "controls.controller.open_menu",
+                    input::DsButton::A, Hotkey::OpenMenu});
     list.push_back({"Bottom screen only", "controls.keyboard.bottom_screen_only",
                     "controls.controller.bottom_screen_only", input::DsButton::A, Hotkey::BottomScreenOnly});
     list.push_back({"Top screen picture", "controls.keyboard.top_screen_picture", "controls.controller.top_screen_picture",
@@ -603,6 +607,14 @@ std::string hotkey_binding(const platform::Settings& settings, Hotkey hotkey, bo
   for (const Control& c : controls())
     if (c.hotkey == hotkey && hotkey != Hotkey::None) return settings.value(keyboard ? c.keyboard_key : c.controller_key);
   return {};
+}
+
+bool opens_menu(const platform::Settings& settings, std::string_view control, bool keyboard) {
+  if (control.empty()) return false;
+  const std::string name(control);
+  if (same_name(name, keyboard ? "Escape" : "guide")) return true;
+  const std::string bound = hotkey_binding(settings, Hotkey::OpenMenu, keyboard);
+  return !bound.empty() && same_name(name, bound);
 }
 
 std::vector<std::pair<std::string, std::string>> bottom_screen_switch(const platform::Settings& settings) {

@@ -2041,6 +2041,8 @@ const std::vector<std::pair<const char*, const char*>>& german_table() {
        "30 Minuten"},
       {"Record a video",
        "Video aufnehmen"},
+      {"Open Silver Dawn menu",
+       "Silver-Dawn-Menü öffnen"},
       {"Open folder",
        "Ordner öffnen"},
       {"Open the videos folder",

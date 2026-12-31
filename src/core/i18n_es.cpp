@@ -2021,6 +2021,8 @@ const std::vector<std::pair<const char*, const char*>>& spanish_table() {
        "30 minutos"},
       {"Record a video",
        "Grabar un vídeo"},
+      {"Open Silver Dawn menu",
+       "Abrir el menú de Silver Dawn"},
       {"Open folder",
        "Abrir la carpeta"},
       {"Open the videos folder",

@@ -1430,6 +1430,11 @@ bool GameScreen::handle_window_key(const SDL_KeyboardEvent& k) {
   return false;
 }
 
+bool GameScreen::opens_menu(const SDL_GamepadButtonEvent& button) const {
+  const char* name = SDL_GetGamepadStringForButton(static_cast<SDL_GamepadButton>(button.button));
+  return name != nullptr && ui::opens_menu(app_.settings, name, false);
+}
+
 void GameScreen::window_hotkey(ui::Hotkey hotkey) {
   switch (hotkey) {
     case ui::Hotkey::FullScreen:
@@ -1586,7 +1591,8 @@ bool GameScreen::handle_events() {
         return false;
       case SDL_EVENT_KEY_DOWN:
         if (event.key.repeat) break;
-        if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
+        // Escape, or the key bound to Silver Dawn's menu.
+        if (ui::opens_menu(app_.settings, SDL_GetScancodeName(event.key.scancode), true)) {
           // While the hint that the game runs slowly shows: its buttons.
           if (slow_hint_until_ != 0) menu_first_page_ = MenuPage::SlowHint;
           menu_open_ = true;
@@ -1595,7 +1601,9 @@ bool GameScreen::handle_events() {
         }
         break;
       case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-        if (event.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) {
+        // Guide, or the button bound to Silver Dawn's menu (L4 on a Steam
+        // Deck, where Steam keeps Guide).
+        if (opens_menu(event.gbutton)) {
           if (slow_hint_until_ != 0) menu_first_page_ = MenuPage::SlowHint;
           menu_open_ = true;
         }
@@ -3450,11 +3458,13 @@ bool GameScreen::run_menu() {
           if (menu_page_ != MenuPage::Main && !menu_page_alone_) menu_page_ = MenuPage::Main;
           else menu_open_ = false;
         } else if (!ImGui::GetIO().WantTextInput) {
-          handle_window_key(event.key);
+          // The key bound to the menu closes it, as it opened it.
+          if (ui::opens_menu(app_.settings, SDL_GetScancodeName(event.key.scancode), true)) menu_open_ = false;
+          else handle_window_key(event.key);
         }
       }
-      if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE &&
-          !book_.waiting_for_input())
+      // Guide, or the button bound to the menu, closes it.
+      if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && opens_menu(event.gbutton) && !book_.waiting_for_input())
         menu_open_ = false;
       if (event.type == SDL_EVENT_RENDER_TARGETS_RESET || event.type == SDL_EVENT_RENDER_DEVICE_RESET)
         enlarged_stale_ = {true, true};
@@ -4720,7 +4730,11 @@ bool GameScreen::slow_hint_key(const SDL_Event& event) {
         case SDL_GAMEPAD_BUTTON_SOUTH: key = HintKey::Confirm; break;
         case SDL_GAMEPAD_BUTTON_EAST:
         case SDL_GAMEPAD_BUTTON_GUIDE: key = HintKey::Back; break;
-        default: return false;
+        default:
+          // The button bound to the menu, as Guide.
+          if (!opens_menu(event.gbutton)) return false;
+          key = HintKey::Back;
+          break;
       }
       break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
