@@ -7,11 +7,30 @@ namespace bd::game {
 std::uint16_t EncounterRate::scaled(std::uint16_t rate, Rate setting) {
   switch (setting) {
     case Rate::Normal: return rate;
-    case Rate::Half: return rate == 0 ? 0 : static_cast<std::uint16_t>(std::max(1, rate / 2));
-    case Rate::Double: return static_cast<std::uint16_t>(std::min(255, rate * 2));
+    // The rate is the way between battles (encounter_rate.h): half as
+    // often is twice the way, twice as often half of it.
+    case Rate::Half: return static_cast<std::uint16_t>(std::min(0xFFFF, rate * 2));
+    case Rate::Double: return rate == 0 ? 0 : static_cast<std::uint16_t>(std::max(1, rate / 2));
     case Rate::Off: return 0;
   }
   return rate;
+}
+
+bool EncounterRate::bring_battle(GuestMemory& memory) {
+  const GameAddresses* game = game_addresses(memory);
+  if (game == nullptr) return false;
+  const std::uint32_t at = game->state + kCountOffset;
+  if (memory.read32(at) < kTestCount) memory.write32(at, kTestCount);
+  return true;
+}
+
+std::string EncounterRate::test_state(const GuestMemory& memory) {
+  const GameAddresses* game = game_addresses(memory);
+  if (game == nullptr) return "";
+  const std::uint32_t flags = memory.read32(game->flags() + 4 * (kNoBattlesFlag / 32));
+  return "the count " + std::to_string(memory.read32(game->state + kCountOffset)) + ", story flag " +
+         std::to_string(kNoBattlesFlag) + ((flags >> (kNoBattlesFlag % 32)) & 1 ? " set" : " not set") +
+         ", Avoid's word " + std::to_string(memory.read32(game->state + kAvoidOffset));
 }
 
 std::uint32_t EncounterRate::tables_found(const GuestMemory& memory) {

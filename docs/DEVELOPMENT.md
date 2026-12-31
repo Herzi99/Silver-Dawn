@@ -2063,6 +2063,13 @@ tools/check_both_releases.sh --binary build/silver-dawn \
     --battle-save ~/saves/world-map.sav --out release-check
 ```
 
+With `--full --stations LIST` (a station and its save a line, your own
+file: `tools/playthrough/README.md`) it then plays the stations of a run
+through the whole game with both ROMs (`tools/playthrough/stations.py`,
+into `release-check/stations/`, about an hour and a quarter with the
+processor's 3D): every step must pass in both releases, with the same
+results. Run it so before every release.
+
 The save is one on the field in Patcher's Place with a member hurt and one
 who knows a healing Psynergy (one save serves both releases); the game
 libraries are taken from the user data folder's `game/` (the launcher builds

@@ -662,6 +662,9 @@ void GameScreen::apply_settings(bool first) {
     if (const char* e = std::getenv("SD_UNSAVED_QUIT"))  // For tests: the window closed at this frame, unsaved.
       test_unsaved_quit_ = std::strtoull(e, nullptr, 10);
   if (first)
+    if (const char* e = std::getenv("SD_TEST_ENCOUNTER"))  // For tests: a battle from this frame on (apply_input).
+      test_encounter_at_ = std::strtoull(e, nullptr, 10);
+  if (first)
     if (const char* e = std::getenv("SD_CAMERA"))  // For tests: tilt,turn,back.
       std::sscanf(e, "%lf,%lf,%lf", &camera_.tilt, &camera_.turn, &camera_.back);
   if (hardware != scenes_recorded_) {
@@ -2225,6 +2228,20 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     const bool field = ((scene >= 0x02000000u && scene < 0x02400000u) || (scene >= 0x02800000u && scene < 0x02E00000u)) &&
                        game_at->is_field_table(memory.read32(scene));
     if (field) field_seen_.store(true);
+    // For tests (SD_TEST_ENCOUNTER=F): from frame F on, a battle at the
+    // first step where the place has battles, the game's own; once.
+    if (test_encounter_at_ != 0 && frames_run_ >= test_encounter_at_) {
+      if (in_battle_) {
+        test_encounter_at_ = 0;
+      } else if (field && game::EncounterRate::bring_battle(memory)) {
+        if (!test_encounter_noted_) {
+          test_encounter_noted_ = true;
+          log::info("game", "for the test, a battle comes at the next step where the place has battles");
+        } else if ((frames_run_ - test_encounter_at_) % 600 == 0) {
+          log::info("game", "for the test, no battle yet: " + game::EncounterRate::test_state(memory));
+        }
+      }
+    }
     practice_.frame(memory, field, game::BattleEnemies::read(memory));
     if (practice_.take_asking()) practice_wanted_.store(true);
     if (std::string note = practice_.take_note(); !note.empty()) log::info("game", note);
@@ -3121,13 +3138,20 @@ void GameScreen::update_title() {
   }
   const nds::Display::ScreenFill* top = view_.fills[0];
   title_check_.frame(main, view_.capture, has_logo, top != nullptr ? top->capture : 0, view_.frame + 1);
-  const bool shown = title_check_.title() && !logo_.empty();
+  // With the 3D drawn by the processor, no scene is kept and no capture
+  // numbered (only the graphics hardware's are), so the logo cannot be
+  // looked for: there the title is known by its 3D on both screens in turn
+  // alone (and its logo is not drawn on the touch screen).
+  const bool by_turns = !scenes_recorded_;
+  const bool shown = by_turns ? title_check_.turning() : title_check_.title() && !logo_.empty();
   if (shown != title_shown_) {
     title_shown_ = shown;
-    log::writef(log::Level::Info, "title", shown ? "the title is shown (3D on both screens in turn, its logo on the top "
-                                                   "screen's)%s"
-                                                 : "the title is no longer shown%s",
-                shown && title_logo_ ? "; its logo is shown on the touch screen too" : "");
+    log::writef(log::Level::Info, "title",
+                !shown     ? "the title is no longer shown%s"
+                : by_turns ? "the title is shown (3D on both screens in turn; drawn by the processor, so its logo is "
+                             "not looked for)%s"
+                           : "the title is shown (3D on both screens in turn, its logo on the top screen's)%s",
+                shown && title_logo_ && !by_turns ? "; its logo is shown on the touch screen too" : "");
   }
 }
 
@@ -3371,7 +3395,7 @@ std::string GameScreen::heavy_settings() const {
     if (wide_) add("widescreen");
     if (side_camera_) add("the side column's second camera");
   }
-  if (title_shown_ && title_logo_) add("the title logo on the touch screen (on the title)");
+  if (title_shown_ && title_logo_ && !logo_.empty()) add("the title logo on the touch screen (on the title)");
   if (texture_pack_.size() != 0) add("a texture pack");
   if (ui::texture_filter(s) != ui::TextureFilter::Sharp) add("smoothed 3D textures");
   if (s.choice(key::kWorkerThreads) == "off") add("worker threads off");

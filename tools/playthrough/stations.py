@@ -79,7 +79,8 @@ def dismissing(walk: list[str], frames: int, every: int = 250) -> list[str]:
 
 
 def station(area: int, walk: list[str], walk_frames: int, walk_expect=(), battle_walk=None,
-            battle_frames: int = BATTLE_FRAMES, wheel: str = "128,100", to_battle_frames: int = 6000) -> dict:
+            battle_frames: int = BATTLE_FRAMES, wheel: str = "128,100", to_battle_frames: int = 6000,
+            test_battle: bool = False) -> dict:
     steps = [
         {"name": "load", "frames": 100, "expect": [
             {"log": "the save is kept in", "anywhere": True},
@@ -101,8 +102,16 @@ def station(area: int, walk: list[str], walk_frames: int, walk_expect=(), battle
     ]
     if battle_walk:
         if battle_walk != "walk":
-            steps.append({"name": "to-battle", "frames": to_battle_frames,
-                          "hold": dismissing(battle_walk, to_battle_frames), "expect": []})
+            # test_battle: the program's test switch (SD_TEST_ENCOUNTER,
+            # playthrough.test_env) brings the battle at the first step
+            # where the place has battles: the game's own roll of its
+            # groups, without waiting for its count.
+            to_battle = {"name": "to-battle", "frames": to_battle_frames,
+                         "hold": dismissing(battle_walk, to_battle_frames), "expect": []}
+            if test_battle:
+                to_battle["test_battle"] = True
+                to_battle["expect"] = [{"log": "for the test, a battle comes", "anywhere": True}]
+            steps.append(to_battle)
         steps.append({"name": "battle", "anchor": "a battle began", "until": "back on the field after the battle",
                       "after": AFTER_BATTLE, "frames": battle_frames, "hold": presses(BATTLE),
                       "expect": [{"log": "a battle began", "anywhere": True},
@@ -133,14 +142,20 @@ STATIONS = {
     "ouroboros": station(148, zigzag(4, a="up", b="down") + ["up@800-900"], 1300,
                          walk_expect=[{"log": r"leader's person: .*area 147\b"}],
                          battle_walk=zigzag(40), to_battle_frames=8000),
-    # The alchemy forge, down to the mountain path (enemies).
+    # The alchemy forge, down to the mountain path. Its first part (area
+    # 86) has no battles: left along it, down its wooden stairs to the next
+    # (area 85, enemies), and to and fro there. A save made with Avoid on
+    # meets none while it works (the party is above the place's level):
+    # its way runs down as the party walks, and its message is dismissed.
     "alchemieschmiede": station(97, ["down@0-900"], 1300,
                                 walk_expect=[{"log": r"leader's person: .*area 86\b"}],
-                                battle_walk=zigzag(40), to_battle_frames=8000),
-    # The cloud path.
-    "wolkenpfad": station(101, zigzag(4, a="up", b="down"), 900,
-                          battle_walk=zigzag(20) + zigzag(20, first=4000, a="up", b="down"),
-                          to_battle_frames=8000),
+                                battle_walk=["left@0-1350", "down@1400-1950"] + zigzag(28, first=2000),
+                                to_battle_frames=8000, test_battle=True),
+    # The cloud path: no battle. Where it can be walked from the save, the
+    # game rolls none: with the test switch on, Avoid run out and the count
+    # past its threshold, 6000 frames of walking there met no battle (the
+    # place has no encounter table of its own).
+    "wolkenpfad": station(101, zigzag(4, a="up", b="down"), 900),
 }
 
 STEP_NAMES = ["load", "heal", "wheel", "status", "menu", "walk", "battle", "save", "reload"]
@@ -184,6 +199,39 @@ def table(results: list[tuple[str, str, dict | None]]) -> str:
     return "\n".join(out)
 
 
+def outcome(report: dict | None) -> dict[str, bool] | None:
+    """Each step's result, the run's too, or None without a report."""
+    if report is None:
+        return None
+    res = {s["name"]: bool(s["pass"]) for s in report["steps"]}
+    res["run"] = all(w["pass"] for w in report["run"])
+    return res
+
+
+def differences(results: list[tuple[str, str, dict | None]]) -> list[str]:
+    """Stations whose steps came out otherwise in the European release than
+    in the American (the golden rule: both the same), one line each."""
+    by_label: dict[str, dict[str, dict[str, bool] | None]] = {}
+    for label, rel, report in results:
+        by_label.setdefault(label, {})[rel] = outcome(report)
+    out = []
+    for label, rels in by_label.items():
+        if "EU" not in rels or "US" not in rels:
+            continue
+        eu, us = rels["EU"], rels["US"]
+        if eu is None or us is None:
+            if eu is not us:
+                out.append(f"EU != US at {label}: a run without a report")
+            continue
+        steps = [s for s in ["run"] + STEP_NAMES + sorted(set(eu) | set(us)) if s in eu or s in us]
+        odd = sorted({s for s in steps if eu.get(s) != us.get(s)}, key=steps.index)
+        if odd:
+            out.append(f"EU != US at {label}: " + ", ".join(
+                f"{s} {'PASS' if eu.get(s) else 'FAIL' if s in eu else 'n/a'} / "
+                f"{'PASS' if us.get(s) else 'FAIL' if s in us else 'n/a'}" for s in odd))
+    return out
+
+
 def run(args) -> int:
     rows = read_list(args.list)
     if args.only:
@@ -215,6 +263,11 @@ def run(args) -> int:
             results.append((label, rel, report))
             print(f"{label} {rel}: {'PASS' if status == 0 else 'FAIL'}", flush=True)
     text = table(results)
+    differ = differences(results)
+    if args.rom_eu and args.rom_us:
+        text += "\n\n" + ("\n".join(differ) if differ else
+                            "EU = US: every station's steps came out the same in both releases.")
+    failed |= bool(differ)
     with open(os.path.join(args.out, "table.md"), "w", encoding="utf-8") as f:
         f.write(text + "\n")
     print(text)

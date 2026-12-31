@@ -168,7 +168,7 @@ TEST(release_encounter_rates_in_the_american_tables) {
     m.write32(tables + s.row * EncounterRate::kRowSize + 4, s.groups);
   }
   EncounterRate rate;
-  rate.frame(m, EncounterRate::Rate::Half);
+  rate.frame(m, EncounterRate::Rate::Double);
   CHECK((m.read32(tables + 2 * EncounterRate::kRowSize) & 0xFFFF) == 20);
   rate.frame(m, EncounterRate::Rate::Normal);
   CHECK((m.read32(tables + 2 * EncounterRate::kRowSize) & 0xFFFF) == 40);
