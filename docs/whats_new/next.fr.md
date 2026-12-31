@@ -10,6 +10,7 @@
 - Enregistrer une vidéo : F8 lance une vidéo de la fenêtre avec le son du jeu, F8 à nouveau la sauvegarde dans le dossier des vidéos (un fichier WebM que Discord et les navigateurs lisent), et un message ouvre le dossier. Un point rouge s'affiche pendant l'enregistrement ; la qualité et la durée maximale (5 minutes) sont dans Paramètres, Vidéos, et la touche se change dans Paramètres, Commandes.
 - Le compilateur (environ 95 Mo) et, sous Windows sans Python, Python sont téléchargés une fois et gardés ; la préparation suivante ne télécharge rien.
 - Silver Dusk 0.2.15 : lorsque l'option d'ouverture après la fin est activée, le Mur sans fin est en plein jour après le générique, sans éclairs ni combats aléatoires ; la mer devant lui est libre de glace. Aussi : « Exporter en paquet de fichiers (pour d'autres patchers) » à côté de « Enregistrer le patch », une liste des mods faits avec Silver Dusk, et la version émulateur testée après la fin dans NooDS aussi.
+- Linux et Steam Deck : Silver Dawn existe aussi en AppImage, un seul fichier qui se lance tel quel, sans rien décompresser ni installer. Les sauvegardes et les réglages restent dans le dossier de données habituel, et Mettre à jour remplace l'AppImage sous son propre nom. La FAQ explique comment l'ajouter à Steam pour le mode Jeu.
 
 ## Amélioré
 

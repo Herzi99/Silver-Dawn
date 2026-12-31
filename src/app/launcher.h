@@ -308,6 +308,9 @@ class Launcher {
   // and Update now, how far the update or the check is, or that this one
   // is the newest, with Check for updates.
   void draw_update_card();
+  // For an AppImage that is not updated by itself: how to put the new one
+  // in place by hand.
+  void draw_appimage_by_hand();
   // Tools to find out what is slow or wrong: the frame log.
   void draw_debug();
   // A setting that is on or off, in either look; its buttons lined up with
@@ -389,6 +392,9 @@ class Launcher {
   bool backup_confirm_ = false;  // Restoring the chosen one is being confirmed.
   std::optional<ImRect> backups_asked_;  // The button that asked for the popup, until it is opened.
   std::filesystem::path program_;  // This program, which the library is built for.
+  // The AppImage this program was started from, if it was: an update
+  // replaces that file (app/self_update.h).
+  std::optional<std::filesystem::path> appimage_;
   std::optional<std::filesystem::path> builder_;
   FoundTool python_;
   bool tools_checked_ = false;

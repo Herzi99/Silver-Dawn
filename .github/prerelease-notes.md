@@ -5,6 +5,9 @@ checks passed. No ROM and no game data are included.
 
 - `silver-dawn-windows-x86_64.zip`: Windows, 64-bit
 - `silver-dawn-linux-x86_64.tar.gz`: Linux, 64-bit (needs X11 or Wayland)
+- `silver-dawn-linux-x86_64.AppImage`: Linux and Steam Deck, the same in
+  one file: make it executable and start it, nothing to unpack (Steam Deck:
+  see the FAQ for adding it to Steam for Game Mode)
 - `SHA256SUMS.txt`: checksums of the packages
 
 Silver Dawn is Bright Dawn with Silver Dusk, the mod builder for *Dark Dawn*,
@@ -35,7 +38,9 @@ needed while it runs. Then **Play**.
 ROM ins Fenster ziehen, beim ersten Mal bauen lassen, dann **Play**. Einen Mod
 spielst du, indem du danach seine `.xdelta` ins Fenster ziehst; eigene Mods
 baust du über die Seite **Mods**. Ein Update holst du mit **Jetzt
-aktualisieren** auf der Karte links; Spielstände und Mods bleiben.
+aktualisieren** auf der Karte links; Spielstände und Mods bleiben. Unter
+Linux und auf dem Steam Deck geht auch die `.AppImage`: ausführbar machen und
+starten, nichts zu entpacken.
 
 Keyboard: arrow keys, X = A, Z = B, S = X, A = Y, Q = L, W = R, Enter =
 Start, Right Shift = Select. The left mouse button on the touch screen is the

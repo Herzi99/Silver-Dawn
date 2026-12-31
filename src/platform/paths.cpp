@@ -76,4 +76,33 @@ Result<std::filesystem::path> executable_path() {
 #endif
 }
 
+std::optional<std::filesystem::path> appimage_file_of(const std::filesystem::path& program, const char* appimage,
+                                                      const char* appdir) {
+  if (appimage == nullptr || *appimage == '\0' || appdir == nullptr || *appdir == '\0') return std::nullopt;
+  const std::filesystem::path file(appimage), folder(appdir);
+  if (!file.is_absolute() || !folder.is_absolute() || program.empty()) return std::nullopt;
+  // The program in the mounted folder: each part of the folder's path is the
+  // start of the program's.
+  const std::filesystem::path inside = program.lexically_normal(), mount = folder.lexically_normal();
+  auto p = inside.begin();
+  for (auto m = mount.begin(); m != mount.end(); ++m, ++p) {
+    if (m->empty()) continue;  // The empty last part of a folder named with a slash at its end.
+    if (p == inside.end() || *p != *m) return std::nullopt;
+  }
+  if (p == inside.end()) return std::nullopt;
+  std::error_code ec;
+  if (!std::filesystem::is_regular_file(file, ec)) return std::nullopt;
+  return file.lexically_normal();
+}
+
+std::optional<std::filesystem::path> appimage_file() {
+#if defined(_WIN32) || defined(__APPLE__)
+  return std::nullopt;
+#else
+  const Result<std::filesystem::path> program = executable_path();
+  if (!program) return std::nullopt;
+  return appimage_file_of(program.value(), std::getenv("APPIMAGE"), std::getenv("APPDIR"));
+#endif
+}
+
 }  // namespace bd::platform

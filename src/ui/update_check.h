@@ -93,6 +93,11 @@ UpdateResult compare_releases(std::string_view current_version, std::string_view
 // silver-dawn-<system>-x86_64 archive, or for a release made before the
 // program was called Silver Dawn, its bright-dawn one. Null if it has none.
 const ReleaseAsset* package_for(const Release& release, std::string_view system);
+// The AppImage of a release (Linux, the program in one file):
+// silver-dawn-linux-x86_64.AppImage. Null if it has none (a release made
+// before there was one).
+inline constexpr std::string_view kAppImageName = "silver-dawn-linux-x86_64.AppImage";
+const ReleaseAsset* appimage_for(const Release& release);
 // The asset of a release by its name; null if it has none.
 const ReleaseAsset* asset_named(const Release& release, std::string_view name);
 // The SHA-256 of `name` in a list as sha256sum writes it (SHA256SUMS.txt:

@@ -205,6 +205,63 @@ std::size_t finish_update(const fs::path& install) {
   return removed;
 }
 
+const ui::ReleaseAsset* update_asset(const ui::Release& release, bool appimage) {
+  return appimage ? ui::appimage_for(release) : ui::package_for(release, kPackageSystem);
+}
+
+bool install_appimage(const fs::path& downloaded, const fs::path& appimage, std::string& error) {
+  error.clear();
+  std::error_code ec;
+  if (!fs::is_regular_file(downloaded, ec)) {
+    error = "the new AppImage is not there";
+    return false;
+  }
+  // A program for everyone to start, only its owner to change (on a drive
+  // that keeps no such rights, as one formatted for Windows, the drive's own
+  // must let it be started).
+  fs::permissions(downloaded,
+                  fs::perms::owner_all | fs::perms::group_read | fs::perms::group_exec | fs::perms::others_read |
+                      fs::perms::others_exec,
+                  fs::perm_options::replace, ec);
+  const fs::file_status status = fs::status(downloaded, ec);
+  if (ec || (status.permissions() & fs::perms::owner_exec) == fs::perms::none) {
+    error = "the new AppImage cannot be made a program here" + (ec ? ": " + ec.message() : std::string());
+    return false;
+  }
+  fs::path old = appimage;
+  old += ".old";
+  fs::remove(old, ec);
+  if (fs::exists(old, ec)) {
+    error = "cannot remove " + utf8(old);
+    return false;
+  }
+  fs::rename(appimage, old, ec);
+  if (ec) {
+    error = "cannot put " + utf8(appimage) + " aside: " + ec.message();
+    return false;
+  }
+  fs::rename(downloaded, appimage, ec);
+  if (ec) {
+    error = "cannot put the new AppImage in place of " + utf8(appimage) + ": " + ec.message();
+    std::error_code back;
+    fs::rename(old, appimage, back);
+    return false;
+  }
+  return true;
+}
+
+bool finish_appimage_update(const fs::path& appimage) {
+  std::error_code ec;
+  fs::remove_all(appimage.parent_path() / kAppImageWork, ec);
+  fs::path old = appimage;
+  old += ".old";
+  if (!fs::is_regular_file(old, ec)) return false;
+  const bool removed = fs::remove(old, ec);
+  if (removed) log::info("update", "removed the AppImage of the version before: " + utf8(old));
+  else log::warning("update", "the AppImage of the version before could not be removed: " + utf8(old));
+  return removed;
+}
+
 SelfUpdate::~SelfUpdate() {
   if (busy()) stop();
 }
@@ -216,22 +273,25 @@ float SelfUpdate::fraction() const {
   return ec ? 0.0f : std::min(1.0f, static_cast<float>(size) / static_cast<float>(package_.size));
 }
 
-bool SelfUpdate::start(const ui::Release& release, const fs::path& program) {
+bool SelfUpdate::start(const ui::Release& release, const fs::path& program, const std::optional<fs::path>& appimage) {
   if (busy()) return true;
   error_.clear();
   tag_ = release.tag;
-  const ui::ReleaseAsset* package = ui::package_for(release, kPackageSystem);
+  appimage_ = appimage;
+  const ui::ReleaseAsset* package = update_asset(release, appimage.has_value());
   if (package == nullptr || package->url.empty()) {
-    fail("the release " + release.tag + " has no package for this system");
+    fail("the release " + release.tag + (appimage ? " has no AppImage" : " has no package for this system"));
     return false;
   }
-  if (program.empty()) {
+  if (program.empty() && !appimage) {
     fail("this program's folder is not known");
     return false;
   }
   package_ = *package;
-  install_ = program.parent_path();
-  work_ = install_ / kWork;
+  // An AppImage's program is in its read-only image: the AppImage itself is
+  // replaced, from its own folder.
+  install_ = appimage ? appimage->parent_path() : program.parent_path();
+  work_ = install_ / (appimage ? kAppImageWork : kWork);
   file_ = work_ / package_.name;
   sums_file_ = work_ / "SHA256SUMS.txt";
   unpacked_ = work_ / "unpacked";
@@ -243,8 +303,8 @@ bool SelfUpdate::start(const ui::Release& release, const fs::path& program) {
   fs::remove_all(work_, ec);
   fs::create_directories(work_, ec);
   if (!fs::is_directory(work_, ec)) {
-    fail("cannot make " + utf8(work_) + ": the program's folder cannot be written; download the new version from "
-         "its page instead");
+    fail("cannot make " + utf8(work_) + (appimage ? ": the AppImage's folder" : ": the program's folder") +
+         " cannot be written; download the new version from its page instead");
     return false;
   }
   log::info("update", "updating to " + tag_ + ": " + package_.url);
@@ -356,6 +416,12 @@ void SelfUpdate::downloaded() {
   } else {
     log::warning("update", "the release gives no checksum of its package: only its size is checked");
   }
+  if (appimage_) {
+    // An AppImage is put in place as it is: nothing to unpack.
+    log::info("update", tag_ + " is downloaded and checked: " + package_.name);
+    state_ = State::Ready;
+    return;
+  }
   fs::create_directories(unpacked_, ec);
   // tar reads both packages: the ZIP archive on Windows (its own tar,
   // bsdtar), the gzipped tar elsewhere; neither writes outside the folder.
@@ -371,6 +437,20 @@ void SelfUpdate::downloaded() {
 
 bool SelfUpdate::install_and_start() {
   if (state_ != State::Ready) return false;
+  if (appimage_) {
+    std::string error;
+    if (!install_appimage(file_, *appimage_, error)) {
+      fail(error);
+      return false;
+    }
+    log::info("update", "Silver Dawn " + tag_ + " is in place: starting " + utf8(*appimage_));
+    if (!start_detached({utf8(*appimage_)}, error)) {
+      fail("the new version is in place, but could not be started: " + error + "; start it yourself");
+      return false;
+    }
+    clean_up();
+    return true;
+  }
   const std::optional<fs::path> root = package_root(unpacked_);
   fs::path program;
   std::string error;

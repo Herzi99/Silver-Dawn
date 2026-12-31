@@ -8,6 +8,11 @@ namespace {
 // Valve's USB vendor, and the Steam Deck's built-in controls.
 constexpr std::uint16_t kValve = 0x28DE;
 constexpr std::uint16_t kSteamDeck = 0x1205;
+// The virtual controller Steam Input puts in place of the real one (on a
+// Steam Deck in Game Mode, the Deck's own controls). SDL usually reads the
+// real one's vendor, product and name from Steam; when Steam does not give
+// them, only this is seen.
+constexpr std::uint16_t kSteamVirtualGamepad = 0x11FF;
 
 // The face buttons' colours, as printed on the controllers that colour
 // them: a plain colour each, no maker's art.
@@ -22,9 +27,11 @@ std::string lower(std::string_view text) {
 
 }  // namespace
 
-PadStyle pad_style(std::string_view type_name, std::uint16_t vendor, std::uint16_t product, std::string_view name) {
+PadStyle pad_style(std::string_view type_name, std::uint16_t vendor, std::uint16_t product, std::string_view name,
+                   bool on_steam_deck) {
   if ((vendor == kValve && product == kSteamDeck) || lower(name).find("steam deck") != std::string::npos)
     return PadStyle::SteamDeck;
+  if (on_steam_deck && vendor == kValve && product == kSteamVirtualGamepad) return PadStyle::SteamDeck;
   const std::string type = lower(type_name);
   if (type.rfind("ps", 0) == 0) return PadStyle::PlayStation;
   if (type.find("switch") != std::string::npos || type.find("joycon") != std::string::npos ||

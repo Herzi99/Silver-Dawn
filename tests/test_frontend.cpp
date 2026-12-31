@@ -463,6 +463,24 @@ TEST(default_bindings_press_every_button_once) {
   CHECK(bit(DsButton::Start) == 1u << 3);
 }
 
+TEST(default_controller_bindings_use_only_the_buttons_every_controller_has) {
+  // The four face buttons, the shoulders, Start, Back and the d-pad: on a
+  // Steam Deck too. Its Steam and "..." buttons belong to Steam (Guide and
+  // misc1), and its back buttons L4, R4, L5 and R5 (the paddles), the
+  // triggers and the touch pads are left unbound, so that pressing one does
+  // nothing in the game.
+  using namespace bd::input;
+  const std::set<std::string> everywhere = {"a",     "b",    "x",      "y",      "leftshoulder", "rightshoulder",
+                                            "start", "back", "dpup",   "dpdown", "dpleft",       "dpright"};
+  for (const Binding& b : default_controller_bindings()) CHECK(everywhere.count(b.control) == 1);
+  // The DS's A, on the right of its four buttons, is the right one (b) and
+  // its B the bottom one (a), as on the DS.
+  for (const Binding& b : default_controller_bindings()) {
+    if (b.button == DsButton::A) CHECK(b.control == "b");
+    if (b.button == DsButton::B) CHECK(b.control == "a");
+  }
+}
+
 TEST(stick_presses_the_directions_it_is_pushed_past_the_threshold) {
   using namespace bd::input;
   CHECK(directions_from_stick(0, 0) == 0);

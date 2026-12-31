@@ -10,6 +10,7 @@ nach dem Update (tools/release/whats_new.py). Eine "- "-Zeile je Änderung, unte
 - Video aufnehmen: F8 startet ein Video des Fensters mit dem Ton des Spiels, F8 noch einmal speichert es im Videoordner (eine WebM-Datei, die Discord und Browser abspielen), und eine Meldung öffnet den Ordner. Ein roter Punkt zeigt die laufende Aufnahme; Qualität und Höchstlänge (5 Minuten) stehen unter Einstellungen, Videos, die Taste lässt sich unter Einstellungen, Steuerung ändern.
 - Der Compiler (etwa 95 MB) und unter Windows ohne Python auch Python werden einmal geladen und behalten; die nächste Einrichtung lädt nichts mehr.
 - Silver Dusk 0.2.15: Ist „Nach dem Ende offen“ eingeschaltet, liegt die Endlose Mauer nach dem Abspann bei Tageslicht, ohne Blitze und Zufallskämpfe; das Meer davor ist eisfrei. Außerdem: „Als Dateipaket exportieren (für andere Patcher)“ neben „Patch speichern“, eine Liste der mit Silver Dusk gebauten Mods, und die Emulator-Fassung ist nach dem Ende auch in NooDS getestet.
+- Linux und Steam Deck: Silver Dawn gibt es auch als AppImage, eine Datei, die so startet, wie sie ist, ohne Entpacken und Einrichten. Spielstände und Einstellungen bleiben im gewohnten Benutzerordner, und Jetzt aktualisieren ersetzt die AppImage unter ihrem eigenen Namen. Die FAQ erklärt, wie man sie für den Spielmodus zu Steam hinzufügt.
 
 ## Besser
 

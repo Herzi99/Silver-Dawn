@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Silver Dawn
+Comment=Golden Sun: Dark Dawn as a native PC game (your own ROM is needed)
+Comment[de]=Golden Sun: Dark Dawn als natives PC-Spiel (die eigene ROM ist nötig)
+Exec=silver-dawn %f
+Icon=silver-dawn
+Terminal=false
+Categories=Game;
+Keywords=Golden Sun;Dark Dawn;Nintendo DS;

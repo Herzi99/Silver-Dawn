@@ -294,6 +294,10 @@ void start_log(const App& a, const CommandLine& cl, int argc, char** argv,
   // this one had started, are removed (app/self_update.h).
   if (Result<std::filesystem::path> self = platform::executable_path(); self)
     app::finish_update(self.value().parent_path());
+  if (const std::optional<std::filesystem::path> appimage = platform::appimage_file()) {
+    log::info("start", "AppImage: " + app::utf8(*appimage));
+    app::finish_appimage_update(*appimage);
+  }
   std::string line;
   for (int i = 0; i < argc; ++i) line += (i == 0 ? "" : " ") + std::string(argv[i]);
   log::info("start", "command line: " + line);
