@@ -24,6 +24,15 @@ bool EncounterRate::bring_battle(GuestMemory& memory) {
   return true;
 }
 
+std::string EncounterRate::test_state(const GuestMemory& memory) {
+  const GameAddresses* game = game_addresses(memory);
+  if (game == nullptr) return "";
+  const std::uint32_t flags = memory.read32(game->flags() + 4 * (kNoBattlesFlag / 32));
+  return "the count " + std::to_string(memory.read32(game->state + kCountOffset)) + ", story flag " +
+         std::to_string(kNoBattlesFlag) + ((flags >> (kNoBattlesFlag % 32)) & 1 ? " set" : " not set") +
+         ", Avoid's word " + std::to_string(memory.read32(game->state + kAvoidOffset));
+}
+
 std::uint32_t EncounterRate::tables_found(const GuestMemory& memory) {
   const std::uint32_t at = tables(release_of(memory));
   if (at == 0) return 0;

@@ -65,6 +65,15 @@ battle is played that way: pressing on (A every second) until
 take, and the save follows. That frame is found by a run up to the step's
 latest end, as for an anchor; the step fails when the line does not come.
 
+A step with `"test_battle": true` turns on the program's test switch
+`SD_TEST_ENCOUNTER` (an environment variable, nothing a player sets) from
+its first frame: the next step where the place has battles brings one, by
+the game's own roll of its groups, without waiting for the game's count of
+the way walked. The station's walk must still go where the place has
+battles (and Avoid keeps them away where the party is above the place's
+level: its message is dismissed by the walk). The step expects the
+switch's line in the log.
+
 Every step also fails on a line of the log that says the game stopped
 finishing frames, or on an error. The table at the end lists the warnings
 of the log and where the game's code ran in the interpreter (not natively)
@@ -98,4 +107,22 @@ a line a station, its name, the save made there and a label for the table:
 
 Every station is played with both ROMs from the same save, one run after
 the other; `table.md` in the output folder has PASS and FAIL a station,
-release and step, and each run's folder its report and pictures.
+release and step, and each run's folder its report and pictures. Below the
+table, the stations whose steps came out otherwise in the European release
+than in the American: any such fails the run, as a FAIL does.
+
+The list's label is only for the table; the station (the first word) says
+where the save must be: a save made at the training place is a `training`
+station, whatever release made it (the load step checks the area).
+
+The settings the station run is played with (`--settings`), for instance
+the processor's 3D at 1x and twice as many random battles:
+
+    graphics.drawing_3d = processor
+    graphics.resolution_3d = 1
+    quality_of_life.encounter_rate = double
+
+Both the stations and `tools/release_smoke.py` pass with them as with the
+defaults (the title is known by its 3D alone where the processor draws it).
+`tools/check_both_releases.sh --full --stations LIST` runs the stations
+after the release check, with the same options.

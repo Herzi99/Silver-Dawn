@@ -2233,9 +2233,13 @@ void GameScreen::apply_input(const LiveInput& live, const EmulationConfig& confi
     if (test_encounter_at_ != 0 && frames_run_ >= test_encounter_at_) {
       if (in_battle_) {
         test_encounter_at_ = 0;
-      } else if (field && game::EncounterRate::bring_battle(memory) && !test_encounter_noted_) {
-        test_encounter_noted_ = true;
-        log::info("game", "for the test, a battle comes at the next step where the place has battles");
+      } else if (field && game::EncounterRate::bring_battle(memory)) {
+        if (!test_encounter_noted_) {
+          test_encounter_noted_ = true;
+          log::info("game", "for the test, a battle comes at the next step where the place has battles");
+        } else if ((frames_run_ - test_encounter_at_) % 600 == 0) {
+          log::info("game", "for the test, no battle yet: " + game::EncounterRate::test_state(memory));
+        }
       }
     }
     practice_.frame(memory, field, game::BattleEnemies::read(memory));

@@ -110,7 +110,7 @@ def station(area: int, walk: list[str], walk_frames: int, walk_expect=(), battle
                          "hold": dismissing(battle_walk, to_battle_frames), "expect": []}
             if test_battle:
                 to_battle["test_battle"] = True
-                to_battle["expect"] = [{"log": "for the test, a battle comes"}]
+                to_battle["expect"] = [{"log": "for the test, a battle comes", "anywhere": True}]
             steps.append(to_battle)
         steps.append({"name": "battle", "anchor": "a battle began", "until": "back on the field after the battle",
                       "after": AFTER_BATTLE, "frames": battle_frames, "hold": presses(BATTLE),

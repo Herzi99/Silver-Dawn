@@ -33,6 +33,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 
 #include "game/opening_skip.h"
 #include "game/release.h"
@@ -78,6 +79,12 @@ class EncounterRate {
   static constexpr std::uint32_t kCountOffset = 0x2C48;
   static constexpr std::uint32_t kTestCount = 0x40000000;
   static bool bring_battle(GuestMemory& memory);
+  // What keeps a battle away, for the test's log: the count, story flag
+  // kNoBattlesFlag (no random battles while it is set) and the word at
+  // kAvoidOffset in the game's state (Avoid's, by what it does). Empty for
+  // another release.
+  static constexpr std::uint32_t kNoBattlesFlag = 9, kAvoidOffset = 0x2C4C;
+  static std::string test_state(const GuestMemory& memory);
 
  private:
   // Where the tables are, or 0 where they are not as the game has them.
