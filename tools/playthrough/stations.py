@@ -142,14 +142,20 @@ STATIONS = {
     "ouroboros": station(148, zigzag(4, a="up", b="down") + ["up@800-900"], 1300,
                          walk_expect=[{"log": r"leader's person: .*area 147\b"}],
                          battle_walk=zigzag(40), to_battle_frames=8000),
-    # The alchemy forge, down to the mountain path (enemies).
+    # The alchemy forge, down to the mountain path. Its first part (area
+    # 86) has no battles: left along it, down its wooden stairs to the next
+    # (area 85, enemies), and to and fro there. A save made with Avoid on
+    # meets none while it works (the party is above the place's level):
+    # its way runs down as the party walks, and its message is dismissed.
     "alchemieschmiede": station(97, ["down@0-900"], 1300,
                                 walk_expect=[{"log": r"leader's person: .*area 86\b"}],
-                                battle_walk=zigzag(40), to_battle_frames=8000, test_battle=True),
-    # The cloud path.
-    "wolkenpfad": station(101, zigzag(4, a="up", b="down"), 900,
-                          battle_walk=zigzag(20) + zigzag(20, first=4000, a="up", b="down"),
-                          to_battle_frames=8000, test_battle=True),
+                                battle_walk=["left@0-1350", "down@1400-1950"] + zigzag(28, first=2000),
+                                to_battle_frames=8000, test_battle=True),
+    # The cloud path: no battle. Where it can be walked from the save, the
+    # game rolls none: with the test switch on, Avoid run out and the count
+    # past its threshold, 6000 frames of walking there met no battle (the
+    # place has no encounter table of its own).
+    "wolkenpfad": station(101, zigzag(4, a="up", b="down"), 900),
 }
 
 STEP_NAMES = ["load", "heal", "wheel", "status", "menu", "walk", "battle", "save", "reload"]
@@ -258,7 +264,9 @@ def run(args) -> int:
             print(f"{label} {rel}: {'PASS' if status == 0 else 'FAIL'}", flush=True)
     text = table(results)
     differ = differences(results)
-    text += "\n\n" + ("\n".join(differ) if differ else "EU = US: every station's steps came out the same in both releases.")
+    if args.rom_eu and args.rom_us:
+        text += "\n\n" + ("\n".join(differ) if differ else
+                            "EU = US: every station's steps came out the same in both releases.")
     failed |= bool(differ)
     with open(os.path.join(args.out, "table.md"), "w", encoding="utf-8") as f:
         f.write(text + "\n")
